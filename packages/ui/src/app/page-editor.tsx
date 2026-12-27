@@ -57,11 +57,12 @@ const FIELD_KEYS: Record<string, readonly string[]> = {
   date: ['date', 'datetime'],
   group: GROUP_TYPES,
   stack: ['text', 'select', 'bool', 'link'],
+  beside: ['text', 'select', 'bool', 'link'],
 };
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
-  chart: ['bar', 'line', 'donut'],
+  chart: ['bar', 'hbar', 'line', 'donut'],
   period: UNITS,
   running: FLAG,
   before: ['', 'year'],
@@ -452,7 +453,7 @@ function BlockSetting({
   const about = blockObject(block.settings, model.objects);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
   const far =
-    (key === 'group' || key === 'stack') && block.kind === 'chart' && about
+    ['group', 'stack', 'beside'].includes(key) && block.kind === 'chart' && about
       ? farRows(
           about.fields.flatMap((f) =>
             f.type === 'link' && f.to

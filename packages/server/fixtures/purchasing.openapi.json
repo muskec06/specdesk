@@ -5518,7 +5518,7 @@
           "contact"
         ],
         "summary": "Count and sum Contact records, optionally per group",
-        "description": "group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).",
+        "description": "group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).",
         "parameters": [
           {
             "name": "q",
@@ -5659,6 +5659,9 @@
                             ]
                           },
                           "rest": {
+                            "type": "boolean"
+                          },
+                          "others": {
                             "type": "boolean"
                           },
                           "values": {
@@ -7510,7 +7513,7 @@
           "item"
         ],
         "summary": "Count and sum Item records, optionally per group",
-        "description": "group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).",
+        "description": "group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).",
         "parameters": [
           {
             "name": "q",
@@ -7659,6 +7662,9 @@
                             ]
                           },
                           "rest": {
+                            "type": "boolean"
+                          },
+                          "others": {
                             "type": "boolean"
                           },
                           "values": {
@@ -9799,7 +9805,7 @@
           "purchase_order"
         ],
         "summary": "Count and sum Purchase Order records, optionally per group",
-        "description": "group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).",
+        "description": "group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).",
         "parameters": [
           {
             "name": "q",
@@ -9996,6 +10002,9 @@
                             ]
                           },
                           "rest": {
+                            "type": "boolean"
+                          },
+                          "others": {
                             "type": "boolean"
                           },
                           "values": {
@@ -12326,7 +12335,7 @@
           "purchase_request"
         ],
         "summary": "Count and sum Purchase Request records, optionally per group",
-        "description": "group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).",
+        "description": "group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).",
         "parameters": [
           {
             "name": "q",
@@ -12467,6 +12476,9 @@
                             ]
                           },
                           "rest": {
+                            "type": "boolean"
+                          },
+                          "others": {
                             "type": "boolean"
                           },
                           "values": {
@@ -15233,7 +15245,7 @@
           "supplier"
         ],
         "summary": "Count and sum Supplier records, optionally per group",
-        "description": "group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).",
+        "description": "group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).",
         "parameters": [
           {
             "name": "q",
@@ -15390,6 +15402,9 @@
                             ]
                           },
                           "rest": {
+                            "type": "boolean"
+                          },
+                          "others": {
                             "type": "boolean"
                           },
                           "values": {

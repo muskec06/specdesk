@@ -230,10 +230,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       lost.has(`${b.object}/${has('view') ?? ''}`)
     )
       return undefined;
-    if (b.kind === 'chart' && b.stack !== undefined && n.noGroup(b.stack)) {
+    if (b.kind === 'chart' && n.noGroup(b.stack ?? b.beside ?? '')) {
       // The chart itself says nothing about the field.
       const plain = { ...b };
       delete plain.stack;
+      delete plain.beside;
       return plain;
     }
     return reduce(b.object, b, ['fields' as keyof Block]);

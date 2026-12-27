@@ -376,6 +376,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'group',
       'by',
       'stack',
+      'beside',
       'view',
       'sort',
       'links',

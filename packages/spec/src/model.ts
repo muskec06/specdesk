@@ -508,12 +508,16 @@ export type Block =
   | (BlockBase & {
       kind: 'chart';
       object: string;
-      chart: 'bar' | 'line' | 'donut';
+      chart: 'bar' | 'hbar' | 'line' | 'donut';
       group: string;
       /** Groups a date field by this unit. */
       by?: DateUnit;
       /** What each bar, or the area under the line, is made of (D-307). */
       stack?: string;
+      /** The same parts side by side (D-309). */
+      beside?: string;
+      /** The first groups by size, the others together: lying bars only. */
+      limit?: number;
       measure: Measure;
       filter?: string;
       /** A line by month or quarter (D-296): each adds to the ones before in its year. */

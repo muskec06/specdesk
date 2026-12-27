@@ -129,6 +129,104 @@ describe('a year on a line (D-296)', () => {
     expect(screen.getByText('Feb 2028: 6 · 2027: 5 · +20%')).toBeTruthy();
   });
 
+  it('lies the bars down for long names, and puts parts side by side', async () => {
+    const name = 'Northern Precision Tools and Fasteners Limited';
+    const value = (n: number) => ({ value: n, text: String(n) });
+    const c: ChartModel = {
+      ...model('hbar'),
+      points: [
+        {
+          key: 'n',
+          label: name,
+          value: 8,
+          text: '8',
+          detail: 'IT 6, HR 2',
+          parts: [value(6), value(2)],
+        },
+        {
+          key: null,
+          label: '(none)',
+          value: 4,
+          text: '4',
+          detail: 'HR 4',
+          parts: [undefined, value(4)],
+        },
+        {
+          key: null,
+          rest: true,
+          label: 'Others',
+          value: 90,
+          text: '90',
+          detail: 'IT 90',
+          parts: [value(90), undefined],
+        },
+      ],
+    };
+    const parts = [
+      { id: '=it', label: 'IT', color: 0 },
+      { id: '=hr', label: 'HR', color: 1 },
+    ];
+    const widths = () =>
+      [...document.querySelectorAll<HTMLElement>('ul button [style*="background"]')].map(
+        (e) => e.style.width || e.style.flex,
+      );
+    const onPick = vi.fn();
+    const plain = render(<Chart c={{ ...c, picked: null }} lang="en" onPick={onPick} />);
+    const first = await screen.findByRole('button', { name: /^Northern.*: 8/ });
+    expect(first.textContent).toContain(name);
+    // The others neither shorten the bars nor can be chosen, though they have no value either.
+    expect(widths()).toEqual(['100%', '50%']);
+    expect(screen.queryByRole('button', { name: /Others/ })).toBeNull();
+    expect(screen.getAllByRole('button', { pressed: true })[0]!.textContent).toBe('(none)4');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    expect(onPick).toHaveBeenLastCalledWith(null);
+    plain.unmount();
+
+    const stacked = render(
+      <Chart c={{ ...c, stack: { label: 'Of', parts } }} lang="en" onPick={onPick} />,
+    );
+    const row = await screen.findByRole('button', { name: `${name}: 8 · IT 6, HR 2` });
+    expect(widths()).toEqual(['6 0 0px', '2 0 0px', '4 0 0px']);
+    fireEvent.pointerEnter(row.closest('li')!);
+    expect(stacked.container.querySelector('.shadow-lg')!.textContent).toBe(`${name}8IT6HR2`);
+    stacked.unmount();
+
+    render(<Chart c={{ ...c, stack: { label: 'Of', parts, beside: true } }} lang="en" />);
+    expect((await screen.findAllByText('6')).length).toBeGreaterThan(1);
+  });
+
+  it('draws the parts of a column side by side', async () => {
+    const value = (n: number) => ({ value: n, text: String(n) });
+    const c: ChartModel = {
+      ...model('bar'),
+      points: [
+        { key: 'a', label: 'May', value: 6, text: '6', parts: [value(4), value(2)] },
+        { key: 'b', label: 'June', value: 1, text: '1', parts: [undefined, value(1)] },
+      ],
+      stack: {
+        label: 'Of',
+        beside: true,
+        parts: [
+          { id: '=it', label: 'IT', color: 0 },
+          { id: '=hr', label: 'HR', color: 1 },
+        ],
+      },
+    };
+    const { container } = render(<Chart c={c} lang="en" />);
+    await screen.findByRole('list', { name: 'Of' });
+    const bars = [...container.querySelectorAll('path')].map((x) => x.getAttribute('d')!);
+    const left = bars.map((d) => Number(/^M([\d.]+)/.exec(d)![1]));
+    expect(bars).toHaveLength(3);
+    expect(left[0]!).toBeLessThan(left[1]!);
+    // June has no first part; its place stays free.
+    expect(left[2]! - left[1]!).toBeCloseTo(152, 0);
+    expect([...container.querySelectorAll('svg text')].map((x) => x.textContent)).toEqual(
+      expect.arrayContaining(['4', '2', '1', 'May', 'June']),
+    );
+  });
+
   it('shows what a bar or an area is made of', async () => {
     const parts = [
       { id: '=it', label: 'IT', color: 0 },
@@ -176,6 +274,10 @@ describe('a year on a line (D-296)', () => {
       unmount();
     }
     // A meaning is kept, and gray stays for what has no name.
+    // One part alone keeps the shade it has among all.
+    expect(stackColors([{ id: 'x', label: 'X', tone: 'success', nth: 1 }])).not.toEqual(
+      stackColors([{ id: 'x', label: 'X', tone: 'success', nth: 0 }]),
+    );
     const colors = stackColors([
       { id: '=a', label: 'A', tone: 'danger', color: 3 },
       { id: 'rest', label: 'Others', plain: 'rest' },

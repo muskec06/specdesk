@@ -37,6 +37,8 @@ export interface AggregateQuery {
   group?: { field: string; by?: DateUnit };
   /** What each group is made of (D-307): the largest parts, the others together. */
   stack?: { field: string };
+  /** Only the largest groups by the first measure; counts and sums of the others in one row. */
+  top?: number;
   /** Several groups (reports, D-108); takes the place of `group`. */
   groups?: AggregateGroup[];
   /** Sides without grouping by them (the total row of an a|-b report). */
@@ -55,6 +57,8 @@ export interface AggregateRow {
   key: string | null;
   /** With `groups`: one key per group. */
   keys?: (string | null)[];
+  /** With `top`: all other groups together. */
+  others?: true;
   /** With `stack`: the part; null = no value, or the others together (`rest`). */
   stack?: string | null;
   rest?: true;
@@ -70,7 +74,7 @@ export const STACK_PARTS = 8;
 
 const NUMERIC = new Set(['int', 'decimal', 'money']);
 const GROUPABLE = new Set(['text', 'select', 'bool', 'uuid', 'int', 'date', 'datetime']);
-const KEYS = new Set(['group', 'by', 'stack', ...AGGREGATE_FNS]);
+const KEYS = new Set(['group', 'by', '_stack', '_top', ...AGGREGATE_FNS]);
 
 /**
  * Aggregate query from URL parameters: `group`, `by`, `count`, `sum=f` (repeatable, in
@@ -99,13 +103,18 @@ export function parseAggregate(
       else rest.append(k, v);
       continue;
     }
-    if (k === 'group' || k === 'stack') {
+    if (k === 'group' || k === '_stack') {
       const t = tooFar(v) ? undefined : typeOf(v);
       if (tooFar(v)) bad(k, `'${v.slice(0, 60)}' goes over more than ${FAR_LINKS} links`);
       else if (!t) bad(k, `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
       else if (!GROUPABLE.has(t)) bad(k, `cannot group by a ${t} field`);
-      else if (k === 'stack') q.stack = { field: v };
+      else if (k === '_stack') q.stack = { field: v };
       else q.group = { ...q.group, field: v };
+    } else if (k === '_top') {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 50)
+        bad(k, `'${v.slice(0, 20)}' is no number from 1 to 50`);
+      else q.top = n;
     } else if (k === 'by') {
       if (!(DATE_UNITS as readonly string[]).includes(v))
         bad('by', `unknown unit '${v}'`, `units: ${DATE_UNITS.join(', ')}`);
@@ -126,9 +135,10 @@ export function parseAggregate(
   )
     bad('by', `'${q.group.field}' is not a date field`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
-  if (q.stack && !q.group?.field) bad('stack', 'stack needs group=<field>');
+  if (q.top && !q.group?.field) bad('_top', '_top needs group=<field>');
+  if (q.stack && !q.group?.field) bad('_stack', '_stack needs group=<field>');
   else if (q.stack && q.measures.some((m) => m.fn !== 'count' && m.fn !== 'sum'))
-    bad('stack', 'only count and sum have parts that add up');
+    bad('_stack', 'only count and sum have parts that add up');
   const list = parseQuery(object, rest, ctx);
   if (Array.isArray(list)) issues.push(...list);
   else if (list.assignedToMe) q.assignedToMe = true;

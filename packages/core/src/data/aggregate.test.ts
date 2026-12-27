@@ -113,21 +113,21 @@ describe('aggregate', () => {
   });
 
   it('says what each group is made of (faz-31/06a)', async () => {
-    expect(await agg(boss, 'group=day&by=month&stack=region&sum=amount&count')).toEqual([
+    expect(await agg(boss, 'group=day&by=month&_stack=region&sum=amount&count')).toEqual([
       { key: '2027-01-01', stack: 'north', values: ['14.75', 2] },
       { key: '2027-02-01', stack: 'south', values: ['107.00', 2] },
       { key: '2027-03-01', stack: null, values: ['1.00', 1] },
     ]);
     // The rights are those of every list.
-    expect(await agg(clerk, 'group=day&by=year&stack=region&count')).toEqual([
+    expect(await agg(clerk, 'group=day&by=year&_stack=region&count')).toEqual([
       { key: '2027-01-01', stack: 'south', values: [1] },
       { key: '2027-01-01', stack: null, values: [1] },
     ]);
     const no = async (q: string) => (async () => agg(boss, q))().catch((e: Error) => e.message);
-    expect(await no('stack=region&count')).toBe('stack QL006 stack needs group=<field>');
-    expect(await no('group=day&stack=nope')).toContain("stack QL006 unknown field 'nope'");
-    expect(await no('group=day&stack=region&avg=amount')).toBe(
-      'stack QL006 only count and sum have parts that add up',
+    expect(await no('_stack=region&count')).toBe('_stack QL006 _stack needs group=<field>');
+    expect(await no('group=day&_stack=nope')).toContain("_stack QL006 unknown field 'nope'");
+    expect(await no('group=day&_stack=region&avg=amount')).toBe(
+      '_stack QL006 only count and sum have parts that add up',
     );
   });
 
@@ -138,7 +138,7 @@ describe('aggregate', () => {
     for (const region of ['north', 'south'])
       for (const n of parts)
         await rs.insert(own, 'sale', { region, day: `2027-05-0${n}`, amount: String(n) });
-    const nine = await agg(own, 'group=region&stack=day&sum=amount');
+    const nine = await agg(own, 'group=region&_stack=day&sum=amount');
     expect(
       nine.filter((r) => r.key === 'south').map((r) => [r.stack, r.rest, r.values[0]]),
     ).toEqual([
@@ -147,8 +147,43 @@ describe('aggregate', () => {
     ]);
     expect(nine).toHaveLength(16);
     // Eight have a place of their own each.
-    const eight = await agg(own, 'group=region&stack=day&sum=amount&day[ne]=2027-05-01');
+    const eight = await agg(own, 'group=region&_stack=day&sum=amount&day[ne]=2027-05-01');
     expect(eight.some((r) => r.rest)).toBe(false);
     expect(eight).toHaveLength(16);
+  });
+
+  it('ranks the groups and puts the small ones together (faz-31/06c)', async () => {
+    const own: Ctx = { ...boss, tenantId: uuidv7() };
+    const put = (region: string | null, day: string, amount: string) =>
+      rs.insert(own, 'sale', { region, day, amount });
+    await put('north', '2027-01-05', '5');
+    await put('north', '2027-02-05', '4');
+    await put('south', '2027-01-05', '20.10');
+    await put(null, '2027-01-05', '10.20');
+    await put('north', '2027-03-05', '0.30');
+    expect(await agg(own, 'group=region&_top=1&sum=amount&count')).toEqual([
+      { key: 'south', values: ['20.10', 1] },
+      { key: null, others: true, values: ['19.50', 4] },
+    ]);
+    // A record without a value is a group like others; nothing is left over here.
+    expect(await agg(own, 'group=region&_top=3&sum=amount')).toEqual([
+      { key: 'south', values: ['20.10'] },
+      { key: null, values: ['10.20'] },
+      { key: 'north', values: ['9.30'] },
+    ]);
+    // Averages of many groups say nothing together.
+    expect(await agg(own, 'group=region&_top=1&avg=amount')).toHaveLength(1);
+    expect(await agg(own, 'group=region&_stack=day&_top=2&sum=amount')).toEqual([
+      { key: 'south', stack: '2027-01-05', values: ['20.10'] },
+      { key: null, stack: '2027-01-05', values: ['10.20'] },
+      ...[
+        ['2027-01-05', '5.00'],
+        ['2027-02-05', '4.00'],
+        ['2027-03-05', '0.30'],
+      ].map(([stack, v]) => ({ key: null, others: true, stack, values: [v] })),
+    ]);
+    const no = async (q: string) => (async () => agg(own, q))().catch((e: Error) => e.message);
+    expect(await no('_top=3&count')).toBe('_top QL006 _top needs group=<field>');
+    expect(await no('group=region&_top=0')).toBe("_top QL006 '0' is no number from 1 to 50");
   });
 });

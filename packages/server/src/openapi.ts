@@ -362,7 +362,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
         tags: tag,
         summary: `Count and sum ${label} records, optionally per group`,
         description:
-          'group=<field>[&by=day|week|month|quarter|year][&stack=<field>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true).',
+          'group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).',
         parameters: listParams(o).filter(
           (p) =>
             !['sort', 'limit', 'offset', '_assigned', '_group', '_totals'].includes(
@@ -381,6 +381,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
                     key: { type: ['string', 'null'] },
                     stack: { type: ['string', 'null'] },
                     rest: { type: 'boolean' },
+                    others: { type: 'boolean' },
                     values: { type: 'array', items: { type: ['number', 'string', 'null'] } },
                   },
                 },

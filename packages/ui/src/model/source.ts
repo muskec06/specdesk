@@ -910,7 +910,9 @@ export interface ReportData {
 /** One group of an aggregate: count as a number, sums and averages as decimal text. */
 export interface AggregateRow {
   key: string | null;
-  /** With `stack=`: the part; the small ones are one row (`rest`). */
+  /** With `_top=`: all groups after the first ones together. */
+  others?: true;
+  /** With `_stack=`: the part; the small ones are one row (`rest`). */
   stack?: string | null;
   rest?: true;
   values: (number | string | null)[];

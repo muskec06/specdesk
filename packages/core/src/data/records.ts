@@ -2394,25 +2394,34 @@ export function createRecordService(
             },
           );
       }
-      if (query.stack) {
+      if (query.stack || query.top) {
         const vs = query.measures.map((_, i) => ident(`v${i}`));
-        // Every part ranked by all it holds; the small ones become one. Largest keys drop out, as below.
+        const v0 = sql`${vs[0]!}::numeric`;
+        const adds = query.measures.every((m) => m.fn === 'count' || m.fn === 'sum');
+        const top = query.top;
+        // Every part and group ranked by all it holds; the small ones become one. Without `top` the
+        // groups stand in their own order and the largest keys drop out, as below.
         const rows = await guard(o.table, object, () =>
-          db.query(sql`WITH g AS (SELECT ${keyCols}, ${join(values)} FROM ${from}
-              WHERE ${join(where, ' AND ')} GROUP BY ${positions}),
-            t AS (SELECT *, coalesce(sum(${vs[0]!}::numeric) OVER (PARTITION BY sd_k1), 0) AS sd_t FROM g),
+          db.query(sql`WITH g AS (SELECT ${keyCols}${query.stack ? sql`` : sql`, NULL::text AS sd_k1`}, ${join(values)}
+              FROM ${from} WHERE ${join(where, ' AND ')} GROUP BY ${positions}),
+            t AS (SELECT *, coalesce(sum(${v0}) OVER (PARTITION BY sd_k1), 0) AS sd_t,
+              sum(${v0}) OVER (PARTITION BY sd_k0) AS sd_u FROM g),
             n AS (SELECT *, dense_rank() OVER (ORDER BY sd_t DESC, sd_k1 NULLS LAST) AS sd_n,
-              dense_rank() OVER (ORDER BY sd_k0 NULLS LAST) AS sd_d FROM t),
-            p AS (SELECT *, sd_n >= ${STACK_PARTS} AND max(sd_n) OVER () > ${STACK_PARTS} AS sd_rest FROM n)
-          SELECT sd_k0, CASE WHEN sd_rest THEN NULL ELSE sd_k1 END AS sd_k1, sd_rest,
+              dense_rank() OVER (ORDER BY ${top ? sql`sd_u DESC NULLS LAST, ` : sql``}sd_k0 NULLS LAST) AS sd_d FROM t),
+            p AS (SELECT *, sd_n >= ${STACK_PARTS} AND max(sd_n) OVER () > ${STACK_PARTS} AS sd_rest,
+              ${top ? sql`sd_d > ${top}` : sql`false`} AS sd_others FROM n)
+          SELECT CASE WHEN sd_others THEN NULL ELSE sd_k0 END AS sd_k0, sd_others,
+            CASE WHEN sd_rest THEN NULL ELSE sd_k1 END AS sd_k1, sd_rest,
             ${join(vs.map((v) => sql`sum(${v}::numeric)::text AS ${v}`))}
-          FROM p WHERE sd_d <= ${query.limit ?? AGGREGATE_GROUPS}
-          GROUP BY 1, 2, 3 ORDER BY 1 NULLS LAST, min(sd_n)`),
+          FROM p WHERE ${top && adds ? sql`true` : sql`sd_d <= ${top ?? query.limit ?? AGGREGATE_GROUPS}`}
+          GROUP BY 1, 2, 3, 4
+          ORDER BY 2, ${top ? sql`min(sd_d)` : sql`1 NULLS LAST`}, min(sd_n)`),
         );
         return rows.map((r) => ({
           key: r['sd_k0'] as string | null,
-          stack: r['sd_k1'] as string | null,
-          ...(r['sd_rest'] ? { rest: true as const } : {}),
+          ...(r['sd_others'] ? { others: true as const } : {}),
+          ...(query.stack ? { stack: r['sd_k1'] as string | null } : {}),
+          ...(query.stack && r['sd_rest'] ? { rest: true as const } : {}),
           values: query.measures.map((m, i) => {
             const v = r[`v${i}`] as string | null;
             return m.fn === 'count' ? Number(v) : v;

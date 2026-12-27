@@ -65,3 +65,15 @@ row: [2] Spend this year · [1] Spend so far
 (Up to Jan 15, 2027; the change compares with the same days a year before.)
 narrows the page: ?_pick=purchase_order.order_date@month:2027-01-01
 # Spend so far: €2,111.10 (since Jan 1, 2027 · same days a year before: €0.00)
+row: [1] Largest suppliers · [2] Spend by status
+## Largest suppliers (hbar, Sum of Total)
+| Supplier          | Sum of Total |
+| Safeline Workwear |    €2,731.20 |
+| Rijnmond Metals   |    €1,223.10 |
+narrows the page: ?_pick=purchase_order.supplier:<id>
+## Spend by status (bar, Sum of Total, by Status)
+| Order date | Sum of Total |     Draft |
+| Dec 2026   |    €1,843.20 | €1,843.20 |
+| Jan 2027   |    €2,111.10 | €2,111.10 |
+narrows the page: ?_pick=purchase_order.order_date@month:2026-12-01|2027-01-01
+opens by week: ?_in= with one of the same

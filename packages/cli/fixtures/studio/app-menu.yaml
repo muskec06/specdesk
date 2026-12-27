@@ -127,6 +127,25 @@ pages:
           running: true
           before: year
           label: { en: Spend so far, tr: Bugüne kadarki harcama }
+      - chart:
+          object: purchase_order
+          chart: hbar
+          group: supplier
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          limit: 10
+          span: 1
+          label: { en: Largest suppliers, tr: En büyük tedarikçiler }
+      - chart:
+          object: purchase_order
+          chart: bar
+          group: order_date
+          by: month
+          beside: status
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          span: 2
+          label: { en: Spend by status, tr: Duruma göre harcama }
   home:
     type: page
     label: { en: Home, tr: Ana sayfa }

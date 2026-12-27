@@ -41,8 +41,10 @@ Phase 31 (from what is there):
   and what somebody else typed meanwhile is not written over. The studio has a box for it.
 - A year, quarter or month chosen in a chart of a page can be opened: the chart shows its months or weeks, the other
   blocks follow, and one button leads back. By keyboard too; it stands in the address (`_in`).
+- `chart: hbar`: lying bars with names in full, the largest first and the rest as Others (`limit`). `beside: category`
+  puts the parts of bars side by side. The API ranks groups with `_top=10`.
 - `stack: category` on a bar or line chart of a page shows what each bar or area is made of: up to eight parts with a
-  legend, the rest as "Others", all numbers in the table below. The API has `_aggregate?...&stack=`.
+  legend, the rest as "Others", all numbers in the table below. The API has `_aggregate?...&_stack=`.
 - `pattern: '[A-Z]{2}-\d{4}'` with a `pattern_message` on a text says what it has to look like: in forms while it is
   typed, in the API, imports, hooks and public forms. No pattern can take long, whoever wrote it.
 - `unique: [[room, starts_at]]` on an object: no two records have the same values in all these fields, also when two

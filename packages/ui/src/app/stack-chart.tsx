@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Bars and areas made of parts (faz-31/06a, D-307); a page with such a chart loads this file. */
+/** Bars and areas made of parts (faz-31/06a, D-307), or the parts side by side (D-309); a page with such a chart loads this file. */
 import { useState } from 'react';
 import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
-import type { ChartModel, StackPart } from '../model/dashboard.js';
+import type { ChartModel, ChartPoint, StackPart } from '../model/dashboard.js';
 import {
   FOCUS,
   H,
   PAD,
   PALE,
   fit,
+  idOf,
+  isPicked,
   partColors,
   roundTop,
   seriesColor,
@@ -31,6 +33,123 @@ export function stackColors(parts: readonly StackPart[]): string[] {
 const Swatch = ({ color }: { color: string | undefined }) => (
   <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: color }} />
 );
+
+/** What the colors mean. */
+export function Key({ c, colors }: { c: ChartModel; colors: readonly string[] }) {
+  const parts = c.stack!.parts;
+  return (
+    <ul aria-label={c.stack!.label} className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      {parts.map((p, k) => (
+        <li key={p.id} className="flex items-center gap-1.5">
+          <Swatch color={colors[k]} />
+          {p.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** All parts of one group, from the top down as a column stands. */
+export function Says({
+  c,
+  p: seen,
+  colors,
+  down,
+}: {
+  c: ChartModel;
+  p: ChartPoint;
+  colors: readonly string[];
+  /** In the order of the parts. */
+  down?: boolean;
+}) {
+  const rows = c.stack!.parts.flatMap((p, k) =>
+    seen.parts?.[k]
+      ? [
+          <p key={p.id} className="flex items-center gap-1.5">
+            <Swatch color={colors[k]} />
+            <span className="max-w-40 flex-1 truncate">{p.label}</span>
+            <span className="pl-3 tabular-nums">{seen.parts[k].text}</span>
+          </p>,
+        ]
+      : [],
+  );
+  return (
+    <>
+      <p className="flex justify-between gap-4 font-semibold">
+        {seen.label}
+        <span className="tabular-nums">{seen.text}</span>
+      </p>
+      {down ? rows : rows.reverse()}
+    </>
+  );
+}
+
+export function PartsTable({
+  c,
+  lang,
+  onPick,
+}: {
+  c: ChartModel;
+  lang: Lang;
+  onPick?: ((key: string | null) => void) | undefined;
+}) {
+  const parts = c.stack!.parts;
+  return (
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer text-muted touch:py-3.5">{t('chart.table', lang)}</summary>
+      <div
+        className="mt-1 overflow-x-auto"
+        role="region"
+        aria-label={`${c.label}: ${t('chart.table', lang)}`}
+        tabIndex={0}
+      >
+        <table className="w-full whitespace-nowrap">
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="font-medium">{c.groupLabel}</th>
+              <th className="pl-3 text-right font-medium">{c.measureLabel}</th>
+              {parts.map((p) => (
+                <th key={p.id} className="pl-3 text-right font-medium">
+                  {p.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {c.points.map((p) => (
+              <tr key={idOf(p)}>
+                <td>
+                  {onPick && !p.rest ? (
+                    <button
+                      type="button"
+                      data-row-part=""
+                      aria-pressed={isPicked(c, p)}
+                      onClick={() => onPick(p.key)}
+                      className={cn(
+                        'w-full text-left hover:underline touch:min-h-11',
+                        isPicked(c, p) && 'font-semibold',
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  ) : (
+                    p.label
+                  )}
+                </td>
+                <td className="pl-3 text-right font-medium tabular-nums">{p.text}</td>
+                {parts.map((part, k) => (
+                  <td key={part.id} className="pl-3 text-right tabular-nums">
+                    {p.parts?.[k]?.text ?? '—'}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
 
 export function StackChart({
   c,
@@ -58,7 +177,10 @@ export function StackChart({
     return sum;
   };
   const last = parts.length - 1;
-  const heights = c.points.map((_, i) => upTo(i, last));
+  const beside = c.stack!.beside;
+  const heights = c.points.map((_, i) =>
+    beside ? Math.max(...parts.map((_, k) => tall(i, k))) : upTo(i, last),
+  );
   const max = Math.max(...heights, 0) || 1;
   const base = H - PAD.bottom;
   const y = (v: number) => base - ((base - PAD.top) * v) / max;
@@ -66,7 +188,11 @@ export function StackChart({
   const area = c.chart === 'line' && n > 1;
   const slot = area ? (w - PAD.left - PAD.right - 24) / (n - 1) : (w - PAD.left - PAD.right) / n;
   const x = (i: number) => (area ? PAD.left + 12 + i * slot : PAD.left + (i + 0.5) * slot);
-  const bw = Math.max(4, Math.min(72, slot > 40 ? slot * 0.6 : slot - 2));
+  const bw = beside
+    ? Math.min(parts.length * 32, slot * 0.8)
+    : Math.max(4, Math.min(72, slot > 40 ? slot * 0.6 : slot - 2));
+  /** Of one bar beside another, with the space after it. */
+  const each = bw / parts.length;
   const chars = Math.floor(slot / 6);
   const every = chars >= 4 ? 1 : Math.ceil(24 / slot);
   const roomy = Math.max(...c.points.map((p) => p.text.length)) <= chars;
@@ -126,6 +252,28 @@ export function StackChart({
                 {area
                   ? null
                   : parts.map((part, k) => {
+                      if (beside) {
+                        const v = tall(i, k);
+                        if (!v) return null;
+                        const thin = Math.max(1, each - (each > 6 ? 2 : 1));
+                        const left = x(i) - bw / 2 + k * each;
+                        const said = p.parts![k]!.text;
+                        return (
+                          <g key={part.id} opacity={marks.pale(p) ? PALE : 1} pointerEvents="none">
+                            <path d={roundTop(left, y(v), thin, base - y(v))} fill={colors[k]} />
+                            {said.length * 6 <= each ? (
+                              <text
+                                x={left + thin / 2}
+                                y={y(v) - 4}
+                                textAnchor="middle"
+                                className="fill-text text-[10px] tabular-nums"
+                              >
+                                {said}
+                              </text>
+                            ) : null}
+                          </g>
+                        );
+                      }
                       const from = y(upTo(i, k - 1));
                       // The parts stand 1.5 px apart; the lowest stands on the line.
                       const h = from - y(upTo(i, k)) - (k < topmost ? 1.5 : 0);
@@ -156,7 +304,7 @@ export function StackChart({
                     pointerEvents="none"
                   />
                 ) : null}
-                {slot >= 28 && heights[i]! > 0 && (roomy || i === top) ? (
+                {!beside && slot >= 28 && heights[i]! > 0 && (roomy || i === top) ? (
                   <text
                     x={x(i)}
                     y={y(heights[i]!) - 4}
@@ -192,93 +340,15 @@ export function StackChart({
             className="sd-fade-in pointer-events-none absolute top-0 z-10 rounded-sd-sm border border-border bg-surface px-2 py-1.5 text-xs whitespace-nowrap shadow-lg"
             style={x(at) > w / 2 ? { right: w - x(at) + bw / 2 + 6 } : { left: x(at) + bw / 2 + 6 }}
           >
-            <p className="flex justify-between gap-4 font-semibold">
-              {seen.label}
-              <span className="tabular-nums">{seen.text}</span>
-            </p>
-            {/* From the top down, as the column stands. */}
-            {parts
-              .flatMap((p, k) =>
-                seen.parts?.[k]
-                  ? [
-                      <p key={p.id} className="flex items-center gap-1.5">
-                        <Swatch color={colors[k]} />
-                        <span className="max-w-40 flex-1 truncate">{p.label}</span>
-                        <span className="pl-3 tabular-nums">{seen.parts[k].text}</span>
-                      </p>,
-                    ]
-                  : [],
-              )
-              .reverse()}
+            <Says c={c} p={seen} colors={colors} />
           </div>
         ) : null}
       </div>
       <figcaption id={id} className="sr-only">
         {c.label}
       </figcaption>
-      <ul aria-label={c.stack!.label} className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        {parts.map((p, k) => (
-          <li key={p.id} className="flex items-center gap-1.5">
-            <Swatch color={colors[k]} />
-            {p.label}
-          </li>
-        ))}
-      </ul>
-      <details className="mt-1 text-xs">
-        <summary className="cursor-pointer text-muted touch:py-3.5">
-          {t('chart.table', lang)}
-        </summary>
-        <div
-          className="mt-1 overflow-x-auto"
-          role="region"
-          aria-label={`${c.label}: ${t('chart.table', lang)}`}
-          tabIndex={0}
-        >
-          <table className="w-full whitespace-nowrap">
-            <thead>
-              <tr className="text-left text-muted">
-                <th className="font-medium">{c.groupLabel}</th>
-                <th className="pl-3 text-right font-medium">{c.measureLabel}</th>
-                {parts.map((p) => (
-                  <th key={p.id} className="pl-3 text-right font-medium">
-                    {p.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {c.points.map((p) => (
-                <tr key={p.key ?? ''}>
-                  <td>
-                    {onPick ? (
-                      <button
-                        type="button"
-                        data-row-part=""
-                        aria-pressed={c.picked === p.key}
-                        onClick={() => onPick(p.key)}
-                        className={cn(
-                          'w-full text-left hover:underline touch:min-h-11',
-                          c.picked === p.key && 'font-semibold',
-                        )}
-                      >
-                        {p.label}
-                      </button>
-                    ) : (
-                      p.label
-                    )}
-                  </td>
-                  <td className="pl-3 text-right font-medium tabular-nums">{p.text}</td>
-                  {parts.map((part, k) => (
-                    <td key={part.id} className="pl-3 text-right tabular-nums">
-                      {p.parts?.[k]?.text ?? '—'}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      <Key c={c} colors={colors} />
+      <PartsTable c={c} lang={lang} onPick={onPick} />
     </figure>
   );
 }

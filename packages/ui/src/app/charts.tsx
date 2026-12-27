@@ -13,6 +13,7 @@ import { t, type Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 import type { StateTone } from '../model/workflow.js';
 
+const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));
 const StackChart = lazyPage(() => import('./stack-chart.js').then((m) => m.StackChart));
 
 /** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
@@ -28,7 +29,7 @@ export const markColor = (m: { tone?: StateTone; color?: number }): string | und
       ? undefined
       : seriesColor(m.color);
 /** One series says nothing by its color: it wears the app's accent. */
-const ONE_SERIES = 'var(--sd-accent)';
+export const ONE_SERIES = 'var(--sd-accent)';
 /** The year before stands back; its dashes say so without color. */
 const YEAR_BEFORE = 'var(--sd-muted)';
 
@@ -56,12 +57,16 @@ interface Parts {
 }
 export const PALE = 0.3;
 
+/** The others together have no value either, but are not the records without one. */
+export const isPicked = (c: ChartModel, p: ChartPoint) => c.picked === p.key && !p.rest;
+export const idOf = (p: ChartPoint) => (p.rest ? 'rest' : `=${p.key ?? ''}`);
+
 export function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefined): Parts {
-  const chosen = c.picked === undefined ? -1 : c.points.findIndex((p) => p.key === c.picked);
+  const chosen = c.picked === undefined ? -1 : c.points.findIndex((p) => isPicked(c, p));
   // One stop for the Tab key; arrows go from part to part.
   const [at, setAt] = useState<number>();
   const stop = Math.min(at ?? Math.max(chosen, 0), c.points.length - 1);
-  const pale = (p: ChartPoint) => c.picked !== undefined && p.key !== c.picked;
+  const pale = (p: ChartPoint) => c.picked !== undefined && !isPicked(c, p);
   if (!onPick) return { button: () => ({}), pointer: () => ({}), pale };
   const pick = (i: number) => {
     setAt(i);
@@ -73,6 +78,7 @@ export function useParts(c: ChartModel, onPick: ((key: string | null) => void) |
   });
   const button = (i: number) => {
     const p = c.points[i]!;
+    if (p.rest) return {};
     return {
       ...pointer(i),
       'data-part': i,
@@ -122,7 +128,6 @@ export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
 export const fit = (s: string, chars: number) =>
   s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
 
-/** The chart's numbers as a table: always available, so nothing depends on color or hover. */
 /** Which line is which. */
 function Lines({ names }: { names: [string, string] }) {
   return (
@@ -160,7 +165,8 @@ const says = (p: ChartPoint, lines?: [string, string]) =>
     .filter(Boolean)
     .join(' · ');
 
-function DataTable({
+/** The chart's numbers as a table: always available, so nothing depends on color or hover. */
+export function DataTable({
   c,
   lang,
   onPick,
@@ -188,17 +194,17 @@ function DataTable({
         </thead>
         <tbody>
           {c.points.map((p) => (
-            <tr key={p.key ?? ''}>
+            <tr key={idOf(p)}>
               <td>
-                {onPick ? (
+                {onPick && !p.rest ? (
                   <button
                     type="button"
                     data-row-part=""
-                    aria-pressed={c.picked === p.key}
+                    aria-pressed={isPicked(c, p)}
                     onClick={() => onPick(p.key)}
                     className={cn(
                       'w-full text-left hover:underline touch:min-h-11',
-                      c.picked === p.key && 'font-semibold',
+                      isPicked(c, p) && 'font-semibold',
                     )}
                   >
                     {p.label}
@@ -433,11 +439,11 @@ function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
  * Colors of a donut's parts: what the values mean when all have a tone (the second value of the
  * same tone is lighter), else the categorical order.
  */
-export function partColors(points: { tone?: StateTone }[]): string[] {
+export function partColors(points: { tone?: StateTone; nth?: number }[]): string[] {
   if (!points.every((p) => p.tone)) return points.map((_, i) => seriesColor(i));
   const seen = new Map<StateTone, number>();
   return points.map((p) => {
-    const n = seen.get(p.tone!) ?? 0;
+    const n = p.nth ?? seen.get(p.tone!) ?? 0;
     seen.set(p.tone!, n + 1);
     const base = markColor(p)!;
     return n
@@ -601,6 +607,7 @@ export function Chart({
   const parts = useParts(c, onPick);
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
+  if (c.chart === 'hbar') return <LyingBars c={c} id={id} lang={lang} onPick={onPick} />;
   if (c.stack) return <StackChart c={c} id={id} lang={lang} onPick={onPick} />;
   const summary = (
     c.lines ? c.points.map((p) => says(p, c.lines)) : c.points.map((p) => `${p.label} ${p.text}`)

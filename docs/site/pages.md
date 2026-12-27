@@ -225,8 +225,25 @@ month or quarter take them, each alone or both together:
 - What is below zero is not drawn; the total and the table under **Show data** have it.
 - Who may not see the field gets the chart without its parts.
 
-The API answers the same with `_aggregate?group=order_date&by=month&stack=category&sum=total`: a row for each part, the
+The API answers the same with `_aggregate?group=order_date&by=month&_stack=category&sum=total`: a row for each part, the
 others together with `rest: true`.
+
+### Side by side, and lying bars
+
+`beside` in place of `stack` puts the parts next to each other, to compare them. It takes `bar` and `hbar` and shows at most
+four parts: with more, the three largest and **Others**.
+
+```yaml
+- chart: { object: order, chart: bar, group: order_date, by: month, beside: category, measure: 'sum:total' }
+- chart: { object: order, chart: hbar, group: supplier, measure: 'sum:total', limit: 10 }
+```
+
+`hbar` are lying bars: names stand at the left in full, however long. The largest is first; after the first `limit` (10, at
+most 50) **Others** has the count or sum of the rest, as a number without a bar. An average, lowest or highest value has
+no such row. The options of a select keep their own order unless `limit` is set, and dates stay in theirs. `stack` and
+`beside` work in lying bars too.
+
+In the API, `_top=10` gives the largest groups of the first measure, the rest together with `others: true`.
 
 ## A click in a chart
 

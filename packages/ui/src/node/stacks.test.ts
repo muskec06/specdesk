@@ -47,6 +47,14 @@ const spec = loadSpec(
     block('chart: bar, stack: kind, label: Kinds') +
       block('chart: line, stack: maker, label: Makers') +
       block('chart: bar, stack: maker.land, label: Lands') +
+      block('chart: bar, beside: maker, label: Beside') +
+      [
+        "chart: hbar, group: maker, label: Largest, measure: 'sum:paid'",
+        'chart: hbar, group: maker, limit: 2, stack: kind, label: Two',
+        'chart: hbar, group: kind, label: Steps',
+      ]
+        .map((x) => `      - chart: { object: cost, ${x} }\n`)
+        .join('') +
       '      - list: { object: cost }\n',
   ),
 );
@@ -137,10 +145,56 @@ describe('a stacked chart', () => {
   });
 });
 
+describe('bars side by side and lying (faz-31/06c)', () => {
+  it('has four parts at most, the others together', async () => {
+    const c = (await load()).of('Beside');
+    expect(c.stack!.beside).toBe(true);
+    expect(names(c)).toEqual(['Maker 9', 'Maker 8', 'Maker 7', 'Others']);
+    expect(c.points[1]!.parts!.map((p) => p?.text)).toEqual(['19', '18', '17', '98']);
+    for (const p of c.points)
+      expect(p.parts!.reduce((a, x) => a + (x?.value ?? 0), 0)).toBeCloseTo(p.value, 6);
+  });
+
+  it('puts names in the order of their size, the rest together', async () => {
+    const { vm, of } = await load();
+    const all = of('Largest').points;
+    // 11 groups: ten makers and the records without one (7), which are the smallest.
+    expect(all.map((p) => p.label).slice(0, 2)).toEqual(['Maker 9', 'Maker 8']);
+    expect(all).toHaveLength(11);
+    expect([all.at(-1)!.label, all.at(-1)!.text, all.at(-1)!.rest]).toEqual(['Others', '7', true]);
+    const two = of('Two');
+    expect(two.points.map((p) => [p.label, p.text])).toEqual([
+      ['Maker 0', '3'],
+      ['Maker 1', '2'],
+      ['Others', '9'],
+    ]);
+    expect(two.points.at(-1)!.detail).toBe('Rent 8, (none) 1');
+    // Choices keep their own order.
+    expect(of('Steps').points.map((p) => p.label)).toEqual(['Rent', 'Food', '(none)']);
+    const text = renderDashboard(vm);
+    expect(text).toContain('## Two (hbar, Count, by Kind)');
+  });
+
+  it('marks the chosen name, never the others', async () => {
+    const plain = (await load()).of('Two');
+    const id = plain.points[0]!.key!;
+    const { of, vm } = await load('en', ['office'], `_pick=cost.maker:${id}`);
+    expect(of('Two').picked).toBe(id);
+    expect(of('Two').points.map((p) => p.text)).toEqual(['3', '2', '9']);
+    expect(renderDashboard(vm)).toMatch(/\* Maker 0/);
+    expect(renderDashboard(vm)).not.toMatch(/\* Others/);
+  });
+});
+
 describe('the check', () => {
   it.each([
     ['chart: donut, stack: kind', 'a donut has no stack'],
     ['chart: line, stack: kind, before: year', 'stack does not go with before'],
+    ['chart: line, beside: kind', 'beside needs chart: bar or hbar'],
+    ['chart: donut, beside: kind', 'a donut has no beside'],
+    ['chart: bar, beside: kind, stack: maker', 'stack and beside show the same parts'],
+    ['chart: bar, limit: 5', 'limit needs chart: hbar'],
+    ['chart: hbar, limit: 5', 'limit does not go with by'],
     ['chart: bar, stack: day', 'stack is the group itself'],
     ['chart: bar, stack: nope', "unknown field 'nope'"],
     ['chart: bar, stack: note', "'note' is longtext; stack goes by text/select/bool/link fields"],

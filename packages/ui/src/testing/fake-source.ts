@@ -28,6 +28,7 @@ import {
   type Organisation,
   SourceError,
   type AppSource,
+  type AggregateRow,
   type PublicForm,
   type AuditEntry,
   type CommentItem,
@@ -167,7 +168,8 @@ const SKIP = new Set([
   'limit',
   'offset',
   'group',
-  'stack',
+  '_stack',
+  '_top',
   'by',
   'count',
   'sum',
@@ -932,11 +934,36 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (!measures.length) measures.push(['count', '']);
       const group = p.get('group');
       const by = p.get('by');
-      const stack = p.get('stack');
+      const top = Number(p.get('_top'));
+      if (top) {
+        const plain = new URLSearchParams(p);
+        plain.delete('_top');
+        const got = src.aggregate(object, plain.toString());
+        src.calls.pop();
+        const val = (r: AggregateRow) => Number(r.values[0] ?? 0);
+        return got.then((all) => {
+          const sum = new Map<string | null, number>();
+          for (const r of all) sum.set(r.key, (sum.get(r.key) ?? 0) + val(r));
+          const keys = [...sum].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+          const at = (r: AggregateRow) => keys.indexOf(r.key);
+          const others = all.filter((r) => at(r) >= top);
+          const parts = [...new Set(others.map((r) => r.stack))];
+          return [
+            ...all.filter((r) => at(r) < top).sort((a, b) => at(a) - at(b)),
+            ...parts.map((s) => ({
+              key: null,
+              others: true as const,
+              ...(s === undefined ? {} : { stack: s }),
+              values: [others.filter((r) => r.stack === s).reduce((n, r) => n + val(r), 0)],
+            })),
+          ];
+        });
+      }
+      const stack = p.get('_stack');
       if (stack) {
         // One part at a time; no more than eight in the tests that use it.
         const plain = new URLSearchParams(p);
-        plain.delete('stack');
+        plain.delete('_stack');
         const values = [...new Set(rows.map((r) => (r[stack] as string | null) ?? null))];
         const keep = records[object]!;
         const parts = values.map((v) => {

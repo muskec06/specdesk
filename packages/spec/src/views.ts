@@ -92,6 +92,8 @@ export const BLOCK_KINDS = [
 export const IMAGE_FITS = ['cover', 'contain'] as const;
 export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
+/** Of pages; `hbar` are lying bars, for names. */
+export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut'] as const;
 /** What a chart can stack by: values that name a part. */
 const STACKABLE = ['text', 'select', 'bool', 'link'];
 
@@ -266,10 +268,12 @@ export const BLOCK_SCHEMAS = {
   chart: z.strictObject({
     ...blockCommon,
     object: name,
-    chart: z.enum(CHARTS),
+    chart: z.enum(PAGE_CHARTS),
     group: z.string(),
     by: z.enum(DATE_UNITS).optional(),
     stack: z.string().optional(),
+    beside: z.string().optional(),
+    limit: z.number().int().min(1).max(50).optional(),
     measure: z.string().optional(),
     filter: query.optional(),
     ...overTime,
@@ -1884,6 +1888,7 @@ function checkBlock(
     'group',
     'by',
     'stack',
+    'beside',
     'view',
     'limit',
     'date',
@@ -1936,20 +1941,7 @@ function checkBlock(
         ? undefined
         : { types: ['date', 'datetime'], what: `'by' needs a date field` },
     );
-  if (kind === 'chart' && typeof o['stack'] === 'string') {
-    const bad = (what: string, hint: string) => src.diag('VW004', [...p, 'stack'], what, { hint });
-    if (o['chart'] === 'donut') bad('a donut has no stack', 'use chart: bar, or line for areas');
-    else if (timed) bad(`stack does not go with ${timed}`, 'one of the two; make a second chart');
-    else if (o['stack'] === o['group'])
-      bad('stack is the group itself', 'name another field, e.g. a select or a link');
-    else if (!/^(count$|sum:)/.test(out['measure'] as string))
-      bad(`parts of '${String(out['measure'])}' do not add up`, 'use count or sum:<field>');
-    else
-      farRef(src, [...p, 'stack'], o['stack'], fields, objects, {
-        types: STACKABLE,
-        what: `stack goes by ${STACKABLE.join('/')} fields`,
-      });
-  }
+  if (kind === 'chart') checkParts(src, p, o, out['measure'] as string, fields, objects, timed);
   if (
     kind === 'list' &&
     o['view'] !== undefined &&
@@ -1959,6 +1951,50 @@ function checkBlock(
       hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
     });
   return out as unknown as Block;
+}
+
+/** `stack`, `beside` (D-307, D-309) and `limit` of a chart. */
+function checkParts(
+  src: SourceFile,
+  p: PathSeg[],
+  o: Record<string, unknown>,
+  measure: string,
+  fields: Map<string, FieldInfo>,
+  objects: Parameters<typeof farRef>[4],
+  timed: string | undefined,
+): void {
+  const key = o['beside'] === undefined ? 'stack' : 'beside';
+  const bad = (what: string, hint: string, at: string = key) =>
+    src.diag('VW004', [...p, at], what, { hint });
+  const chart = o['chart'];
+  if (o['limit'] !== undefined && (chart !== 'hbar' || o['by'] !== undefined))
+    bad(
+      chart === 'hbar' ? 'limit does not go with by' : 'limit needs chart: hbar',
+      chart === 'hbar'
+        ? 'dates stand in their order; narrow them with a filter'
+        : 'only lying bars stand in the order of their size',
+      'limit',
+    );
+  if (typeof o[key] !== 'string') return;
+  if (o['stack'] !== undefined && o['beside'] !== undefined)
+    bad('stack and beside show the same parts', 'on top of each other or side by side: keep one');
+  else if (chart === 'donut')
+    bad(
+      `a donut has no ${key}`,
+      key === 'stack' ? 'use chart: bar, or line for areas' : 'use chart: bar or hbar',
+    );
+  else if (key === 'beside' && chart === 'line')
+    bad('beside needs chart: bar or hbar', 'or use stack for areas');
+  else if (timed) bad(`${key} does not go with ${timed}`, 'one of the two; make a second chart');
+  else if (o[key] === o['group'])
+    bad(`${key} is the group itself`, 'name another field, e.g. a select or a link');
+  else if (!/^(count$|sum:)/.test(measure))
+    bad(`parts of '${measure}' do not add up`, 'use count or sum:<field>');
+  else
+    farRef(src, [...p, key], o[key], fields, objects, {
+      types: STACKABLE,
+      what: `${key} goes by ${STACKABLE.join('/')} fields`,
+    });
 }
 
 /** `running` and `before` (D-296): a year on a line, or a tile that counts by a date. */

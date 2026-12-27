@@ -425,7 +425,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
                 : []),
             ],
             b.points.map((p) => [
-              b.picked === p.key ? `* ${p.label}` : p.label,
+              b.picked === p.key && !p.rest ? `* ${p.label}` : p.label,
               p.text,
               ...(b.stack?.parts.map((_, k) => p.parts?.[k]?.text ?? '—') ?? []),
               ...(b.lines

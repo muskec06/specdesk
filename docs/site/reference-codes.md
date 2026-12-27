@@ -218,7 +218,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | QL003 | operator not allowed for this field | like works on text fields only |
 | QL004 | invalid value | give a value of the field type |
 | QL005 | invalid paging | limit 1..500, offset \>= 0 |
-| QL006 | invalid aggregate | group=\<field\>[&by=day\|week\|month\|quarter\|year][&stack=\<field\>]&count&sum\|avg\|min\|max=\<number field\> |
+| QL006 | invalid aggregate | group=\<field\>[&by=day\|week\|month\|quarter\|year][&_stack=\<field\>][&_top=\<n\>]&count&sum\|avg\|min\|max=\<number field\> |
 | QL007 | nothing to search | add 'search: [fields]' to the object |
 
 ## MG — Migrations

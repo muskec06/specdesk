@@ -2,7 +2,7 @@ views/_app.yaml:2 VW006 unknown menu item 'page:hom'
   hint: use <object>, <object>/<view> or page:<name>; pages: home
 views/_app.yaml:7 VW003 'status' is select; sum needs a number field
   hint: use a field of type int/decimal/money
-views/_app.yaml:8 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
+views/_app.yaml:8 SD013 'pie' not allowed in 'chart'; expected bar|hbar|line|donut
   hint: use one of the allowed values
 views/_app.yaml:9 VW006 unknown view 'grid' of purchase_order
   hint: views: list, board, plan
