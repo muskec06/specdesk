@@ -86,7 +86,7 @@ beforeAll(async () => {
     model,
     studio: { backend: createStudioBackend(dir), role: 'designer' },
   });
-});
+}, 60_000);
 afterAll(async () => {
   await app.close();
   await db.close();

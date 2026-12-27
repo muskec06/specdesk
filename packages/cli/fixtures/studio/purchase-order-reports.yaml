@@ -56,7 +56,10 @@ views:
     filter: "status[ne]=cancelled"
     group_by: [supplier, order_date:month]
     columns: order_date
-    measures: [{ measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }]
+    measures:
+      - measure: "sum:grand_total"
+        label: { en: Spend, tr: Harcama }
+        marks: { danger: ">=1000", warning: ">=500", bar: true }
     totals: true
   spend_this_year:
     type: report
