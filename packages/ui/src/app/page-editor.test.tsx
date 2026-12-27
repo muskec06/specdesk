@@ -237,7 +237,7 @@ describe('data block settings (faz-12/03a)', () => {
       { at: `${year.path}.chart.before`, remove: true },
     ]);
     expect(blockOps('activity', year, 'running', '')).toHaveLength(1);
-    const tile = { ...activity.blocks.at(-1)!, settings: {} };
+    const tile = { ...activity.blocks.findLast((b) => b.kind === 'kpi')!, settings: {} };
     expect(blockOps('activity', tile, 'running', 'true')).toEqual([
       { at: `${tile.path}.kpi.running`, set: true },
     ]);
@@ -295,7 +295,7 @@ describe('picture block settings (faz-12/03b)', () => {
 describe('record block settings (faz-12/03c)', () => {
   it('reads and writes record settings', () => {
     const activity = pageOf(appYaml, 'activity')!;
-    const [largest, quick] = activity.blocks.slice(-5, -3);
+    const [largest, quick] = activity.blocks.filter((b) => b.kind === 'record');
     expect(largest!.settings).toMatchObject({
       sort: '-grand_total',
       fields: 'supplier, status, order_date, grand_total',
