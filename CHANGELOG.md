@@ -33,6 +33,12 @@
 
 Phase 30 (living dashboards):
 
+- Filters of a page: `filters: { period: { on: { order: order_date, invoice: issued_on }, default: this_quarter } }` puts a
+  period, an option or a record at the top, and all blocks below follow, with the lists they open. The choice stands in
+  the address, so a page can be sent with it. A block that cannot follow says so; `check` finds a filter nothing follows
+  (VW018). `render --text` takes the choice in the route.
+- A list names the record it is filtered by ("Supplier is Acme") instead of showing its id, and more than two filters get a
+  row of their own.
 - The app starts with 228 KB instead of 259. Sign-in, forms and pages of blocks are parts of their own: the one an
   address needs comes together with the session, the others as soon as the first screen is there. App components get
   `Select` from `@specdesk/ui` as before.

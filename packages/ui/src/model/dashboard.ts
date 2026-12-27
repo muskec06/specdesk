@@ -14,7 +14,6 @@ import {
   type I18nText,
   type PageDef,
   type SpecModel,
-  dayStart,
   localDate,
   wallClock,
 } from '@specdesk/spec/browser';
@@ -28,6 +27,14 @@ import {
 import { activityModels, type ActivityModel } from './activity.js';
 import { tonesOf, type StateTone } from './workflow.js';
 import { formatValue, measured, recordTitle } from './format.js';
+import {
+  followFilters,
+  followedBlock,
+  pageFilters,
+  type PageFilterModel,
+  type Period,
+} from './page-filters.js';
+import { addPeriods, periodRange, periodStart } from './periods.js';
 import {
   SourceError,
   type AggregateRow,
@@ -54,6 +61,9 @@ import {
   inZone,
 } from './views.js';
 
+export { addPeriods, periodStart };
+export type { PageFilterModel };
+
 export type News = 'better' | 'worse';
 const newsOf = (better: 'up' | 'down' | undefined, by: number): { news?: News } =>
   better && by ? { news: by > 0 === (better === 'up') ? 'better' : 'worse' } : {};
@@ -76,6 +86,8 @@ export interface KpiModel {
   /** Whether the change is good news, when the app says which way is (D-226). */
   news?: News;
   period?: string;
+  /** The period chosen for the page, when that is what it shows. */
+  chosen?: string;
   /** The last periods, oldest first, the current one last; null without a value. */
   trend?: (number | null)[];
   /** The records behind the number. */
@@ -152,6 +164,8 @@ export interface CompareModel extends Cell {
   kind: 'compare';
   label: string;
   period: string;
+  /** The period chosen for the page, when that is what it shows. */
+  chosen?: string;
   measureLabel: string;
   groupLabel?: string;
   rows: {
@@ -226,7 +240,7 @@ export interface ComponentBlockModel extends Cell {
   missing?: true;
 }
 
-export type BlockModel =
+export type BlockModel = (
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
   | ChartModel
@@ -243,7 +257,11 @@ export type BlockModel =
   /** A block that could not load: `target CODE message`. */
   | (Cell & { kind: 'error'; label: string; lines: string[] })
   | SectionModel
-  | TabsModel;
+  | TabsModel
+) & {
+  /** Labels of the page's chosen filters that do not narrow it (faz-30/02a). */
+  unfollowed?: string[];
+};
 
 /** Where a block sits on the grid (faz-12/02). */
 export interface Cell {
@@ -284,6 +302,8 @@ export interface DashboardModel {
   band?: boolean;
   /** Header buttons the user's roles can open. */
   actions: { label: string; href: string }[];
+  /** The choices at the top, as they stand now. */
+  filters?: PageFilterModel[];
   blocks: BlockModel[];
 }
 
@@ -319,36 +339,6 @@ export function shareRows(blocks: BlockModel[], columns: number): BlockModel[] {
   });
 }
 
-/** First day of the period that holds `d`, both by their UTC parts; weeks start on Monday. */
-export function periodStart(d: Date, unit: DateUnit): Date {
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
-  switch (unit) {
-    case 'year':
-      return new Date(Date.UTC(y, 0, 1));
-    case 'quarter':
-      return new Date(Date.UTC(y, m - (m % 3), 1));
-    case 'month':
-      return new Date(Date.UTC(y, m, 1));
-    case 'week': {
-      const day = (d.getUTCDay() + 6) % 7;
-      return new Date(Date.UTC(y, m, d.getUTCDate() - day));
-    }
-    default:
-      return new Date(Date.UTC(y, m, d.getUTCDate()));
-  }
-}
-
-/** `d` moved by `n` periods. */
-export function addPeriods(d: Date, unit: DateUnit, n: number): Date {
-  const r = new Date(d);
-  if (unit === 'year') r.setUTCFullYear(r.getUTCFullYear() + n);
-  else if (unit === 'quarter') r.setUTCMonth(r.getUTCMonth() + 3 * n);
-  else if (unit === 'month') r.setUTCMonth(r.getUTCMonth() + n);
-  else r.setUTCDate(r.getUTCDate() + (unit === 'week' ? 7 : 1) * n);
-  return r;
-}
-
 const LOCALE: Record<Lang, string> = { en: 'en-US', tr: 'tr-TR' };
 
 /** Label of a date group key (YYYY-MM-DD, the first day of the unit). */
@@ -381,11 +371,15 @@ export const COUNT_FIELD: Field = {
 const errorLines = (e: unknown): string[] =>
   e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
 
+const periodName = (unit: DateUnit, n: number, lang: Lang): string =>
+  t(n > 1 ? 'dash.period.days' : (`dash.period.${unit}` as MessageKey), lang);
+
 async function kpi(
   source: DataSource,
   model: SpecModel,
   b: Extract<Block, { kind: 'kpi' }>,
   o: ViewOptions,
+  chosen?: Period,
 ): Promise<KpiModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
@@ -406,28 +400,36 @@ async function kpi(
   };
   if (b.date && b.period) {
     const zone = inZone(model, o).timeZone;
-    const start = periodStart(wallClock(o.now ?? new Date(), zone), b.period);
-    const range = (from: Date, n = 1) => periodRange(def, b.date!, b.period!, from, zone, n);
-    const prevStart = addPeriods(start, b.period, -1);
-    const from = Array.from({ length: TREND }, (_, i) =>
-      addPeriods(start, b.period!, i + 1 - TREND),
-    );
-    const all = range(from[0]!, from.length);
+    // A period chosen for the page stands in for the tile's own.
+    const unit = chosen?.unit ?? b.period;
+    const n = chosen?.n ?? 1;
+    const start = chosen?.start ?? periodStart(wallClock(o.now ?? new Date(), zone), unit);
+    const range = (from: Date, count = n) => periodRange(def, b.date!, unit, from, zone, count);
+    // Days of somebody's own choice have no row of periods behind them.
+    const from =
+      n > 1 ? [] : Array.from({ length: TREND }, (_, i) => addPeriods(start, unit, i + 1 - TREND));
     const [cur, prev, past] = await Promise.all([
       source.aggregate(b.object, `${base}&${range(start)}`),
-      source.aggregate(b.object, `${base}&${range(prevStart)}`),
-      source.aggregate(b.object, `${base}&${all}&group=${b.date}&by=${b.period}`),
+      source.aggregate(b.object, `${base}&${range(addPeriods(start, unit, -n))}`),
+      from.length
+        ? source.aggregate(
+            b.object,
+            `${base}&${range(from[0]!, from.length)}&group=${b.date}&by=${unit}`,
+          )
+        : [],
     ]);
     const none = m.fn === 'count' || m.fn === 'sum' ? 0 : null;
-    out.trend = from.map((d) => {
-      const v = past.find((r) => r.key === d.toISOString().slice(0, 10))?.values[0] ?? none;
-      return v === null ? null : Number(v);
-    });
+    if (from.length)
+      out.trend = from.map((d) => {
+        const v = past.find((r) => r.key === d.toISOString().slice(0, 10))?.values[0] ?? none;
+        return v === null ? null : Number(v);
+      });
     const c = cur[0]?.values[0] ?? null;
     const p = prev[0]?.values[0] ?? null;
     out.value = text(c);
     out.previous = text(p);
-    out.period = t(`dash.period.${b.period}` as MessageKey, o.lang);
+    out.period = periodName(unit, n, o.lang);
+    if (chosen) out.chosen = chosen.label;
     if (c !== null && p !== null && Number(p) !== 0)
       out.change = Math.round(((Number(c) - Number(p)) / Math.abs(Number(p))) * 100);
     Object.assign(out, newsOf(b.better, Number(c ?? 0) - Number(p ?? 0)));
@@ -503,23 +505,6 @@ async function chart(
       };
     }),
   };
-}
-
-/** Query params of `n` periods from the day `from` (UTC parts) on, of the zone's calendar. */
-function periodRange(
-  def: ObjectDef,
-  date: string,
-  unit: DateUnit,
-  from: Date,
-  zone: string | undefined,
-  n = 1,
-): string {
-  const f = def.fields.find((x) => x.name === date);
-  const iso = (d: Date) => {
-    const day = d.toISOString().slice(0, 10);
-    return f?.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
-  };
-  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, n))}`;
 }
 
 async function timeline(
@@ -636,6 +621,7 @@ async function compare(
   b: Extract<Block, { kind: 'compare' }>,
   o: ViewOptions,
   title: string,
+  chosen?: Period,
 ): Promise<CompareModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
@@ -644,11 +630,13 @@ async function compare(
     fmtOf(model, o, new Map()),
   );
   const zone = inZone(model, o).timeZone;
-  const start = periodStart(wallClock(o.now ?? new Date(), zone), b.period);
+  const unit = chosen?.unit ?? b.period;
+  const n = chosen?.n ?? 1;
+  const start = chosen?.start ?? periodStart(wallClock(o.now ?? new Date(), zone), unit);
   const q = (from: Date) =>
     [
       b.filter,
-      periodRange(def, b.date, b.period, from, zone),
+      periodRange(def, b.date, unit, from, zone, n),
       b.group ? `group=${b.group}` : '',
       m.param,
     ]
@@ -656,7 +644,7 @@ async function compare(
       .join('&');
   const [cur, prev] = await Promise.all([
     source.aggregate(b.object, q(start)),
-    source.aggregate(b.object, q(addPeriods(start, b.period, -1))),
+    source.aggregate(b.object, q(addPeriods(start, unit, -n))),
   ]);
   const group = b.group ? fieldOf(def, b.group, o.lang) : undefined;
   const keys = group ? [...new Set([...cur, ...prev].map((r) => r.key))] : [null];
@@ -681,7 +669,8 @@ async function compare(
     ...cell(b),
     ...note,
     label: title,
-    period: t(`dash.period.${b.period}` as MessageKey, o.lang),
+    period: periodName(unit, n, o.lang),
+    ...(chosen ? { chosen: chosen.label } : {}),
     measureLabel,
     ...(group ? { groupLabel: label(group.label, o.lang) } : {}),
     rows: keys.map((key) => {
@@ -722,6 +711,7 @@ async function componentBlock(
   b: Extract<Block, { kind: 'component' }>,
   o: ViewOptions,
   readable: (object: string) => boolean,
+  follow: (object: string) => { filter: string; unfollowed: string[] },
 ): Promise<ComponentBlockModel | undefined> {
   const base = {
     kind: 'component' as const,
@@ -737,7 +727,9 @@ async function componentBlock(
   if (want && !model.objects.some((d) => d.name === want.object))
     throw new Error(`${b.name}: data() reads unknown object '${want.object}'`);
   if (want && !readable(want.object)) return undefined;
-  const page = want ? await source.list(want.object, want.query ?? '') : undefined;
+  const { filter, unfollowed } = want ? follow(want.object) : { filter: '', unfollowed: [] };
+  const query = [want?.query, filter].filter(Boolean).join('&');
+  const page = want ? await source.list(want.object, query) : undefined;
   const data: ComponentData = page
     ? { rows: page.rows, total: page.total }
     : { rows: [], total: 0 };
@@ -746,6 +738,7 @@ async function componentBlock(
     ...base,
     data,
     ...(want ? { object: want.object } : {}),
+    ...(unfollowed.length ? { unfollowed } : {}),
     text: mod.text(b.props as never, data, ctx),
   };
 }
@@ -939,9 +932,17 @@ export async function loadDashboard(
   model: SpecModel,
   page: PageDef,
   o: ViewOptions,
+  /** Of the page's address: the choices of its filters. */
+  query = '',
 ): Promise<DashboardModel> {
+  const filters = pageFilters(model, page, query, o);
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
-  const one = async (b: Block): Promise<BlockModel | undefined> => {
+  const one = async (block: Block): Promise<BlockModel | undefined> => {
+    const { b, period, unfollowed } = followedBlock(model, page, filters, block, o);
+    const m = await draw(b, period);
+    return m && unfollowed.length ? { ...m, unfollowed } : m;
+  };
+  const draw = async (b: Block, period: Period | undefined): Promise<BlockModel | undefined> => {
     if (b.kind === 'section') {
       const blocks = await many(b.blocks, b.columns);
       if (!blocks.length) return undefined;
@@ -978,7 +979,9 @@ export async function loadDashboard(
       };
     if (b.kind === 'component') {
       try {
-        return await componentBlock(source, model, b, o, readable);
+        return await componentBlock(source, model, b, o, readable, (object) =>
+          followFilters(model, page, filters, object, o),
+        );
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : b.name;
         return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
@@ -1003,16 +1006,16 @@ export async function loadDashboard(
       ? label(b.label, o.lang)
       : label(objectDef(model, b.object).label, o.lang);
     try {
-      if (b.kind === 'kpi') return await kpi(source, model, b, o);
+      if (b.kind === 'kpi') return await kpi(source, model, b, o, period);
       if (b.kind === 'chart') return await chart(source, model, b, o);
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
       if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
-      if (b.kind === 'compare') return await compare(source, model, b, o, title);
+      if (b.kind === 'compare') return await compare(source, model, b, o, title, period);
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
       const shown = [b.filter, b.sort && `sort=${b.sort}`].filter(Boolean).join('&');
-      const query = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
-      const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list', {
+      const ask = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
+      const list = await loadListView(source, model, b.object, ask, o, b.view ?? 'list', {
         flat: true,
       });
       return {
@@ -1031,7 +1034,16 @@ export async function loadDashboard(
       (await Promise.all(bs.map(one))).filter((b): b is BlockModel => b !== undefined),
       columns,
     );
-  const blocks = await many(page.blocks, page.columns);
+  /** A picked record by its name. */
+  const named = async (f: PageFilterModel): Promise<PageFilterModel> => {
+    if (f.kind !== 'link' || !f.to || !f.value || f.value.startsWith('$')) return f;
+    const titles = await loadTitles(source, model, new Map([[f.to, new Set([f.value])]]));
+    return { ...f, text: titles.get(`${f.to}:${f.value}`) ?? f.text };
+  };
+  const [blocks, shownFilters] = await Promise.all([
+    many(page.blocks, page.columns),
+    Promise.all(filters.map(named)),
+  ]);
   const h = page.header;
   return {
     kind: 'dashboard',
@@ -1044,6 +1056,7 @@ export async function loadDashboard(
     actions: (h?.actions ?? [])
       .filter((l) => linkAllowed(model, l.to, o.roles))
       .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
+    ...(shownFilters.length ? { filters: shownFilters } : {}),
     blocks,
   };
 }

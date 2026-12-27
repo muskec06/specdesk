@@ -342,6 +342,10 @@ export function renderDashboard(vm: DashboardModel): string {
   if (vm.cover || vm.band) lines.push(vm.cover ? `cover ${vm.cover}` : 'band');
   if (vm.actions.length)
     lines.push(`actions: ${vm.actions.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
+  if (vm.filters?.length)
+    lines.push(
+      `filters: ${vm.filters.map((f) => `${f.label}: ${f.text} (?${f.name}=${f.value})`).join(' · ')}`,
+    );
   lines.push(`grid: ${vm.columns} columns`);
   dashboardGrid(lines, vm.blocks, vm.columns);
   return lines.join('\n');
@@ -353,6 +357,7 @@ function dashboardGrid(lines: string[], blocks: BlockModel[], columns: number): 
     for (const b of row) {
       dashboardBlock(lines, b);
       if ('note' in b && b.note) lines.push(`(${b.note})`);
+      if (b.unfollowed) lines.push(`(not filtered by ${b.unfollowed.join(', ')})`);
     }
   }
 }
@@ -366,7 +371,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       const prev =
         b.previous === undefined
           ? ''
-          : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`;
+          : ` (${b.chosen ?? `this ${b.period}`}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`;
       lines.push(`# ${b.label}: ${b.value}${prev}`);
       if (b.trend?.some((v) => v)) lines.push(`trend: ${b.trend.map((v) => v ?? '—').join(' ')}`);
       break;
@@ -411,7 +416,9 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       lines.push(`# ${b.label}: ${b.value} of ${b.goal} (${b.percent}%, ${b.tone})`);
       break;
     case 'compare':
-      lines.push(`## ${b.label} (this ${b.period} vs previous, ${b.measureLabel})`);
+      lines.push(
+        `## ${b.label} (${b.chosen ?? `this ${b.period}`} vs previous, ${b.measureLabel})`,
+      );
       lines.push(
         ...table(
           [

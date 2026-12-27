@@ -48,6 +48,14 @@ export {
   tooFar,
   type FarField,
 } from './far.js';
+export {
+  PAGE_PERIODS,
+  allBlocks,
+  filteredObject,
+  parsePagePeriod,
+  type ChosenPeriod,
+  type PagePeriod,
+} from './page-filter.js';
 export { copiesOver, liveCopies, type CopyGroup, type LiveCopy } from './copies.js';
 export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';

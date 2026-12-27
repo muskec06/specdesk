@@ -528,6 +528,12 @@ export const CODES = {
     explain:
       'A warning. A page is reached from the menu, from a link on another page, or as `home`. This one has none of these, or its `roles` and the `roles` of its menu group have nobody in common.\nExample: menu: [{items: [task]}], pages: {stats: ...} -> menu: [{items: [task, page:stats]}]',
   },
+  VW018: {
+    title: 'page filter that cannot work',
+    hint: 'give it fields of one kind, and a block over one of its objects',
+    explain:
+      "A page's `filters` hold for all its blocks: `on` names the field each object is asked by. The fields mean one thing: all dates, all links to the same object (or `id` of that object itself), or all selects with the same options. At least one block shows records of an object in `on`.\nExample: filters: { status: { on: { order: status, item: unit } } } -> filters: { status: { on: { order: status } }, unit: { on: { item: unit } } }",
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

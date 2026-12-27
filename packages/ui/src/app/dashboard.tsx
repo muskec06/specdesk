@@ -2,7 +2,7 @@
 import type { PageDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, LoadingRows } from '../components/feedback.js';
 import { t } from '../i18n.js';
@@ -24,6 +24,7 @@ import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
 import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
+import { PageFilters } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
@@ -36,6 +37,7 @@ const CARD = 'sd-card p-4';
 
 /** A grid of `columns` on wide screens; each cell takes its span. */
 export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {
+  const { lang } = useApp();
   return (
     <div
       data-columns={columns}
@@ -44,9 +46,19 @@ export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[
       {blocks.map((b, i) => (
         <div
           key={i}
-          className={cn('col-span-1 min-w-0 *:h-full', SPAN_MD[b.spanMd], SPAN_LG[b.span])}
+          className={cn(
+            'col-span-1 min-w-0',
+            b.unfollowed ? 'flex flex-col gap-1 *:first:flex-1' : '*:h-full',
+            SPAN_MD[b.spanMd],
+            SPAN_LG[b.span],
+          )}
         >
           <BlockView b={b} />
+          {b.unfollowed ? (
+            <p className="px-1 text-xs text-muted">
+              {t('dash.unfollowed', lang, { filters: b.unfollowed.join(', ') })}
+            </p>
+          ) : null}
         </div>
       ))}
     </div>
@@ -483,7 +495,9 @@ function BlockView({ b }: { b: BlockModel }) {
           <h2 className="mb-2 text-sm font-semibold">
             {b.label}{' '}
             <span className="font-normal text-muted">
-              {t('dash.vsPrevious', lang, { period: b.period })}
+              {b.chosen
+                ? t('dash.vsChosen', lang, { chosen: b.chosen })
+                : t('dash.vsPrevious', lang, { period: b.period })}
             </span>
           </h2>
           <table className="w-full text-sm">
@@ -576,10 +590,15 @@ function BlockView({ b }: { b: BlockModel }) {
 /** A dashboard page (`/p/<name>`, D-059): header and blocks on the page grid (faz-12/02). */
 export function DashboardPage({ page }: { page: PageDef }) {
   const { model, source, me, lang } = useApp();
+  const navigate = useNavigate();
+  // The choices of the page's filters: a sent or saved address has them (faz-30/02a).
+  const query = useLocation().search;
+  const o = { lang, roles: me.roles, userId: me.user.id };
   const q = useQuery({
-    queryKey: ['page', page.name, lang, me.roles.join(',')],
-    queryFn: () =>
-      loadDashboard(source, model, page, { lang, roles: me.roles, userId: me.user.id }),
+    queryKey: ['page', page.name, lang, me.roles.join(','), page.filters ? query : ''],
+    queryFn: () => loadDashboard(source, model, page, o, query),
+    // Another choice changes the numbers in place, without an empty page in between.
+    placeholderData: (before) => before,
   });
   if (q.isError)
     return (
@@ -593,7 +612,20 @@ export function DashboardPage({ page }: { page: PageDef }) {
   return (
     <section className="flex flex-col gap-4">
       <PageHeader vm={q.data} />
-      <Grid columns={q.data.columns} blocks={q.data.blocks} />
+      {page.filters ? (
+        <PageFilters
+          page={page}
+          query={query}
+          shown={q.data.filters}
+          onChange={(search) => void navigate({ search })}
+        />
+      ) : null}
+      <div
+        aria-busy={q.isPlaceholderData || undefined}
+        className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}
+      >
+        <Grid columns={q.data.columns} blocks={q.data.blocks} />
+      </div>
     </section>
   );
 }

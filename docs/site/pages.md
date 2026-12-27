@@ -69,6 +69,41 @@ See a screen as a role with **View as** in the studio or `render --text --as <ro
 - A page that opens with a text block starting with a `# heading` shows that instead of its name.
 - `card: false` drops the frame around a kpi, chart or list block.
 
+## Filters
+
+One choice at the top of a page that holds for all its blocks:
+
+```yaml
+overview:
+  type: dashboard
+  filters:
+    period:
+      label: Period
+      on: { purchase_order: order_date, purchase_request: request_date }
+      default: this_quarter # may be left out: all
+    supplier:
+      on: { purchase_order: supplier, supplier: id } # id: the object itself
+    status:
+      on: { purchase_order: status }
+  blocks: [...]
+```
+
+- `on` names the field each object is asked by. The fields say what kind of choice it is: dates make a **period**, a
+  select or yes/no field an **option**, a link a **record**. All fields of one filter must be alike: the same options,
+  links to the same object.
+- Periods: `today`, `yesterday`, `this_week`, `last_week`, and the same with `month`, `quarter` and `year`; or two days,
+  both included: `2026-01-01..2026-03-31`.
+- The choice is added to a block's own `filter`, in sections and tabs too. The lists that blocks open have it as well.
+- A kpi or compare that counts by the date of the filter shows the chosen period instead of its own and compares it with
+  the one before; between two days, with as many days before them. Name such a tile without its period: "Orders", not
+  "Orders this month".
+- A block over an object that is not in `on` says "Not filtered by …" while something is chosen. So do `activity` and a
+  `record` by id. The data of a component block follows.
+- The choice stands in the address, so a page can be sent and saved with it: `/p/overview?period=last_month`. An empty
+  value (`?period=`) means all where there is a default.
+- A role is not offered a filter over fields or objects it cannot read.
+- `check` reports a filter that no block follows and fields that do not go together (VW018).
+
 ## Data blocks
 
 Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use four more blocks:
@@ -176,11 +211,13 @@ The studio page editor (**Pages → <page>**) edits the layout too:
 
 `specdesk render --text <app> /p/<page>` prints the header, then one `row:` line per grid
 row with each cell's `[span]`, followed by the blocks' content. Sections appear between
-`== … ==` lines, and every tab gets its own `=== tab: … ===` heading:
+`== … ==` lines, and every tab gets its own `=== tab: … ===` heading. A `filters:` line says what is chosen;
+choose in the route: `/p/overview?period=last_month&supplier=@1` (`@1`: the first record):
 
 ```text
 grid: 3 columns
-row: [1] Orders this month · [1] Order value · [1] Requests to approve
+filters: Period: All (?period=) · Supplier: All (?supplier=)
+row: [1] Orders in the period · [1] Order value · [1] Requests to approve
 row: [3] section Trends
 == Trends (3 columns) ==
 row: [2] Orders per month · [1] Orders by status

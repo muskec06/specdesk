@@ -269,6 +269,14 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         ...(p.header?.actions
           ? { header: { ...p.header, actions: p.header.actions.filter((a) => open(a.to)) } }
           : {}),
+        ...(p.filters
+          ? {
+              filters: p.filters.flatMap((f) => {
+                const on = Object.entries(f.on).filter(([o, x]) => !names(o).no(x));
+                return on.length ? [{ ...f, on: Object.fromEntries(on) }] : [];
+              }),
+            }
+          : {}),
         blocks: p.blocks.flatMap((b) => block(b) ?? []),
       }));
   return out;

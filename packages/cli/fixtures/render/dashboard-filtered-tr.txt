@@ -1,0 +1,57 @@
+[page overview] Genel bakış
+Siparişler, talepler ve tedarikçiler bir bakışta
+band
+actions: Yeni talep /purchase_request/new · Yeni sipariş /purchase_order/new · Sipariş takvimi /purchase_order/views/schedule · Hareketler /p/activity · Katalog /p/catalog
+filters: Dönem: Bu ay (?period=this_month) · Tedarikçi: Tümü (?supplier=)
+grid: 3 columns
+row: [1] Dönemin siparişleri · [1] Sipariş tutarı · [1] Onay bekleyen talepler
+# Dönemin siparişleri: 4 (Bu ay; previous 1, +300%)
+trend: 0 0 0 0 0 0 1 4
+# Sipariş tutarı: €2.111,10
+# Onay bekleyen talepler: 0
+row: [3] section Eğilimler
+== Eğilimler (3 columns) ==
+Duruma ve aya göre satınalma siparişleri
+row: [2] Aylık siparişler · [1] Duruma göre siparişler
+## Aylık siparişler (line, Adet)
+| Sipariş tarihi | Adet |
+| Oca 2027       |    4 |
+## Duruma göre siparişler (donut, Adet)
+| Durum  | Adet |
+| Taslak |    4 |
+== end ==
+row: [3] tabs
+tabs: Onay bekleyenler | Açık siparişler | Tedarikçiler
+=== tab: Onay bekleyenler ===
+row: [3] Onay bekleyen talepler
+## Onay bekleyen talepler
+[list purchase_request] 0 of 0 · filter status=submitted&request_date[gte]=2027-01-01&request_date[lt]=2027-02-01
+(no rows)
+actions: new
+=== tab: Açık siparişler ===
+row: [3] Son siparişler
+## Son siparişler
+[list purchase_order] 4 of 4 · sort -order_date,record_name · filter status[ne]=cancelled&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01&replaced_by[null]=true
+| Numara        | Tedarikçi         | Sipariş tarihi | Teslim tarihi | Durum      | Genel toplam |
+| PO-2027-00001 | Rijnmond Metals   | 15 Oca 2027    |               | 1/5 Taslak |      €453,60 |
+| PO-2027-00003 | Safeline Workwear | 15 Oca 2027    | 23 Oca 2027   | 1/5 Taslak |      €684,00 |
+| PO-2027-00002 | Rijnmond Metals   | 3 Oca 2027     | 16 Oca 2027   | 1/5 Taslak |      €769,50 |
+| PO-2027-00005 | Safeline Workwear | 2 Oca 2027     | 9 Şub 2027    | 1/5 Taslak |      €204,00 |
+actions: new
+selection: delete, set supplier|request|order_date|delivery_date
+=== tab: Tedarikçiler ===
+row: [1] Aktif tedarikçiler · [2] Aktif tedarikçiler
+# Aktif tedarikçiler: 5
+(not filtered by Dönem)
+## Aktif tedarikçiler
+[list supplier] 5 of 5 · filter active=true
+| Numara    | Ad                      | Vergi No       | E-posta             | Telefon          | Web sitesi                     | Vade (gün) |
+| SUP-00005 | Voltara Electrics       | NL8012345601 2 | fjord5@example.com  | +90 555 000 1004 |                                |         30 |
+| SUP-00004 | Safeline Workwear       |                |                     | +90 555 000 1003 | https://example.com/supplier/4 |         14 |
+| SUP-00003 | Baltic Paper Co.        | DE129273398    | alpha3@example.com  |                  | https://example.com/supplier/3 |         60 |
+| SUP-00002 | Rijnmond Metals         | PL5261040828   | harbor2@example.com |                  |                                |         45 |
+| SUP-00001 | Northwind Office Supply | NL8012345601   | bravo1@example.com  | +90 555 000 1000 | https://example.com/supplier/1 |         30 |
+actions: new
+selection: set active
+(not filtered by Dönem)
+=== end tabs ===

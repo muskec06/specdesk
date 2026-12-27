@@ -49,6 +49,7 @@ import {
   listQuery,
   listViews,
   loadListView,
+  loadTitles,
   type ListGroupModel,
   type Cell,
   type Column,
@@ -99,6 +100,24 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = '
           : dynamicText(v, lang),
     )
     .join(', ');
+}
+
+/** The names of the records filters ask for, by id: a tile of a page opens a list with them. */
+function useFilterNames(def: ObjectDef, filters: Filter[]): Map<string, string> {
+  const { source, model, lang } = useApp();
+  const targets = new Map<string, Set<string>>();
+  for (const f of filters) {
+    const to = f.field === 'id' ? def.name : fieldOf(def, f.field, lang).to;
+    if (f.op !== 'eq' || !to || f.value.startsWith('$')) continue;
+    targets.set(to, (targets.get(to) ?? new Set()).add(f.value));
+  }
+  const key = [...targets].map(([to, ids]) => `${to}:${[...ids].join()}`);
+  const found = useQuery({
+    queryKey: ['filter-names', key],
+    enabled: key.length > 0,
+    queryFn: () => loadTitles(source, model, targets),
+  }).data;
+  return new Map([...(found ?? [])].map(([k, title]) => [k.slice(k.indexOf(':') + 1), title]));
 }
 
 /**
@@ -178,6 +197,7 @@ export function FilterBar({
   const zone = useZone();
   const fields = filterableFields(def);
   const filters = parseFilters(query);
+  const names = useFilterNames(def, filters);
   const [adding, setAdding] = useState(false);
   const [field, setField] = useState(fields[0]?.name ?? '');
   const def0 = fields.find((f) => f.name === field);
@@ -281,13 +301,16 @@ export function FilterBar({
     >
       {filters.map((f, i) => {
         const fd = def.fields.find((x) => x.name === f.field);
-        const name = label((fd ?? fieldOf(def, f.field, lang)).label, lang);
+        const name = label(
+          (f.field === 'id' ? def : (fd ?? fieldOf(def, f.field, lang))).label,
+          lang,
+        );
         const chip =
           f.field === 'replaced_by' && f.op === 'null'
             ? t(f.value === 'false' ? 'amend.only' : 'amend.without', lang)
             : f.op === 'null'
               ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
-              : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang, zone)}`;
+              : `${name} ${t(`op.${f.op}`, lang)} ${names.get(f.value) ?? valueText(fd, f, lang, zone)}`;
         return (
           <span
             key={`${i}-${f.field}`}
@@ -909,7 +932,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       <ViewTabs tabs={tabs} />
       <div className="flex flex-wrap items-start gap-2">
         {searchFields(def).length ? <SearchBox query={query} onChange={go} /> : null}
-        <div className="flex-1 has-[form]:max-sm:basis-full">
+        <div
+          className={cn(
+            // More filters than fit beside the buttons, as a tile of a page brings, get their own row.
+            parseFilters(query).length > 2
+              ? 'order-last basis-full'
+              : 'flex-1 has-[form]:max-sm:basis-full',
+          )}
+        >
           <FilterBar def={def} query={query} onChange={go} />
         </div>
         {phone && vm ? (

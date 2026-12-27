@@ -22,6 +22,7 @@ const CASES: [string, string[]][] = [
   ['people', ['/admin/people']],
   ['organisation', ['/admin/organisation']],
   ['dashboard', ['/p/overview']],
+  ['dashboard-filtered-tr', ['/p/overview?period=this_month', '--lang', 'tr']],
   ['activity', ['/p/activity']],
   ['catalog', ['/p/catalog']],
   ['home-page', ['/p/home']],
@@ -93,6 +94,21 @@ describe('specdesk render --text examples/helpdesk', () => {
 });
 
 describe('specdesk render --text', () => {
+  it('chooses a page filter by record and says what else there is (faz-30/02a)', async () => {
+    const at = (route: string) => run(['render', '--text', EXAMPLE, route]);
+    const [one, name, value, none] = await Promise.all([
+      at('/p/overview?supplier=@2'),
+      at('/p/overview?perod=today'),
+      at('/p/overview?period=soon'),
+      at('/p/catalog?period=today'),
+    ]);
+    expect(one!.stdout).toContain('Supplier: Safeline Workwear (?supplier=');
+    expect(one!.stdout).toContain('[list supplier] 1 of 1');
+    expect(name!.stderr).toContain("has no filter 'perod'; filters: period, supplier");
+    expect(value!.stderr).toContain("'soon' is no choice of filter 'period'");
+    expect(none!.stderr).toContain('filters: none');
+  }, 60_000);
+
   it.each(CASES)(
     '%s',
     async (name, args) => {

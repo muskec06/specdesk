@@ -2,9 +2,10 @@
 Orders, requests and suppliers at a glance
 band
 actions: New request /purchase_request/new · New order /purchase_order/new · Order schedule /purchase_order/views/schedule · Activity /p/activity · Catalog /p/catalog
+filters: Period: All (?period=) · Supplier: All (?supplier=)
 grid: 3 columns
-row: [1] Orders this month · [1] Order value · [1] Requests to approve
-# Orders this month: 4 (this month; previous 1, +300%)
+row: [1] Orders in the period · [1] Order value · [1] Requests to approve
+# Orders in the period: 4 (this month; previous 1, +300%)
 trend: 0 0 0 0 0 0 1 4
 # Order value: €3,954.30
 # Requests to approve: 0

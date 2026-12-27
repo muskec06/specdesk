@@ -33,6 +33,8 @@ export interface LinkPickerProps {
   text: string;
   onPick: (picked: Picked | null) => void;
   lang: Lang;
+  /** What an empty box says; default nothing. */
+  placeholder?: string | undefined;
   'aria-label'?: string | undefined;
   'aria-invalid'?: boolean | undefined;
   'aria-describedby'?: string | undefined;
@@ -62,6 +64,7 @@ export function LinkPicker({
   text,
   onPick,
   lang,
+  placeholder = '',
   ...aria
 }: LinkPickerProps) {
   const { source, model } = useApp();
@@ -139,7 +142,7 @@ export function LinkPicker({
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && list[active] ? `${listId}-${active}` : undefined}
-        placeholder={open ? t('link.search', lang) : ''}
+        placeholder={open ? t('link.search', lang) : placeholder}
         value={open ? search : text}
         onFocus={() => {
           setOpen(true);

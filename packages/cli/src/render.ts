@@ -45,6 +45,7 @@ import {
   loadTree,
   loadPrintView,
   loadDashboard,
+  pageFilters,
   loadInbox,
   integrationsView,
   peopleView,
@@ -351,16 +352,16 @@ export async function renderCommand(
       return vm ?? { code: 1, stdout: `${object} DA003 record ${missing} not found`, stderr: '' };
     };
     /** The id behind `@n`, an id or a record number. */
-    const idOf = async (ref: string): Promise<string | CliResult> => {
+    const idOf = async (ref: string, of = object!): Promise<string | CliResult> => {
       if (/^@\d+$/.test(ref)) {
         const n = Number(ref.slice(1));
-        const page = await source.list(object!, `limit=1&offset=${Math.max(0, n - 1)}`);
+        const page = await source.list(of, `limit=1&offset=${Math.max(0, n - 1)}`);
         const id = page.rows[0]?.id;
-        return id ?? { code: 1, stdout: `${object} DA003 no record ${ref}`, stderr: '' };
+        return id ?? { code: 1, stdout: `${of} DA003 no record ${ref}`, stderr: '' };
       }
       if (ID_RE.test(ref)) return ref;
       const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
-      const id = (await source.list(object!, named)).rows[0]?.id;
+      const id = (await source.list(of, named)).rows[0]?.id;
       if (id) return id;
       const view = model.views?.some((x) => x.object === object && x.name === ref);
       return usage(
@@ -439,11 +440,32 @@ export async function renderCommand(
           stderr: '',
         };
       if (!page || more.length) return usage(`unknown page '${id ?? ''}'; routes: ${ROUTES}`);
-      return {
-        code: 0,
-        stdout: renderDashboard(await loadDashboard(source, model, page, o)),
-        stderr: '',
-      };
+      // A record is chosen by `@n`, its number or its id, as elsewhere.
+      const asked = new URLSearchParams(query);
+      for (const f of page.filters ?? []) {
+        const ref = asked.get(f.name);
+        if (f.kind !== 'link' || !ref || ref.startsWith('$') || f.to === 'user') continue;
+        const found = await idOf(ref, f.to!);
+        if (typeof found === 'object') return found;
+        asked.set(f.name, found);
+      }
+      const known = pageFilters(model, page, asked.toString(), o);
+      for (const [name, value] of asked) {
+        const f = known.find((x) => x.name === name);
+        const on = `/p/${page.name}`;
+        if (!f)
+          return usage(
+            `${on} has no filter '${name}'; filters: ${known.map((x) => x.name).join(', ') || 'none'}`,
+          );
+        if (value !== f.value) {
+          const options =
+            f.options?.map((x) => x.value).join(', ') ?? `$user or the id of a ${f.to}`;
+          const days = f.kind === 'period' ? ', 2026-01-01..2026-03-31' : '';
+          return usage(`'${value}' is no choice of filter '${name}' of ${on}: ${options}${days}`);
+        }
+      }
+      const vm = await loadDashboard(source, model, page, o, asked.toString());
+      return { code: 0, stdout: renderDashboard(vm), stderr: '' };
     }
     if (!model.objects.some((d) => d.name === object)) {
       return usage(`unknown object '${object}'; routes: ${ROUTES}`);

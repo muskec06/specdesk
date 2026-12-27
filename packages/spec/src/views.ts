@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { checkProps, type ComponentInfo } from './components.js';
 import { ICON_NAMES } from './icons.js';
 import type { Diagnostic } from './diagnostics.js';
+import { PAGE_PERIODS, allBlocks, filteredObject, parsePagePeriod } from './page-filter.js';
 import { parseWith } from './issues.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -26,6 +27,7 @@ import type {
   I18nText,
   MenuGroup,
   PageDef,
+  PageFilter,
   RelatedList,
   DateUnit,
   ReportGroup,
@@ -374,6 +376,17 @@ export const pageSchema = z.strictObject({
       actions: linkList.optional(),
     })
     .optional(),
+  /** One choice for all blocks, kept in the address (faz-30/02a). */
+  filters: z
+    .record(
+      z.string(),
+      z.strictObject({
+        label: label.optional(),
+        on: z.record(z.string(), z.string()),
+        default: z.union([z.string(), z.boolean()]).optional(),
+      }),
+    )
+    .optional(),
   blocks: z.array(z.unknown()).min(1),
 });
 
@@ -562,6 +575,12 @@ export function parseViews(
       if (p.header.actions)
         h.actions = checkLinks(ctx, [...at, 'header', 'actions'], p.header.actions);
       page.header = h;
+    }
+    if (p.filters) {
+      const filters = Object.entries(p.filters).flatMap(
+        ([n, f]) => pageFilter(ctx, [...at, 'filters', n], n, f, blocks) ?? [],
+      );
+      if (filters.length) page.filters = filters;
     }
     pages.push(page);
   }
@@ -1293,6 +1312,124 @@ function checkLinks(
     label: i18n(l.label as Parameters<typeof i18n>[0], 'link'),
     to: checkTo(ctx, [...at, i, 'to'], l.to),
   }));
+}
+
+const FILTER_KINDS: Record<string, PageFilter['kind']> = {
+  date: 'period',
+  datetime: 'period',
+  select: 'choice',
+  bool: 'choice',
+  link: 'link',
+};
+
+/** A filter of a page (faz-30/02a): its fields mean one thing, and some block follows it. */
+function pageFilter(
+  ctx: BlockCtx,
+  at: PathSeg[],
+  fname: string,
+  f: {
+    label?: string | Record<string, string> | undefined;
+    on: Record<string, string>;
+    default?: string | boolean | undefined;
+  },
+  blocks: Block[],
+): PageFilter | undefined {
+  const { src, objects } = ctx;
+  if (!isName(fname)) {
+    src.diag('SD014', at, `invalid filter name '${fname}'`, { key: true });
+    return undefined;
+  }
+  let out: PageFilter | undefined;
+  let first: { name: string; info: FieldInfo } | undefined;
+  let good = true;
+  for (const [object, fieldName] of Object.entries(f.on)) {
+    const p = [...at, 'on', object];
+    const fields = objects.get(object);
+    if (!fields) {
+      src.diag('VW001', p, `unknown object '${object}'`, {
+        hint: hintFor(object, objects.keys(), 'objects'),
+        key: true,
+      });
+      good = false;
+      continue;
+    }
+    const info: FieldInfo | undefined =
+      fieldName === 'id'
+        ? { type: 'link', to: object }
+        : fieldRef(src, p, fieldName, fields, {
+            types: Object.keys(FILTER_KINDS),
+            what: 'a page filter reads a date, select, bool or link field, or id',
+          });
+    if (!info) {
+      good = false;
+      continue;
+    }
+    if (!first) {
+      first = { name: `${object}.${fieldName}`, info };
+      out = {
+        name: fname,
+        kind: FILTER_KINDS[info.type]!,
+        ...(f.label !== undefined ? { label: i18n(f.label, fname) } : {}),
+        on: {},
+        ...(info.to ? { to: info.to } : {}),
+      };
+    } else {
+      const differs = unlike(first.info, info);
+      if (differs) {
+        src.diag('VW018', p, `'${object}.${fieldName}' ${differs} '${first.name}'`, {
+          hint: 'one choice must mean the same in every object; make two filters',
+        });
+        good = false;
+        continue;
+      }
+    }
+    out!.on[object] = fieldName;
+    if (f.default === undefined) continue;
+    const value = String(f.default);
+    const problem =
+      out!.kind === 'period'
+        ? parsePagePeriod(value)
+          ? undefined
+          : {
+              message: `'${value}' is not a period`,
+              hint: `use ${PAGE_PERIODS.join(', ')} or 2026-01-01..2026-03-31`,
+            }
+        : filterProblem(fieldName, { ...info, type: info.type as FieldType }, 'eq', value);
+    if (problem) {
+      src.diag('VW004', [...at, 'default'], problem.message, { hint: problem.hint });
+      return undefined;
+    }
+    out!.default = value;
+  }
+  if (!out) {
+    if (good)
+      src.diag('VW018', at, `filter '${fname}' names no object`, {
+        hint: 'e.g. on: { order: order_date, invoice: issued_on }',
+        key: true,
+      });
+    return undefined;
+  }
+  // What a component reads is in its code.
+  const all = allBlocks(blocks);
+  if (
+    good &&
+    !all.some((b) => b.kind === 'component' || out!.on[filteredObject(b) ?? ''] !== undefined)
+  )
+    src.diag('VW018', at, `no block follows filter '${fname}'`, {
+      hint: `blocks over ${Object.keys(f.on).join(', ')} would; activity, record by id and forms do not`,
+      key: true,
+    });
+  return out;
+}
+
+/** Why one choice cannot mean both fields. */
+function unlike(a: FieldInfo, b: FieldInfo): string | undefined {
+  if (FILTER_KINDS[a.type] !== FILTER_KINDS[b.type]) return `is ${b.type}, not ${a.type} like`;
+  if (FILTER_KINDS[a.type] === 'choice') {
+    const values = (x: FieldInfo) => [...(x.options ?? [x.type])].sort().join();
+    if (values(a) !== values(b)) return 'has other options than';
+  }
+  return a.to === b.to ? undefined : `links to ${b.to}, not ${a.to} like`;
 }
 
 /** A link target: /<object>[/new|?query] or /p/<page> (VW006). */

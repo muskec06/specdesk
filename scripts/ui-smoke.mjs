@@ -199,7 +199,18 @@ try {
     .getByRole('link', { name: /^Active suppliers/ })
     .first()
     .waitFor();
+  // One choice at the top changes the whole page, and the lists it opens (faz-30/02a).
+  await page.getByLabel('Period', { exact: true }).selectOption('this_year');
+  const picker = page.getByRole('combobox', { name: 'Supplier' });
+  await picker.click();
+  await page.getByRole('listbox').getByRole('option').first().click();
+  await page.waitForURL(/period=this_year&supplier=[0-9a-f-]{36}$/);
+  await page.getByRole('link', { name: /^Active suppliers 1/ }).waitFor();
   await page.screenshot({ path: `${out}/5-dashboard.png`, fullPage: true });
+  const chosen = await picker.inputValue();
+  await page.getByRole('link', { name: /^Order value/ }).click();
+  await page.getByText(`Supplier is ${chosen}`).waitFor();
+  step('one choice for a whole page');
   await page.goto(`${base}/`);
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
   await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });

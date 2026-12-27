@@ -589,7 +589,23 @@ export interface PageDef {
   /** Grid columns on wide screens, 1..4 (faz-12/02). */
   columns: number;
   header?: PageHeader;
+  filters?: PageFilter[];
   blocks: Block[];
+}
+
+/** A choice at the top of a page that narrows its blocks (faz-30/02a). */
+export interface PageFilter {
+  name: string;
+  /** By the fields it reads: dates; a select or yes/no; a link, or `id` of the object itself. */
+  kind: 'period' | 'choice' | 'link';
+  /** Default: the label of the first field. */
+  label?: I18nText;
+  /** The field it reads, by object; blocks over other objects do not follow. */
+  on: Record<string, string>;
+  /** Used while the address names none: a period, an option, `true`, `$user`. */
+  default?: string;
+  /** The object a link leads to, or `user`. */
+  to?: string;
 }
 
 /** Page header (faz-12/02): subtitle, cover image or accent band, action buttons. */

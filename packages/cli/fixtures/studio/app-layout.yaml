@@ -175,13 +175,19 @@ pages:
         - { label: { en: Order schedule, tr: Sipariş takvimi }, to: /purchase_order/views/schedule }
         - { label: { en: Activity, tr: Hareketler }, to: /p/activity }
         - { label: { en: Catalog, tr: Katalog }, to: /p/catalog }
+    filters:
+      period:
+        label: { en: Period, tr: Dönem }
+        on: { purchase_order: order_date, purchase_request: request_date }
+      supplier:
+        on: { purchase_order: supplier, supplier: id }
     blocks:
       - kpi:
           object: purchase_order
           measure: count
           date: order_date
           period: month
-          label: { en: Orders this month, tr: Bu ayki siparişler }
+          label: { en: Orders in the period, tr: Dönemin siparişleri }
       - kpi:
           object: purchase_order
           measure: "sum:grand_total"

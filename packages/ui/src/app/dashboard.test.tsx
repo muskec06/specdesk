@@ -93,8 +93,8 @@ describe('dashboard', () => {
   it('shows KPIs with the previous period, charts and a mini list', async () => {
     render(<App source={source(['buyer'])} initialPath="/p/overview" />);
     await screen.findByRole('heading', { name: 'Overview', level: 1 });
-    const kpi = await screen.findByRole('link', { name: /^Orders this month/ });
-    expect(kpi.textContent).toBe('Orders this month3▲ +50% previous month: 2');
+    const kpi = await screen.findByRole('link', { name: /^Orders in the period/ });
+    expect(kpi.textContent).toBe('Orders in the period3▲ +50% previous month: 2');
     expect(screen.getByRole('link', { name: /^Order value/ }).textContent).toBe(
       'Order value€185.00',
     );
@@ -197,7 +197,7 @@ describe('dashboard', () => {
       },
     );
     expect(vm.blocks.map((b) => ('label' in b ? b.label : b.kind))).toEqual([
-      'Orders this month',
+      'Orders in the period',
       'Order value',
       'Trends',
       'tabs',
@@ -220,7 +220,7 @@ describe('dashboard', () => {
 
   it('lays blocks out on the page grid, stacks them on phones and switches tabs', async () => {
     const { container } = render(<App source={source(['buyer'])} initialPath="/p/overview" />);
-    await screen.findByRole('link', { name: /^Orders this month/ });
+    await screen.findByRole('link', { name: /^Orders in the period/ });
     expect(screen.getByText('Orders, requests and suppliers at a glance')).toBeTruthy();
     const grid = container.querySelector('[data-columns="3"]')!;
     // One column on phones, two on tablets, three on wide screens.

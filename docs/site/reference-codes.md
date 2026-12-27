@@ -79,6 +79,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW015 | picture block without one source | use assets (src or images) or object and field |
 | VW016 | record block without one record | pick the record by id, or by filter, sort and mine: true; or use form: true |
 | VW017 | page nobody finds | add page:\<name\> to a menu group its roles see, or link to it |
+| VW018 | page filter that cannot work | give it fields of one kind, and a block over one of its objects |
 
 ## WF — Workflows
 
