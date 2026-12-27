@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06b-marks-in-lists
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-phase-30-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-ara-2.md](reports/2026-12-27-faz-30-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -56,10 +56,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
 | [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | done | c6a568d |
 | [06a-marks-in-reports](steps/faz-30/06a-marks-in-reports.md) | done | aded376 |
-| [06b-marks-in-lists](steps/faz-30/06b-marks-in-lists.md) | pending | |
+| [06b-marks-in-lists](steps/faz-30/06b-marks-in-lists.md) | done | a774d3e |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/06b — done (a774d3e)
+
+- What: `marks: {<number column>: {...}}` on a list view (`listMarks` in spec `views.ts`, taken out per role in `field-access.ts`); ui `model/marks.ts` (`marksFor`, `signed`), `Cell.mark`, `app/marked.tsx`, `app/marks-editor.tsx` (`MarksEditor`, `ListMarks`); Excel export with `?_view=<list view>`.
+- For the next step: the evals can use `purchase_order.list`, `spend_by_month` and `spend_this_year` as examples; security review: `_view` of an export, marks per role, page filters, cross tables.
+- Run: `npx vitest run packages/ui/src/node/list-marks.test.ts packages/core/src/data/export-marks.test.ts`
+- Decision: D-299.
+- Open: a limit is a fixed number, to compare two fields mark a computed one; a bar compares the rows of one page; `specdesk data export` has no option for the view.
 
 ### faz-30/06a — done (aded376)
 
@@ -76,14 +84,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/report-year.test.ts`
 - Decision: D-297 (three columns for `before`; the report covers this year up to today or the stretch in its filter).
 - Open: on a phone the three columns scroll sideways; studio bundle 99.1 of 100 KB, so 06 has to save some or split it.
-
-### faz-30/05a — done (bb28035)
-
-- What: `running: true` and `before: year` on `chart: line` (by month or quarter) and `kpi`; spec `checkOverTime`; ui `model/over-time.ts` (`stretchOf`, `yearBefore`, `periodsOf`, `runUp`, `changeOf`), `yearChart` in `model/dashboard.ts`, second line and columns in `app/charts.tsx`; two studio settings under "More".
-- For the next step: reports use the helpers of `over-time.ts` and `dayRange` (`model/periods.ts`); the change of an unfinished period needs one more query, up to the same day a year before.
-- Run: `npx vitest run packages/ui/src/node/over-time.test.ts` (counts by hand over a leap year, clock of Istanbul)
-- Decision: D-296; the step was split, reports are 05b.
-- Open: `specdesk schema views` is 4,024 characters (budget 4,030); studio bundle 98.9 of 100 KB.
 
 ## Tried and dropped
 - (none)
