@@ -39,6 +39,7 @@ Phase 30 (living dashboards):
   (VW018). `render --text` takes the choice in the route.
 - `marks` on a measure of a report: limits that say critical, warning or good, and a small bar in the cell; also in
   Excel, emails and print.
+- The same `marks` on the number columns of a list, on its screen, in list blocks and in its Excel file.
 - `running: true` and `before: year` on line charts and tiles of pages and on measures of reports: the year so far, and
   the same days a year before with the change in percent.
 - `columns` of a report puts one of its groups across: categories down, months across, with totals on both sides that are

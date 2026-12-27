@@ -258,6 +258,12 @@ const EXPORT_PARAMS: Json[] = [
     description: 'With format: the language',
     schema: { enum: ['en', 'tr'] },
   },
+  {
+    name: '_view',
+    in: 'query',
+    description: 'With format=xlsx: the list view whose marks the file shows',
+    schema: { type: 'string' },
+  },
 ];
 
 function listParams(o: ObjectDef): Json[] {

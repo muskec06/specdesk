@@ -3,26 +3,26 @@
  * Report screen (D-109): the grouped table computed by the server, first-level groups
  * collapsible with subtotals, the chart above, runtime filters, drill down and CSV export.
  */
-import { MARK_SIGNS, type ObjectDef } from '@specdesk/spec/browser';
+import type { ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { DropdownMenu } from '../components/overlays.js';
 import { EmptyState, ErrorState, Spinner } from '../components/feedback.js';
-import { label, type Lang } from '../i18n.js';
+import { label } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import {
   loadReportView,
   reportCsv,
   type ReportCrossModel,
-  type ReportMark,
   type ReportViewModel,
 } from '../model/report.js';
 import { listViews } from '../model/views.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
+import { Marked } from './marked.js';
 import { ReportMailButton } from './report-mail.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { sayProblems } from '../model/say-error.js';
@@ -114,52 +114,6 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
   );
 }
 
-const MARKED = {
-  danger: 'bg-danger-soft text-danger',
-  warning: 'bg-warning-soft text-warning',
-  success: 'bg-success-soft text-success',
-};
-
-/** A number with what it means (D-298): a sign, a word for who hears it, and a bar below. */
-function Marked({
-  mark,
-  lang,
-  children,
-}: {
-  mark: ReportMark | undefined;
-  lang: Lang;
-  children: ReactNode;
-}) {
-  if (!mark) return children;
-  const { tone, bar } = mark;
-  return (
-    <>
-      {tone ? (
-        <span
-          className={cn(
-            '-mr-1.5 rounded-sd-sm px-1.5 py-0.5 font-medium [print-color-adjust:exact]',
-            MARKED[tone],
-          )}
-        >
-          <span aria-hidden="true">{MARK_SIGNS[tone]} </span>
-          <span className="sr-only">{t(`mark.${tone}`, lang)}: </span>
-          {children}
-        </span>
-      ) : (
-        children
-      )}
-      {bar ? (
-        <span aria-hidden="true" className="mt-1 block h-1">
-          <span
-            className="ml-auto block h-1 rounded-full bg-accent [print-color-adjust:exact]"
-            style={{ width: `${Math.max(2, Math.round(bar * 100))}%` }}
-          />
-        </span>
-      ) : null}
-    </>
-  );
-}
-
 /** One group across (D-295): the first column stays in view, a cell leads to its records. */
 function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossModel }) {
   const { lang } = useApp();
@@ -247,7 +201,7 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
                   const to = j % per === 0 ? r.hrefs?.[at] : undefined;
                   return (
                     <td key={j} className={cn(NUM, edge(j))}>
-                      <Marked mark={mark} lang={lang}>
+                      <Marked mark={mark}>
                         {to
                           ? link(
                               to,
@@ -314,9 +268,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
             </td>
           ) : (
             <td key={j} className={cellClass(j)}>
-              <Marked mark={r.marks?.[j - vm.groups]} lang={lang}>
-                {c}
-              </Marked>
+              <Marked mark={r.marks?.[j - vm.groups]}>{c}</Marked>
             </td>
           ),
         )}

@@ -71,7 +71,10 @@ export function RecordCards<R extends CardRow>({
                   to={r.href}
                   className="min-w-0 flex-1 font-medium break-words text-accent after:absolute after:inset-0"
                 >
-                  {r.cells[0]?.text || '—'}
+                  <CellText
+                    cell={{ text: r.cells[0]?.text || '—', mark: r.cells[0]?.mark }}
+                    start
+                  />
                 </Link>
                 {cells.filter(badge).map((x) => (
                   <span key={x.column.field} className="shrink-0">
@@ -92,7 +95,7 @@ export function RecordCards<R extends CardRow>({
                     <div key={x.column.field} className="min-w-0">
                       <dt className="truncate text-xs text-muted">{x.column.label}</dt>
                       <dd className="line-clamp-2 break-words tabular-nums">
-                        {value?.(r, x.column, x.cell) ?? <CellText cell={x.cell} />}
+                        {value?.(r, x.column, x.cell) ?? <CellText cell={x.cell} start />}
                       </dd>
                     </div>
                   ))}

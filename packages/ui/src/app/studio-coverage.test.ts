@@ -151,7 +151,8 @@ const EDITED = new Set([
   'block.section.blocks',
   ...under('block.tabs', ['label', 'blocks']),
   ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
-  ...under('view.list', ['columns', 'sort', 'filter', 'page_size', 'group_by']),
+  ...under('view.list', ['columns', 'sort', 'filter', 'page_size', 'group_by', 'marks']),
+  ...under('view.list.marks', ['danger', 'warning', 'success', 'bar']),
   ...under('view.form', ['layout', 'rules', 'related']),
   ...under('view.form.rules', ['show_if', 'require_if']),
   ...under('view.form.related', ['object', 'link_field', 'match', 'columns', 'sort']),
@@ -257,8 +258,9 @@ const PLAIN_INPUTS: Record<string, number> = {
   // The name of a rule and its message.
   'checks-editor.tsx': 2,
   'studio.tsx': 2,
-  // The label of a measure and the number of a limit.
-  'report-editor.tsx': 2,
+  'report-editor.tsx': 1,
+  // The number of a limit.
+  'marks-editor.tsx': 1,
   'view-editor.tsx': 6,
   'view-forms.tsx': 2,
 };

@@ -43,6 +43,7 @@ import {
   type ListSettings,
   GROUP_TYPES,
   GROUP_UNITS,
+  NUMBER_TYPES,
   type ViewKind,
 } from '../model/view-editor.js';
 import { condFields, type CondField } from '../model/conditions.js';
@@ -57,6 +58,7 @@ import { FormRules, RelatedLists } from './form-extras.js';
 import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useSpecModel, useStudioDraft } from './studio-draft.js';
 
+const ListMarks = lazyPage(() => import('./marks-editor.js').then((m) => m.ListMarks));
 /** Only for who opens a report. */
 const ReportEditor = lazyPage(() => import('./report-editor.js').then((m) => m.ReportEditor));
 
@@ -252,6 +254,12 @@ export function ViewEditor({
                         ...SYSTEM_DATES,
                         ...far.map((f) => ({ name: f.ref, type: f.field.type })),
                       ].filter((f) => GROUP_TYPES.includes(f.type))}
+                      numbers={[
+                        ...rows.map((r) => ({ name: r.name, type: r.type })),
+                        ...far.map((f) => ({ name: f.ref, type: f.field.type })),
+                      ]
+                        .filter((f) => NUMBER_TYPES.includes(f.type))
+                        .map((f) => f.name)}
                       filterFields={condFields(rows, lang)}
                       onOps={d.add}
                     />
@@ -353,6 +361,7 @@ function ListForm({
   columns,
   paged,
   groups,
+  numbers,
   filterFields,
   onOps,
 }: {
@@ -364,6 +373,8 @@ function ListForm({
   paged: boolean;
   /** What the list can stand in groups by. */
   groups: { name: string; type: string }[];
+  /** Fields that marks can stand on. */
+  numbers: string[];
   /** What the filter can name. */
   filterFields: CondField[];
   onOps: (ops: ReturnType<typeof listOps>) => void;
@@ -446,6 +457,13 @@ function ListForm({
           </label>
         ) : null}
       </div>
+      {paged ? (
+        <ListMarks
+          columns={settings.columns.filter((c) => numbers.includes(c))}
+          marks={settings.marks}
+          onChange={(marks) => onOps(listOps(view, settings, { marks }))}
+        />
+      ) : null}
     </div>
   );
 }

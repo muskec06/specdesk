@@ -429,7 +429,7 @@ export function CellView({
         className="font-semibold text-text hover:text-accent hover:underline"
         tabIndex={-1}
       >
-        {cell.text || '—'}
+        <CellText cell={{ text: cell.text || '—', mark: cell.mark }} />
       </Link>
     );
   }
@@ -1022,6 +1022,10 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                         def.fields.some((f) => f.name === n && f.type !== 'table'),
                     ),
                   lang,
+                  // An Excel file shows the marks of the list.
+                  ...(format === 'xlsx' && vm.rows.some((r) => r.cells.some((c) => c.mark))
+                    ? { view }
+                    : {}),
                 }),
               }))}
             />

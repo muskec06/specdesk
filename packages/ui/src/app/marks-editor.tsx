@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { MARK_TONES, parseLimit, type Marks } from '@specdesk/spec/browser';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
+import { t } from '../i18n-studio.js';
+import { useApp } from './context.js';
+import { HEAD, useFieldName } from './studio-parts.js';
+
+/** Limits of a number and its bar (D-298). */
+export function MarksEditor({
+  name,
+  title,
+  marks = {},
+  onChange,
+}: {
+  name: string;
+  /** Said in the heading where several stand below each other. */
+  title?: string;
+  marks: Marks | undefined;
+  onChange: (marks: Marks | undefined) => void;
+}) {
+  const { lang } = useApp();
+  const set = (change: Partial<Record<keyof Marks, string | true | undefined>>) => {
+    const next = Object.fromEntries(
+      Object.entries({ ...marks, ...change }).filter(([, v]) => v !== undefined),
+    ) as Marks;
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+  return (
+    <details className="w-full">
+      <summary className="cursor-pointer text-xs text-muted touch:py-3.5">
+        {title ? `${title} · ` : ''}
+        {t('studio.marks', lang)}
+        {Object.keys(marks).length ? ` (${Object.keys(marks).length})` : ''}
+      </summary>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
+        {MARK_TONES.map((tone) => {
+          const l = parseLimit(marks[tone] ?? '');
+          const op = l ? `${l.above ? '>' : '<'}${l.equal ? '=' : ''}` : '';
+          const word = t(`studio.mark.${tone}`, lang);
+          return (
+            <span key={tone} className="flex items-center gap-2">
+              {word}
+              <NativeSelect
+                aria-label={`${name}: ${word}`}
+                className="w-auto min-w-20"
+                value={op}
+                onChange={(e) =>
+                  set({ [tone]: e.target.value ? `${e.target.value}${l?.n ?? 0}` : undefined })
+                }
+              >
+                <option value="">—</option>
+                {['>', '>=', '<', '<='].map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </NativeSelect>
+              {l ? (
+                <Input
+                  key={l.n}
+                  aria-label={`${name}: ${word}, ${t('studio.markLimit', lang)}`}
+                  type="number"
+                  step="any"
+                  defaultValue={l.n}
+                  className="w-28"
+                  onBlur={(e) => {
+                    const next = `${op}${e.target.value}`;
+                    if (parseLimit(next) && next !== `${op}${l.n}`) set({ [tone]: next });
+                  }}
+                />
+              ) : null}
+            </span>
+          );
+        })}
+        <label className="flex items-center gap-2 touch:min-h-11">
+          <Checkbox
+            aria-label={`${name}: ${t('studio.markBar', lang)}`}
+            checked={!!marks.bar}
+            onCheckedChange={(v) => set({ bar: v === true ? true : undefined })}
+          />
+          {t('studio.markBar', lang)}
+        </label>
+      </div>
+    </details>
+  );
+}
+
+/** The marks of a list, by its number columns (D-299). */
+export function ListMarks({
+  columns,
+  marks,
+  onChange,
+}: {
+  columns: string[];
+  marks: Record<string, Marks>;
+  onChange: (marks: Record<string, Marks>) => void;
+}) {
+  const { lang } = useApp();
+  const text = useFieldName();
+  if (!columns.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className={HEAD}>{t('studio.listMarks', lang)}</span>
+      {columns.map((f) => (
+        <MarksEditor
+          key={f}
+          name={text(f)}
+          title={text(f)}
+          marks={marks[f]}
+          onChange={(m) =>
+            onChange({
+              ...Object.fromEntries(Object.entries(marks).filter(([k]) => k !== f)),
+              ...(m ? { [f]: m } : {}),
+            })
+          }
+        />
+      ))}
+    </div>
+  );
+}

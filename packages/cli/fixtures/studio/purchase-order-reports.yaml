@@ -4,6 +4,7 @@ views:
     type: list
     columns: [record_name, supplier, order_date, delivery_date, status, grand_total]
     sort: -order_date,record_name
+    marks: { grand_total: { warning: ">=5000", bar: true } }
   form:
     type: form
     layout:

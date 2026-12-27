@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   isFileRef,
+  markOf,
   modelFor,
   nearOrFar,
   tooFar,
@@ -10,7 +11,7 @@ import {
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
-import { SHEET_ROWS_MAX, xlsxFile, type SheetColumn, type SheetValue } from '../xlsx/write.js';
+import { SHEET_ROWS_MAX, xlsxFile, type SheetCell, type SheetColumn } from '../xlsx/write.js';
 import { DataError } from './errors.js';
 import { readFar } from './far.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
@@ -28,6 +29,8 @@ export interface ExportOptions {
   headers?: 'labels' | 'names';
   /** Label language (falls back to English). */
   lang?: string;
+  /** List view whose marks an Excel file shows (D-299). */
+  view?: string;
   /** Rows per database read (default and max: the list limit). */
   batch?: number;
 }
@@ -289,7 +292,11 @@ export async function exportXlsx(
   // An import reads the labels back, unless they hold the comma that parts them.
   const byLabel = (f: Field) => ![...options.get(f.name)!.values()].some((l) => l.includes(','));
 
-  const rows = async function* (): AsyncGenerator<SheetValue[]> {
+  const view = modelFor(model, ctx.roles).views?.find(
+    (v) => v.type === 'list' && v.object === object && v.name === opts.view,
+  );
+  const marks = fields.map((f) => (view?.type === 'list' ? view.marks?.[f.name] : undefined));
+  const rows = async function* (): AsyncGenerator<SheetCell[]> {
     let page = first.rows;
     for (let offset = batch; page.length; offset += batch) {
       page = await readFar(records, model, ctx, def, page, far);
@@ -297,7 +304,7 @@ export async function exportXlsx(
       for (const r of page)
         yield [
           r.record_name,
-          ...fields.map((f): SheetValue => {
+          ...fields.map((f, i): SheetCell => {
             const v = r[f.name];
             if (v === null || v === undefined) return null;
             if (f.type === 'bool') return v as boolean;
@@ -308,7 +315,9 @@ export async function exportXlsx(
             if (f.type === 'select') return options.get(f.name)!.get(v as string) ?? String(v);
             if (f.type === 'multiselect' && Array.isArray(v) && byLabel(f))
               return v.map((x) => options.get(f.name)!.get(x as string) ?? String(x)).join(', ');
-            return csvText(f, v, titles, def.timezone);
+            const value = csvText(f, v, titles, def.timezone);
+            const tone = marks[i] && markOf(marks[i], Number(v));
+            return tone ? { value, tone } : value;
           }),
         ];
       if (page.length < batch) break;
@@ -319,7 +328,11 @@ export async function exportXlsx(
     name: def.label[lang] ?? def.label['en'] ?? def.name,
     columns: [
       { label: 'record_name', type: 'text' },
-      ...fields.map((f) => sheetColumn(f, heading(f, opts))),
+      ...fields.map((f, i) => ({
+        ...sheetColumn(f, heading(f, opts)),
+        ...(marks[i] ? { marks: true as const } : {}),
+        ...(marks[i]?.bar ? { bar: i } : {}),
+      })),
     ],
     rows: rows(),
   });

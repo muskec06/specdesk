@@ -104,6 +104,12 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         const out = reduce(v.object, v, ['columns']);
         if (out.type === 'list' && out.group_by && n.no(parseGroupBy(out.group_by).field))
           delete out.group_by;
+        // A limit would tell something of the number behind it (D-299).
+        if (out.type === 'list' && out.marks) {
+          const seen = Object.entries(out.marks).filter(([f]) => !n.no(f));
+          if (seen.length) out.marks = Object.fromEntries(seen);
+          else delete out.marks;
+        }
         return out;
       }
       case 'tree':

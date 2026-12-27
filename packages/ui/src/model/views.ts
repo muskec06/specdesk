@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { marksFor, type Mark } from './marks.js';
 import { clockValue } from './clock.js';
 import {
   amendBlocker,
@@ -135,6 +136,8 @@ export interface Cell {
   href?: string;
   /** Select cells: badge tone (D-074, D-203); none for plain categories. */
   tone?: StateTone;
+  /** What a number means by the marks of its list (D-299). */
+  mark?: Mark;
   /** One badge per value of a multiselect. */
   badges?: { text: string; tone: StateTone }[];
   /** Shown by an app component (field `widget`, faz-12/04b); `text` is its text form. */
@@ -626,7 +629,8 @@ function listDef(
   object: string,
   name: string,
 ):
-  Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size' | 'group_by'>> | undefined {
+  | Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks'>>
+  | undefined {
   const v = findView(model, object, name);
   return v?.type === 'list' || v?.type === 'master_detail' || v?.type === 'tree' ? v : undefined;
 }
@@ -926,6 +930,29 @@ export function listView(
   for (const [k, v] of params)
     if (!['sort', 'limit', 'offset', 'q'].includes(k)) filters.push(`${k}=${v}`);
   const search = params.get('q')?.trim();
+  const rows = page.rows.map((d) => ({
+    id: d.id,
+    version: d.version,
+    href: `/${object}/${d.id}`,
+    cells: fields.map((f): Cell =>
+      // Its state no longer counts: a corrected record took its place (D-250).
+      f.name === def.workflow?.field && isReplaced(d)
+        ? { ...replacedCell(o.lang), value: d[f.name] }
+        : objectCell(def, f, d[f.name], fmt, d),
+    ),
+  }));
+  const marks = v?.marks;
+  fields.forEach((f, i) => {
+    const m = marks?.[f.name];
+    if (!m) return;
+    const numbers = rows.map(({ cells }) => {
+      const x = cells[i]!.value;
+      return x === null || x === undefined || x === '' ? null : Number(x);
+    });
+    marksFor(m, numbers).forEach((mark, k) => {
+      if (mark) rows[k]!.cells[i]!.mark = mark;
+    });
+  });
   return {
     kind: 'list',
     object,
@@ -937,17 +964,7 @@ export function listView(
       align: alignOf(f),
       ...(width.get(f.name) ? { width: width.get(f.name)! } : {}),
     })),
-    rows: page.rows.map((d) => ({
-      id: d.id,
-      version: d.version,
-      href: `/${object}/${d.id}`,
-      cells: fields.map((f) =>
-        // Its state no longer counts: a corrected record took its place (D-250).
-        f.name === def.workflow?.field && isReplaced(d)
-          ? { ...replacedCell(o.lang), value: d[f.name] }
-          : objectCell(def, f, d[f.name], fmt, d),
-      ),
-    })),
+    rows,
     total: page.total,
     limit: page.limit,
     offset: page.offset,

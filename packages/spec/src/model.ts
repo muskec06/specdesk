@@ -292,6 +292,8 @@ export interface ListViewDef extends ViewBase {
   page_size?: number;
   /** The list stands in groups: `status`, `course.kind`, `-starts_at:month` (faz-29/03c). */
   group_by?: string;
+  /** What the numbers of a column mean, by its field (D-299). */
+  marks?: Record<string, Marks>;
 }
 
 export interface FormSection {

@@ -341,6 +341,21 @@ measures:
 - The bar shows how much of the largest number of its measure a cell is.
 - `check` refuses limits that contradict each other (VW019): a warning inside a danger, or a number good and bad at once.
 
+A list marks its number columns in the same way, by the name of the column:
+
+```yaml
+list:
+  type: list
+  columns: [item, on_hand, worth]
+  marks:
+    on_hand: { danger: '<=0', warning: '<10' }
+    worth: { bar: true }
+```
+
+They stand on the list, on cards on a phone, in list blocks of pages and in the Excel file of the list. A limit is a
+fixed number: to compare with another field, mark a computed one (`spare: on_hand - reorder_level`). A bar compares the
+rows of one page; in Excel all rows.
+
 ### This year and the last in a report
 
 A measure takes `running: true` and `before: year` when a group is a date of the object by month or quarter, with the

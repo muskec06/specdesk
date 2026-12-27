@@ -1085,10 +1085,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const headers = qs.get('headers') === 'names' ? 'names' : 'labels';
         const lang = qs.get('lang') ?? 'en';
         const columns = qs.get('columns')?.split(',').filter(Boolean);
-        for (const k of ['format', 'headers', 'lang', 'columns', 'limit', 'offset']) qs.delete(k);
+        const view = qs.get('_view');
+        for (const k of ['format', 'headers', 'lang', 'columns', '_view', 'limit', 'offset'])
+          qs.delete(k);
         const q = parseQuery(def, qs, req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
-        const how = { headers, lang, ...(columns?.length ? { columns } : {}) } as const;
+        const how = {
+          headers,
+          lang,
+          ...(columns?.length ? { columns } : {}),
+          ...(view ? { view } : {}),
+        } as const;
         const rows: AsyncGenerator<string | Buffer> =
           format === 'xlsx'
             ? await exportXlsx(records, model, req.ctx, def.name, q, how)

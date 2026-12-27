@@ -63,6 +63,7 @@ describe('view editor model', () => {
       filter: '',
       pageSize: '',
       groupBy: '',
+      marks: {},
     });
     expect(objectViews('views: [', 'en').error).toBeTruthy();
     expect(viewRoute('item', 'list')).toBe('/item');
@@ -523,6 +524,32 @@ describe('view editor screen', () => {
     expect(reportSettings(files['views/item.yaml'], 'live').measures).toEqual([
       { measure: 'count', label: 'Items', before: 'year' },
     ]);
+  });
+
+  it('sets marks on a number column of a list, which go with it (D-299)', async () => {
+    const files = {
+      'views/item.yaml':
+        'object: item\nviews:\n  list:\n    type: list\n    columns: [name, price]\n',
+      'objects/item.yaml': `${itemYaml.trimEnd()}\n`.replace(
+        'fields:\n',
+        'fields:\n  price: money\n',
+      ),
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByText(/Price · Marks: limits and bar/));
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Price: Warning when' }),
+      '<',
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    const set = listSettings(files['views/item.yaml'], 'list');
+    expect(set.marks).toEqual({ price: { warning: '<0' } });
+    expect(listOps('list', set, { columns: ['name'] })).toContainEqual({
+      at: 'views.list.marks',
+      remove: true,
+    });
   });
 
   it('sets limits and a bar on a measure (D-298)', async () => {

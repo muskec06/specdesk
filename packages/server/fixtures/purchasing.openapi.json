@@ -6415,6 +6415,14 @@
                 "tr"
               ]
             }
+          },
+          {
+            "name": "_view",
+            "in": "query",
+            "description": "With format=xlsx: the list view whose marks the file shows",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8671,6 +8679,14 @@
                 "tr"
               ]
             }
+          },
+          {
+            "name": "_view",
+            "in": "query",
+            "description": "With format=xlsx: the list view whose marks the file shows",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10797,6 +10813,14 @@
                 "en",
                 "tr"
               ]
+            }
+          },
+          {
+            "name": "_view",
+            "in": "query",
+            "description": "With format=xlsx: the list view whose marks the file shows",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -13860,6 +13884,14 @@
                 "tr"
               ]
             }
+          },
+          {
+            "name": "_view",
+            "in": "query",
+            "description": "With format=xlsx: the list view whose marks the file shows",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16045,6 +16077,14 @@
                 "en",
                 "tr"
               ]
+            }
+          },
+          {
+            "name": "_view",
+            "in": "query",
+            "description": "With format=xlsx: the list view whose marks the file shows",
+            "schema": {
+              "type": "string"
             }
           }
         ],

@@ -133,6 +133,7 @@ export const VIEW_SCHEMAS = {
     filter: query.optional(),
     page_size: z.number().int().min(1).max(500).optional(),
     group_by: z.string().optional(),
+    marks: z.record(z.string(), marks).optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -805,6 +806,7 @@ function checkView(
         ...base,
         type: v['type'],
         ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by']),
+        ...listMarks(src, at, v, fields, objects),
       } as ViewDef;
     case 'tree': {
       const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
@@ -1317,6 +1319,33 @@ function checkReport(
   if (column !== undefined) out.columns = column;
   if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
   return out;
+}
+
+/** Marks of a list stand on columns that are numbers (D-299). */
+function listMarks(
+  src: SourceFile,
+  at: PathSeg[],
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+): { marks?: Record<string, Marks> } {
+  const raw = Object.entries((v['marks'] as Record<string, Marks> | undefined) ?? {});
+  const columns = v['columns'] as string[] | undefined;
+  const out: Record<string, Marks> = {};
+  for (const [field, m] of raw) {
+    const p = [...at, 'marks', field];
+    const info = farRef(src, p, field, fields, objects, {
+      types: [...NUMERIC],
+      what: 'marks need a number column',
+    });
+    if (info && columns && !columns.includes(field))
+      src.diag('VW004', p, `'${field}' is not a column of the list`, {
+        hint: `add ${field} to columns`,
+      });
+    const { marks } = marksOf(src, p, m);
+    if (marks) out[field] = marks;
+  }
+  return raw.length ? { marks: out } : {};
 }
 
 /** The marks as given; VW019 where two limits contradict each other. */

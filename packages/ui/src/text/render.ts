@@ -28,6 +28,7 @@ import {
 } from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
+import { signed } from '../model/marks.js';
 import { signedCells, type ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
@@ -84,7 +85,7 @@ export function renderList(vm: ListViewModel): string {
         vm.groups,
         table(
           vm.columns,
-          vm.rows.map((r) => r.cells.map((c) => c.text)),
+          vm.rows.map((r) => r.cells.map((c) => signed(c.text, c.mark))),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
+import { marksFor, signed, type Mark } from './marks.js';
 import { measureText } from './measure-label.js';
 import {
   addPeriods,
@@ -14,9 +15,6 @@ import {
   type ObjectDef,
   type ReportViewDef,
   type SpecModel,
-  type MarkTone,
-  markOf,
-  MARK_SIGNS,
   farField,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
@@ -73,12 +71,6 @@ export interface ReportViewModel {
   chart?: ReportViewDef['chart'];
 }
 
-export interface ReportMark {
-  tone?: MarkTone;
-  /** Length of the bar, 0..1 of the largest number of its measure. */
-  bar?: number;
-}
-
 export interface ReportRowModel {
   keys: (string | null)[];
   cells: string[];
@@ -86,7 +78,7 @@ export interface ReportRowModel {
   /** The list of the records behind the row; none for a group over links, which no list filters. */
   href?: string;
   /** What its numbers mean (D-298), by their place in `values`. */
-  marks?: (ReportMark | undefined)[];
+  marks?: (Mark | undefined)[];
   /** Of a cross table: the records behind each head of its columns. */
   hrefs?: (string | undefined)[];
 }
@@ -103,10 +95,7 @@ export interface ReportSection {
 
 /** The cells of a row for a text: a sign before a number with a meaning. */
 export const signedCells = (vm: ReportViewModel, r: ReportRowModel): string[] =>
-  r.cells.map((c, i) => {
-    const tone = r.marks?.[i - vm.groups]?.tone;
-    return tone ? `${MARK_SIGNS[tone]} ${c}` : c;
-  });
+  r.cells.map((c, i) => signed(c, r.marks?.[i - vm.groups]));
 
 /** The shown report as CSV for people: labels, formatted cells, the total row (UTF-8 BOM). */
 export function reportCsv(vm: ReportViewModel): string {
@@ -489,20 +478,17 @@ export async function loadReportView(
       : [],
   );
   for (const p of places) {
-    const all = vm.rows.flatMap((r) => p.at.map((j) => Math.abs(r.values[j] ?? 0)));
-    const most = p.marks.bar ? all.reduce((a, b) => Math.max(a, b), 0) : 0;
-    for (const j of p.at) if (p.marks.bar) vm.columns[vm.groups + j]!.bar = p.m;
-    for (const r of vm.rows)
-      for (const j of p.at) {
-        const v = r.values[j] ?? null;
-        const tone = markOf(p.marks, v);
-        if (!tone && !(most && v)) continue;
-        r.marks ??= r.values.map(() => undefined);
-        r.marks[j] = {
-          ...(tone ? { tone } : {}),
-          ...(most && v ? { bar: Math.abs(v) / most } : {}),
-        };
-      }
+    if (p.marks.bar) for (const j of p.at) vm.columns[vm.groups + j]!.bar = p.m;
+    const cells = vm.rows.flatMap((r) => p.at.map((j) => ({ r, j })));
+    marksFor(
+      p.marks,
+      cells.map(({ r, j }) => r.values[j] ?? null),
+    ).forEach((mark, k) => {
+      if (!mark) return;
+      const { r, j } = cells[k]!;
+      r.marks ??= r.values.map(() => undefined);
+      r.marks[j] = mark;
+    });
   }
   if (v.chart) {
     vm.chart = v.chart;

@@ -1038,7 +1038,7 @@ export interface AppSource extends DataSource {
   exportUrl?(
     object: string,
     query: string,
-    opts: { format: 'csv' | 'json' | 'xlsx'; columns?: string[]; lang?: string },
+    opts: { format: 'csv' | 'json' | 'xlsx'; columns?: string[]; lang?: string; view?: string },
   ): string;
   /** Download address of a report as an Excel file (GET /_reports/<object>/<view>?format=xlsx). */
   reportUrl?(object: string, view: string, query: string, lang: string): string;
@@ -1353,6 +1353,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       q.set('format', o.format);
       if (o.columns?.length) q.set('columns', o.columns.join(','));
       if (o.lang) q.set('lang', o.lang);
+      if (o.view) q.set('_view', o.view);
       return `${base}/${enc(object)}?${q.toString()}`;
     },
     reportUrl(object, view, query, lang) {

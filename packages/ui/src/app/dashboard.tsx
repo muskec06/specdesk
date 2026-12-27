@@ -383,7 +383,7 @@ function BlockView({ b }: { b: BlockModel }) {
                               to={r.href}
                               className="font-semibold text-text hover:text-accent hover:underline"
                             >
-                              {c.text || '—'}
+                              <CellText cell={{ text: c.text || '—', mark: c.mark }} />
                             </Link>
                           ) : (
                             <CellText cell={c} />

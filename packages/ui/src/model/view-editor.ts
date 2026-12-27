@@ -53,6 +53,8 @@ export interface ListSettings {
   pageSize: string;
   /** `status`, `-starts_at:month`; '' = in no groups. */
   groupBy: string;
+  /** What the numbers of a column mean (D-299). */
+  marks: Record<string, Marks>;
 }
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
@@ -103,7 +105,8 @@ export function objectViews(
 export function listSettings(source: string, name: string): ListSettings {
   const doc = parseDocument(source);
   const v = doc.getIn(['views', name], true);
-  if (!isMap(v)) return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '' };
+  if (!isMap(v)) return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '', marks: {} };
+  const marks = v.get('marks', true);
   const cols = v.get('columns', true);
   const sort = text(v.get('sort', true));
   return {
@@ -112,6 +115,7 @@ export function listSettings(source: string, name: string): ListSettings {
     filter: text(v.get('filter', true)),
     pageSize: text(v.get('page_size', true)),
     groupBy: text(v.get('group_by', true)),
+    marks: isMap(marks) ? (marks.toJSON() as Record<string, Marks>) : {},
   };
 }
 
@@ -136,6 +140,19 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
       next.columns.length
         ? { at: at(view, 'columns'), set: next.columns }
         : { at: at(view, 'columns'), remove: true },
+    );
+  // The marks of a column go with it.
+  const { columns } = next;
+  const marks =
+    next.marks ??
+    (columns?.length
+      ? Object.fromEntries(Object.entries(cur.marks).filter(([f]) => columns.includes(f)))
+      : cur.marks);
+  if (JSON.stringify(marks) !== JSON.stringify(cur.marks))
+    ops.push(
+      Object.keys(marks).length
+        ? { at: at(view, 'marks'), set: marks }
+        : { at: at(view, 'marks'), remove: true },
     );
   if (next.sort) {
     const s = sortText(next.sort);
