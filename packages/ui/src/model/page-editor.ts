@@ -29,6 +29,7 @@ export const BLOCK_KINDS = [
   'progress',
   'compare',
   'status',
+  'attention',
   'image',
   'gallery',
   'record',
@@ -103,6 +104,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'card',
   ],
   status: ['label', 'object', 'field', 'filter', 'span', 'span_md', 'card'],
+  attention: ['label', 'from', 'limit', 'span', 'span_md', 'card'],
   image: [
     'label',
     'src',
@@ -181,8 +183,23 @@ export interface BlockRow {
   tabs?: TabRow[];
   /** Pictures of a gallery of assets. */
   images?: GalleryImage[];
+  /** Sources of an attention block. */
+  sources?: SourceRow[];
   /** Links of a links block. */
   links?: LinkRow[];
+}
+
+/** One source of an `attention` block (faz-32/03). */
+export interface SourceRow {
+  path: string;
+  object: string;
+  kind: 'where' | 'report' | 'approvals';
+  why: LabelText;
+  where: string;
+  report: string;
+  tone: string;
+  sort: string;
+  show: string[];
 }
 
 /** One link of a links block or a page action (faz-21/05). */
@@ -300,6 +317,74 @@ const linksOf = (node: unknown, at: string, lang: Lang): LinkRow[] =>
     text: labelText(isMap(l) ? l.get('label', true) : undefined, lang),
     to: isMap(l) ? text(l.get('to', true)) : '',
   }));
+const sourcesOf = (node: unknown, at: string, lang: Lang): SourceRow[] =>
+  (isSeq(node) ? node.items : []).map((s, i) => {
+    const get = (k: string) => (isMap(s) ? s.get(k, true) : undefined);
+    const show = get('show');
+    return {
+      path: `${at}.${i}`,
+      object: text(get('object')),
+      kind: get('report') ? 'report' : get('approvals') ? 'approvals' : 'where',
+      why: labelText(get('why'), lang),
+      where: text(get('where')),
+      report: text(get('report')),
+      tone: text(get('tone')),
+      sort: text(get('sort')),
+      show: isSeq(show) ? show.items.map((x) => text(x)).filter(Boolean) : [],
+    };
+  });
+
+/** A source that finds something in every object: what nobody touched today. */
+const newSource = (object: string, lang: Lang) => ({
+  object,
+  where: 'updated_at[lt]=$today',
+  why: lang === 'tr' ? 'Bugün dokunulmadı' : 'Not touched today',
+});
+
+export const addSourceOps = (row: BlockRow, object: string, lang: Lang): PatchOp[] => [
+  { at: `${row.path}.attention.from.-`, set: newSource(object, lang) },
+];
+
+export function sourceOps(
+  row: SourceRow,
+  key: 'where' | 'report' | 'tone' | 'sort' | 'show',
+  value: string,
+): PatchOp[] {
+  if (value === (key === 'show' ? row.show.join(', ') : row[key])) return [];
+  const at = `${row.path}.${key}`;
+  if (!value) return [{ at, remove: true }];
+  return [{ at, set: key === 'show' ? value.split(', ') : value }];
+}
+
+/** Another kind of source for the same object, with the reason it had. */
+export function sourceKindOps(
+  row: SourceRow,
+  kind: SourceRow['kind'],
+  report: string | undefined,
+  lang: Lang,
+): PatchOp[] {
+  if (kind === row.kind) return [];
+  const fresh = newSource(row.object, lang);
+  const gone = { where: ['where', 'sort', 'show'], report: ['report'], approvals: ['approvals'] };
+  return [
+    ...gone[row.kind]
+      .filter((k) => k === row.kind || (k === 'sort' ? row.sort : row.show.length))
+      .map((k) => ({ at: `${row.path}.${k}`, remove: true as const })),
+    ...(kind === 'report' && row.tone ? [{ at: `${row.path}.tone`, remove: true as const }] : []),
+    {
+      at: `${row.path}.${kind}`,
+      set: kind === 'where' ? fresh.where : kind === 'report' ? (report ?? '') : true,
+    },
+    // The first words of a new source say nothing of another kind.
+    ...(kind !== 'where' && row.why.label === fresh.why
+      ? [{ at: `${row.path}.why`, remove: true as const }]
+      : []),
+    ...(kind === 'where' && !row.why.label && !row.why.labelFallback
+      ? [{ at: `${row.path}.why`, set: fresh.why }]
+      : []),
+  ];
+}
+
 const linkLines = (links: LinkRow[]): string =>
   links.map((l) => `${l.text.label || l.text.labelFallback} | ${l.to}`).join('\n');
 
@@ -368,6 +453,11 @@ function rowsOf(
             alt: labelText(isMap(i) ? i.get('alt', true) : undefined, lang),
             to: isMap(i) ? text(i.get('to', true)) : '',
           }));
+        if (key === 'from') {
+          row.sources = sourcesOf(v, `${path}.attention.from`, lang);
+          settings[key] = row.sources.map((s) => s.object).join(', ');
+          continue;
+        }
         // Gallery assets: one src per line; the rest is in `images`.
         settings[key] =
           key === 'images' && isSeq(v)
@@ -633,6 +723,8 @@ export function newBlock(
       return { compare: { object, date: 'created_at', period: 'month' } };
     case 'status':
       return { status: { object, ...(field ? { field } : {}) } };
+    case 'attention':
+      return { attention: { from: [newSource(object, lang)] } };
     case 'image':
       return { image: { object, field, fit: 'cover' } };
     case 'gallery':

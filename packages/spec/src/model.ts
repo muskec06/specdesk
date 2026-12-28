@@ -301,6 +301,22 @@ export interface CardsDef {
   show: string[];
 }
 
+/** Where the rows of an `attention` block come from (D-317). */
+export type AttentionSource = { object: string; why?: I18nText } & (
+  | {
+      kind: 'records';
+      filter: string;
+      why: I18nText;
+      sort?: string;
+      show: string[];
+      tone: 'warning' | 'danger';
+    }
+  /** What a watched report found past its limit. */
+  | { kind: 'report'; view: string }
+  /** What waits for the reader's approval. */
+  | { kind: 'approvals'; tone: 'warning' | 'danger' }
+);
+
 export interface ListViewDef extends ViewBase {
   type: 'list';
   columns?: string[];
@@ -586,6 +602,7 @@ export type Block =
       better?: 'up' | 'down';
     })
   | (BlockBase & { kind: 'status'; object: string; field: string; filter?: string })
+  | (BlockBase & { kind: 'attention'; from: AttentionSource[]; limit: number })
   | (BlockBase & {
       kind: 'image';
       fit: ImageFit;

@@ -32,6 +32,7 @@ import { LIMIT, limitClash, type Marks } from './marks.js';
 import { WATCH_FOR, watchMinutes, type Watch } from './watch.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
+  AttentionSource,
   CardsDef,
   Block,
   FormSection,
@@ -84,6 +85,7 @@ export const BLOCK_KINDS = [
   'progress',
   'compare',
   'status',
+  'attention',
   'image',
   'gallery',
   'record',
@@ -356,6 +358,26 @@ export const BLOCK_SCHEMAS = {
     object: name,
     field: name.optional(),
     filter: query.optional(),
+  }),
+  /** Which records need somebody, and why (faz-32/03, D-317). */
+  attention: z.strictObject({
+    ...blockCommon,
+    from: z
+      .array(
+        z.strictObject({
+          object: name,
+          where: query.optional(),
+          report: name.optional(),
+          approvals: z.literal(true).optional(),
+          why: label.optional(),
+          tone: z.enum(['warning', 'danger']).optional(),
+          sort: query.optional(),
+          show: z.array(z.string()).max(3).optional(),
+        }),
+      )
+      .min(1)
+      .max(8),
+    limit: z.number().int().min(1).max(50).optional(),
   }),
   /** One picture: an asset (`src`) or a record's attachment field (faz-12/03b). */
   image: z.strictObject({
@@ -1885,6 +1907,98 @@ function pictureBlock(
   return out as unknown as Block;
 }
 
+/** `attention`: each source is one of records, a watched report or approvals (D-317). */
+function attentionBlock(
+  ctx: BlockCtx,
+  p: PathSeg[],
+  b: z.infer<(typeof BLOCK_SCHEMAS)['attention']>,
+  columns: number,
+): Block {
+  const { src, objects, viewNames } = ctx;
+  if (b.span !== undefined && b.span > columns)
+    src.diag('VW012', [...p, 'span'], `span ${b.span} is wider than the ${columns} columns`, {
+      hint: `use span 1..${columns}, or raise columns`,
+    });
+  const span = Math.min(b.span ?? 2, columns);
+  const from = b.from.flatMap((s, i): AttentionSource[] => {
+    const at = [...p, 'from', i];
+    const fields = objects.get(s.object);
+    if (!fields) {
+      src.diag('VW001', [...at, 'object'], `unknown object '${s.object}'`, {
+        hint: hintFor(s.object, objects.keys(), 'objects'),
+      });
+      return [];
+    }
+    const kinds = (['where', 'report', 'approvals'] as const).filter((k) => s[k] !== undefined);
+    if (kinds.length !== 1) {
+      src.diag(
+        'VW004',
+        at,
+        kinds.length ? `${kinds.join(' and ')} do not go together` : 'nothing says which records',
+        { hint: "one of where: 'due[lt]=$today', report: <a report with watch>, approvals: true" },
+      );
+      return [];
+    }
+    const [kind] = kinds;
+    for (const k of ['sort', 'show', 'tone'] as const)
+      if (s[k] !== undefined && kind !== 'where' && !(k === 'tone' && kind === 'approvals'))
+        src.diag('VW004', [...at, k], `${k} does not go with ${kind}`, {
+          hint: k === 'tone' ? 'its limits say it' : `${k} goes with where`,
+        });
+    const base = {
+      object: s.object,
+      ...(s.why === undefined ? {} : { why: i18n(s.why, 'why') }),
+    };
+    const tone = s.tone ?? 'warning';
+    if (kind === 'approvals') return [{ kind: 'approvals', ...base, tone }];
+    if (kind === 'report') {
+      const names = viewNames.get(s.object);
+      if (!names?.has(s.report!)) {
+        src.diag('VW006', [...at, 'report'], `unknown view '${s.report}' of ${s.object}`, {
+          hint: `views: ${[...(names ?? [])].join(', ') || 'none (defaults only)'}`,
+        });
+        return [];
+      }
+      return [{ kind: 'report', ...base, view: s.report! }];
+    }
+    checkQuery(src, [...at, 'where'], s.where, 'filter', fields);
+    checkQuery(src, [...at, 'sort'], s.sort, 'sort', fields);
+    s.show?.forEach((f, j) => {
+      const info = farRef(src, [...at, 'show', j], f, fields, objects);
+      if (info && (info.type === 'table' || info.type === 'attachment'))
+        src.diag('VW003', [...at, 'show', j], `'${f}' is ${info.type}`, {
+          hint: 'show single values',
+        });
+    });
+    if (s.why === undefined) {
+      src.diag('VW004', at, 'where needs why: the reason people read', {
+        hint: 'e.g. why: { en: Late, tr: Gecikti }',
+      });
+      return [];
+    }
+    return [
+      {
+        kind: 'records',
+        object: s.object,
+        filter: s.where!,
+        why: i18n(s.why, 'why'),
+        tone,
+        ...(s.sort === undefined ? {} : { sort: s.sort }),
+        show: [...(s.show ?? [])],
+      },
+    ];
+  });
+  return {
+    kind: 'attention',
+    span,
+    spanMd: Math.min(b.span_md ?? span, 2, columns),
+    ...(b.card === false ? { card: false as const } : {}),
+    ...(b.label === undefined ? {} : { label: i18n(b.label, 'attention') }),
+    from,
+    limit: b.limit ?? 8,
+  };
+}
+
 function checkBlock(
   ctx: BlockCtx,
   at: PathSeg[],
@@ -1981,6 +2095,8 @@ function checkBlock(
       b as { name: string; props?: Record<string, unknown> } & Record<string, unknown>,
       columns,
     );
+  if (kind === 'attention')
+    return attentionBlock(ctx, p, b as z.infer<(typeof BLOCK_SCHEMAS)['attention']>, columns);
   if (kind === 'image' || kind === 'gallery')
     return pictureBlock(ctx, p, kind, b as Record<string, unknown>, columns, raw);
   const o = b as Record<string, unknown> & {

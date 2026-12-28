@@ -10,6 +10,12 @@ type Words = Record<string, readonly [en: string, tr: string]>;
 const NAMES = {
   /** Settings of blocks and pages. */
   set: {
+    from: ['What it looks at', 'Nelere bakar'],
+    where: ['Which records', 'Hangi kayıtlar'],
+    show: ['Shown beside it', 'Yanında gösterilenler'],
+    why: ['Reason people read', 'Okunan neden'],
+    tone: ['How bad', 'Ne kadar önemli'],
+    report: ['Report', 'Rapor'],
     label: ['Title', 'Başlık'],
     text: ['Text', 'Metin'],
     object: ['Records of', 'Kayıtları'],
@@ -70,6 +76,7 @@ const NAMES = {
     progress: ['Progress', 'İlerleme'],
     compare: ['Comparison', 'Karşılaştırma'],
     status: ['How many are where', 'Durum dağılımı'],
+    attention: ['Needs attention', 'İlgi bekleyenler'],
     image: ['Picture', 'Resim'],
     gallery: ['Gallery', 'Galeri'],
     record: ['Record', 'Kayıt'],

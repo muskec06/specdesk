@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { countText } from '../model/attention.js';
 import type { CardValue } from '../model/cards.js';
 import type { StripModel } from '../model/status.js';
 import type { DraftsViewModel } from '../model/drafts.js';
-import { formatSize } from '@specdesk/spec/browser';
+import { formatSize, MARK_SIGNS } from '@specdesk/spec/browser';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import type { PublicForm } from '../model/source.js';
@@ -530,6 +531,18 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       break;
     case 'status':
       lines.push(`## ${b.label} (${b.strip.total})`, `${b.strip.field}: ${stripText(b.strip)}`);
+      break;
+    case 'attention':
+      lines.push(`## ${b.label} (${countText({ ...b, count: b.total })})`);
+      for (const r of b.rows)
+        lines.push(
+          `  ${MARK_SIGNS[r.tone]} ${[r.title, r.why, ...r.details.map((d) => (d.label ? `${d.label}: ${d.text}` : d.text))].join(' | ')}`,
+        );
+      if (!b.rows.length) lines.push(`(${t('attention.none', 'en')})`);
+      else
+        lines.push(
+          `all: ${b.parts.map((p) => `${p.why} ${countText(p)} -> ${p.href}`).join(' | ')}`,
+        );
       break;
     case 'image':
       if (b.label) lines.push(`## ${b.label}`);

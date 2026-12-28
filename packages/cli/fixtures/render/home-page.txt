@@ -11,6 +11,9 @@ row: [2] Requests to approve · [2] Orders this month
 # Requests to approve: 0
 # Orders this month: 4 (this month; previous 1, +300%)
 trend: 0 0 0 0 0 0 1 4
+row: [4] Needs attention
+## Needs attention (0)
+(Nothing needs attention.)
 row: [4] Latest requests
 ## Latest requests
 [list purchase_request] 5 of 5

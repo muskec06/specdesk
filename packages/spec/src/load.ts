@@ -21,6 +21,7 @@ import { checkChecks } from './rule-check.js';
 import { parseWith } from './issues.js';
 import type {
   AppDef,
+  Block,
   Field,
   FormOffer,
   I18nText,
@@ -285,8 +286,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       view: c.view,
     }));
   checkWatches(model, viewFiles);
+  checkAttention(model, appViewFiles[0]?.src);
   checkViewCodes(model, viewFiles);
-  const wrong = sortDiagnostics([...viewFiles.flatMap((v) => v.src.diagnostics)]);
+  const wrong = sortDiagnostics([...viewFiles, ...appViewFiles].flatMap((v) => v.src.diagnostics));
   if (wrong.length) return { diagnostics: wrong };
   const languages = model.app.languages;
   const clashing = objects.flatMap((o): Diagnostic[] => {
@@ -357,6 +359,42 @@ function checkWatches(
         else if (why) bad(`'${role}' may not read a field of this report`, 'name a role that may');
       }
   }
+}
+
+/** What an `attention` block names has to find something: a watch, steps with approvals (D-317). */
+function checkAttention(model: SpecModel, src: SourceFile | undefined): void {
+  const look = (blocks: readonly Block[], at: PathSeg[]): void => {
+    blocks.forEach((b, i) => {
+      if (b.kind === 'section') look(b.blocks, [...at, i, 'section', 'blocks']);
+      if (b.kind === 'tabs')
+        b.tabs.forEach((t, j) => look(t.blocks, [...at, i, 'tabs', j, 'blocks']));
+      if (b.kind !== 'attention') return;
+      b.from.forEach((s, j) => {
+        const bad = (key: string, what: string, hint: string) =>
+          src?.diag('VW004', [...at, i, 'attention', 'from', j, key], what, { hint });
+        const view =
+          s.kind === 'report' &&
+          model.views?.find((v) => v.object === s.object && v.name === s.view);
+        if (
+          s.kind === 'report' &&
+          !(view && view.type === 'report' && view.measures.some((m) => m.watch))
+        )
+          bad(
+            'report',
+            `'${s.view}' watches no limit`,
+            'a report with marks and watch on a measure',
+          );
+        const wf = model.objects.find((o) => o.name === s.object)?.workflow;
+        if (s.kind === 'approvals' && !wf?.transitions.some((x) => x.approvals))
+          bad(
+            'approvals',
+            `no transition of ${s.object} has approvals`,
+            'where: status=submitted finds what is in a state',
+          );
+      });
+    });
+  };
+  for (const page of model.pages ?? []) look(page.blocks, ['pages', page.name, 'blocks']);
 }
 
 /**

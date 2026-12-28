@@ -3,6 +3,11 @@ grid: 4 columns
 row: [2] Draft moves · [2] Items
 # Draft moves: 5
 # Items: 5
+row: [4] Needs attention
+## Needs attention (2)
+  ! Stock Move · SM-2027-0001 | Draft from before today | Date: Dec 25, 2026
+  ! Stock Move · SM-2027-0004 | Draft from before today | Date: Jan 2, 2027
+all: Draft from before today 2 -> /stock_move?status=draft&date[lt]=$today
 row: [4] Moves per month
 ## Moves per month (bar, Count)
 | Date     | Count |

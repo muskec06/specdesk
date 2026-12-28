@@ -691,6 +691,7 @@ describe('page layout writes (faz-12/02b)', () => {
     const first = [
       ...(pageOps(home, 'columns', '3') as PatchOp[]),
       ...(blockOps('home', home.blocks[4]!, 'span', '3') as PatchOp[]),
+      ...(blockOps('home', home.blocks[5]!, 'span', '3') as PatchOp[]),
       ...(pageOps(home, 'subtitle', 'Start here') as PatchOp[]),
       ...(addBlockOps('home', 'section', '') as PatchOp[]),
       ...(addBlockOps('home', 'tabs', '') as PatchOp[]),
@@ -713,10 +714,10 @@ describe('page layout writes (faz-12/02b)', () => {
     const dump = await run(['render', '--text', dir, '/studio/page/home']);
     expect(dump.stdout).toContain(
       [
-        '  6. section label=Stock',
+        '  7. section label=Stock',
         '     1. text "New text"',
         '     2. kpi label=Count object=item measure=count',
-        '  7. tabs (2)',
+        '  8. tabs (2)',
         '     tab 1 "Open"',
         '       1. text "New text"',
         '     tab 2 "Tab 2"',

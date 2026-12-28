@@ -148,6 +148,16 @@ const EDITED = new Set([
     under(`block.${k}`, BLOCK_SETTINGS[k]),
   ),
   ...under('block.links', ['label', 'to']),
+  ...under('block.attention.from', [
+    'object',
+    'where',
+    'report',
+    'approvals',
+    'why',
+    'tone',
+    'sort',
+    'show',
+  ]),
   ...under('block.gallery.images', ['src', 'alt', 'to']),
   'block.section.blocks',
   ...under('block.tabs', ['label', 'blocks']),
@@ -285,6 +295,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   // The name of a rule and its message.
   // A number as the whole of a card's bar.
   'cards-editor.tsx': 1,
+  // Why records need somebody.
+  'attention-editor.tsx': 1,
   'checks-editor.tsx': 2,
   'studio.tsx': 2,
   'report-editor.tsx': 1,
@@ -403,6 +415,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'goal',
       'goal_filter',
       'field',
+      'from',
       'fit',
       'height',
       'to',

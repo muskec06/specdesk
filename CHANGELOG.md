@@ -38,6 +38,8 @@ Phase 32 (at a glance):
 - `cards` on a list opens it as cards: a badge, a large number, a bar for how full it is, some values and the record's
   picture. A button turns it into the table and back; phones show the same cards. `examples/training` has sessions
   with seats.
+- The block `attention` on a page says which records need somebody and why: records that match a filter, what a report
+  found past its limit and what waits for the approval of the reader, in one list with the worst first.
 
 Phase 31 (from what is there):
 

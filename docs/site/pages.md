@@ -106,7 +106,7 @@ overview:
 
 ## Data blocks
 
-Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use five more blocks:
+Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use six more blocks:
 
 ```yaml
 - timeline: { object: purchase_order, date: order_date, fields: [supplier, status], limit: 8 }
@@ -114,6 +114,11 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use five more blo
 - compare: { object: purchase_order, date: order_date, period: month, group: status }
 - status: { object: purchase_order }
 - activity: { object: purchase_request, limit: 5 }
+- attention:
+    from:
+      - { object: purchase_order, where: "status=sent&delivery_date[lt]=$today", why: Late, tone: danger, sort: delivery_date, show: [supplier] }
+      - { object: stock_move, report: stock_balance }
+      - { object: purchase_order, approvals: true }
 ```
 
 - **timeline** lists records by a date field, newest first, under one heading per day.
@@ -130,6 +135,16 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use five more blo
 - **activity** lists the latest events of the object's records the reader may read: changes,
   transitions, comments and assignments, each linked to its record (see
   [Activity timeline](timeline.md)). `limit` is 1–50 (default 10).
+- **attention** says which records need somebody, and why. Each entry of `from` is one of three:
+  - `where`: records of `object` that match, with the reason in `why`. `sort` says which come first (default: the
+    oldest), `show` names up to three values beside them, `tone` is `warning` (default) or `danger`.
+  - `report`: the rows a report with [`watch`](concepts.md#told-at-a-limit) found past their limit, without silenced
+    ones. A row about one record leads to it. Only who reads all of the report sees them.
+  - `approvals: true`: records that wait for the approval of the reader, as on My work.
+
+  Critical rows come first. Every source has its turn in `limit` (1–50, default 8), so a long one does not hide the
+  others, and below the rows the number of all of each opens them. A record with two reasons has two rows. Filters of the
+  page do not narrow it.
 
 ## Pictures
 

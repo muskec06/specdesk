@@ -5,7 +5,15 @@ import { parseGroupBy } from './far.js';
 import { filterTerms } from './filter.js';
 import { can } from './permissions.js';
 import { parseMeasure, parseSides } from './measure.js';
-import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './model.js';
+import type {
+  AttentionSource,
+  Block,
+  Field,
+  MenuGroup,
+  ObjectDef,
+  SpecModel,
+  ViewDef,
+} from './model.js';
 
 type Rule = Pick<Field, 'read' | 'write'>;
 type Roles = readonly string[] | undefined;
@@ -226,6 +234,18 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     if (b.kind === 'links') {
       const links = b.links.filter((l) => open(l.to));
       return links.length ? { ...b, links } : undefined;
+    }
+    if (b.kind === 'attention') {
+      const from = b.from.flatMap((s): AttentionSource[] => {
+        const n = names(s.object);
+        if (s.kind === 'report') return lost.has(`${s.object}/${s.view}`) ? [] : [s];
+        if (s.kind === 'approvals') return [s];
+        if (n.noFilter(s.filter)) return [];
+        const seen = { ...s, show: n.keep(s.show) };
+        if (s.sort?.split(',').some((k) => n.no(k.replace(/^-/, '')))) delete seen.sort;
+        return [seen];
+      });
+      return from.length ? { ...b, from } : undefined;
     }
     if (!('object' in b) || b.object === undefined) return b;
     const n = names(b.object);

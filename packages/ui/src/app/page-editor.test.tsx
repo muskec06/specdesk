@@ -47,7 +47,14 @@ describe('page editor model', () => {
   it('reads blocks with their settings in the language', () => {
     expect(pageNames(appYaml)).toEqual(['catalog', 'activity', 'home', 'overview']);
     expect(home).toMatchObject({ type: 'page', label: 'Ana sayfa', labelMap: true });
-    expect(home.blocks.map((b) => b.kind)).toEqual(['text', 'links', 'kpi', 'kpi', 'list']);
+    expect(home.blocks.map((b) => b.kind)).toEqual([
+      'text',
+      'links',
+      'kpi',
+      'kpi',
+      'attention',
+      'list',
+    ]);
     expect(home.blocks[0]!.settings['text']).toMatch(/^# Satınalma/);
     expect(home.blocks[1]!.settings['links']).toBe(
       'Yeni talep | /purchase_request/new\nAcil talep | /purchase_request/new?reason=Urgent\nGenel bakış | /p/overview',
@@ -157,10 +164,10 @@ describe('page editor model', () => {
     const info = pageOf(bad, 'home', 'en', [
       { file: 'views/_app.yaml', line, code: 'VW007', message: "unknown block 'lst'", hint: '' },
     ])!;
-    expect(info.blocks[4]).toMatchObject({ kind: '', problems: [{ code: 'VW007' }] });
-    expect(blockOps('home', info.blocks[4]!, 'label', 'x')).toMatch(/YAML source/);
+    expect(info.blocks[5]).toMatchObject({ kind: '', problems: [{ code: 'VW007' }] });
+    expect(blockOps('home', info.blocks[5]!, 'label', 'x')).toMatch(/YAML source/);
     expect(renderPage(info).split('\n').slice(-2)).toEqual([
-      '  5. unknown ?',
+      '  6. unknown ?',
       `    ! ${line} VW007 unknown block 'lst'`,
     ]);
     expect(renderPage(overview).split('\n')[0]).toMatch(
@@ -370,12 +377,12 @@ describe('page editor screen', () => {
     expect((address as HTMLInputElement).value).toBe('/purchase_request/new?reason=Urgent');
     await pick('Block kind', 'chart');
     await pick('Add block for…', 'item');
-    await pick('Block 6 (Chart) One for each', 'shelf');
+    await pick('Block 7 (Chart) One for each', 'shelf');
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toContain('group=shelf'),
     );
-    await pick('Block 6 (Chart) One for each', 'Default supplier › Name');
-    await pick('Block 6 (Chart) One for each', 'shelf');
+    await pick('Block 7 (Chart) One for each', 'Default supplier › Name');
+    await pick('Block 7 (Chart) One for each', 'shelf');
     await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(files['views/_app.yaml']).toMatch(/group: shelf/));
     const saved = pageOf(files['views/_app.yaml'], 'home')!;
@@ -461,6 +468,41 @@ describe('page editor screen', () => {
     const [a, b] = pageOf(files['views/_app.yaml'], 'start')!.blocks;
     expect(a!.settings).toMatchObject({ measure: 'sum:grand_total', goal: 'count' });
     expect(b!.settings).toMatchObject({ date: 'order_date', fields: 'supplier' });
+  });
+
+  it('writes what needs attention: another source, its reason and what counts (faz-32/03)', async () => {
+    const start =
+      'pages:\n  start:\n    type: dashboard\n    blocks:\n      - attention: { from: [{ object: item, where: active=true, why: Active }] }\n';
+    const files = { 'views/_app.yaml': start };
+    setup(files, '/studio/page/start');
+    const one = 'Block 1 (Needs attention)';
+    const box = async (name: string, value: string) => {
+      await screen.findByRole('combobox', { name });
+      const find = () => screen.getByRole('combobox', { name });
+      await waitFor(() => expect(find().closest('fieldset')).toHaveProperty('disabled', false));
+      await userEvent.selectOptions(find(), value);
+    };
+    await box(`${one} Add records of…`, 'purchase_order');
+    const two = `${one} source 2`;
+    // Items have no approvals and no watched report, orders have the first.
+    await box(`${two} What counts`, 'approvals');
+    await box(`${two} How bad`, 'danger');
+    const kinds = screen.getByRole('combobox', { name: `${one} source 1 What counts` });
+    expect(within(kinds).getAllByRole('option')).toHaveLength(1);
+    const why = () => screen.getByRole('textbox', { name: `${one} source 1 Reason people read` });
+    await waitFor(() => expect(why().closest('fieldset')).toHaveProperty('disabled', false));
+    await userEvent.clear(why());
+    await userEvent.type(why(), 'To check');
+    await userEvent.tab();
+    const save = () => screen.getAllByRole('button', { name: 'Save' })[0]!;
+    await waitFor(() => expect(save()).toHaveProperty('disabled', false));
+    await userEvent.click(save());
+    await screen.findByText('Saved.');
+    const { sources } = pageOf(files['views/_app.yaml'], 'start')!.blocks[0]!;
+    expect(sources!.map((s) => [s.object, s.kind, s.why.label, s.tone])).toEqual([
+      ['item', 'where', 'To check', ''],
+      ['purchase_order', 'approvals', '', 'danger'],
+    ]);
   });
 
   it('deletes a page and its menu entry', async () => {

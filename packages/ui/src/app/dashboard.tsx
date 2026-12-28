@@ -37,6 +37,7 @@ import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
 import { PageFilters, PickLine } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
+import { Attention } from './attention.js';
 import { StatusStrip } from './status-strip.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
@@ -597,6 +598,19 @@ function BlockView({ b }: { b: BlockModel }) {
           ) : (
             <p className="text-sm text-muted">{t('dash.empty', lang)}</p>
           )}
+        </section>
+      );
+    case 'attention':
+      return (
+        <section className={cn(card, 'flex flex-col gap-2')} aria-label={b.label}>
+          <h2 className="text-sm font-semibold">
+            {b.label}{' '}
+            <span className="font-normal text-muted tabular-nums">
+              {b.total}
+              {b.more ? '+' : ''}
+            </span>
+          </h2>
+          <Attention block={b} />
         </section>
       );
     case 'compare':

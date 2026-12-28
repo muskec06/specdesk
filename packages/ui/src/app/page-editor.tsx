@@ -37,6 +37,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { GROUP_TYPES, NUMBER_TYPES, sortKeys, sortText } from '../model/view-editor.js';
+import { Sources } from './attention-editor.js';
 import { Choice } from './choice.js';
 import { FieldList } from './field-list.js';
 import { MeasureEditor } from './measure-editor.js';
@@ -500,6 +501,8 @@ function BlockSetting({
           }
         />
       );
+    case 'from':
+      return <Sources block={block} name={owner} onOps={ed.add} />;
     case 'images':
       return <Pictures block={block} ed={ed} name={owner} />;
     case 'to':

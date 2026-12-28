@@ -25,6 +25,7 @@ import {
   yearStart,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
+import { t as more } from '../i18n-more.js';
 import {
   componentModule,
   contextOf,
@@ -32,6 +33,7 @@ import {
   type ComponentData,
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
+import { loadAttention, type AttentionList } from './attention.js';
 import { loadStrip, type StripModel } from './status.js';
 import { tonesOf, type StateTone } from './workflow.js';
 import { formatValue, measured, periodLabel, recordTitle } from './format.js';
@@ -232,6 +234,12 @@ export interface StatusModel extends Cell {
   strip: StripModel;
 }
 
+/** What needs somebody (faz-32/03). */
+export interface AttentionModel extends Cell, AttentionList {
+  kind: 'attention';
+  label: string;
+}
+
 export interface CompareModel extends Cell {
   kind: 'compare';
   label: string;
@@ -322,6 +330,7 @@ export type BlockModel = (
   | ProgressModel
   | CompareModel
   | StatusModel
+  | AttentionModel
   | ImageModel
   | GalleryModel
   | RecordBlockModel
@@ -1157,6 +1166,15 @@ export async function loadDashboard(
         return await pictures(source, model, b, o);
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : t('dash.image', o.lang);
+        return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
+      }
+    }
+    if (b.kind === 'attention') {
+      const title = b.label ? label(b.label, o.lang) : more('attention.title', o.lang);
+      try {
+        const list = await loadAttention(source, model, b.from, b.limit, o);
+        return list && { kind: 'attention', ...cell(b), label: title, ...list };
+      } catch (e) {
         return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
       }
     }
