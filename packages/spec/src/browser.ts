@@ -29,7 +29,7 @@ export {
   type FilterOp,
   type Span,
 } from './filter.js';
-export type { FieldType, HookEvent, Operation } from './schema.js';
+export type { CodeKind, FieldType, HookEvent, Operation } from './schema.js';
 export {
   formRefusal,
   namesClash,

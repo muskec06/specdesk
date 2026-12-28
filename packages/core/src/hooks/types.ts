@@ -67,7 +67,8 @@ export type PdfRenderer = (
   ctx: Ctx,
   object: string,
   id: string,
-  opts: { view?: string; lang: string; paper: 'A4' | 'Letter' },
+  /** `origin`: the address the app was asked at, for the code of a record (D-312). */
+  opts: { view?: string; lang: string; paper: 'A4' | 'Letter'; origin?: string },
 ) => Promise<Uint8Array | undefined>;
 
 /**

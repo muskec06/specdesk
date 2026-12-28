@@ -60,6 +60,32 @@ describe('printPdf', () => {
     expect(letter.toString('latin1')).toContain('/MediaBox [0 0 612 792]');
   });
 
+  it('draws the codes of the record and its fields (D-312)', async () => {
+    const plain = { ...vm(1), sections: [{ items: [{ field: 'a', label: 'A', text: 'x' }] }] };
+    const coded: PrintViewModel = {
+      ...plain,
+      drawn: { kind: 'qr', text: '/purchase_order/1', path: true },
+      header: [{ ...plain.header[0]!, drawn: { kind: 'code128', text: 'PO-1' } }],
+      sections: [
+        { items: [{ field: 'a', label: 'A', text: 'x', drawn: { kind: 'code128', text: 'x' } }] },
+      ],
+    };
+    const size = async (m: PrintViewModel, origin?: string) =>
+      (await printPdf(m, { now: NOW, ...(origin ? { origin } : {}) })).length;
+    const [without, noAddress, all] = await Promise.all([
+      size(plain),
+      size(coded),
+      size(coded, 'https://erp.example.com'),
+    ]);
+    expect(noAddress).toBeGreaterThan(without);
+    // Without an address the code of the record is left out.
+    expect(all).toBeGreaterThan(noAddress + 500);
+    // As many as pages need: each goes with its text to the next page.
+    const many = Array.from({ length: 40 }, () => coded.sections[0]!.items[0]!);
+    const pdf = await printPdf({ ...coded, sections: [{ items: many }] }, { now: NOW });
+    expect(pdfPageCount(pdf)).toBeGreaterThan(2);
+  });
+
   it('reads logos only from the assets folder and of image types', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'sd-pdf-'));
     await writeFile(join(dir, 'secret.png'), 'x');

@@ -48,6 +48,7 @@ import {
   type FieldType,
   type ObjectInput,
 } from './schema.js';
+import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
@@ -284,6 +285,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       view: c.view,
     }));
   checkWatches(model, viewFiles);
+  checkViewCodes(model, viewFiles);
   const wrong = sortDiagnostics([...viewFiles.flatMap((v) => v.src.diagnostics)]);
   if (wrong.length) return { diagnostics: wrong };
   const languages = model.app.languages;
@@ -702,6 +704,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     checkWorkflow(o, scope);
     checkChecks(o, scope);
     checkUnique(o);
+    checkFieldCodes(o);
     checkReminders(o, fieldMap.get(o.def.object)!);
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
@@ -1510,6 +1513,7 @@ const FIELD_KEYS = [
   'max_length',
   'pattern',
   'format',
+  'code',
   'min',
   'max',
   'gt',

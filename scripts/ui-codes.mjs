@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * A label is printed, photographed and read (faz-31/08): the print page of examples/inventory on
+ * a real browser, its two codes read from the picture by ZXing, the address opened on another
+ * device, and the number typed as a scanner does. Pictures go to codes-out/.
+ * Usage: node scripts/ui-codes.mjs (after `pnpm build` and the UI build)
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const { BarcodeFormat, BinaryBitmap, HybridBinarizer, MultiFormatReader, RGBLuminanceSource } =
+  createRequire(join(process.cwd(), 'packages/ui/package.json'))('@zxing/library');
+const PORT = 4397;
+const URL_ = `http://127.0.0.1:${PORT}`;
+const OUT = 'codes-out';
+mkdirSync(OUT, { recursive: true });
+
+const server = spawn(
+  'node',
+  ['packages/cli/bin/specdesk.js', 'serve', 'examples/inventory', '--demo', '--port', `${PORT}`],
+  { stdio: ['ignore', 'ignore', 'inherit'] },
+);
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` ${detail}`}`);
+  if (!ok) failed++;
+};
+const browser = await chromium.launch();
+try {
+  for (let i = 0; ; i++) {
+    if (
+      await fetch(`${URL_}/api/v1/_health`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    if (i > 120) throw new Error('the server did not start');
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const signIn = async (context) => {
+    const r = await context.request.post(`${URL_}/api/v1/_demo/login`, {
+      data: { role: 'manager' },
+    });
+    if (!r.ok()) throw new Error(`demo login ${r.status()}`);
+  };
+  const desk = await browser.newContext({
+    viewport: { width: 1000, height: 900 },
+    deviceScaleFactor: 2,
+  });
+  await signIn(desk);
+  const list = await (await desk.request.get(`${URL_}/api/v1/item?limit=1`)).json();
+  const item = list.data[0];
+
+  /**
+   * What the reader sees in the picture of an element. As with a camera a few sizes are tried: its
+   * search for the corners misses about one QR code in ten at any one size, its own ones as well.
+   */
+  const empty = await (await browser.newContext()).newPage();
+  const read = async (locator, name) => {
+    const png = await locator.screenshot({ path: `${OUT}/${name}.png` });
+    for (const scale of [1, 1.5, 0.75, 2, 1.25]) {
+      const { w, h, grey } = await empty.evaluate(
+        async ([src, scale]) => {
+          const img = new globalThis.Image();
+          img.src = src;
+          await img.decode();
+          const c = globalThis.document.createElement('canvas');
+          [c.width, c.height] = [img.width * scale, img.height * scale];
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0, c.width, c.height);
+          const { data } = g.getImageData(0, 0, c.width, c.height);
+          const grey = [];
+          for (let i = 0; i < data.length; i += 4)
+            grey.push((data[i] + 2 * data[i + 1] + data[i + 2]) >> 2);
+          return { w: c.width, h: c.height, grey };
+        },
+        [`data:image/png;base64,${png.toString('base64')}`, scale],
+      );
+      try {
+        const got = new MultiFormatReader().decode(
+          new BinaryBitmap(
+            new HybridBinarizer(new RGBLuminanceSource(Uint8ClampedArray.from(grey), w, h)),
+          ),
+        );
+        return `${BarcodeFormat[got.getBarcodeFormat()]} ${got.getText()}`;
+      } catch {
+        // The next size.
+      }
+    }
+    return 'unread';
+  };
+
+  const page = await desk.newPage();
+  await page.goto(`${URL_}/item/${item.id}/print/label`);
+  const address = `${URL_}/item/${item.id}`;
+  const qr = page.getByRole('img', { name: address });
+  await qr.waitFor();
+  await page.emulateMedia({ media: 'print' });
+  await page.screenshot({ path: `${OUT}/label.png` });
+  let got = await read(qr, 'label-qr');
+  check('the QR code of a printed label is the address', got === `QR_CODE ${address}`, got);
+  got = await read(page.getByRole('img', { name: item.sku, exact: true }), 'label-128');
+  check('its barcode is the number', got === `CODE_128 ${item.sku}`, got);
+
+  await page.emulateMedia({ media: 'screen' });
+  await page.goto(`${URL_}/item/${item.id}`);
+  await qr.waitFor();
+  await page.evaluate(() => (globalThis.document.documentElement.dataset.theme = 'dark'));
+  got = await read(qr, 'form-qr');
+  check('the form shows it too, in the dark', got === `QR_CODE ${address}`, got);
+  await page.screenshot({ path: `${OUT}/form.png`, fullPage: true });
+
+  // Another device, not signed in: after the sign-in it is on the record.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await phone.newPage();
+  await other.goto(address);
+  await other.getByRole('button', { name: /manager/i }).click();
+  const title = await other
+    .getByRole('heading', { name: item.name })
+    .waitFor({ timeout: 8000 })
+    .then(
+      () => 'there',
+      () => other.url(),
+    );
+  check('its address opens the record after a sign-in', title === 'there', title);
+
+  // A scanner types faster than the search answers, then presses Enter.
+  await page.goto(`${URL_}/`);
+  await page.getByRole('heading').first().waitFor();
+  await page.keyboard.press('Control+k');
+  await page
+    .getByRole('dialog')
+    .getByRole('textbox')
+    .or(page.getByRole('dialog').getByRole('combobox'))
+    .waitFor();
+  await page.keyboard.type(item.sku);
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`**/item/${item.id}`, { timeout: 8000 }).catch(() => undefined);
+  check('a scanner that types opens the record', page.url() === address, page.url());
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

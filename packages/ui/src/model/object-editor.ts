@@ -23,7 +23,7 @@ export interface PatchOp {
 const ROLLUP = ['sum', 'via', 'where'] as const;
 /** Type settings the editor shows, by field type; `computed` and `fetch` apply to all but table. */
 export const TYPE_SETTINGS: Record<string, readonly string[]> = {
-  text: ['max_length', 'format', 'pattern', 'pattern_message', 'sample'],
+  text: ['max_length', 'format', 'pattern', 'pattern_message', 'code', 'sample'],
   longtext: ['sample'],
   int: ['count', ...ROLLUP, 'min', 'max', 'gt', 'lt', 'sample'],
   decimal: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],

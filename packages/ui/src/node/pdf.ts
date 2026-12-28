@@ -10,6 +10,7 @@ import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
 import { createOrganisations, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
+import { codeShape, codeSize, type CodeModel } from '../model/codes.js';
 import { t, type Lang } from '../i18n.js';
 import {
   loadPrintView,
@@ -27,6 +28,8 @@ export interface PdfLogo {
 export interface PdfOptions {
   paper?: Paper;
   logo?: PdfLogo;
+  /** Address of the app, for the code of a record; without one it is left out. */
+  origin?: string;
   /** Creation date written into the file (tests pin it). */
   now?: Date;
 }
@@ -145,9 +148,39 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
     doc.y += 12;
   }
 
-  // Title and subtitle.
-  font('bold', 16).text(`${vm.title} ${vm.recordName}`, left, doc.y, { width });
-  if (vm.subtitle) font('body', 10, MUTED).text(vm.subtitle, { width });
+  /** Draws a code, at most `room` wide; undefined where it cannot be drawn. */
+  const code = (c: CodeModel, x: (w: number) => number, y: number, room: number) => {
+    const shape = codeShape(c, o.origin);
+    if (!shape) return undefined;
+    const MM = 72 / 25.4;
+    const size = codeSize(c, shape);
+    const scale = Math.min(1, room / (size.width * MM)) * MM;
+    const [w, h] = [size.width * scale, size.height * scale];
+    doc
+      .save()
+      .translate(x(w), y)
+      .scale(w / shape.width)
+      .path(shape.path)
+      .fill('#000000')
+      .restore();
+    return { w, h, text: shape.text };
+  };
+
+  // Title and subtitle, the code of the record at their right.
+  const top = doc.y;
+  const drawn = vm.drawn && code(vm.drawn, (w) => right - w, top, width * 0.6);
+  const beside = width - (drawn ? drawn.w + 12 : 0);
+  font('bold', 16).text(`${vm.title} ${vm.recordName}`, left, top, { width: beside });
+  if (vm.subtitle) font('body', 10, MUTED).text(vm.subtitle, { width: beside });
+  if (drawn) {
+    const end = doc.y;
+    font('body', 6).text(drawn.text, right - drawn.w, top + drawn.h + 2, {
+      width: drawn.w,
+      align: 'center',
+    });
+    doc.y = Math.max(doc.y, end);
+  }
+  doc.x = left;
   doc.y += 8;
 
   // Header fields in one flowing line.
@@ -159,6 +192,13 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
         continued: n < vm.header.length - 1,
       });
     });
+    for (const i of vm.header) {
+      const shape = i.drawn && codeShape(i.drawn, o.origin);
+      if (!shape) continue;
+      ensure((codeSize(i.drawn!, shape).height * 72) / 25.4 + 8);
+      const y = doc.y + 4;
+      doc.y = y + (code(i.drawn!, () => left, y, width)?.h ?? 0);
+    }
     doc.y += 10;
   }
 
@@ -171,11 +211,14 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
     );
     for (const i of items) {
       font('body', 9.5);
-      const h = Math.max(doc.heightOfString(i.text || '—', { width: width - lw }), 12);
+      const lines = Math.max(doc.heightOfString(i.text || '—', { width: width - lw }), 12);
+      const shape = i.drawn && codeShape(i.drawn, o.origin);
+      const h = lines + (shape ? (codeSize(i.drawn!, shape).height * 72) / 25.4 + 6 : 0);
       ensure(h + 2);
       const y = doc.y;
       font('body', 9.5, MUTED).text(i.label, left, y, { width: lw - 6 });
       font('body', 9.5).text(i.text || '—', left + lw, y, { width: width - lw });
+      if (shape) code(i.drawn!, () => left + lw, y + lines + 2, width - lw);
       doc.y = y + h + 2;
     }
   };
@@ -318,7 +361,12 @@ export function pdfPageCount(pdf: Buffer): number {
  * The PDF renderer the server and hooks call (D-114): the record through a data source on
  * `db` (inside a hook: the write transaction), the print view model, then printPdf.
  */
-export function createPdfRenderer(model: SpecModel, dir: string): PdfRenderer {
+export function createPdfRenderer(
+  model: SpecModel,
+  dir: string,
+  /** PUBLIC_URL, else the address the PDF was asked at. */
+  publicUrl?: string,
+): PdfRenderer {
   return async (db, ctx, object, id, o) => {
     const source = createRecordSource(db, model, ctx);
     const lang: Lang = o.lang === 'tr' ? 'tr' : 'en';
@@ -332,6 +380,11 @@ export function createPdfRenderer(model: SpecModel, dir: string): PdfRenderer {
     const logo: PdfLogo | undefined = own
       ? { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' }
       : await readLogo(dir, vm.company?.logo);
-    return printPdf(vm, { paper: o.paper, ...(logo ? { logo } : {}) });
+    const origin = publicUrl ?? o.origin;
+    return printPdf(vm, {
+      paper: o.paper,
+      ...(logo ? { logo } : {}),
+      ...(origin ? { origin } : {}),
+    });
   };
 }

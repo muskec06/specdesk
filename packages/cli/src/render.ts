@@ -546,7 +546,12 @@ export async function renderCommand(
               type: own.type === 'image/png' ? ('png' as const) : ('jpeg' as const),
             }
           : await readLogo(dir, vm.company?.logo);
-        const pdf = await printPdf(vm, { paper, ...(logo ? { logo } : {}), now });
+        const pdf = await printPdf(vm, {
+          paper,
+          ...(logo ? { logo } : {}),
+          ...(env['PUBLIC_URL'] ? { origin: env['PUBLIC_URL'].replace(/\/+$/, '') } : {}),
+          now,
+        });
         await writeFile(v.pdf, pdf);
         const kb = Math.ceil(pdf.length / 1024);
         const out = `wrote ${v.pdf}: ${object} ${vm.recordName}, ${pdfPageCount(pdf)} page(s), ${kb} KB`;
@@ -592,7 +597,7 @@ export async function renderCommand(
       // @n counts in the list shown, i.e. the view's order.
       const n = /^@(\d+)$/.exec(detail);
       const form = await formOf(n ? (vm.rows[Number(n[1]) - 1]?.id ?? detail) : detail);
-      if ('code' in form) return form;
+      if ('stdout' in form) return form;
       return { code: 0, stdout: `${renderList(vm)}\n\n${renderForm(form)}`, stderr: '' };
     }
     if (id === undefined) {
@@ -603,7 +608,7 @@ export async function renderCommand(
       };
     }
     const form = await formOf(id);
-    if ('code' in form) return form;
+    if ('stdout' in form) return form;
     return { code: 0, stdout: renderForm(form), stderr: '' };
   } catch (e) {
     if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };

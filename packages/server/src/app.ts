@@ -1210,13 +1210,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             throw new ApiError('paper', 'AP001', `unknown paper '${paper}'; A4 or Letter`);
           const doc = await records.get(req.ctx, def.name, req.params.id);
           if (!doc) throw notFound(def.name, req.params.id);
-          const bytes = await pdf(
-            db,
-            req.ctx,
-            def.name,
-            doc.id,
-            name === undefined ? { lang, paper } : { view: name, lang, paper },
-          );
+          const bytes = await pdf(db, req.ctx, def.name, doc.id, {
+            ...(name === undefined ? {} : { view: name }),
+            lang,
+            paper,
+            origin: `${req.protocol}://${req.host}`,
+          });
           if (!bytes) throw notFound(def.name, req.params.id);
           const file = `${String(doc.record_name ?? doc.id)}.pdf`;
           return reply

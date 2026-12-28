@@ -11,8 +11,8 @@ import { createPdfRenderer, createRecordSource, fillMessage } from '@specdesk/ui
 export const emailLang = (model: SpecModel): 'en' | 'tr' =>
   model.app.languages?.[0] === 'tr' ? 'tr' : 'en';
 
-export function emailWriter(model: SpecModel, dir: string): WriteEmail {
-  const pdf = createPdfRenderer(model, dir);
+export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): WriteEmail {
+  const pdf = createPdfRenderer(model, dir, publicUrl);
   const lang = emailLang(model);
   return async (db, tenantId, object, id, rule) => {
     const ctx = { tenantId };

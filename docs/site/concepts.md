@@ -118,6 +118,23 @@ imports, hooks and public forms. The form says it as soon as the text can no lon
 - An empty value is not asked; use `required`. An old record with another text stays until that text changes;
   `specdesk db plan` counts them.
 
+`code: qr` or `code: code128` on a text draws it under its value, on forms, prints and PDFs. On a `print` or `form`
+view it stands for the record: `qr` is its address, `code128` its number.
+
+```yaml
+# objects/item.yaml                      # views/item.yaml
+sku: { type: text, code: code128 }       label: { type: print, header: [sku], code: qr }
+```
+
+- The camera of a phone opens the address; who is not signed in signs in first and is then on the record.
+- A scanner that types like a keyboard is used in the search (Ctrl+K): the code and its Enter open the one record that
+  has it. So a field with a code has to be in the object's `search`, when it has such a list (SD061), and `code128` of a
+  record needs a `naming` (VW021).
+- Code 128 takes up to 44 letters without accents, digits and signs, a QR code up to 331 bytes. A value that does not
+  fit is shown as text alone.
+- PDFs take the address from `PUBLIC_URL`, else the one they were asked at. PDFs in emails that go by themselves and of
+  `specdesk print` have no code of the address without `PUBLIC_URL`.
+
 `unique` on the object lists groups of fields. No two records have the same values in all fields of a group, also when
 two people save at the same moment (DA014, at the first field of the group). For one field write `unique: true` there.
 

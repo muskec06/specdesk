@@ -41,6 +41,9 @@ Phase 31 (from what is there):
   and what somebody else typed meanwhile is not written over. The studio has a box for it.
 - A year, quarter or month chosen in a chart of a page can be opened: the chart shows its months or weeks, the other
   blocks follow, and one button leads back. By keyboard too; it stands in the address (`_in`).
+- `code: qr` or `code: code128` on a text, and on a print or form view for the record itself: a label leads back to its
+  record, by the camera of a phone or by a scanner that types into the search. PDFs take the address from `PUBLIC_URL`.
+  A print of a record without a number is now headed by its title in place of its id.
 - `watch: { to: buyer }` beside the marks of a report's measure tells people when a row passes its limit: once, and again
   only when it had been well in between. `for` waits, `back` sets how clearly it has to be well. What is open stands on **My
   work** and on the report, and can be silenced for a time, which the others see. Platform schema 33.

@@ -45,7 +45,7 @@ import type {
   ViewDef,
   ViewType,
 } from './model.js';
-import type { FieldType } from './schema.js';
+import { CODES_DRAWN, type CodeKind, type FieldType } from './schema.js';
 import type { SourceFile, PathSeg } from './source.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 
@@ -159,6 +159,8 @@ export const VIEW_SCHEMAS = {
       )
       .optional(),
     related: z.array(related).optional(),
+    /** Of the record (D-312): `qr` is its address, `code128` its number. */
+    code: z.enum(CODES_DRAWN).optional(),
   }),
   kanban: z.strictObject({
     ...common,
@@ -233,6 +235,7 @@ export const VIEW_SCHEMAS = {
     tables: z.record(z.string(), fieldList).optional(),
     totals: fieldList.optional(),
     footer: label.optional(),
+    code: z.enum(CODES_DRAWN).optional(),
     send: z
       .strictObject({
         to: z.union([z.string(), z.array(z.string()).min(1).max(SEND_TO_MAX)]),
@@ -910,6 +913,7 @@ function checkView(
       const out: ViewDef = { ...base, type: 'form' };
       if (layout) out.layout = layout;
       if (rules) out.rules = rules;
+      if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
       if (rel)
         out.related = rel.map((r) => {
           const x: RelatedList = { object: r.object, link_field: r.link_field };
@@ -1123,6 +1127,7 @@ function checkPrint(
     for (const text of Object.values(out.footer))
       for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
   }
+  if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
   const send = v['send'] as { to: string | string[]; subject?: string; text?: string } | undefined;
   if (send) {
     const to = typeof send.to === 'string' ? [send.to] : send.to;

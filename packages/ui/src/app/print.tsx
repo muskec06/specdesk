@@ -11,6 +11,7 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { LANG_NAMES, label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { loadPrintView, printViews, type PrintItem, type PrintViewModel } from '../model/print.js';
+import { CodePicture } from './code-picture.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 
@@ -171,7 +172,10 @@ function Pairs({ items }: { items: PrintItem[] }) {
       {items.map((i) => (
         <div key={i.field} className="print-keep contents">
           <dt className="text-neutral-600">{i.label}</dt>
-          <dd>{i.text || '—'}</dd>
+          <dd>
+            {i.text || '—'}
+            {i.drawn ? <CodePicture code={i.drawn} /> : null}
+          </dd>
         </div>
       ))}
     </dl>
@@ -205,19 +209,23 @@ export function PrintSheet({ vm }: { vm: PrintViewModel }) {
           ) : null}
         </header>
       ) : null}
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">
-          {vm.title} {vm.recordName}
-        </h1>
-        {vm.subtitle ? <p className="text-neutral-600">{vm.subtitle}</p> : null}
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-xl font-semibold">
+            {vm.title} {vm.recordName}
+          </h1>
+          {vm.subtitle ? <p className="text-neutral-600">{vm.subtitle}</p> : null}
+        </div>
+        {vm.drawn ? <CodePicture code={vm.drawn} caption="under" /> : null}
       </div>
       {vm.header.length ? (
         <div className="flex flex-wrap gap-x-8 gap-y-1">
           {vm.header.map((i) => (
-            <p key={i.field}>
+            <div key={i.field}>
               <span className="text-neutral-600">{i.label}: </span>
               {i.text || '—'}
-            </p>
+              {i.drawn ? <CodePicture code={i.drawn} /> : null}
+            </div>
           ))}
         </div>
       ) : null}

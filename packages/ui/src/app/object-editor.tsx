@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CODES, CODE_NAMES } from './code-choice.js';
 import { studioName } from '../model/studio-names.js';
 import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
 import { Fragment, useState } from 'react';
@@ -943,7 +944,7 @@ function FieldLine({
                         empty="—"
                         onChange={(v) => onOps(settingOps(row, k, v))}
                       />
-                    ) : k === 'format' || k === 'to' ? (
+                    ) : k === 'format' || k === 'code' || k === 'to' ? (
                       <NativeSelect
                         aria-label={setting(k)}
                         value={row.settings[k] ?? ''}
@@ -952,14 +953,18 @@ function FieldLine({
                         <option value="">—</option>
                         {[
                           ...new Set([
-                            ...(k === 'to' ? targets : TEXT_FORMATS),
+                            ...(k === 'to' ? targets : k === 'code' ? CODES : TEXT_FORMATS),
                             row.settings[k] ?? '',
                           ]),
                         ]
                           .filter(Boolean)
                           .map((x) => (
                             <option key={x} value={x}>
-                              {k === 'to' ? objectName(x) : studioName('type', x, lang)}
+                              {k === 'to'
+                                ? objectName(x)
+                                : k === 'code'
+                                  ? CODE_NAMES[x]
+                                  : studioName('type', x, lang)}
                             </option>
                           ))}
                       </NativeSelect>

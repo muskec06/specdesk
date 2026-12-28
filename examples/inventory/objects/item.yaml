@@ -2,7 +2,7 @@ object: item
 icon: package
 title_field: name
 fields:
-  sku: {type: text, required: true, unique: true, pattern: '[A-Z]{1,4}-[A-Z0-9]{1,6}',
+  sku: {type: text, code: code128, required: true, unique: true, pattern: '[A-Z]{1,4}-[A-Z0-9]{1,6}',
     pattern_message: {en: 'Letters, a dash and a number, like BRG-6204', tr: 'Harfler, tire ve numara, BRG-6204 gibi'}, sample: [BRG-6204, BLT-M8, FLT-10, GRS-2, BLT-V13, SEN-T1, HOS-12, PMP-40]}
   name: {type: text, required: true, sample: [Ball bearing 6204, Hex bolt M8, Oil filter, Bearing grease, V-belt 13 mm, Temperature sensor, Hose 12 mm, Water pump]}
   unit: {type: select, options: [pcs, kg, l]}

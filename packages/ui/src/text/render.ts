@@ -27,7 +27,7 @@ import {
   type DashboardModel,
   type Picture,
 } from '../model/dashboard.js';
-import type { PrintViewModel } from '../model/print.js';
+import type { PrintItem, PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
 import { signed } from '../model/marks.js';
 import { signedCells, type ReportViewModel } from '../model/report.js';
@@ -184,6 +184,7 @@ export function renderForm(vm: FormViewModel): string {
     if (sec.label) lines.push(sec.kind === 'tab' ? `== ${sec.label} ==` : `-- ${sec.label} --`);
     for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave && !vm.reading);
   }
+  if (vm.drawn) lines.push(`code ${vm.drawn.kind}: ${vm.drawn.text}`);
   for (const e of vm.errors) lines.push(`! ${e}`);
   const actions = [
     vm.reading ? 'edit' : vm.canSave ? 'save' : '',
@@ -251,6 +252,7 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
     } else {
       lines.push(`${name}: ${f.text || '—'}${ro}`);
     }
+    if (f.drawn) lines.push(`  code ${f.drawn.kind}: ${f.drawn.text}`);
     if (f.error) lines.push(`  ! ${f.error}`);
   }
 }
@@ -839,7 +841,8 @@ export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): s
 
 /** Text form of a print document (D-111): header, sections, child tables, totals, footer. */
 export function renderPrint(vm: PrintViewModel): string {
-  const pair = (i: { label: string; text: string }) => `${i.label}: ${i.text || '—'}`;
+  const pair = (i: PrintItem) =>
+    `${i.label}: ${i.text || '—'}${i.drawn ? ` [${i.drawn.kind}]` : ''}`;
   const lines = [
     `[print ${vm.object} ${vm.recordName}] ${vm.view ? `view ${vm.view}` : 'default format'} · ${vm.lang}`,
   ];
@@ -855,6 +858,7 @@ export function renderPrint(vm: PrintViewModel): string {
         .join(' · '),
     );
   lines.push(`# ${vm.title} ${vm.recordName}${vm.subtitle ? ` — ${vm.subtitle}` : ''}`);
+  if (vm.drawn) lines.push(`code ${vm.drawn.kind}: ${vm.drawn.text}`);
   if (vm.header.length) lines.push(vm.header.map(pair).join(' · '));
   for (const s of vm.sections) {
     if (s.label) lines.push(`-- ${s.label} --`);

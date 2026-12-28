@@ -4,7 +4,7 @@ import type { LinkedField } from './linked.js';
 import type { CheckRule } from './checks.js';
 import type { EmailRule } from './emails.js';
 import type { Keep } from './keep.js';
-import type { FieldType, HookEvent, Operation } from './schema.js';
+import type { CodeKind, FieldType, HookEvent, Operation } from './schema.js';
 import type { IconName } from './icons.js';
 import type { ThemeDef } from './theme.js';
 import type { Marks } from './marks.js';
@@ -50,6 +50,8 @@ export interface Field {
   pattern?: string;
   pattern_message?: I18nText;
   format?: 'email' | 'phone' | 'url';
+  /** Drawn under the value on forms and prints (D-312). */
+  code?: CodeKind;
   min?: number;
   max?: number;
   /** Exclusive bounds: the value must be above gt and below lt. */
@@ -334,6 +336,7 @@ export interface FormViewDef extends ViewBase {
   layout?: FormSection[];
   rules?: Record<string, FieldRule>;
   related?: RelatedList[];
+  code?: CodeKind;
 }
 
 export interface KanbanViewDef extends ViewBase {
@@ -436,6 +439,8 @@ export interface PrintViewDef extends ViewBase {
   /** Fields in the totals block under the tables. */
   totals: string[];
   footer?: I18nText;
+  /** Of the record: `qr` is its address, `code128` its number (D-312). */
+  code?: CodeKind;
   /** Sending it to somebody outside by email, from the record (faz-25/05). */
   send?: SendDef;
 }

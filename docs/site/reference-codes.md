@@ -48,6 +48,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD058 | names can clash | add a counter to naming ({####}), or unique: true to a field in it |
 | SD059 | fields cannot be unique together | unique: [[room, starts_at]] |
 | SD060 | pattern cannot work | pattern: '[A-Z]{2}-\d{4}', pattern_message: {en: .., tr: ..} |
+| SD061 | code cannot be used | sku: { type: text, code: qr } |
 
 ## EX — Expressions
 
@@ -84,6 +85,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW018 | page filter that cannot work | give it fields of one kind, and a block over one of its objects |
 | VW019 | limits that contradict each other | let the limits leave each other room |
 | VW020 | watch that cannot work | marks: { danger: '\<10' }, watch: { to: \<a role that reads the whole report\> } |
+| VW021 | code of a record cannot be used | naming: 'IT-{####}' in the object, or code: qr |
 
 ## WF — Workflows
 

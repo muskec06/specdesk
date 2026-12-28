@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { CodeModel } from './codes.js';
 import { fitsNow } from './patterns.js';
 import { marksFor, type Mark } from './marks.js';
 import { clockValue } from './clock.js';
@@ -305,6 +306,8 @@ export interface FormField {
   widget?: string;
   value: unknown;
   text: string;
+  /** Drawn under the value (D-312). */
+  drawn?: CodeModel;
   /** `CODE message` of the first issue at this field. */
   error?: string;
   options?: { value: string; label: string }[];
@@ -379,6 +382,8 @@ export interface FormViewModel {
   assignments?: AssignmentModel[];
   /** Latest activity, newest first (edit mode, faz-15/03b; filled by loadFormView). */
   activity?: ActivityModel[];
+  /** The record's code, as the form view asks for it (edit mode, D-312). */
+  drawn?: CodeModel;
   /** Older activity exists. */
   activityMore?: boolean;
 }
@@ -1250,6 +1255,7 @@ export function formView(
         text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt, priced),
       };
       if (f.widget) ff.widget = f.widget;
+      if (f.code && typeof value === 'string' && value) ff.drawn = { kind: f.code, text: value };
       const { badges, tone } = objectCell(def, f, value, fmt);
       if (badges) ff.badges = badges;
       if (tone) ff.tone = tone;
@@ -1318,6 +1324,9 @@ export function formView(
       computed: true,
       value,
       text: c.text,
+      ...(f.code && typeof value === 'string' && value
+        ? { drawn: { kind: f.code, text: value } }
+        : {}),
       ...(c.badges ? { badges: c.badges } : {}),
       ...(c.tone ? { tone: c.tone } : {}),
       ...(f.type === 'link' && f.to && typeof value === 'string'
@@ -1365,6 +1374,11 @@ export function formView(
     vm.id = doc.id;
     vm.version = doc.version;
     if (reading) vm.reading = true;
+    if (formDef?.code)
+      vm.drawn =
+        formDef.code === 'qr'
+          ? { kind: 'qr', text: `/${object}/${doc.id}`, path: true }
+          : { kind: 'code128', text: doc.record_name };
     const summary = summaryOf(model, def, vm);
     if (summary.length > 1) vm.summary = summary;
     if (can(def, o.roles, 'create')) vm.copyHref = copyHref(object, doc.id);

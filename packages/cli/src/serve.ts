@@ -232,7 +232,7 @@ export async function serveCommand(
       hooks,
       files,
       takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
-      pdf: createPdfRenderer(served, dir),
+      pdf: createPdfRenderer(served, dir, config.publicUrl),
       reportFile: reportFile(() => served),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
@@ -350,7 +350,7 @@ export async function serveCommand(
         ...trace,
         ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
         before: () =>
-          writeDueEmails(workDb, served, emailWriter(served, dir), {
+          writeDueEmails(workDb, served, emailWriter(served, dir, config.publicUrl), {
             perHour: config.emailsPerHour,
           }),
         onError: (e) => console.error(`mail: ${(e as Error).message}`),

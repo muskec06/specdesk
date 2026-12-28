@@ -30,6 +30,8 @@ import {
   printSectionOps,
   printSendOps,
   printSettings,
+  viewCode,
+  viewCodeOps,
   printTableOps,
   removePrintSectionOps,
   renderViews,
@@ -137,6 +139,9 @@ describe('board, calendar and print settings', () => {
       { at: `${at}.title`, set: 'Order' },
       { at: `${at}.header`, remove: true },
     ]);
+    expect(viewCode(poViews, name)).toBe('');
+    expect(viewCodeOps(name, 'qr')).toEqual([{ at: `${at}.code`, set: 'qr' }]);
+    expect(viewCodeOps(name, '')).toEqual([{ at: `${at}.code`, remove: true }]);
     expect(printSectionOps(name, 0, cur.sections[0]!, { label: 'From' })).toEqual([
       { at: `${at}.sections.0.label.en`, set: 'From' },
     ]);

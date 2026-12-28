@@ -13,12 +13,12 @@ app.yaml: app*, label, description, roles, use, currency, currencies, rates, tim
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days until deleted records go; default never>
-object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies
-object checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook
+object repeat: true: people set a rhythm (days to years) on a record and copies come by themselves
+object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook
 text pattern: '[A-Z]{2}-\d{4}' (the whole text), pattern_message*: 'Like AB-1234'; no hook
 object unique: [[room, starts_at]]: together only once; one field alone: unique: true at the field
 object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed
-object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on; read one: render /<object>/@1/email/<name>
+object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, once an admin turns it on; read one: render /<object>/@1/email/<name>
 object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on
 the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks, offer: {<link asked>: {where: "status=open&left[gt]=0", show*: [<its fields, or course.name>]}} = a public list to pick from}}; no tables, unique
@@ -27,7 +27,7 @@ object file: object*, label, description, icon, naming, title_field, renamed_fro
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, live, renamed_from, widget, personal, read, write
 type-specific keys:
-  text: default, max_length, pattern, pattern_message, format, sample
+  text: default, max_length, pattern, pattern_message, format, code, sample
   longtext: default, sample
   int: default, min, max, gt, lt, sample
   decimal: default, min, max, gt, lt, precision, scale, sample
@@ -43,8 +43,8 @@ type-specific keys:
 table: fields = map of child fields (no nested table, unique or index); (multi)select options: [a, b] or [{value, label, tone}], in sort order; tone (color): neutral|accent|success|warning|danger, default by meaning
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
-text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
-label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data; personal: true = about a person
+text format: email|phone|url; code: qr|code128 (drawn on forms, prints); title_field: a record's name in links; search: [fields] for q=
+label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong one lists all); sample: [values] for demo data; personal: true = about a person
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; where also over links: trainer.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save and stays (a price); with live: true nobody types it and it follows the source at once (a name): no hook
@@ -52,30 +52,30 @@ count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <fi
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
-names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
+names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
 ```
 
 ## Views
 
 ```text
-views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>
+views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others: /<object>/views/<name>
   list: label, columns, sort, filter, page_size, group_by, marks, edit, totals
-  form: label, layout, rules, related
+  form: label, layout, rules, related, code
   kanban: label, group_by*, color_by, card, filter, limits
   calendar: label, date_field*, end_field, color_by, show, filter
   master_detail: label, columns, sort, filter
   tree: label, parent*, columns, sort, filter
   gantt: label, start*, end*, group_by, color_by, filter
   report: label, filter, group_by, columns, measures, sort, totals, chart
-  print: label, title, header, sections, tables, totals, footer, send
-  columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), groups of reports and charts, {..} in emails: a field, or one over links without a copy: session.course.name (max 2 links; not in filter or sort)
-  list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings; sort inside
+  print: label, title, header, sections, tables, totals, footer, code, send
+  columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)
+  list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
   list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
-  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
+  form related: [{object, link_field, match: <link field here: same target>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
-  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} {company.tax_no} (address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF
+  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF; print, form code: qr (its address)|code128 (its number)
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger|warning|success: '>1000', bar: true}, watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record

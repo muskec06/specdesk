@@ -802,6 +802,13 @@ export function printSendOps(
   );
 }
 
+/** The code of the record a form or print view draws (D-312); '' for none. */
+export const viewCode = (source: string, view: string): string =>
+  text(parseDocument(source).getIn(['views', view, 'code'], true));
+export const viewCodeOps = (view: string, code: string): PatchOp[] => [
+  code ? { at: at(view, 'code'), set: code } : { at: at(view, 'code'), remove: true },
+];
+
 export function printOps(
   view: string,
   cur: PrintSettings,

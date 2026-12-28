@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { can, type SpecModel } from '@specdesk/spec/browser';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Dialog } from '../components/overlays.js';
@@ -120,11 +120,17 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const q = text.trim().toLocaleLowerCase(lang);
   const settled = useSettled(text.trim());
-  const found = useQuery({
-    queryKey: ['search', settled, lang],
-    enabled: open && settled !== '' && source.search !== undefined,
-    queryFn: async () => searchGroups(model, await source.search!(settled), settled, lang),
+  const asked = (words: string) => ({
+    queryKey: ['search', words, lang],
+    queryFn: async () => searchGroups(model, await source.search!(words), words, lang),
   });
+  const found = useQuery({
+    ...asked(settled),
+    enabled: open && settled !== '' && source.search !== undefined,
+  });
+  const client = useQueryClient();
+  /** What stands in the box now, also for an answer that comes later. */
+  const last = useRef('');
 
   const sections: Section[] = [];
   if (!q) {
@@ -169,11 +175,26 @@ export function CommandPalette({
     setActive(0);
     void navigate(c.href);
   };
+  /** A scanner types a whole code and Enter at once: its record opens when the answer is there. */
+  const scanned = async (code: string) => {
+    if (!source.search) return;
+    const groups = await client.fetchQuery(asked(code)).catch(() => []);
+    const hits = groups.flatMap((g) => g.hits);
+    const same = hits.filter(
+      (h) =>
+        h.title === code || h.sub?.split(' · ').some((x) => x === code || x.endsWith(`: ${code}`)),
+    );
+    const [one, ...more] = same.length ? same : hits;
+    if (one && !more.length && last.current === code)
+      run({ id: one.id, title: one.title, href: one.href });
+  };
   const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown') setActive((current + 1) % Math.max(1, shown.length));
     else if (e.key === 'ArrowUp')
       setActive((current - 1 + shown.length) % Math.max(1, shown.length));
-    else if (e.key === 'Enter') run(shown[current]);
+    else if (e.key === 'Enter')
+      if (searching && !shown.length) void scanned(text.trim());
+      else run(shown[current]);
     else return;
     e.preventDefault();
   };
@@ -214,6 +235,7 @@ export function CommandPalette({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+          last.current = e.target.value.trim();
           setActive(0);
         }}
         onKeyDown={onKey}

@@ -59,6 +59,10 @@ import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
+const CodePicture = lazyPage(
+  () => import('./code-picture.js').then((m) => m.CodePicture),
+  'nothing',
+);
 const SendDialog = lazyPage(() => import('./send.js').then((m) => m.SendDialog));
 const RepeatDialog = lazyPage(() => import('./repeat.js').then((m) => m.RepeatDialog));
 
@@ -826,6 +830,11 @@ export function FormPage({
         ) : (
           <ReadOnly f={f} object={object} record={data.data?.doc} row={vm.canSave && !vm.reading} />
         )}
+        {f.drawn ? (
+          <CodePicture
+            code={{ ...f.drawn, text: typeof value === 'string' && value ? value : f.drawn.text }}
+          />
+        ) : null}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">
             {sayError(f.error, lang, model.objects, `${object}.${f.name}`)}
@@ -1059,6 +1068,7 @@ export function FormPage({
                 </p>
               ) : null}
             </form>
+            {vm.drawn ? <CodePicture code={vm.drawn} caption="beside" /> : null}
             {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
           </div>
           {side ? (

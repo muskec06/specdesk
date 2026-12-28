@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CodeChoice } from './code-choice.js';
 import { humanize, parseGroupBy } from '@specdesk/spec/browser';
 import { cn } from '../cn.js';
 import { studioName } from '../model/studio-names.js';
@@ -38,6 +39,8 @@ import {
   calendarSettings,
   ganttSettings,
   printSettings,
+  viewCode,
+  viewCodeOps,
   type FormSection,
   type KanbanSettings,
   type ListSettings,
@@ -273,6 +276,10 @@ export function ViewEditor({
                         far={far.map((f) => f.ref)}
                         onOps={d.add}
                       />
+                      <CodeChoice
+                        value={viewCode(d.text ?? '', current.name)}
+                        onChange={(code) => d.add(viewCodeOps(current.name, code))}
+                      />
                       <FormRules
                         view={current.name}
                         rules={formRules(d.text ?? '', current.name)}
@@ -302,14 +309,19 @@ export function ViewEditor({
                       onOps={d.add}
                     />
                   ) : current.type === 'print' ? (
-                    <PrintForm
-                      key={formKey}
-                      view={current.name}
-                      settings={printSettings(d.text ?? '', current.name, lang)}
-                      rows={rows}
-                      far={far}
-                      onOps={d.add}
-                    />
+                    <div key={formKey} className="flex flex-col gap-4 text-sm">
+                      <CodeChoice
+                        value={viewCode(d.text ?? '', current.name)}
+                        onChange={(code) => d.add(viewCodeOps(current.name, code))}
+                      />
+                      <PrintForm
+                        view={current.name}
+                        settings={printSettings(d.text ?? '', current.name, lang)}
+                        rows={rows}
+                        far={far}
+                        onOps={d.add}
+                      />
+                    </div>
                   ) : current.type === 'report' ? (
                     <ReportEditor
                       key={formKey}

@@ -1,0 +1,10 @@
+object: item
+views:
+  form: { type: form, code: qr }
+  label:
+    type: print
+    label: { en: Label, tr: Etiket }
+    title: { en: Item, tr: Kalem }
+    header: [sku]
+    sections: [{ fields: [name, unit] }]
+    code: qr

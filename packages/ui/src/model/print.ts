@@ -13,6 +13,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
+import { recordCode, type CodeModel } from './codes.js';
 import { formatValue, recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import {
@@ -31,6 +32,8 @@ export interface PrintItem {
   field: string;
   label: string;
   text: string;
+  /** Drawn with the value (D-312). */
+  drawn?: CodeModel;
 }
 
 export interface PrintTable {
@@ -65,6 +68,8 @@ export interface PrintViewModel {
   tables: PrintTable[];
   totals: PrintItem[];
   footer?: string;
+  /** Of the record: its address, or its number. */
+  drawn?: CodeModel;
 }
 
 /** Print views of an object, in spec order. */
@@ -135,10 +140,15 @@ export async function loadPrintView(
       field: name,
       label: label(f.label, o.lang),
       text: formatValue(f, doc[name], fmt, doc),
+      ...(f.code && typeof doc[name] === 'string' && doc[name]
+        ? { drawn: { kind: f.code, text: doc[name] } }
+        : {}),
     };
   };
-  const recordName = String(doc.record_name ?? doc.id);
   const title = recordTitle(def, doc);
+  // Without a naming the number is a long id that tells nobody anything.
+  const number = String(doc.record_name ?? doc.id);
+  const recordName = number === doc.id && title ? title : number;
   const vm: PrintViewModel = {
     kind: 'print',
     object,
@@ -169,6 +179,7 @@ export async function loadPrintView(
     totals: spec.totals.map(item),
   };
   if (!isDefault) vm.view = spec.name;
+  if (spec.code) vm.drawn = recordCode(spec.code, object, doc);
   if (title && title !== recordName) vm.subtitle = title;
   const org = await source.organisation?.();
   // What the organisation filled in stands in for the app's `company` as a whole: an address of

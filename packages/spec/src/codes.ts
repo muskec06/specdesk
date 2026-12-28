@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
   },
+  SD061: {
+    title: 'code cannot be used',
+    hint: 'sku: { type: text, code: qr }',
+    explain:
+      "`code: qr` or `code: code128` on a text draws it under its value, on forms and prints. A scanner that types finds the record in the search, so the field has to be one of the object's `search` (every text is, when the object has no such list). Rows of a table have none.\nExample: search: [name] -> search: [name, sku]",
+  },
   SD060: {
     title: 'pattern cannot work',
     hint: "pattern: '[A-Z]{2}-\\d{4}', pattern_message: {en: .., tr: ..}",
@@ -557,6 +563,12 @@ export const CODES = {
     hint: "marks: { danger: '<10' }, watch: { to: <a role that reads the whole report> }",
     explain:
       "`watch` on a measure of a report tells the roles in `to` when a row passes its warning or danger limit. The number is counted once for everybody, so these roles have to read every record of the report, the records its groups link to and all its fields. `for` (30m, 2h, 3d) waits until it has lasted that long, `back` says how far on the good side it has to be before it is over.\nExample: {measure: 'sum:qty', marks: {danger: '<10'}, watch: {to: buyer, for: 2h, back: 5}}",
+  },
+  VW021: {
+    title: 'code of a record cannot be used',
+    hint: "naming: 'IT-{####}' in the object, or code: qr",
+    explain:
+      '`code` on a form or print view stands for the record: `qr` opens its address with the camera of a phone, `code128` is its number, which a scanner types into the search. So the object needs a naming, and its `search`, when it has one, record_name.\nExample: label: { type: print, code: qr }',
   },
   CM001: {
     title: 'unknown component',

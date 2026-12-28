@@ -31,6 +31,9 @@ export const FIELD_TYPES = [
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** How a text or a record is drawn for a camera or a scanner (D-312). */
+export const CODES_DRAWN = ['qr', 'code128'] as const;
+export type CodeKind = (typeof CODES_DRAWN)[number];
 export const TEXT_FORMATS = ['email', 'phone', 'url'] as const;
 
 export const OPERATIONS = ['read', 'create', 'update', 'delete'] as const;
@@ -133,6 +136,8 @@ export const FIELD_SCHEMAS = {
     pattern: z.string().min(1).max(500).optional(),
     pattern_message: label.optional(),
     format: z.enum(TEXT_FORMATS).optional(),
+    /** Drawn under the value on forms and prints (D-312). */
+    code: z.enum(CODES_DRAWN).optional(),
     sample: sampleText,
   }),
   longtext: z.strictObject({

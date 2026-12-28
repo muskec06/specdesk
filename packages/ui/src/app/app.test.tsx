@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSource, unauthorized } from '../testing/fake-source.js';
@@ -178,6 +178,30 @@ describe('command palette', () => {
     await userEvent.keyboard('{Control>}k{/Control}');
     await userEvent.type(await screen.findByRole('combobox'), 'zzz');
     expect(await screen.findByText('No matching command or record')).toBeTruthy();
+  });
+
+  it('opens what a scanner types with Enter before the search answers (D-312)', async () => {
+    const records = {
+      supplier: ['Acme', 'Bolt Co'].map((supplier_name, i) => ({
+        id: `s${i + 1}`,
+        record_name: `SUP-0000${i + 1}`,
+        version: 1,
+        supplier_name,
+      })),
+    };
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, records });
+    render(<App source={source} initialPath="/" />);
+    await screen.findByRole('heading', { name: /Welcome/ });
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const input = await screen.findByRole('combobox');
+    // Two hits: nobody knows which one was meant.
+    fireEvent.change(input, { target: { value: 'SUP-0000' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByRole('group', { name: 'Supplier (2)' });
+    expect(screen.queryByRole('heading', { name: 'Bolt Co' })).toBeNull();
+    fireEvent.change(input, { target: { value: 'SUP-00002' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByRole('heading', { name: 'Bolt Co' })).toBeTruthy();
   });
 
   it('finds records under the commands and opens them (faz-16/02b)', async () => {

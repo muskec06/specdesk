@@ -99,7 +99,7 @@ export async function serveDemo(
       model,
       hooks,
       files: data.files,
-      pdf: createPdfRenderer(model, dir),
+      pdf: createPdfRenderer(model, dir, config.publicUrl),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
