@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-status-strip
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-records-as-cards
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-31-faz-sonu.md](reports/2026-12-28-faz-31-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -50,7 +50,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-status-strip](steps/faz-32/01-status-strip.md) | pending | |
+| [01-status-strip](steps/faz-32/01-status-strip.md) | done | 3338ce4 |
 | [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | pending | |
 | [03-needs-attention](steps/faz-32/03-needs-attention.md) | pending | |
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | pending | |
@@ -63,6 +63,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/01 — done (1c8c3be)
+
+- What: `strip: <select field>` on a list, block `status: { object, field?, filter }` (default: the workflow's field); `loadStrip` (ui model/status.ts), `StatusStrip` (app/status-strip.tsx), text form, studio, both examples.
+- For the next step: `loadListView` puts `strip` into the view model; colors of parts are in `app/colors.ts`; the form that adds a filter and the page editor are parts of their own (start 231.3, studio 96.1 KB).
+- Run: `npx vitest run status-strip packages/spec/src/strip.test.ts`
+- Decision: D-315 (a filter on the field itself does not narrow the counts).
+- Open: the task names emails of pages, but the platform sends only reports by email, so there was nothing to do there; a list kept without a network has no counts.
 
 ### faz-31/09 — done (01f2474)
 
@@ -79,14 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/model/codes.test.ts packages/spec/src/code-check.test.ts && node scripts/ui-codes.mjs`
 - Decision: D-312
 - Open: no paper sizes for labels and no sheet of many labels; ZXing's own search misses about one QR code in ten at one size (its own codes too), so the check tries five sizes; not tried with a real phone or printer.
-
-### faz-31/07b — done (28678ce)
-
-- What: `core/src/data/open-watches.ts` (`createOpenWatches`: `list`, `mine`, `silence`), `spec/src/watch-access.ts` (`watchBlocked`), `GET /_watches`, `PUT|DELETE /_watches/:id/silence`, `watches` in `GET /_work`; `ui/src/model/watch-texts.ts` (`watchModels`), `app/watches.tsx` (My work, report), `app/watch-editor.tsx`. Platform schema 33.
-- For the next step: texts used only by screens loaded later belong in `i18n-more.ts`; those of comments, assignments, bulk edit and sending moved there, so the start bundle has 0.6 KB again (231.4 of 232). Studio 99.5 of 100.
-- Run: `npx vitest run packages/server/src/watches.test.ts packages/cli/src/watches.test.ts packages/ui/src/app/watches.test.tsx`
-- Decision: D-311
-- Open: the value listed is that of the last look, up to ten minutes old; a silence is for one row, not a whole report
 
 ## Tried and dropped
 - (none)

@@ -93,3 +93,11 @@
 - Run: `npx vitest run packages/cli/src/watches.test.ts packages/spec/src/watch.test.ts`
 - Decision: D-310; every notice goes by email too when mail is set up, as all others do, so there is no setting for it
 - Open: tiles have no marks and no `watch`; an item without any movement has no row and tells nobody; the studio keeps `watch` but has no field for it (07b).
+
+### faz-31/07b — done (28678ce)
+
+- What: `core/src/data/open-watches.ts` (`createOpenWatches`: `list`, `mine`, `silence`), `spec/src/watch-access.ts` (`watchBlocked`), `GET /_watches`, `PUT|DELETE /_watches/:id/silence`, `watches` in `GET /_work`; `ui/src/model/watch-texts.ts` (`watchModels`), `app/watches.tsx` (My work, report), `app/watch-editor.tsx`. Platform schema 33.
+- For the next step: texts used only by screens loaded later belong in `i18n-more.ts`; those of comments, assignments, bulk edit and sending moved there, so the start bundle has 0.6 KB again (231.4 of 232). Studio 99.5 of 100.
+- Run: `npx vitest run packages/server/src/watches.test.ts packages/cli/src/watches.test.ts packages/ui/src/app/watches.test.tsx`
+- Decision: D-311
+- Open: the value listed is that of the last look, up to ten minutes old; a silence is for one row, not a whole report
