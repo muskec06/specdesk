@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   DataError,
   createPlatform,
+  databaseFull,
   createSecondStep,
   createSessions,
   createEraser,
@@ -770,8 +771,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       api.get('/_health', async (_req, reply) => {
         try {
           await db.query({ text: 'select 1', values: [] });
-        } catch {
-          return reply.code(503).send({ status: 'down', ...health, database: 'unreachable' });
+        } catch (e) {
+          room.met(e);
+          const database = databaseFull(e) ? 'no room' : 'unreachable';
+          return reply.code(503).send({ status: 'down', ...health, database });
         }
         // Still 200: people can read, and another server would have the same full disk.
         const [database, disk] = await Promise.all([room.look(), opts.files?.fault?.(largest)]);

@@ -202,6 +202,8 @@ backup; run them again. The nightly tests cut, kill and fill for real (`scripts/
 | The disk of the database is full | They can read; saves answer 507 `AP507` | 200, `status: limited`, `database: no room` | Make room; the next save works, health follows in a few seconds |
 | The disk of the files is full, or `FILES_DIR` cannot be written | Records are saved, files are not (`AP507`) | 200, `status: limited`, `files: no room` or `not writable` | Make room or mend the rights |
 
+- On a disk without a single byte left PostgreSQL sometimes lets nobody new in, not even to read. That is `503`,
+  `status: down`, `database: no room`; connections that are open go on.
 - `files: no room` comes when less is free than the largest file the app takes. `database: no room` is
   known only after a save met it. Let your monitoring read `status`, not only the 200: `limited` stays 200
   so that a proxy does not take the app away from people who can still read.

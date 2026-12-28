@@ -480,16 +480,27 @@ const CASES = {
       else no = r;
     }
     check('a full database says so', no?.status === 507 && no.code === 'AP507', no?.code);
-    check(
-      'every record is whole or not there',
-      (await papers('ful')) === saved,
-      await papers('ful'),
-    );
     const health = await s.call('GET', '/_health');
     check('health tells it', health.json.database === 'no room', JSON.stringify(health.json));
     const read = await s.call('GET', '/paper?limit=1');
     check('reading goes on', read.status === 200 && read.data.length === 1, read.code);
+    // PostgreSQL drops this file now and then; without room to write it anew nobody new gets in.
+    for (const f of readdirSync(dir, { recursive: true }))
+      if (f.endsWith('pg_internal.init')) rmSync(join(dir, f));
+    try {
+      writeFileSync(join(dir, 'ballast'), Buffer.alloc(60_000_000));
+    } catch {
+      // What fits is in it: now there is no room at all.
+    }
+    const late = cli('ful', 'db', 'verify');
+    check(
+      'a new connection that is refused for it says why',
+      late.code === 1 && /^no room/.test(late.out) && !/\n\s+at /.test(late.out),
+      late.out,
+    );
     sudo('mount', '-o', 'remount,size=200m', dir);
+    const there = await papers('ful');
+    check('every record is whole or not there', there === saved, `${there} of ${saved}`);
     const after = await s.call('POST', '/paper', { title: 'after', note });
     check('with room again it saves', after.status === 201, after.code);
     const well = await until(

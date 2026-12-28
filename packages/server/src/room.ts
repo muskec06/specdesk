@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { faultOf, type Db } from '@specdesk/core';
+import { databaseFull, type Db } from '@specdesk/core';
 
 /** Not at every call: anyone may ask for the health. */
 const EVERY = 5_000;
@@ -14,8 +14,7 @@ export function databaseRoom(db: Db, every = EVERY) {
   let looked = 0;
   return {
     met(e: unknown) {
-      // 53100 is the word of PostgreSQL; a full disk of the files has another.
-      if (faultOf(e) === 'room' && says53100(e)) full = true;
+      if (databaseFull(e)) full = true;
     },
     async look(): Promise<'no room' | undefined> {
       if (full && Date.now() - looked >= every) {
@@ -35,10 +34,4 @@ export function databaseRoom(db: Db, every = EVERY) {
       return full ? 'no room' : undefined;
     },
   };
-}
-
-function says53100(e: unknown): boolean {
-  for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++)
-    if ((at as { code?: unknown }).code === '53100') return true;
-  return false;
 }

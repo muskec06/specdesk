@@ -2,7 +2,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { HookError } from '../hooks/types.js';
-import { ConnectionFault, faultOf, maybeKept } from './faults.js';
+import { ConnectionFault, databaseFull, faultOf, maybeKept } from './faults.js';
 import { createPgDb, type PgPoolLike } from './pg.js';
 
 const lost = () => new Error('Connection terminated unexpectedly');
@@ -111,12 +111,24 @@ describe('LISTEN on a connection', () => {
 describe('faultOf', () => {
   it('knows a full disk and a lost database, also behind the error of a hook', () => {
     for (const code of ['53100', 'ENOSPC', 'EDQUOT']) expect(faultOf(coded(code))).toBe('room');
+    // A new connection to a database whose disk is full: no code of its own.
+    const init = Object.assign(new Error('could not write init file'), { code: 'XX000' });
+    expect(faultOf(init)).toBe('room');
+    expect(databaseFull(init)).toBe(true);
+    expect(databaseFull(coded('ENOSPC'))).toBe(false);
     expect(faultOf(new HookError('h', 'o', 'after_save', new ConnectionFault(lost())))).toBe(
       'connection',
     );
   });
   it('leaves others alone: a mail server that refuses is not the database', () => {
-    for (const e of [coded('ECONNREFUSED'), coded('23505'), new Error('x'), 'text', undefined])
+    for (const e of [
+      coded('ECONNREFUSED'),
+      coded('23505'),
+      coded('XX000'),
+      new Error('x'),
+      'text',
+      undefined,
+    ])
       expect(faultOf(e)).toBeUndefined();
   });
 });

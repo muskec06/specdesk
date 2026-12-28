@@ -44,13 +44,32 @@ export function lostConnection(e: unknown): boolean {
   return typeof message === 'string' && LOST.test(message);
 }
 
+/**
+ * PostgreSQL without room: disk_full, or a new connection it cannot let in, because it has to write
+ * a file of its own first. For that it has no code, only words.
+ */
+const fullDatabase = (at: Error): boolean => {
+  const { code } = at as { code?: unknown };
+  return (
+    code === '53100' ||
+    (code === 'XX000' && /could not write init file|No space left on device/.test(at.message))
+  );
+};
+
+/** The disk of the database is full, not that of the files. */
+export function databaseFull(e: unknown): boolean {
+  for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++)
+    if (fullDatabase(at)) return true;
+  return false;
+}
+
 /** The fault behind an error, also one a hook or an import met; undefined for anything else. */
 export function faultOf(e: unknown): FaultKind | undefined {
   for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++) {
     if (at instanceof ConnectionFault) return 'connection';
     const { code } = at as { code?: unknown };
-    // disk_full of PostgreSQL, and what the system says of a disk or of someone's share of it.
-    if (code === '53100' || code === 'ENOSPC' || code === 'EDQUOT') return 'room';
+    // The last two are what the system says of a disk or of someone's share of it.
+    if (fullDatabase(at) || code === 'ENOSPC' || code === 'EDQUOT') return 'room';
   }
   return undefined;
 }
