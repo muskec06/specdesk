@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import pg from 'pg';
+import { ConnectionFault, lostConnection } from './faults.js';
 import type { Sql } from './sql.js';
 import {
   TYPE_PARSERS,
@@ -19,10 +20,12 @@ export interface PgPooledClient extends PgClientLike {
   release(err?: Error | boolean): void;
   on?(event: 'notification', fn: (m: { channel: string; payload?: string }) => void): unknown;
   on?(event: 'error', fn: (e: Error) => void): unknown;
+  off?(event: 'error', fn: (e: Error) => void): unknown;
 }
 export interface PgPoolLike extends PgClientLike {
   connect(): Promise<PgPooledClient>;
   end(): Promise<void>;
+  on?(event: 'error', fn: (e: Error) => void): unknown;
   totalCount?: number;
   idleCount?: number;
   waitingCount?: number;
@@ -37,6 +40,12 @@ export const pgTypes = {
   },
 };
 
+/** An error of the client: a lost connection in words, anything else as it is. */
+const told = (e: unknown) =>
+  e instanceof ConnectionFault || !lostConnection(e) ? e : new ConnectionFault(e);
+const tell = (e: unknown) => Promise.reject(told(e));
+const nothing = () => undefined;
+
 /** PostgreSQL server via node-postgres. Pass a connection URL or an existing pool. */
 export function createPgDb(source: string | PgPoolLike): Db {
   const pool: PgPoolLike =
@@ -47,14 +56,17 @@ export function createPgDb(source: string | PgPoolLike): Db {
           types: pgTypes as pg.CustomTypesConfig,
         }) as unknown as PgPoolLike)
       : source;
+  // Without a listener, a connection that breaks while nobody uses it would end the process. The
+  // pool drops it by itself; the next query gets a new one or tells that there is none.
+  pool.on?.('error', nothing);
 
   const runner = (client: PgClientLike, depth: number, inTx: boolean): Db => ({
     async query<R extends Row = Row>(q: Sql): Promise<R[]> {
-      const res = await client.query(q.text, [...q.values]);
+      const res = await client.query(q.text, [...q.values]).catch(tell);
       return res.rows as R[];
     },
     async exec(text: string): Promise<void> {
-      await client.query(text);
+      await client.query(text).catch(tell);
     },
     async transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
       if (inTx) {
@@ -64,17 +76,25 @@ export function createPgDb(source: string | PgPoolLike): Db {
           () => fn(runner(client, depth + 1, true)),
         );
       }
-      const conn = await pool.connect();
+      const conn = await pool.connect().catch(tell);
+      // In our hands the pool does not listen; the query that is under way tells of it.
+      conn.on?.('error', nothing);
+      let broken: Error | undefined;
       try {
-        await conn.query('BEGIN');
+        await conn.query('BEGIN').catch(tell);
         const out = await fn(runner(conn, 0, true));
-        await conn.query('COMMIT');
+        await conn.query('COMMIT').catch((e: unknown) => {
+          throw lostConnection(e) ? new ConnectionFault(e, true) : e;
+        });
         return out;
       } catch (e) {
-        await conn.query('ROLLBACK');
+        // What went wrong first is what is told, also when there is nobody left to roll back.
+        await conn.query('ROLLBACK').catch((lost: Error) => (broken = lost));
         throw e;
       } finally {
-        conn.release();
+        // A broken connection does not go back to the others; it may still say so once more.
+        if (!broken) conn.off?.('error', nothing);
+        conn.release(broken);
       }
     },
     close: inTx ? closeInTx : () => pool.end(),
@@ -118,7 +138,16 @@ async function listenOn(
       if (client === c) client = undefined;
       retry();
     });
-    await c.query(`LISTEN ${channel}`);
+    try {
+      await c.query(`LISTEN ${channel}`);
+    } catch (e) {
+      // Let go of it once: its own 'error' may have done so.
+      if (!lost) {
+        lost = true;
+        c.release(e as Error);
+      }
+      throw e;
+    }
     client = c;
     delay = 1000;
   };

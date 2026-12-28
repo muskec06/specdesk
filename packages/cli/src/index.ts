@@ -32,6 +32,7 @@ import {
   QUERY_CODES,
   VALIDATION_CODES,
   NewerDatabaseError,
+  faultOf,
 } from '@specdesk/core';
 
 export { createMcpServer, type McpOptions } from './mcp.js';
@@ -137,6 +138,15 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
   } catch (e) {
     // Any command may meet a database of a newer release: a message, not a stack.
     if (e instanceof NewerDatabaseError) return { code: 1, stdout: '', stderr: e.message };
+    // Nor for what the machines do: a database that is not there, a full disk.
+    const fault = faultOf(e);
+    if (fault === 'connection') return { code: 1, stdout: '', stderr: (e as Error).message };
+    if (fault === 'room')
+      return {
+        code: 1,
+        stdout: '',
+        stderr: `no room left on the disk: ${(e as Error).message}\n  hint: make room and run it again; nothing half done was kept`,
+      };
     throw e;
   }
 }

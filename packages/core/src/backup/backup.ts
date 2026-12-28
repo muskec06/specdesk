@@ -7,7 +7,7 @@
  */
 import { sealAudit } from '../data/audit-chain.js';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, open, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -152,7 +152,17 @@ export async function backupDb(
     }
     yield JSON.stringify({ end: true, ...summary }) + '\n';
   }
-  await pipeline(Readable.from(lines()), createGzip(), createWriteStream(file));
+  // Under its name only when all of it is there: a backup cut short never takes the place of one.
+  const partial = `${file}.partial`;
+  try {
+    await pipeline(Readable.from(lines()), createGzip(), createWriteStream(partial));
+    const f = await open(partial, 'r+');
+    await f.sync().finally(() => f.close());
+    await rename(partial, file);
+  } catch (e) {
+    await rm(partial, { force: true }).catch(() => undefined);
+    throw e;
+  }
   return summary;
 }
 

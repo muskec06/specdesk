@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { createPgDb, pgTypes, type PgClientLike, type PgPoolLike } from './pg.js';
+export { ConnectionFault, faultOf, maybeKept, type FaultKind } from './faults.js';
 export { createPgliteDb } from './pglite.js';
 export { SourceDbError, readSource } from './read-only.js';
 export { testDb } from './testing.js';

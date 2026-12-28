@@ -33,6 +33,10 @@
 
 Phase 32 (at a glance):
 
+- A lost database connection no longer ends the server: until now one that broke, or a restart of PostgreSQL, took the
+  process down. Requests say so (503 `AP503`) and go on by themselves when it is back; a full disk says so too (507
+  `AP507`). `/_health` answers `limited` when a disk is full or the file folder cannot be written. Files of saves that
+  ended halfway are removed by the hourly job `sd:files`, and files and `admin backup` are whole or not there.
 - A history that was changed in the database itself shows it: entries are chained by hashes, the record says so above its
   activity, and `specdesk db verify` names the first entry of each history that does not fit. Erasing personal data is not
   reported. Platform schema 34; the upgrade gives old entries their hashes (about 15 seconds for 500 000).

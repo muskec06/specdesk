@@ -17,6 +17,7 @@ import {
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { fileKey, filesOf } from '../files/service.js';
+import { discard, noteGoing } from '../files/journal.js';
 import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { queueWebhooks } from '../notify/webhook.js';
@@ -458,9 +459,10 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       const done = await db.transaction(async (tx) => {
         if (!(await still(tx))) return false;
         await erase(tx, { tenantId }, undefined, [{ object, id }], keys);
+        if (files) await noteGoing(files, keys);
         return true;
       });
-      if (files) for (const key of new Set(keys)) await files.delete(key);
+      if (files) await discard(files, [...new Set(keys)]);
       return done;
     },
 
@@ -489,13 +491,14 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
             action: 'erase',
             changes: { erased: [null, result.records] },
           });
+          if (files) await noteGoing(files, keys);
         });
       } catch (e) {
         if (!(e instanceof Preview)) throw e;
         return result!;
       }
       // After the commit, as in the trash: a file without a record is only waste.
-      if (files) for (const key of new Set(keys)) await files.delete(key);
+      if (files) await discard(files, [...new Set(keys)]);
       return result!;
     },
   };

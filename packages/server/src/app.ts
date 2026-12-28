@@ -68,7 +68,14 @@ import {
   rowTexts,
   type LiveHub,
 } from '@specdesk/core';
-import { localDate, modelFor, PRINT_MAX, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  DEFAULT_MAX_FILE_SIZE,
+  localDate,
+  modelFor,
+  PRINT_MAX,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -105,6 +112,7 @@ import {
   type Shell,
 } from './pwa.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
+import { databaseRoom } from './room.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
@@ -464,9 +472,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
   app.decorateRequest('ctx', null as unknown as Ctx);
   app.decorateRequest('auth', null as unknown as FastifyRequest['auth']);
+  const room = databaseRoom(db);
   app.setErrorHandler((e, req, reply) => {
     const { status, errors } = toHttp(e);
     if (status >= 500) req.log.error(e);
+    room.met(e);
     return reply.code(status).send({ errors });
   });
   const shell = opts.uiDir
@@ -748,6 +758,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       });
 
       // Liveness and readiness for containers (D-118): public, touches the database.
+      const largest = Math.max(
+        DEFAULT_MAX_FILE_SIZE,
+        ...model.objects.flatMap((o) => o.fields.map((f) => f.max_size ?? 0)),
+      );
       const health = {
         app: model.app.name,
         ...(opts.version ? { version: opts.version } : {}),
@@ -756,10 +770,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       api.get('/_health', async (_req, reply) => {
         try {
           await db.query({ text: 'select 1', values: [] });
-          return { status: 'ok', ...health };
         } catch {
           return reply.code(503).send({ status: 'down', ...health, database: 'unreachable' });
         }
+        // Still 200: people can read, and another server would have the same full disk.
+        const [database, disk] = await Promise.all([room.look(), opts.files?.fault?.(largest)]);
+        const faults = { ...(database ? { database } : {}), ...(disk ? { files: disk } : {}) };
+        return { status: database || disk ? 'limited' : 'ok', ...health, ...faults };
       });
 
       const openapi = new WeakMap<SpecModel, ReturnType<typeof toOpenApi>>();

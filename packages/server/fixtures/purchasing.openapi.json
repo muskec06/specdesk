@@ -82,6 +82,7 @@
                     "status": {
                       "enum": [
                         "ok",
+                        "limited",
                         "down"
                       ]
                     },
@@ -93,6 +94,18 @@
                     },
                     "objects": {
                       "type": "integer"
+                    },
+                    "database": {
+                      "enum": [
+                        "no room"
+                      ],
+                      "description": "Why it is limited: reads work"
+                    },
+                    "files": {
+                      "enum": [
+                        "no room",
+                        "not writable"
+                      ]
                     }
                   }
                 }

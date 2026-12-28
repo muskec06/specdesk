@@ -10,6 +10,7 @@ import type { SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { fileKey, filesOf } from '../files/service.js';
+import { discard, noteGoing } from '../files/journal.js';
 import type { FileStore } from '../files/store.js';
 import type { SystemJob } from '../jobs/runner.js';
 import { physicalOf, type Doc } from './records.js';
@@ -47,6 +48,8 @@ export async function purgeBatch(
 ): Promise<number> {
   const app = model.app.name;
   const table = sql`${ident(physicalOf(model).schema, object)}`;
+  const fields = model.objects.find((x) => x.name === object)!.fields;
+  const keys: string[] = [];
   const rows = await db.transaction(async (tx) => {
     const gone = await tx.query<Doc & { tenant_id: string }>(
       sql`DELETE FROM ${table} WHERE id IN (SELECT d.id FROM ${table} d
@@ -88,16 +91,16 @@ export async function purgeBatch(
           .map((before) => ({ before })),
       );
     await o.after?.(tx, gone);
-    return gone;
-  });
-  // After the commit: a file without a record is only waste, a record without its file a loss.
-  const fields = model.objects.find((x) => x.name === object)!.fields;
-  if (o.files)
-    for (const r of rows)
+    for (const r of gone)
       for (const f of fields)
         if (f.type === 'attachment')
           for (const x of filesOf(r[f.name]))
-            await o.files.delete(fileKey({ tenantId: r.tenant_id }, object, x.id));
+            keys.push(fileKey({ tenantId: r.tenant_id }, object, x.id));
+    if (o.files) await noteGoing(o.files, keys);
+    return gone;
+  });
+  // After the commit: a file without a record is only waste, a record without its file a loss.
+  if (o.files) await discard(o.files, keys);
   return rows.length;
 }
 

@@ -190,6 +190,29 @@ A nightly test (`scripts/e2e-services.sh`, settings in `deploy/e2e/`) runs the c
 with Prometheus 3 scraping `/metrics` with `METRICS_TOKEN` and Jaeger receiving the traces,
 a minutely backup's job span included.
 
+## When things break
+
+A save is there with everything that belongs to it, or not at all: also when the connection is lost, the
+server is killed or a disk is full in the middle of it. The same holds for an import, `db apply` and a
+backup; run them again. The nightly tests cut, kill and fill for real (`scripts/breaks.mjs`).
+
+| What happens | What people see | `GET /api/v1/_health` | What to do |
+| --- | --- | --- | --- |
+| The database does not answer | "The server cannot be reached", 503 `AP503`; drafts stay on the device | 503, `status: down`, `database: unreachable` | Start the database; the server goes on by itself |
+| The disk of the database is full | They can read; saves answer 507 `AP507` | 200, `status: limited`, `database: no room` | Make room; the next save works, health follows in a few seconds |
+| The disk of the files is full, or `FILES_DIR` cannot be written | Records are saved, files are not (`AP507`) | 200, `status: limited`, `files: no room` or `not writable` | Make room or mend the rights |
+
+- `files: no room` comes when less is free than the largest file the app takes. `database: no room` is
+  known only after a save met it. Let your monitoring read `status`, not only the 200: `limited` stays 200
+  so that a proxy does not take the app away from people who can still read.
+- The log has each of them with its cause (`"level":50`), and the `status` label of
+  `specdesk_http_requests_total` counts them.
+- When the connection is lost while the database confirms a save, nobody can tell whether it was kept;
+  the message says so. A changed record cannot be saved twice (its version differs); look for a new one
+  before you send it again.
+- A file whose record was never saved is noted in `_pending/` of the file folder and removed by the
+  hourly job `sd:files` after an hour, also when a server ended in between.
+
 ## Demo mode
 
 `specdesk serve <app-dir> --demo` runs a public demo: an in-memory database filled with

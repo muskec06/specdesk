@@ -12,6 +12,7 @@ import { DataError } from '../data/errors.js';
 import type { Ctx, Doc, RecordService } from '../data/records.js';
 import type { WriteOptions } from '../data/validate.js';
 import { uuidv7 } from '../data/uuid.js';
+import { withFiles } from './journal.js';
 import type { FileStore } from './store.js';
 
 /** A file as uploaded: its name, MIME type and bytes. */
@@ -160,13 +161,9 @@ export function createFileService(
       for (const field of Object.keys(values))
         if (attachments(object).has(field))
           throw new DataError(`${object}.${field}`, 'DA013', 'files are uploaded, not named');
-      try {
-        for (const x of all) await store.put(x.key, x.data);
-        return await records.insert(ctx, object, input, { ...opts, files: true });
-      } catch (e) {
-        for (const x of all) await store.delete(x.key);
-        throw e;
-      }
+      return withFiles(store, { add: all }, () =>
+        records.insert(ctx, object, input, { ...opts, files: true }),
+      );
     },
 
     async upload(ctx, object, id, field, file) {
@@ -176,22 +173,10 @@ export function createFileService(
       const old = filesOf(doc[f.name]);
       const value = f.multiple ? [...old, ref] : ref;
       const key = fileKey(ctx, object, ref.id);
-      await store.put(key, file.data);
-      let saved: Doc;
-      try {
-        saved = await records.update(
-          ctx,
-          object,
-          id,
-          { [f.name]: value, version: doc.version },
-          { files: true },
-        );
-      } catch (e) {
-        await store.delete(key);
-        throw e;
-      }
-      if (!f.multiple) for (const r of old) await store.delete(fileKey(ctx, object, r.id));
-      return saved;
+      const drop = f.multiple ? [] : old.map((r) => fileKey(ctx, object, r.id));
+      return withFiles(store, { add: [{ key, data: file.data }], drop }, () =>
+        records.update(ctx, object, id, { [f.name]: value, version: doc.version }, { files: true }),
+      );
     },
 
     async download(ctx, object, id, field, fileId) {
@@ -208,15 +193,15 @@ export function createFileService(
       const doc = await read(ctx, object, id);
       const ref = pick(f, object, doc, fileId);
       const rest = filesOf(doc[f.name]).filter((x) => x.id !== ref.id);
-      const saved = await records.update(
-        ctx,
-        object,
-        id,
-        { [f.name]: f.multiple ? rest : null, version: doc.version },
-        { files: true },
+      return withFiles(store, { drop: [fileKey(ctx, object, ref.id)] }, () =>
+        records.update(
+          ctx,
+          object,
+          id,
+          { [f.name]: f.multiple ? rest : null, version: doc.version },
+          { files: true },
+        ),
       );
-      await store.delete(fileKey(ctx, object, ref.id));
-      return saved;
     },
   };
 }

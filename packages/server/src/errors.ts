@@ -6,6 +6,8 @@ import {
   PlatformError,
   VALIDATION_CODES,
   ValidationError,
+  faultOf,
+  maybeKept,
   type QueryIssue,
 } from '@specdesk/core';
 
@@ -148,6 +150,16 @@ export const API_CODES = {
     title: 'hook failed',
     hint: 'fix the hook named in the message; the write was rolled back',
   },
+  AP503: {
+    status: 503,
+    title: 'the database does not answer',
+    hint: 'send it again in a moment; GET /api/v1/_health tells when it is back',
+  },
+  AP507: {
+    status: 507,
+    title: 'no room left on a disk',
+    hint: 'nothing was saved; whoever runs the server makes room (GET /api/v1/_health says where)',
+  },
 } as const;
 export type ApiCode = keyof typeof API_CODES;
 
@@ -239,6 +251,20 @@ const PLATFORM_STATUS: Record<string, number> = {
 
 /** HTTP status and body for any error thrown while handling a request. */
 export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
+  // First of all: a hook or an import can meet them too, and has nothing to do with them.
+  const fault = faultOf(e);
+  if (fault === 'connection')
+    return toHttp(
+      new ApiError(
+        'server',
+        'AP503',
+        maybeKept(e)
+          ? 'the database went away before it confirmed this: look whether it is there'
+          : 'the database does not answer; nothing was saved',
+      ),
+    );
+  if (fault === 'room')
+    return toHttp(new ApiError('server', 'AP507', 'no room left on the server; nothing was saved'));
   if (e instanceof ValidationError) {
     return {
       status: 422,

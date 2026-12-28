@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  access,
+  constants,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  statfs,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -20,6 +32,19 @@ export interface FileStore {
   /** For files too large for the memory: there once all of it came. Returns its size. */
   putStream(key: string, data: AsyncIterable<Uint8Array>): Promise<number>;
   getStream(key: string): Promise<{ stream: Readable; bytes: number } | undefined>;
+  /** Files that are about to come or go, for one that outlives the process (D-326). */
+  journal?: FileJournal;
+  /** What keeps a file of `bytes` from being stored; undefined when nothing does. */
+  fault?(bytes: number): Promise<FileStoreFault | undefined>;
+}
+
+export type FileStoreFault = 'no room' | 'not writable';
+
+export interface FileJournal {
+  note(keys: readonly string[]): Promise<void>;
+  settle(keys: readonly string[]): Promise<void>;
+  /** The keys noted before that time and not settled. */
+  before(time: Date): Promise<string[]>;
 }
 
 /** In place of an object: files made for somebody to fetch (faz-26/05b); in no backup. */
@@ -36,11 +61,63 @@ function checkKey(key: string): string {
 /** Files under `dir` on the local disk. */
 export function diskStore(dir: string): FileStore {
   const at = (key: string) => join(dir, checkKey(key));
+  /** Empty files named after the keys; not where the keys of files are. */
+  const noted = join(dir, '_pending');
+  const note = (key: string) => join(noted, checkKey(key).replaceAll('/', '~'));
   return {
+    journal: {
+      async note(keys) {
+        await mkdir(noted, { recursive: true });
+        for (const k of keys) await writeFile(note(k), '');
+      },
+      async settle(keys) {
+        for (const k of keys) await rm(note(k), { force: true });
+      },
+      async before(time) {
+        const out: string[] = [];
+        const names = await readdir(noted).catch((e: NodeJS.ErrnoException) => {
+          if (e.code === 'ENOENT') return [];
+          throw e;
+        });
+        for (const n of names.sort()) {
+          const key = n.replaceAll('~', '/');
+          // Another server may have settled it meanwhile.
+          const s = await stat(join(noted, n)).catch(() => undefined);
+          if (KEY_RE.test(key) && s && s.mtime < time) out.push(key);
+        }
+        return out;
+      },
+    },
+    async fault(bytes) {
+      try {
+        await mkdir(dir, { recursive: true });
+        await access(dir, constants.W_OK);
+        const s = await statfs(dir);
+        return s.bavail * s.bsize < bytes ? 'no room' : undefined;
+      } catch (e) {
+        return ['ENOSPC', 'EDQUOT'].includes((e as NodeJS.ErrnoException).code ?? '')
+          ? 'no room'
+          : 'not writable';
+      }
+    },
     async put(key, data) {
       const p = at(key);
       await mkdir(dirname(p), { recursive: true });
-      await writeFile(p, data);
+      // Under its name there is all of it or nothing, also after a power cut.
+      const partial = `${p}.partial`;
+      try {
+        const f = await open(partial, 'w');
+        try {
+          await f.writeFile(data);
+          await f.sync();
+        } finally {
+          await f.close();
+        }
+        await rename(partial, p);
+      } catch (e) {
+        await rm(partial, { force: true }).catch(() => undefined);
+        throw e;
+      }
     },
     async get(key) {
       try {

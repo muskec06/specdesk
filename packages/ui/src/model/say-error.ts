@@ -449,6 +449,8 @@ const RULES: Record<string, Rule[]> = {
   AP008: words.wait,
   AP500: words.server,
   AP501: words.server,
+  AP503: always('say.unreachable'),
+  AP507: always('say.noRoom'),
   PL001: always('say.anAddress'),
   PL002: [[/'([^]*)' exists$/, say('say.nameTaken', 'v')], ...words.already],
   PL003: always('say.nobody'),
@@ -565,6 +567,7 @@ export function sayProblems(e: unknown, lang: Lang, objects: Objects = []): stri
   if (!(e instanceof SourceError)) return [t('say.again', lang)];
   if (e.issues.some((i) => i.code === NOT_KEPT)) return [NOT_KEPT];
   if (e.unreachable) return [t('say.unreachable', lang)];
+  if (e.status === 507) return [t('say.noRoom', lang)];
   if (e.status >= 500 || !e.issues.length)
     return [t(e.status >= 500 ? 'say.server' : 'say.again', lang)];
   return [...new Set(e.lines().map((l) => sayErrorLine(l, objects, lang)))];

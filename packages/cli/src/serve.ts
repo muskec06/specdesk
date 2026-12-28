@@ -31,6 +31,7 @@ import {
   assignmentReminders,
   keepingJob,
   takeOutsJob,
+  filesJob,
   purgeJob,
   alignReportMails,
   reportMailsJob,
@@ -276,6 +277,16 @@ export async function serveCommand(
     files,
     onDone: (n) => console.log(`purge: ${n} deleted record(s) removed for good`),
   });
+  // Files of saves that ended halfway (faz-32/09): now, for the server before this one, and hourly.
+  const leftovers = filesJob(
+    workDb,
+    () => served,
+    files,
+    (n) => console.log(`files: ${n} file(s) without a record removed`),
+  );
+  void Promise.resolve(leftovers.run(new Date())).catch((e: unknown) =>
+    console.error(`files: ${(e as Error).message}`),
+  );
   const notifier = () =>
     createNotifier(
       config.mail ? [inAppChannel, emailChannel(noticeWords(served))] : [inAppChannel],
@@ -292,6 +303,7 @@ export async function serveCommand(
         notifier: notifier(),
       }),
       ...(purge ? [purge] : []),
+      leftovers,
       // Files with everything of an organisation, after their two days (faz-26/05b).
       takeOutsJob(workDb, model.app.name, files),
       // Records whose keeping time is over, where an admin turned it on (faz-26/04).

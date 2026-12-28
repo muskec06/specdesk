@@ -133,11 +133,17 @@ describe('scheduled backups (faz-13/02)', () => {
       'purchasing-20260102-000000.sdbackup',
       'crm-20260101-000000.sdbackup',
       'purchasing-20260103-000000.sdbackup.partial',
+      'crm-20260103-000000.sdbackup.partial',
     ])
       writeFileSync(join(dir, f), '');
     expect(await pruneBackups(dir, 'purchasing', 1)).toEqual([
       'purchasing-20260101-000000.sdbackup',
     ]);
-    expect(readdirSync(dir)).toHaveLength(3);
+    // What a killed server left half written goes too (faz-32/09).
+    expect(readdirSync(dir).sort()).toEqual([
+      'crm-20260101-000000.sdbackup',
+      'crm-20260103-000000.sdbackup.partial',
+      'purchasing-20260102-000000.sdbackup',
+    ]);
   });
 });

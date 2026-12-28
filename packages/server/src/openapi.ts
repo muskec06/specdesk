@@ -3069,10 +3069,12 @@ export function toOpenApi(model: SpecModel): Json {
           '200': json({
             type: 'object',
             properties: {
-              status: { enum: ['ok', 'down'] },
+              status: { enum: ['ok', 'limited', 'down'] },
               app: { type: 'string' },
               version: { type: 'string' },
               objects: { type: 'integer' },
+              database: { enum: ['no room'], description: 'Why it is limited: reads work' },
+              files: { enum: ['no room', 'not writable'] },
             },
           }),
           '503': { description: 'The database does not answer' },

@@ -3,7 +3,7 @@
  * Scheduled backups (faz-13/02, D-160): a system job of the job runner writes the
  * `admin backup` file into a directory (a mounted volume) and keeps the newest N.
  */
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
@@ -37,13 +37,18 @@ const ownPattern = (app: string) =>
 
 /** Removes all but the newest `keep` scheduled backups of the app; returns removed names. */
 export async function pruneBackups(dir: string, app: string, keep: number): Promise<string[]> {
-  const mine = (await readdir(dir)).filter((f) => ownPattern(app).test(f)).sort();
+  const all = await readdir(dir);
+  const mine = all.filter((f) => ownPattern(app).test(f)).sort();
+  // Left by a server that ended while it wrote one; only one server writes at a time.
+  for (const f of all)
+    if (f.endsWith('.partial') && ownPattern(app).test(f.slice(0, -'.partial'.length)))
+      await rm(join(dir, f), { force: true });
   const old = mine.slice(0, Math.max(0, mine.length - keep));
   for (const f of old) await rm(join(dir, f), { force: true });
   return old;
 }
 
-/** Writes one backup into `dir` (via a .partial file, so a cut-short one never counts). */
+/** Writes one backup into `dir`. */
 export async function writeBackup(
   db: Db,
   model: SpecModel,
@@ -52,20 +57,13 @@ export async function writeBackup(
 ): Promise<{ file: string; summary: BackupSummary; removed: string[] }> {
   await mkdir(o.dir, { recursive: true });
   const file = join(o.dir, backupName(model.app.name, now));
-  const partial = `${file}.partial`;
-  try {
-    const summary = await backupDb(db, model, partial, {
-      now,
-      ...(o.files ? { files: o.files } : {}),
-      ...(o.specdesk ? { specdesk: o.specdesk } : {}),
-    });
-    await rename(partial, file);
-    const removed = await pruneBackups(o.dir, model.app.name, o.keep);
-    return { file, summary, removed };
-  } catch (e) {
-    await rm(partial, { force: true });
-    throw e;
-  }
+  const summary = await backupDb(db, model, file, {
+    now,
+    ...(o.files ? { files: o.files } : {}),
+    ...(o.specdesk ? { specdesk: o.specdesk } : {}),
+  });
+  const removed = await pruneBackups(o.dir, model.app.name, o.keep);
+  return { file, summary, removed };
 }
 
 /** The job runner entry of scheduled backups. */
