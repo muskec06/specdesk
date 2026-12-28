@@ -102,3 +102,12 @@
 - Found: one broken database connection ended the whole server, since the first release
 - After the nightly on GitHub (06ed71e): a new connection a full PostgreSQL refuses has no code, only words; `databaseFull` knows them, `/_health` says `database: no room`
 - Open: several disks full at once and a power cut were not tried
+
+### faz-32/10 — done (68ee5c0)
+
+- What: eval task `open-days` with replay and two runs, acceptance run "repair shop" (evals/results/README.md), two security reviews with their fixes, report, steps of phase 33 looked over
+- For the next step: 33/01 makes room first: schema text of views 5191 of 5195, studio 98.9 of 100 KB; `LISTEN` now gives its connection back once (`listenOn` in db/pg.ts)
+- Run: `npx vitest run packages/evals packages/core/src/data/not-by.test.ts packages/ui/src/node/labels.test.ts`
+- Decision: D-327 (`not_by` knows who took their own name out)
+- Fixed from the reviews: the sweep of files asks every app of the database; a label with a long text and a PDF of many rows held up the server; a stand-in's way round `not_by`; hook errors in imports
+- Open: `draft` goes by the state only; cards do not show the picture of a linked record; an integration key counts as a second person; no `statement_timeout` for questions of the API
