@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 09-when-things-break
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-28-faz-32-ara-2.md](reports/2026-12-28-faz-32-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+**Next step:** 01-signals-in-the-spec
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-28-faz-32-faz-sonu.md](reports/2026-12-28-faz-32-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
 
 ## Phases
 
@@ -44,26 +44,40 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 29 | Values that stay right | done |
 | 30 | Living dashboards | done |
 | 31 | From what is there | done |
-| 32 | At a glance | active |
-| 33 | Live values ([plan](steps/faz-33/)) | planned |
+| 32 | At a glance | done |
+| 33 | Live values | active |
 
-## Phase 32 — At a glance
+## Phase 33 — Live values
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-status-strip](steps/faz-32/01-status-strip.md) | done | 3338ce4 |
-| [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | done | 797b198 |
-| [03-needs-attention](steps/faz-32/03-needs-attention.md) | done | dfe2b2d |
-| [04-four-eyes](steps/faz-32/04-four-eyes.md) | done | 6bda076 |
-| [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | done | ca2bc33 |
-| [06a-heat-map](steps/faz-32/06a-heat-map.md) | done | 5923a13 |
-| [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | done | 59f85f0 |
-| [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | done | b135a13 |
-| [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | done | 6d65d61 |
-| [09-when-things-break](steps/faz-32/09-when-things-break.md) | pending | |
-| [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
+| [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | pending | |
+| [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | pending | |
+| [03-follow-the-values](steps/faz-33/03-follow-the-values.md) | pending | |
+| [04-values-on-pages](steps/faz-33/04-values-on-pages.md) | pending | |
+| [05-hook-and-example](steps/faz-33/05-hook-and-example.md) | pending | |
+| [06-measure](steps/faz-33/06-measure.md) | pending | |
+| [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/10 — done (68ee5c0)
+
+- What: eval task `open-days` with replay and two runs, acceptance run "repair shop" (evals/results/README.md), two security reviews with their fixes, report, steps of phase 33 looked over
+- For the next step: 33/01 makes room first: schema text of views 5191 of 5195, studio 98.9 of 100 KB; `LISTEN` now gives its connection back once (`listenOn` in db/pg.ts)
+- Run: `npx vitest run packages/evals packages/core/src/data/not-by.test.ts packages/ui/src/node/labels.test.ts`
+- Decision: D-327 (`not_by` knows who took their own name out)
+- Fixed from the reviews: the sweep of files asks every app of the database; a label with a long text and a PDF of many rows held up the server; a stand-in's way round `not_by`; hook errors in imports
+- Open: `draft` goes by the state only; cards do not show the picture of a linked record; an integration key counts as a second person; no `statement_timeout` for questions of the API
+
+### faz-32/09 — done (7867ade)
+
+- What exists: core `db/faults.ts` (`ConnectionFault`, `faultOf`, `maybeKept`), `files/journal.ts` (`withFiles`, `noteGoing`, `discard`, `sweepFiles`, job `sd:files`), server `room.ts`, `AP503`, `AP507`, `/_health` with `limited`; `scripts/breaks.mjs` with eight cases, nightly job `breaks`
+- For the next step: code that writes a file beside a record goes through `withFiles`; an error of the database keeps its cause, ask `faultOf`
+- Run: `node scripts/breaks.mjs [case ...]` (root or sudo, about a minute)
+- Decision: D-326
+- Found: one broken database connection ended the whole server, since the first release
+- Open: several disks full at once and a power cut were not tried
 
 ### faz-32/08 — done (6d65d61)
 
@@ -73,24 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-325; erasing makes the chain of the record anew, one that did not fit before stays so
 - Cost: 0.05 ms a save, about 3% of the smallest through the API; the upgrade takes about 15 s for 500 000 entries, `db verify` 5 s
 - Open: who has all rights in the database can make every hash anew; the History panel, the `history` route and the page of people do not say it, `db verify` does; servers of the old version must be stopped before the upgrade, or their entries are reported
-
-### faz-32/07 — done (b135a13)
-
-- What exists: `edits` in `components/<name>.ts`, read by `editsOf` (spec `components.ts`), checked in `checkWidgets` (CM004); `widgetEdits`, `WidgetProps` in `model/components.ts`; `app/field-editor.tsx` (`FieldEditor`) on forms and record blocks; `Guarded` in `app/component-view.tsx` around every view of an app; `scaffold component --edits`; `examples/inventory/components/shelf_plan`
-- For the next step: nothing of it touches the history
-- Run: `npx vitest run packages/ui/src/app/field-editor.test.tsx`
-- Decision: D-324; the plain field stays in list cells, bulk changes, table rows and public forms
-- Also seen: a page block that throws no longer takes its page down
-- Open: a component that edits in a record block has no test of its own; schema text of the views 5191 of 5195 characters
-
-### faz-32/06b — done (59f85f0)
-
-- What exists: `chart: funnel` (`steps`) and `chart: scatter` (`x`, `y`) on pages; `checkOwnShape` in spec; `_reached` and `_points` in `parseAggregate` and `records.aggregate`; `model/own-charts.ts` (`funnel`, `scatter`, `axisOf`), `app/funnel-chart.tsx`, `app/scatter-chart.tsx`; `chartTakes` in `model/page-editor.ts` (the studio offers only what a chart takes)
-- For the next step: a chart block may have `group: ''` (scatter); ask `hasParts(b)` before using it
-- Run: `npx vitest run packages/ui/src/node/own-charts.test.ts`
-- Decision: D-321; pages only, not reports
-- The list tests now wait for the bar of chosen rows (it loads by itself; the gate of 06a fell over it once)
-- Open: a renamed state is not joined with its old name in the history; steps cannot be clicked; two dots at one place show the one drawn first; start bundle 231.8 of 232 KB
 
 ## Tried and dropped
 - (none)

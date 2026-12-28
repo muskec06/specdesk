@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 32 — Bir bakışta (durum şeridi, kartlar, ilgi bekleyenler, dört göz ve TASLAK baskı, kâğıtta etiket, ısı haritası, huni ve dağılım, düzenleyen bileşenler, kurcalanmayı gösteren geçmiş, arıza testleri).
+Faz 33 — Canlı değerler (spec'te sinyaller, gönderme ve sunuculara yayma, ekranın izlediği değerler, sayfada gösterim, bileşen kancası ve örnek, ölçüm).
