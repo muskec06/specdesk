@@ -57,6 +57,21 @@ export interface Published {
   errors: SignalIssue[];
 }
 
+/** All keys of a signal, or one. */
+export interface SignalWatch {
+  signal: string;
+  key?: string;
+}
+
+/** What one stream shows. It holds no values, only which of them it has not told yet. */
+export interface SignalFollower {
+  /** What is new since the last call, of each key the newest; the first time everything. */
+  take(): Promise<{ values: SignalReading[]; gone: Required<SignalWatch>[] }>;
+  /** Asks again who may read what, for the caller as they are now. */
+  refresh(ctx: Ctx): Promise<void>;
+  stop(): void;
+}
+
 export interface SignalHub {
   /** Listens and asks the other processes; goes on trying until `close`. */
   start(): void;
@@ -67,6 +82,8 @@ export interface SignalHub {
     ctx: Ctx,
     only?: { signals?: readonly string[]; keys?: readonly string[] },
   ): Promise<SignalReading[]>;
+  /** `wake` is called when there is something to `take`, also when there was already. */
+  follow(ctx: Ctx, watch: readonly SignalWatch[], wake: () => void): SignalFollower;
   close(): Promise<void>;
 }
 
@@ -120,6 +137,8 @@ export function createSignalHub(
   let stop: (() => Promise<void>) | undefined;
   let closed = false;
 
+  const followers = new Set<(tenant: string, e: Entry) => void>();
+
   const idOf = (signal: string, key: string) => `${signal}\n${key}`;
 
   /** Makes room among values that are stale; false when there is none. */
@@ -167,6 +186,7 @@ export function createSignalHub(
     if (ours) news.set(e, tenant);
     // What another process has told is not told again.
     else news.delete(e);
+    for (const tell of followers) tell(tenant, e);
     return 'taken';
   }
 
@@ -292,7 +312,109 @@ export function createSignalHub(
     return (s, key) => s.of === undefined || seen.get(s.of)!.has(key);
   }
 
+  const reading = (e: Entry, t: number): SignalReading => {
+    const age = Math.max(0, t - e.at);
+    return {
+      signal: e.def.name,
+      key: e.key,
+      value: e.value,
+      at: new Date(e.at).toISOString(),
+      age,
+      stale: age > e.def.stale_after,
+    };
+  };
+
+  function follow(caller: Ctx, watch: readonly SignalWatch[], wake: () => void): SignalFollower {
+    /** Signal → its keys, or all of them. */
+    const wanted = new Map<string, Set<string> | 'all'>();
+    for (const { signal, key } of watch) {
+      const has = wanted.get(signal);
+      if (key === undefined || has === 'all') wanted.set(signal, 'all');
+      else wanted.set(signal, (has ?? new Set<string>()).add(key));
+    }
+    const wants = (e: Entry) => {
+      const keys = wanted.get(e.def.name);
+      return keys !== undefined && (keys === 'all' || keys.has(e.key));
+    };
+    let ctx = caller;
+    /** Not told yet. */
+    let fresh = new Set<Entry>();
+    /** Whether they may read the record of a key; asked when it is met, and with `refresh`. */
+    let seen = new Map<string, boolean>();
+    const told = new Map<string, Required<SignalWatch>>();
+    let gone: Required<SignalWatch>[] = [];
+    const id = (e: Entry) => idOf(e.def.name, e.key);
+    const mine = () => [...(store.get(ctx.tenantId)?.values() ?? [])].filter(wants);
+    const look = async (entries: readonly Entry[], into: Map<string, boolean>) => {
+      if (!entries.length) return;
+      const may = await readable(
+        ctx,
+        entries.map((e) => [e.def, e.key] as const),
+      );
+      for (const e of entries) into.set(id(e), may(e.def, e.key));
+    };
+    const tell = (tenant: string, e: Entry) => {
+      if (tenant !== ctx.tenantId || !wants(e) || !mayRead(ctx, e.def)) return;
+      if (seen.get(id(e)) === false) return;
+      fresh.add(e);
+      wake();
+    };
+    // One after the other: both ask the database and change what is known.
+    let turn: Promise<unknown> = Promise.resolve();
+    const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+      const mineNow = turn.then(work);
+      turn = mineNow.catch(() => undefined);
+      return mineNow;
+    };
+    for (const e of mine()) fresh.add(e);
+    followers.add(tell);
+    return {
+      take: () =>
+        inTurn(async () => {
+          const batch = [...fresh].filter((e) => mayRead(ctx, e.def));
+          fresh = new Set();
+          try {
+            await look(
+              batch.filter((e) => !seen.has(id(e))),
+              seen,
+            );
+          } catch (e) {
+            // Still to be told, when the database can be asked again.
+            for (const x of batch) fresh.add(x);
+            throw e;
+          }
+          const t = now();
+          const values = batch.filter((e) => seen.get(id(e)));
+          for (const e of values) told.set(id(e), { signal: e.def.name, key: e.key });
+          const out = { values: values.map((e) => reading(e, t)), gone };
+          gone = [];
+          return out;
+        }),
+      refresh: (as) =>
+        inTurn(async () => {
+          ctx = as;
+          const next = new Map<string, boolean>();
+          const entries = mine();
+          await look(
+            entries.filter((e) => mayRead(ctx, e.def)),
+            next,
+          );
+          seen = next;
+          for (const e of entries) if (next.get(id(e)) && !told.has(id(e))) fresh.add(e);
+          for (const [key, what] of told)
+            if (!next.get(key)) {
+              told.delete(key);
+              gone.push(what);
+            }
+          if (fresh.size || gone.length) wake();
+        }),
+      stop: () => void followers.delete(tell),
+    };
+  }
+
   return {
+    follow,
+
     start() {
       if (!db.listen || !defs.size) return;
       const listen = db.listen.bind(db);
@@ -414,22 +536,13 @@ export function createSignalHub(
       return found
         .filter((e) => seen(e.def, e.key))
         .sort((a, b) => rank.get(a.def)! - rank.get(b.def)! || (a.key < b.key ? -1 : 1))
-        .map((e) => {
-          const age = Math.max(0, t - e.at);
-          return {
-            signal: e.def.name,
-            key: e.key,
-            value: e.value,
-            at: new Date(e.at).toISOString(),
-            age,
-            stale: age > e.def.stale_after,
-          };
-        });
+        .map((e) => reading(e, t));
     },
 
     async close() {
       if (closed) return;
       closed = true;
+      followers.clear();
       if (timer) clearTimeout(timer);
       timer = undefined;
       ask = all = false;

@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 import type { Lang } from '../i18n.js';
 import type { OfflineState } from '../model/keeping.js';
 import type { LiveBus } from '../model/live.js';
+import type { SignalFeed } from '../model/signals.js';
 import type { AppSource, DemoInfo, Me } from '../model/source.js';
 
 export type Theme = 'light' | 'dark';
@@ -31,6 +32,8 @@ export interface AppState {
   drafting?: SpecModel;
   /** Live changes of records (faz-15/04b); unset when the source has none. */
   live?: LiveBus;
+  /** Values of signals (D-322), in an app that has them, once their part is loaded. */
+  signals?: SignalFeed;
 }
 
 export const AppContext = createContext<AppState | null>(null);

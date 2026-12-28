@@ -66,7 +66,6 @@ import {
   type TokenKind,
   createLiveHub,
   createSignalHub,
-  maySee,
   rowTexts,
   type LiveHub,
 } from '@specdesk/core';
@@ -89,6 +88,7 @@ import {
   labelOf,
   toIcs,
 } from './calendar-feeds.js';
+import { liveRoute } from './live.js';
 import { signalRoutes } from './signals.js';
 import { addressKey, formRoutes, type FormLimits } from './forms.js';
 import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie, signedIn } from './auth.js';
@@ -844,55 +844,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         reply.header('cache-control', 'no-store');
         return { data: { ticket, expires_in: LIVE_TICKET_SECONDS } };
       });
-      // Live updates (faz-15/04a): Server-Sent Events, ids only; the client refetches.
-      api.get('/_live', async (req, reply) => {
-        if (!live.available)
-          return reply.code(404).send({
-            errors: [{ target: '_live', code: 'AP003', message: 'live updates are off' }],
-          });
-        let ctx = req.ctx;
-        const { tokenId } = req.auth;
-        const raw = reply.raw;
-        let n = 0;
-        const off = await live.subscribe((e) => {
-          if (!maySee(model, ctx, e)) return;
-          const data = { object: e.object, id: e.id, kind: e.kind, action: e.action, by: e.by };
-          raw.write(`id: ${++n}\nevent: change\ndata: ${JSON.stringify(data)}\n\n`);
-        });
-        reply.hijack();
-        raw.writeHead(200, {
-          'content-type': 'text/event-stream; charset=utf-8',
-          'cache-control': 'no-cache, no-transform',
-          connection: 'keep-alive',
-          'x-accel-buffering': 'no',
-          'x-request-id': String(req.id),
-        });
-        // Clients reconnect after 3 s; a reconnect means "refetch what you show".
-        raw.write('retry: 3000\n: connected\n\n');
-        // Signed out, deactivated or other roles since: the stream follows (faz-20/02a).
-        const check = async () => {
+      liveRoute(api, {
+        model,
+        live,
+        signals,
+        streams,
+        heartbeat: opts.liveHeartbeat ?? 25,
+        contextOf: async (tokenId) => {
           const now = await platform.contextOf(tokenId);
-          if (raw.writableEnded) return;
-          if (!now || (now.needsSecondStep && secondStep?.available)) return end();
-          ctx = { ...ctx, roles: now.roles };
-          raw.write(': ping\n\n');
-        };
-        const beat = setInterval(
-          () => void check().catch(() => raw.write(': ping\n\n')),
-          (opts.liveHeartbeat ?? 25) * 1000,
-        );
-        beat.unref();
-        const close = () => {
-          clearInterval(beat);
-          off();
-          streams.delete(end);
-        };
-        const end = () => {
-          close();
-          raw.end();
-        };
-        streams.add(end);
-        req.raw.on('close', close);
+          return now && !(now.needsSecondStep && secondStep?.available) ? now : undefined;
+        },
       });
       if (model.app.signals?.length) signalRoutes(api, signals);
       api.get('/_notifications/count', async (req) => ({

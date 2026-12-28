@@ -2518,7 +2518,7 @@ const NOTIFICATION_PATHS: Json = {
       tags: ['notifications'],
       summary: 'Server-Sent Events of changes you may read (faz-15/04a)',
       description:
-        'Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.',
+        'Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. With `watch`, `signal` events carry the values themselves: {all?, values: [{signal, key, value, at, age, stale}], gone?: [{signal, key}]}, the first one all there are. Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.',
       parameters: [
         {
           name: 'ticket',
@@ -2526,6 +2526,14 @@ const NOTIFICATION_PATHS: Json = {
           required: false,
           schema: { type: 'string' },
           description: 'Live ticket (faz-16/04b), instead of a token',
+        },
+        {
+          name: 'watch',
+          in: 'query',
+          required: false,
+          schema: { type: 'string' },
+          description:
+            'Signals to follow, at most 200 entries: `<signal>` for all you may read, `<signal>:<key>:<key>` for some; keys percent-encoded in themselves',
         },
       ],
       responses: {

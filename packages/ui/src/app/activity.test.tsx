@@ -178,6 +178,39 @@ describe('live updates on screens (faz-15/04b)', () => {
     expect(await screen.findByText('PO-2')).toBeTruthy();
   });
 
+  it('has one stream in an app with signals, for changes too (faz-33/03)', async () => {
+    const src = fakeSource({
+      model: {
+        ...model,
+        app: {
+          ...model.app,
+          signals: [
+            {
+              name: 'queue',
+              type: 'int',
+              label: { en: 'Queue' },
+              read: ['buyer'],
+              write: [],
+              stale_after: 60_000,
+              every: 1000,
+            },
+          ],
+        },
+      },
+      roles: ['buyer'],
+      live: true,
+      signedIn: true,
+      records: { supplier: [supplier], purchase_order: [order] },
+    });
+    render(<App source={src} initialPath="/purchase_order" />);
+    expect(await screen.findByText('PO-1')).toBeTruthy();
+    await waitFor(() => expect(src.liveSubs.size).toBe(1));
+    src.records.purchase_order!.push({ ...order, id: 'po2', record_name: 'PO-2' });
+    src.emitLive(change({ id: 'po2', action: 'insert' }));
+    expect(await screen.findByText('PO-2')).toBeTruthy();
+    expect(src.liveSubs.size).toBe(1);
+  });
+
   it('reloads a clean form and warns on one with unsaved edits', async () => {
     const src = fakeSource({
       model,

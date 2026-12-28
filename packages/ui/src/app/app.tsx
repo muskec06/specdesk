@@ -23,7 +23,14 @@ import {
 import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
-import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
+import type { SignalFeed } from '../model/signals.js';
+import {
+  SourceError,
+  type AppSource,
+  type DemoInfo,
+  type LiveHandlers,
+  type Me,
+} from '../model/source.js';
 import { readOnlyModel } from '../model/keeping.js';
 import { LIVE_GAP, batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { useAppTheme } from './theme.js';
@@ -198,8 +205,23 @@ function Root({ source }: { source: AppSource }) {
   // Live updates (faz-15/04b): refetch what a change touches, everything after a gap.
   const bus = useMemo(() => createLiveBus(), []);
   const signedIn = status.kind === 'in';
+  const withSignals = status.kind === 'in' && !!status.model.app.signals?.length;
+  /** null: it could not be loaded. */
+  const [signals, setSignals] = useState<SignalFeed | null>();
   useEffect(() => {
-    if (!signedIn || !source.live) return;
+    if (!withSignals || !source.live) return;
+    let on = true;
+    const live = source.live.bind(source);
+    void import('../model/signals.js')
+      .then((m) => on && setSignals(m.createSignalFeed(live)))
+      .catch(() => on && setSignals(null));
+    return () => {
+      on = false;
+      setSignals(undefined);
+    };
+  }, [withSignals, source]);
+  useEffect(() => {
+    if (!signedIn || !source.live || (withSignals && signals === undefined)) return;
     const batch = batcher(
       (changes) => {
         const seen = new Set<string>();
@@ -214,7 +236,7 @@ function Root({ source }: { source: AppSource }) {
       150,
       LIVE_GAP,
     );
-    const stop = source.live({
+    const handlers: LiveHandlers = {
       change: (e) => {
         batch.push(e);
         bus.emit(e);
@@ -222,12 +244,13 @@ function Root({ source }: { source: AppSource }) {
       open: (again) => {
         if (again) void client.invalidateQueries();
       },
-    });
+    };
+    const stop = signals ? signals.start(handlers) : source.live(handlers);
     return () => {
       batch.stop();
       stop();
     };
-  }, [signedIn, source, client, bus]);
+  }, [signedIn, source, client, bus, withSignals, signals]);
 
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -293,6 +316,7 @@ function Root({ source }: { source: AppSource }) {
     me: status.me,
     demo: status.demo,
     ...(source.live ? { live: bus } : {}),
+    ...(signals ? { signals } : {}),
     lang: langs.includes(prefs.lang) ? prefs.lang : langs[0]!,
     langs,
     setLang: (lang: Lang) => {

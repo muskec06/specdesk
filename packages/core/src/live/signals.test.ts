@@ -267,6 +267,43 @@ describe('values of signals (D-322)', () => {
     expect((await values(h)).length).toBeLessThanOrEqual(SIGNAL_KEYS);
   });
 
+  it('are followed: what is new of what was asked for, by the rights of now', async () => {
+    const h = hub();
+    await send(h, ['temperature', m1, 1], ['temperature', m2, 2], ['queue', 'x', 3]);
+    let woken = 0;
+    const f = h.follow(
+      as('fitter'),
+      [{ signal: 'temperature' }, { signal: 'queue' }],
+      () => woken++,
+    );
+    const take = async () => {
+      const { values: v, gone } = await f.take();
+      return [v.map((x) => `${x.key === m1 ? 1 : 2} ${String(x.value)}`), gone.length];
+    };
+    expect(await take()).toEqual([['1 1'], 0]);
+    await send(h, ['temperature', m1, 4], ['temperature', m1, 5], ['temperature', m2, 6]);
+    expect(woken).toBe(2);
+    // Of a key only the newest.
+    expect(await take()).toEqual([['1 5'], 0]);
+    expect(await take()).toEqual([[], 0]);
+    // The machines change halls.
+    const move = async (id: string, hall: string) => {
+      const doc = (await records.get(as('chief'), 'machine', id))!;
+      await records.update(as('chief'), 'machine', id, { hall, version: Number(doc.version) });
+    };
+    await move(m1, 'b');
+    await move(m2, 'a');
+    await f.refresh(as('fitter'));
+    expect(await take()).toEqual([['2 6'], 1]);
+    await f.refresh(as('guest'));
+    expect(await take()).toEqual([[], 1]);
+    await move(m1, 'a');
+    await move(m2, 'b');
+    f.stop();
+    await send(h, ['temperature', m1, 9]);
+    expect(await take()).toEqual([[], 0]);
+  });
+
   it('are not shaken by what others put on the channel', async () => {
     const h = hub();
     await send(h, ['queue', 'x', 1]);

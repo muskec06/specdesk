@@ -54,6 +54,9 @@ data: {"object":"purchase_request","id":"0193…","kind":"record","action":"subm
   assignments `add`, `edit`, `done` or `remove`.
 - `by` is the user who made the change. Lines starting with `:` are keep-alives, sent every
   25 seconds.
+- With `?watch=` the stream also carries the values of [signals](signals.md#following-them).
+- A client that does not read does not hold up the server: up to 500 changes wait for it, after
+  that, or after about five minutes, its stream ends.
 - A stream that drops should reconnect (browsers do it after `retry`) and fetch everything
   it shows, since changes made during the gap are not replayed.
 

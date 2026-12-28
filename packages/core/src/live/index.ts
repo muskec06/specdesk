@@ -13,8 +13,10 @@ export {
   SIGNALS_AT_ONCE,
   SIGNALS_CHANNEL,
   type Published,
+  type SignalFollower,
   type SignalHub,
   type SignalHubOptions,
   type SignalIssue,
   type SignalReading,
+  type SignalWatch,
 } from './signals.js';

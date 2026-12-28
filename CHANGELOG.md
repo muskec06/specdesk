@@ -36,7 +36,9 @@ Phase 33 (live values, being built):
 - `signals` in app.yaml name values that come from outside and change often, without a table: type, unit, the object each
   belongs to, who reads and writes them, how often and how long they are fresh. They are checked (SG001–SG005) and
   described (`specdesk schema signals`). `POST /api/v1/_signals` takes up to 1000 values at once and `GET` tells the
-  newest with their age; every server of a database has them, no table is written. Showing them on pages follows.
+  newest with their age; every server of a database has them, no table is written.
+  `GET /api/v1/_live?watch=` follows them, by the rights of the moment. Showing them on pages follows.
+- The stream of live updates no longer queues without end for a client that does not read.
 
 Phase 32 (at a glance):
 

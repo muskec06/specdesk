@@ -631,6 +631,27 @@ export interface LiveHandlers {
   change(e: LiveChange): void;
   /** The stream (re)connected: changes during a gap are not replayed, so refetch all. */
   open?(again: boolean): void;
+  /** The stream broke; it is being opened again. */
+  down?(): void;
+  /** Values of signals (D-322), with `watch` only. */
+  signal?(e: SignalNews): void;
+}
+
+/** The newest value of a key; `age` in ms when it was sent. */
+export interface SignalValue {
+  signal: string;
+  key: string;
+  value: string | number | boolean;
+  at: string;
+  age: number;
+  stale: boolean;
+}
+export interface SignalNews {
+  /** The first one of a stream: these are all there are. */
+  all?: true;
+  values: SignalValue[];
+  /** The reader may not see these any more, or they are not kept any more. */
+  gone?: { signal: string; key: string }[];
 }
 
 /** Issue code, and the only error line, of what an offline device has no copy of (faz-19/01). */
@@ -703,8 +724,13 @@ export function liveStream(
         // not a change: ignore
       }
     });
+    if (h.signal)
+      s.addEventListener('signal', (m) =>
+        h.signal!(JSON.parse((m as MessageEvent<string>).data) as SignalNews),
+      );
     s.onerror = () => {
       if (stopped) return;
+      h.down?.();
       if (fresh) s.close();
       else if (s.readyState !== 2) return; // 2 = CLOSED; otherwise the browser retries
       later();
@@ -813,7 +839,7 @@ export interface DataSource {
     opts?: { limit?: number; before?: string },
   ): Promise<TimelinePage>;
   /** Live changes (faz-15/04b); returns a function that stops listening. Absent: no live. */
-  live?(handlers: LiveHandlers): () => void;
+  live?(handlers: LiveHandlers, watch?: string): () => void;
   /** Search every readable object (faz-16/02); absent: the palette shows commands only. */
   search?(q: string, limit?: number): Promise<SearchGroupItem[]>;
   /** Open assignments and proposals to decide (faz-17/03); absent: no such screen. */
@@ -1495,13 +1521,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     // EventSource sends the session cookie only; with a token it uses a ticket (faz-16/04b).
     ...(typeof EventSource !== 'undefined'
       ? {
-          live: (h: LiveHandlers) =>
+          live: (h: LiveHandlers, watch?: string) =>
             liveStream(
               opts.token === undefined
-                ? `${base}/_live`
+                ? `${base}/_live${watch ? `?watch=${watch}` : ''}`
                 : async () => {
                     const t = await call<{ data: { ticket: string } }>('POST', '/_live/ticket');
-                    return `${base}/_live?ticket=${enc(t.data.ticket)}`;
+                    return `${base}/_live?ticket=${enc(t.data.ticket)}${watch ? `&watch=${watch}` : ''}`;
                   },
               h,
             ),

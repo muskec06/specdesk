@@ -68,6 +68,30 @@ GET /api/v1/_signals?signal=temperature,queue
 
 `age` is in milliseconds by the clock of the server. `key=…` narrows to one key and may be given several times.
 
+## Following them
+
+The [stream of live updates](live.md) tells values too when it is asked to:
+
+```http
+GET /api/v1/_live?watch=temperature:0193…:0194…,queue
+```
+
+```text
+event: signal
+data: {"all":true,"values":[{"signal":"queue","key":"counter-1","value":4,"at":"…","age":1840,"stale":false}]}
+
+event: signal
+data: {"values":[{"signal":"queue","key":"counter-1","value":5,"at":"…","age":60,"stale":false}]}
+```
+
+- A signal alone means all of it that you may read, with keys only those; at most 200 entries. A key is percent-encoded in
+  itself, and then again as part of the address.
+- The first event has all there is (`all`), the later ones what is new, together about every 200 ms. `gone` names keys you
+  may not see any more.
+- A client that reads slowly gets the newest value of a key when it is ready, not the ones between.
+- Rights are looked at again with every keep-alive (25 seconds): a role taken away ends the values, signing out the stream.
+- To follow something else, open a second stream and close the first once the second is open.
+
 ## What is kept, and where
 
 - Every server of a database has all values. They reach the others in batches with PostgreSQL `NOTIFY` on the channel
