@@ -169,6 +169,8 @@ export class ApiError extends Error {
     readonly target: string,
     readonly code: ApiCode,
     readonly detail: string,
+    /** In place of the hint of the code. */
+    readonly hint?: string,
   ) {
     super(`${target} ${code} ${detail}`);
     this.name = 'ApiError';
@@ -303,7 +305,7 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
     const c = API_CODES[e.code];
     return {
       status: c.status,
-      errors: [{ target: e.target, code: e.code, message: e.detail, hint: c.hint }],
+      errors: [{ target: e.target, code: e.code, message: e.detail, hint: e.hint ?? c.hint }],
     };
   }
   const fst = e as { code?: string; statusCode?: number; message?: string };

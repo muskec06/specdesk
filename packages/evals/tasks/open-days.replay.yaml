@@ -1,0 +1,51 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: roles.-, set: guide }
+      - { at: roles.-, set: lead }
+- tool: spec_write
+  args:
+    path: objects/tour.yaml
+    yaml: |
+      object: tour
+      title_field: title
+      fields:
+        title: { type: text, required: true }
+        starts_at: { type: datetime, required: true }
+        seats: { type: int, required: true, min: 1 }
+        booked: { type: int, default: 0 }
+        free: { type: int, computed: seats - booked }
+        status: { type: select, options: [draft, announced, held], default: draft, readonly: true }
+      permissions: { guide: all, lead: all }
+      workflow:
+        field: status
+        transitions:
+          announce: { from: draft, to: announced, roles: [guide, lead], not_by: [created_by] }
+          hold: { from: announced, to: held, roles: [guide, lead] }
+- tool: spec_write
+  args:
+    path: views/tour.yaml
+    yaml: |
+      object: tour
+      views:
+        list:
+          type: list
+          columns: [title, starts_at, seats, booked, free, status]
+          strip: status
+          cards: { number: free, fill: { value: booked, of: seats }, show: [starts_at] }
+        sheet: { type: print, header: [title], sections: [{ fields: [starts_at, seats] }], draft: [draft] }
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        overview:
+          type: dashboard
+          label: Overview
+          blocks:
+            - attention:
+                from: [{ object: tour, where: 'status=announced&free[lt]=3', why: Nearly full }]
+            - chart: { object: tour, chart: heat, group: starts_at, by: weekday, stack: 'starts_at:hour', measure: count, label: When tours start }
+            - chart: { object: tour, chart: funnel, label: From plan to held }
+- tool: db_apply

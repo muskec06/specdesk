@@ -881,7 +881,10 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
       const bad = (msg: string, hint?: string) =>
         (f.src ?? o.src).diag('SD045', path, msg, { hint });
       if (f.def.type === 'table' || f.def.type === 'attachment') {
-        bad(`a ${f.def.type} field cannot fetch`);
+        bad(
+          `${f.def.type === 'table' ? 'a table' : 'an attachment'} field cannot fetch`,
+          'leave fetch out: only plain values are copied',
+        );
         continue;
       }
       if ((f.def as { computed?: string }).computed !== undefined) {
@@ -1052,7 +1055,7 @@ function checkWidgets(objects: ParsedObject[], components: Map<string, Component
           hint: components.size
             ? (didYouMean(name, [...components.keys()]) ??
               `components: ${[...components.keys()].join(', ')}`)
-            : `add components/${name}.ts (props, text) and components/${name}.tsx (the view)`,
+            : `add or mend components/${name}.ts (props, text) and components/${name}.tsx (the view)`,
         });
         continue;
       }

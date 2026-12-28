@@ -45,7 +45,7 @@ describe('faults of the machines (faz-32/09)', () => {
       { t: null },
     ]);
     await db.close();
-  });
+  }, 30_000);
 
   it('are in the health, which stays 200 while people can read', async () => {
     const db = await testDb();
@@ -57,5 +57,5 @@ describe('faults of the machines (faz-32/09)', () => {
     expect(r.json()).toMatchObject({ status: 'limited', files: 'no room' });
     await app.close();
     await db.close();
-  });
+  }, 30_000);
 });

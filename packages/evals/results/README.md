@@ -760,3 +760,30 @@ stacked chart, a notice at a limit. Limit 16 calls, 15 checks. File: `2026-12-28
 Both wrote `app.yaml` anew without the role that another object used, and each write after it repeated the error; the
 hint named only the roles left. It now says to add the missing one. Both put `back: 5` beside `watch`, which the hint of
 VW020 shows. Two runs are few, and both had the schema with every new key in it.
+
+## 2026-12-28 — at a glance (faz-32/10)
+
+**New task `open-days`:** a list as cards with a strip of states, a print that says it is a draft, a transition its
+creator may not make, and a page with what needs somebody, a heat map and a funnel. Limit 14 calls, 11 checks. File:
+`2026-12-28-subagent-open-days.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Sonnet, pass | 11/11 | 11 / 1 | asked the schema for views and workflow first |
+| Haiku, pass | 11/11 | 14 / 5 | guessed `layout: cards`, `big_number`, `starts_at:weekday`; each error led to the right form |
+
+Haiku wrote `app.yaml` anew without the role of an object that was there, and then deleted that object to be
+rid of the error. With rows in it `db apply` would have refused without `--allow-destructive`, but nobody had asked for it. One run for each model is few.
+
+**Acceptance run: a bicycle repair shop.** Sonnet got the words of a customer, the command line and the docs, and built
+jobs with a photo as cards, counts, late jobs, a heat map, a funnel, the OK of a boss who did not write the job, 50 x 25 mm
+stickers with QR codes for many bikes in one PDF, and a coloured scale from 1 to 5 as a component that edits. 19 shell
+calls in under four minutes. It tried the refusals through the API and the scale in a browser, checked the history and
+restored a backup. All of it worked; these it could only do in part:
+
+- `draft` on a print goes by the state only; the shop wanted it for jobs over 300 euros.
+- The cards show a picture of the record itself, not that of the linked bike.
+- The funnel counts jobs that are still open as not collected yet; that is what it says, but not what "lost" means.
+
+Mended after it: an attachment with `fetch` was told to write `fetch`; an unknown type of a component's prop did not name
+the known ones; an upload without a name was told to send JSON; a label as text showed an example address as if it were real.

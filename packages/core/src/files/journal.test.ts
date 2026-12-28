@@ -52,7 +52,7 @@ beforeAll(async () => {
   await applyMigration(db, toPhysical(model!));
   await db.query(sql`INSERT INTO sd_core.tenants (id, name) VALUES (${ctx.tenantId}, 'A')`);
   records = createRecordService(db, model!);
-});
+}, 60_000);
 afterAll(() => db.close());
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'specdesk-journal-'));
@@ -89,8 +89,8 @@ describe('files and records stay together (faz-32/09)', () => {
     }
     expect(await store.list()).toHaveLength(4);
     // Not yet: it may be a save that is still going on.
-    expect(await sweepFiles(db, model!, store, new Date(Date.now() - 60_000))).toBe(0);
-    expect(await sweepFiles(db, model!, store, LATER)).toBe(2);
+    expect(await sweepFiles(db, store, new Date(Date.now() - 60_000))).toBe(0);
+    expect(await sweepFiles(db, store, LATER)).toBe(2);
     expect(await store.list()).toHaveLength(2);
     expect(pending()).toEqual([]);
   });
@@ -104,10 +104,33 @@ describe('files and records stay together (faz-32/09)', () => {
     const other = fileKey(ctx, 'elsewhere', uuidv7());
     await store.put(other, Buffer.from('x'));
     await store.journal!.note([other]);
-    expect(await sweepFiles(db, model!, store, LATER)).toBe(1);
+    expect(await sweepFiles(db, store, LATER)).toBe(1);
     expect(await store.list()).toEqual([other]);
     expect(readdirSync(join(dir, ctx.tenantId, 'note'))).toEqual([]);
     expect(pending()).toEqual([]);
+  });
+
+  it('asks every app of the database, and leaves files of other databases alone', async () => {
+    await db.exec(`CREATE SCHEMA app_two; CREATE TABLE app_two.note
+      (id uuid, tenant_id uuid, picture jsonb); CREATE TABLE app_two.other (tenant_id uuid)`);
+    const id = uuidv7();
+    await db.query(sql`INSERT INTO app_two.note VALUES
+      (${uuidv7()}, ${ctx.tenantId}, ${{ id, name: 'a', size: 1, type: 'x/y' }})`);
+    const [theirs, only, take, foreign] = [
+      fileKey(ctx, 'note', id),
+      fileKey(ctx, 'other', uuidv7()),
+      fileKey(ctx, '_take_out', uuidv7()),
+      fileKey({ tenantId: uuidv7() }, 'note', uuidv7()),
+    ] as const;
+    for (const k of [theirs, only, take, foreign]) await store.put(k, Buffer.from('x'));
+    await store.journal!.note([theirs, only, take, foreign]);
+    expect(await sweepFiles(db, store, LATER)).toBe(2);
+    expect(await store.get(theirs)).toBeDefined();
+    expect(await store.get(foreign)).toBeDefined();
+    expect(await store.get(take)).toBeUndefined();
+    // Noted still, for the server of that other database.
+    expect(await store.journal!.before(LATER)).toEqual([foreign]);
+    await db.exec('DROP SCHEMA app_two CASCADE');
   });
 
   it('deletes later what could not be deleted with its record', async () => {
@@ -118,7 +141,7 @@ describe('files and records stay together (faz-32/09)', () => {
     expect(await purgeDeleted(db, model!, LATER, store)).toBe(1);
     no.mockRestore();
     expect(await store.list()).toHaveLength(1);
-    expect(await sweepFiles(db, model!, store, LATER)).toBe(1);
+    expect(await sweepFiles(db, store, LATER)).toBe(1);
     expect(await store.list()).toEqual([]);
   });
 

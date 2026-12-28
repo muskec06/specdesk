@@ -9,6 +9,7 @@ import {
   approvalsNeeded,
   isLocked,
   isReplaced,
+  notByNamed,
   notByRan,
   transitionBlockers,
   transitionsFrom,
@@ -1754,8 +1755,10 @@ export function createRecordService(
             refuseLocked(ctx, o, before);
           // Nobody writes their own name out of the way in the same call (D-318).
           const at = { tenantId: ctx.tenantId, app, object, recordId: id };
-          const ran = await whoRan(tx, at, notByRan(o.def, t));
-          const same = transitionBlockers(o.def, t, before, { ...ctx, ran }, now).find(
+          const ran = await whoRan(tx, at, notByRan(o.def, t), notByNamed(o.def, t));
+          // Nor that of the one they stand in for, which is looked at below.
+          const actor = { ...ctx, ran, behalf: topts.for ?? ctx.behalf };
+          const same = transitionBlockers(o.def, t, before, actor, now).find(
             (b) => b.kind === 'not_by',
           );
           if (same)
@@ -1793,7 +1796,7 @@ export function createRecordService(
             `record ${id} is at version ${before.version}, not ${version}`,
           );
         const at = { tenantId: ctx.tenantId, app, object, recordId: id };
-        const ran = await whoRan(tx, at, notByRan(o.def, t));
+        const ran = await whoRan(tx, at, notByRan(o.def, t), notByNamed(o.def, t));
         const blockers = transitionBlockers(o.def, t, before, { ...ctx, ran }, now).map((b) =>
           blockerOut(object, b),
         );
@@ -1932,7 +1935,12 @@ export function createRecordService(
       const steps = o.def.workflow?.transitions.filter((t) =>
         t.from.includes(String(doc[o.def.workflow!.field])),
       );
-      const ran = await whoRan(db, at, [...new Set(steps?.flatMap((t) => notByRan(o.def, t)))]);
+      const ran = await whoRan(
+        db,
+        at,
+        [...new Set(steps?.flatMap((t) => notByRan(o.def, t)))],
+        [...new Set(steps?.flatMap((t) => notByNamed(o.def, t)))],
+      );
       const list = transitionsFrom(o.def, doc, { ...ctx, ran }, now);
       const given = list.some((x) => x.transition.approvals)
         ? await readApprovals(db, at, doc.version)

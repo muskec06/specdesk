@@ -147,4 +147,41 @@ describe('not_by', () => {
       }),
     ).rejects.toThrow(refused(/^'checker' is you/));
   });
+
+  it('knows who took their own name out, alone or for somebody (faz-32/10)', async () => {
+    const sent = await run('clerk', await make('clerk', { checker: id('ada') }), 'submit');
+    await away('ada', 'bob');
+    // The stand-in cannot write it away in the same call.
+    await expect(
+      svc.transition(who['bob']!, 'bill', sent.id, 'approve', sent.version, {
+        for: id('ada'),
+        values: { checker: null },
+      }),
+    ).rejects.toThrow(refused(/'checker' is the person you stand in for/));
+    const free = await svc.update(who['ada']!, 'bill', sent.id, {
+      checker: null,
+      version: sent.version,
+    });
+    await expect(run('ada', free)).rejects.toThrow(refused(/you took the own name out/));
+    await expect(run('bob', free, 'approve', 'ada')).rejects.toThrow(
+      refused(/the person you stand in for took the own name out/),
+    );
+    expect((await option('ada', free)).allowed).toBe(false);
+    // Somebody else corrected a wrong name: that one may approve.
+    const other = await run('clerk', await make('clerk', { checker: id('cem') }), 'submit');
+    const mended = await svc.update(who['clerk']!, 'bill', other.id, {
+      checker: id('ada'),
+      version: other.version,
+    });
+    expect((await run('cem', mended)).state).toBe('ok');
+  });
+
+  it('does not tell what a hidden field says', async () => {
+    const def = model.objects.find((o) => o.name === 'bill')!;
+    def.fields.find((f) => f.name === 'checker')!.read = ['clerk'];
+    const sent = await run('clerk', await make('clerk', { checker: id('ada') }), 'submit');
+    const { blockers } = await option('ada', sent);
+    expect(JSON.stringify(blockers)).toMatch(/you had a hand in it/);
+    expect(JSON.stringify(blockers)).not.toContain('checker');
+  });
 });

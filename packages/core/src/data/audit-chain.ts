@@ -144,8 +144,12 @@ export async function rewriteAudit(
     sql`${of} AND a.record_id IN (SELECT record_id FROM sd_core.audit WHERE id = ANY(${ids}::uuid[]))
       AND NOT (a.record_id = ANY(${records}::uuid[]))`,
   );
-  if (records.length)
-    await tx.query(sql`UPDATE sd_core.audit SET hash = NULL
-      WHERE id = ANY(${ids}::uuid[]) AND record_id = ANY(${records}::uuid[])`);
+  // It stays reported, but without a hash made from what went: those of later entries hold it too.
+  if (records.length) {
+    const touched = sql`${of} AND a.record_id = ANY(${records}::uuid[]) AND a.record_id IN
+      (SELECT record_id FROM sd_core.audit WHERE id = ANY(${ids}::uuid[]))`;
+    await tx.query(sql`UPDATE sd_core.audit a SET hash = NULL WHERE ${touched}`);
+    await tx.query(sql`UPDATE sd_core.audit_heads a SET hash = '' WHERE ${touched}`);
+  }
   return changed.length;
 }

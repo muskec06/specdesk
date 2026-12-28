@@ -20,6 +20,7 @@ export interface PgPooledClient extends PgClientLike {
   release(err?: Error | boolean): void;
   on?(event: 'notification', fn: (m: { channel: string; payload?: string }) => void): unknown;
   on?(event: 'error', fn: (e: Error) => void): unknown;
+  off?(event: 'notification', fn: (m: { channel: string; payload?: string }) => void): unknown;
   off?(event: 'error', fn: (e: Error) => void): unknown;
 }
 export interface PgPoolLike extends PgClientLike {
@@ -44,7 +45,7 @@ export const pgTypes = {
 const told = (e: unknown) =>
   e instanceof ConnectionFault || !lostConnection(e) ? e : new ConnectionFault(e);
 const tell = (e: unknown) => Promise.reject(told(e));
-const nothing = () => undefined;
+const nothing = (): void => undefined;
 
 /** PostgreSQL server via node-postgres. Pass a connection URL or an existing pool. */
 export function createPgDb(source: string | PgPoolLike): Db {
@@ -71,7 +72,7 @@ export function createPgDb(source: string | PgPoolLike): Db {
     async transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
       if (inTx) {
         return withSavepoint(
-          (t) => client.query(t),
+          (t) => client.query(t).catch(tell),
           depth + 1,
           () => fn(runner(client, depth + 1, true)),
         );
@@ -122,15 +123,17 @@ async function listenOn(
   on: (payload: string) => void,
 ): Promise<() => Promise<void>> {
   let client: PgPooledClient | undefined;
+  let letGo = nothing;
   let stopped = false;
   let delay = 1000;
   let timer: NodeJS.Timeout | undefined;
   const connect = async (): Promise<void> => {
     const c = await pool.connect();
     let lost = false;
-    c.on?.('notification', (m) => {
+    const heard = (m: { channel: string; payload?: string }) => {
       if (m.channel === channel) on(m.payload ?? '');
-    });
+    };
+    c.on?.('notification', heard);
     c.on?.('error', (e) => {
       if (lost) return;
       lost = true;
@@ -138,6 +141,13 @@ async function listenOn(
       if (client === c) client = undefined;
       retry();
     });
+    // Once given back it belongs to others, and is not given back again.
+    const leave = () => {
+      if (lost) return;
+      lost = true;
+      c.off?.('notification', heard);
+      c.release();
+    };
     try {
       await c.query(`LISTEN ${channel}`);
     } catch (e) {
@@ -148,7 +158,12 @@ async function listenOn(
       }
       throw e;
     }
+    if (stopped) {
+      await c.query(`UNLISTEN ${channel}`).catch(() => undefined);
+      return leave();
+    }
     client = c;
+    letGo = leave;
     delay = 1000;
   };
   const retry = (): void => {
@@ -169,6 +184,6 @@ async function listenOn(
     client = undefined;
     if (!c) return;
     await c.query(`UNLISTEN ${channel}`).catch(() => undefined);
-    c.release();
+    letGo();
   };
 }

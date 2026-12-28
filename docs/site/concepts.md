@@ -623,9 +623,10 @@ approve: { from: pending, to: approved, roles: [approver], not_by: [created_by, 
   it, nor the one who prepared it on behalf of an approver. With their own role a stand-in is a second person.
 - The button is there and says who can. The API answers `422 DV031`, also for one record of many and for a proposal of
   an agent, where whoever accepts it is the one who approves. Code of the app is not asked.
-- A field counts as it is when the transition runs, so whoever may write it can put another name there first. Give it a
-  `write` that keeps approvers out, or name `created_by` and a transition: nobody
-  writes these.
+- A field counts as it is when the transition runs; whoever took their own name out of it is kept out as well. Two people
+  together can still change it: give it a `write` that keeps approvers out, or name `created_by` and a transition, which
+  nobody writes.
+- An integration key is a user of its own: give it a role that approves only when a machine may be the second one.
 
 ### Stand-ins
 

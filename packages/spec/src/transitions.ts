@@ -22,7 +22,10 @@ export interface Actor {
   roles?: string[] | undefined;
   /** Whom the user stands in for. */
   behalf?: string | undefined;
-  /** Who ran which transition on this record; only the server knows. */
+  /**
+   * Who ran which transition on this record, and who took their own name out of which field of
+   * `not_by`; only the server knows.
+   */
   ran?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
@@ -33,6 +36,10 @@ const isPerson = (def: ObjectDef, n: string): boolean =>
 /** The transitions `t.notBy` asks the history for. */
 export const notByRan = (def: ObjectDef, t: Transition): string[] =>
   (t.notBy ?? []).filter((n) => !isPerson(def, n));
+
+/** Its fields that name a person: the history knows who took their own name out of them. */
+export const notByNamed = (def: ObjectDef, t: Transition): string[] =>
+  (t.notBy ?? []).filter((n) => n !== 'created_by' && isPerson(def, n));
 
 /** Two pairs of eyes (D-318): why neither the user nor whom they stand in for may run `t`. */
 function samePerson(
@@ -50,10 +57,19 @@ function samePerson(
     [actor.behalf, 'the person you stand in for'],
   ] as const)
     for (const n of id === undefined ? [] : t.notBy) {
+      const had = actor.ran?.get(n)?.includes(id!);
       if (!isPerson(def, n)) {
-        if (actor.ran?.get(n)?.includes(id!)) return `${who} ran '${n}'; ${other}`;
-      } else if (doc[n] === id)
-        return `${n === 'created_by' ? `${who} created it` : `'${n}' is ${who}`}; ${other}`;
+        if (had) return `${who} ran '${n}'; ${other}`;
+      } else if (doc[n] === id || had) {
+        if (n === 'created_by') return `${who} created it; ${other}`;
+        const read = def.fields.find((f) => f.name === n)?.read;
+        // What the field says is not for everybody.
+        if (read && !actor.roles.some((r) => read.includes(r)))
+          return `${who} had a hand in it; ${other}`;
+        return doc[n] === id
+          ? `'${n}' is ${who}; ${other}`
+          : `${who} took the own name out of '${n}'; ${other}`;
+      }
     }
   return undefined;
 }

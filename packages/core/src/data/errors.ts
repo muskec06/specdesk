@@ -35,7 +35,7 @@ export const DATA_CODES = {
     hint: 'its records must be as the import left them; correct the ones that changed by hand',
   },
   DA022: {
-    title: 'too many rows for Excel',
+    title: 'too many rows for one file',
     hint: 'filter the list, or export it as CSV',
   },
   DA011: { title: 'value required', hint: 'give a value for the field' },

@@ -525,9 +525,12 @@ export async function checkPlatformSchema(db: Db): Promise<number> {
 /** Creates or upgrades the platform tables and records their version. */
 export async function ensurePlatformSchema(db: Db): Promise<void> {
   const found = await checkPlatformSchema(db);
+  // Once, and told by the tables: a number set back by hand must not make the hashes anew.
+  const [chained] = await db.query(
+    sql`SELECT 1 AS x WHERE to_regclass('sd_core.audit_heads') IS NOT NULL`,
+  );
   await db.exec(PLATFORM_DDL);
-  // Once: later an entry without its hash is one that somebody put there.
-  if (found > 0 && found < CHAINED_SINCE) await sealAudit(db);
+  if (found > 0 && !chained) await sealAudit(db);
   await db.query(sql`
     INSERT INTO sd_core.meta (key, value) VALUES ('platform_schema', ${String(PLATFORM_SCHEMA_VERSION)})
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);

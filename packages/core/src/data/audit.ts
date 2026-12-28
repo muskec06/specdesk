@@ -100,13 +100,25 @@ export async function writeAudit(
   await tx.query(sql`SELECT sd_core.audit_append(${JSON.stringify(entry)}::jsonb)`);
 }
 
-/** Who ran, or approved, each of `names` on a record, at any time; with whom they stood in for. */
+/**
+ * Who ran, or approved, each of `names` on a record, at any time; with whom they stood in for. For
+ * those of `fields`, which name a person: whoever took their own name out of it.
+ */
 export async function whoRan(
   db: Db,
   q: { tenantId: string; app: string; object: string; recordId: string },
   names: readonly string[],
+  fields: readonly string[] = [],
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
+  if (fields.length)
+    for (const r of await db.query<{ field: string; id: string }>(sql`
+      SELECT DISTINCT f.name AS field, p.id FROM sd_core.audit a,
+        unnest(${[...fields]}::text[]) f(name), LATERAL (VALUES (a.user_id), (a.behalf_of)) p(id)
+      WHERE a.tenant_id = ${q.tenantId} AND a.app = ${q.app} AND a.object = ${q.object}
+        AND a.record_id = ${q.recordId} AND a.action <> 'insert'
+        AND a.changes -> f.name ->> 0 = p.id::text`))
+      out.set(r.field, [...(out.get(r.field) ?? []), r.id]);
   if (!names.length) return out;
   const rows = await db.query<{ transition: string; id: string }>(sql`
     SELECT DISTINCT a.transition, p.id FROM sd_core.audit a,

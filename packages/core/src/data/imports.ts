@@ -6,7 +6,8 @@
 import type { SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
-import { HookError, HookFailure } from '../hooks/types.js';
+import { faultOf } from '../db/faults.js';
+import { HookError, HookFailure, hookFailed } from '../hooks/types.js';
 import type { Changes } from './audit.js';
 import { DataError } from './errors.js';
 import { checkLimits, demand } from './permissions.js';
@@ -76,7 +77,7 @@ function problemOf(e: unknown): { code: string; message: string } | undefined {
   }
   if (e instanceof DataError || e instanceof HookFailure)
     return { code: e.code, message: e.detail };
-  if (e instanceof HookError) return { code: 'AP501', message: e.message };
+  if (e instanceof HookError && !faultOf(e)) return { code: 'AP501', message: hookFailed(e) };
   return undefined;
 }
 

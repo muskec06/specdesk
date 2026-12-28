@@ -7,6 +7,9 @@ import { ApiError } from './errors.js';
 /** Types a browser may show in place; anything else (HTML, SVG, ...) is downloaded. */
 const INLINE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']);
 
+/** An upload is no JSON. */
+const RAW = 'POST …/files/<field>?name=photo.jpg, the bytes as body, their type as content-type';
+
 type Params = { object: string; id: string; field: string; file?: string };
 
 /**
@@ -36,10 +39,10 @@ export function fileRoutes(
       async (req, reply) => {
         const def = object(req.params.object);
         const name = String(req.query.name ?? '').trim();
-        if (!name) throw new ApiError('name', 'AP001', 'name the file with ?name=<file name>');
+        if (!name) throw new ApiError('name', 'AP001', 'name the file with ?name=<file name>', RAW);
         const body = req.body;
         if (!Buffer.isBuffer(body) || body.byteLength === 0)
-          throw new ApiError('body', 'AP001', 'send the file bytes as the request body');
+          throw new ApiError('body', 'AP001', 'send the file bytes as the request body', RAW);
         if (maxUpload !== undefined && body.byteLength > maxUpload)
           throw new ApiError('body', 'AP006', `uploads are limited to ${maxUpload} bytes here`);
         const type = String(req.headers['content-type'] ?? '')

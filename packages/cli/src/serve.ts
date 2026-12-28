@@ -278,11 +278,8 @@ export async function serveCommand(
     onDone: (n) => console.log(`purge: ${n} deleted record(s) removed for good`),
   });
   // Files of saves that ended halfway (faz-32/09): now, for the server before this one, and hourly.
-  const leftovers = filesJob(
-    workDb,
-    () => served,
-    files,
-    (n) => console.log(`files: ${n} file(s) without a record removed`),
+  const leftovers = filesJob(workDb, files, (n) =>
+    console.log(`files: ${n} file(s) without a record removed`),
   );
   void Promise.resolve(leftovers.run(new Date())).catch((e: unknown) =>
     console.error(`files: ${(e as Error).message}`),

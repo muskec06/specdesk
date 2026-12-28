@@ -51,8 +51,10 @@ added or exchanged entry does not fit any more.
 - A database from before 0.3.0 gets its hashes once, with the upgrade: what was changed before that cannot
   be seen.
 
-What it does not do: how the hashes are made is no secret. Somebody who may write to every table and takes
-the trouble can make all of them anew. Against that helps a backup that this person cannot reach, and
+What it does not do: how the hashes are made is no secret, and there is nothing outside the database to
+compare with. Somebody who may write to every table and takes the trouble can make the hashes anew, add an
+entry with the function the platform itself uses, cut the newest entries off and correct the number, or
+remove all entries of a record together with their number. Against that helps a backup that this person cannot reach, and
 giving nobody but the server the password of the database.
 
 ## API

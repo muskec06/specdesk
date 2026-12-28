@@ -9,7 +9,8 @@ import {
   type SpecModel,
 } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
-import { HookError, HookFailure } from '../hooks/types.js';
+import { faultOf } from '../db/faults.js';
+import { HookError, HookFailure, hookFailed } from '../hooks/types.js';
 import { readXlsx } from '../xlsx/read.js';
 import { SHEET_TEXT_MAX } from '../xlsx/write.js';
 import { FALSE, TRUE, commaNumbers, plain, readDay, slashOrder, type SlashOrder } from './cells.js';
@@ -479,7 +480,9 @@ export function rowIssues(
     return e.issues.map((i) => ({ target: at(i.target), code: i.code, message: i.message }));
   if (e instanceof DataError || e instanceof HookFailure)
     return [{ target: at(e.target), code: e.code, message: e.detail }];
-  if (e instanceof HookError) return [{ target: 'row', code: 'AP501', message: e.message }];
+  // A lost database or a full disk that a hook met is no problem of the row.
+  if (e instanceof HookError && !faultOf(e))
+    return [{ target: 'row', code: 'AP501', message: hookFailed(e) }];
   throw e;
 }
 

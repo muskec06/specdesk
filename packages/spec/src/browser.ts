@@ -95,6 +95,7 @@ export {
   approvalsNeeded,
   isLocked,
   isReplaced,
+  notByNamed,
   notByRan,
   transitionBlockers,
   transitionsFrom,

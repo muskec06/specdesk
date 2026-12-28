@@ -170,11 +170,13 @@ describe('a history that shows tampering', () => {
 
   it('gives old entries their chain once, when the database is upgraded', async () => {
     await db.exec(`UPDATE sd_core.audit SET seq = NULL, hash = NULL;
-      DELETE FROM sd_core.audit_heads;
+      DROP TABLE sd_core.audit_heads;
       UPDATE sd_core.meta SET value = '33' WHERE key = 'platform_schema'`);
     await ensurePlatformSchema(db);
     expect(await found()).toEqual([]);
     await db.query(sql`UPDATE sd_core.audit SET hash = NULL WHERE id = ${no(2)}`);
+    // Setting the number back does not make them anew.
+    await db.exec(`UPDATE sd_core.meta SET value = '33' WHERE key = 'platform_schema'`);
     await ensurePlatformSchema(db);
     expect(await found()).toEqual([['it', 'changed', 2]]);
   });

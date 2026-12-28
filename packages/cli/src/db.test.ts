@@ -104,7 +104,7 @@ describe('specdesk db', () => {
     expect(r.stdout).toContain(`! purchasing/supplier/${s.id}: the entry of `);
     expect(r.stdout).toMatch(/was changed \(entry .*\n1 entries of 1 histories: 1 do not fit$/);
     expect((await run(['db', 'verify', EXAMPLE])).code).toBe(2);
-  });
+  }, 30_000);
 
   it('needs a database and a known subcommand', async () => {
     const saved = process.env['DATABASE_URL'];

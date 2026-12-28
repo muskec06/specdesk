@@ -116,3 +116,7 @@ export class HookError extends Error {
     this.name = 'HookError';
   }
 }
+
+/** For whoever sent the values: what the hook itself says can name tables, paths or addresses. */
+export const hookFailed = (e: HookError): string =>
+  `hook ${e.hook} (${e.object} ${e.event}) failed; the server log says why`;

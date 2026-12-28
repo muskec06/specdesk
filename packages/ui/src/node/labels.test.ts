@@ -146,6 +146,23 @@ describe('labels as PDF (D-319)', () => {
     });
   });
 
+  it('cuts a text of any length without holding up the server', async () => {
+    const long = { recordName: 'W'.repeat(50_000), subtitle: 'iş '.repeat(20_000) };
+    const start = performance.now();
+    const pdf = await printPdf(Array.from({ length: 20 }, (_, i) => vm(i, long)));
+    expect(pdfPageCount(pdf)).toBe(1);
+    // One such label took minutes when its letters went one by one.
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  it('lets others work between two records', async () => {
+    let turns = 0;
+    const tick = setInterval(() => turns++, 1);
+    await printPdf(Array.from({ length: 400 }, (_, i) => vm(i)));
+    clearInterval(tick);
+    expect(turns).toBeGreaterThan(3);
+  });
+
   it('begins at the first free place', async () => {
     const pdf = await printPdf([vm(1), vm(2), vm(3)], { origin: ORIGIN, first: 23 });
     const found = pages(pdf);

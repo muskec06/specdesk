@@ -83,7 +83,8 @@ export async function withSavepoint<T>(
     await run(`RELEASE SAVEPOINT ${name}`);
     return out;
   } catch (e) {
-    await run(`ROLLBACK TO SAVEPOINT ${name}`);
+    // On a connection that is gone this fails too; what went wrong first is what is told.
+    await run(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => undefined);
     throw e;
   }
 }

@@ -1243,7 +1243,7 @@ describe('component blocks (faz-12/04a)', () => {
     ]);
     expect(r.diagnostics.map((d) => `${d.file} ${d.line} ${d.code} ${d.message}`)).toEqual([
       "components/a.ts 1 CM002 component 'a' does not export text",
-      "components/b.ts 1 CM002 prop 'n' has unknown type 'int'",
+      "components/b.ts 1 CM002 prop 'n' has unknown type 'int'; it can be string, number, boolean, object, string[], with ? when optional",
       "components/c.tsx 1 CM002 component 'c' has a view but no components/c.ts",
     ]);
   });

@@ -1859,7 +1859,7 @@ function componentBlock(
     src.diag('CM001', [...p, 'name'], `unknown component '${o.name}'`, {
       hint: ctx.components.size
         ? hintFor(o.name, ctx.components.keys(), 'components')
-        : `add components/${o.name}.ts (props, text) and components/${o.name}.tsx (the view)`,
+        : `add or mend components/${o.name}.ts (props, text) and components/${o.name}.tsx (the view)`,
     });
     return undefined;
   }

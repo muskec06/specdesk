@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import { createOrganisations, type PdfRenderer } from '@specdesk/core';
+import { createOrganisations, DataError, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
 import { codeShape, codeSize, type CodeModel } from '../model/codes.js';
 import { t } from '../i18n-more.js';
@@ -113,30 +113,53 @@ export async function printPdf(
 
   doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
   doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
-  if (label) drawLabels(doc, all, label.places, o);
+  const breathe = breather();
+  if (label) await drawLabels(doc, all, label.places, o, breathe);
   else
-    all.forEach((vm, i) => {
+    for (const [i, vm] of all.entries()) {
       if (i) doc.addPage();
-      drawPages(doc, vm, o);
-    });
+      await drawPages(doc, vm, o, breathe);
+    }
   doc.end();
   return done;
 }
 
+/** Drawing is work without a pause: lets the other requests of the server through now and then. */
+function breather(): () => Promise<void> {
+  let last = performance.now();
+  return async () => {
+    if (performance.now() - last < 20) return;
+    await new Promise((r) => setImmediate(r));
+    last = performance.now();
+  };
+}
+
+/** More letters than a line of the widest label has room for; nothing longer is measured. */
+const LINE_MAX = 400;
+
 /** A label on each place, from the first free one; a sheet that is full is followed by another. */
-function drawLabels(
+async function drawLabels(
   doc: PDFKit.PDFDocument,
   vms: readonly PrintViewModel[],
   places: readonly Box[],
   o: PdfOptions,
-): void {
+  breathe: () => Promise<void>,
+): Promise<void> {
   const cut = (text: string, width: number) => {
-    if (doc.widthOfString(text) <= width) return text;
-    const letters = [...text];
-    while (letters.length && doc.widthOfString(`${letters.join('')}…`) > width) letters.pop();
-    return `${letters.join('').trimEnd()}…`;
+    const letters = [...text.slice(0, 2 * LINE_MAX)].slice(0, LINE_MAX);
+    const whole = letters.join('');
+    if (whole === text && doc.widthOfString(text) <= width) return text;
+    // The most letters that fit, by halves.
+    let [fits, not] = [0, letters.length + 1];
+    while (not - fits > 1) {
+      const n = (fits + not) >> 1;
+      if (doc.widthOfString(`${letters.slice(0, n).join('')}…`) <= width) fits = n;
+      else not = n;
+    }
+    return `${letters.slice(0, fits).join('').trimEnd()}…`;
   };
-  vms.forEach((vm, i) => {
+  for (const [i, vm] of vms.entries()) {
+    await breathe();
     const n = i + (o.first ?? 1) - 1;
     if (i && n % places.length === 0) doc.addPage();
     const at = places[n % places.length]!;
@@ -160,11 +183,17 @@ function drawLabels(
         .text(cut(t.text, l.text.width), l.text.x, l.text.y + k * l.line, { lineBreak: false });
     });
     doc.restore();
-  });
+  }
 }
 
 /** One record on as many pages as it takes. */
-function drawPages(doc: PDFKit.PDFDocument, vm: PrintViewModel, o: PdfOptions): void {
+async function drawPages(
+  doc: PDFKit.PDFDocument,
+  vm: PrintViewModel,
+  o: PdfOptions,
+  breathe: () => Promise<void>,
+): Promise<void> {
+  await breathe();
   const start = doc.bufferedPageRange().count - 1;
   doc.x = MARGIN;
   doc.y = MARGIN;
@@ -299,7 +328,7 @@ function drawPages(doc: PDFKit.PDFDocument, vm: PrintViewModel, o: PdfOptions): 
   }
 
   // Child tables: column widths from content, header repeated on every page.
-  const drawTable = (tb: PrintTable) => {
+  const drawTable = async (tb: PrintTable) => {
     ensure(50);
     font('bold', 10.5).text(tb.label, left, doc.y, { width });
     doc.y += 2;
@@ -355,6 +384,7 @@ function drawPages(doc: PDFKit.PDFDocument, vm: PrintViewModel, o: PdfOptions): 
     ensure(head.h * 2);
     header();
     for (const r of tb.rows) {
+      await breathe();
       const line = row(r, false);
       if (doc.y + line.h > bottom()) {
         doc.addPage();
@@ -367,7 +397,7 @@ function drawPages(doc: PDFKit.PDFDocument, vm: PrintViewModel, o: PdfOptions): 
     doc.x = left;
     doc.y += 10;
   };
-  vm.tables.forEach(drawTable);
+  for (const tb of vm.tables) await drawTable(tb);
 
   // Totals: a right-aligned block kept on one page.
   if (vm.totals.length) {
@@ -448,11 +478,12 @@ export function createPdfRenderer(
   /** PUBLIC_URL, else the address the PDF was asked at. */
   publicUrl?: string,
 ): PdfRenderer {
-  return async (db, ctx, object, id, o) => {
+  const draw: PdfRenderer = async (db, ctx, object, id, o) => {
     const source = createRecordSource(db, model, ctx);
     const lang: Lang = o.lang === 'tr' ? 'tr' : 'en';
     const seen = modelFor(model, ctx.roles);
     const vms: PrintViewModel[] = [];
+    let rows = 0;
     for (const one of typeof id === 'string' ? [id] : id) {
       const vm = await loadPrintView(source, seen, object, one, o.view, {
         lang,
@@ -460,6 +491,11 @@ export function createPdfRenderer(
         userId: ctx.userId ?? '',
       });
       if (!vm) return undefined;
+      rows += vm.tables.reduce((n, x) => n + x.rows.length, 0);
+      if (vms.length && rows > PDF_ROWS)
+        throw new DataError(object, 'DA022', `more than ${PDF_ROWS} table rows for one PDF`, {
+          hint: 'choose fewer records',
+        });
       vms.push(vm);
     }
     const vm = vms[0];
@@ -476,4 +512,15 @@ export function createPdfRenderer(
       ...(origin ? { origin } : {}),
     });
   };
+  // Many records are drawn one request after another: each can fill hundreds of megabytes.
+  let turn: Promise<unknown> = Promise.resolve();
+  return (db, ctx, object, id, o) => {
+    if (typeof id === 'string') return draw(db, ctx, object, id, o);
+    const mine = turn.then(() => draw(db, ctx, object, id, o));
+    turn = mine.catch(() => undefined);
+    return mine;
+  };
 }
+
+/** The rows of all records of one PDF; about 400 pages. */
+const PDF_ROWS = 20_000;

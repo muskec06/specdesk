@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { EventEmitter } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HookError } from '../hooks/types.js';
 import { ConnectionFault, faultOf, maybeKept } from './faults.js';
 import { createPgDb, type PgPoolLike } from './pg.js';
@@ -52,6 +52,13 @@ describe('a connection that is lost (faz-32/09)', () => {
     expect(released).toEqual([expect.any(Error)]);
   });
 
+  it('tells it from inside a savepoint too, where rolling back fails as well', async () => {
+    const e = await failure(
+      pool('insert').db.transaction((tx) => tx.transaction((t) => t.exec('insert'))),
+    );
+    expect(faultOf(e)).toBe('connection');
+  });
+
   it('says that it does not know when the answer to the commit is missing', async () => {
     const e = await failure(pool('COMMIT').db.transaction(() => Promise.resolve(1)));
     expect(maybeKept(e)).toBe(true);
@@ -61,6 +68,43 @@ describe('a connection that is lost (faz-32/09)', () => {
   it('lives on when an idle one breaks', () => {
     const { p } = pool('none');
     expect(() => p.emit('error', lost())).not.toThrow();
+  });
+});
+
+describe('LISTEN on a connection', () => {
+  const listening = async () => {
+    const x = pool('none');
+    const stop = await x.db.listen!('c', () => undefined);
+    return { ...x, stop };
+  };
+
+  it('is given back once, also when that connection breaks later', async () => {
+    const { conn, released, stop } = await listening();
+    await stop();
+    conn.emit('error', lost());
+    expect(released).toEqual([undefined]);
+  });
+
+  it('is not given back again by the end when it broke before', async () => {
+    const { conn, released, stop } = await listening();
+    conn.emit('error', lost());
+    await stop();
+    expect(released).toEqual([expect.any(Error)]);
+  });
+
+  it('lets go of a connection that comes after the end', async () => {
+    vi.useFakeTimers();
+    const { p, conn, released, stop } = await listening();
+    conn.emit('error', lost());
+    const { connect } = p;
+    let come: () => void = () => undefined;
+    p.connect = () => new Promise((r) => (come = () => void connect().then(r)));
+    await vi.advanceTimersByTimeAsync(1100);
+    await stop();
+    come();
+    await vi.advanceTimersByTimeAsync(10);
+    vi.useRealTimers();
+    expect(released).toEqual([expect.any(Error), undefined]);
   });
 });
 

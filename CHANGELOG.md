@@ -37,6 +37,13 @@ Phase 32 (at a glance):
   process down. Requests say so (503 `AP503`) and go on by themselves when it is back; a full disk says so too (507
   `AP507`). `/_health` answers `limited` when a disk is full or the file folder cannot be written. Files of saves that
   ended halfway are removed by the hourly job `sd:files`, and files and `admin backup` are whole or not there.
+- From the review at the end of the phase: an import no longer shows what a failing hook said (it can name addresses), a
+  history that did not fit keeps no hash made from erased values, and setting the schema number back does not make the
+  hashes anew. Stop every process of the old release before this upgrade.
+- `not_by` with a field also keeps out whoever took their own name out of it, and a stand-in cannot write it away in the
+  same call; a hidden field is not named in the refusal.
+- A label with a very long text, or a PDF of many long records, no longer holds up the server: long texts are cut at once,
+  drawing pauses for other requests, and one PDF holds at most 20,000 table rows (422 `DA022`).
 - A history that was changed in the database itself shows it: entries are chained by hashes, the record says so above its
   activity, and `specdesk db verify` names the first entry of each history that does not fit. Erasing personal data is not
   reported. Platform schema 34; the upgrade gives old entries their hashes (about 15 seconds for 500 000).

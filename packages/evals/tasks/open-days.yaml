@@ -1,0 +1,53 @@
+task: open-days
+brief: |
+  A museum plans its guided tours here. The roles guide and lead do everything with tours.
+  `tour`: `title`, `starts_at` (date and time), `seats` (whole number, required), `booked` (whole number), `free` (the
+  seats less the booked ones, computed by the system) and `status` with the states draft, announced and held. Anybody of
+  both roles may announce a draft, but never the one who created that tour. An announced one is then held.
+  The list of tours opens as cards: the state as a badge, the free seats as the large number, a bar for how many of the
+  seats are booked, and below the start. Above it stands how many tours are in each state, and a click shows only these.
+  A print view `sheet` with title, start and seats; as long as a tour is a draft every page of it says so.
+  A page `overview` with three things: the announced tours with fewer than 3 free seats as records that need somebody;
+  when tours start, darker where there are more, weekdays down and hours across; and how many tours got from draft to
+  announced and to held. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      {
+        op: insert,
+        object: tour,
+        values:
+          { title: Night walk, starts_at: '2019-01-07T09:15:00Z', seats: 20, booked: 18, free: 5 },
+      }
+    as: guide
+    expect: error
+    match: DV
+  - data:
+      {
+        op: insert,
+        object: tour,
+        values: { title: Night walk, starts_at: '2019-01-07T09:15:00Z', seats: 20, booked: 18 },
+      }
+    as: guide
+    save: walk
+  - render: /tour/$walk/print/sheet
+    as: guide
+    contains: ['Night walk', 'DRAFT']
+  - data: { op: transition, object: tour, id: $walk, from: draft, to: announced }
+    as: guide
+    expect: error
+  - data: { op: transition, object: tour, id: $walk, from: draft, to: announced }
+    as: lead
+  - render: /tour
+    as: guide
+    contains: ['Night walk', 'Announced 1']
+  - render: /p/overview
+    as: guide
+    contains: ['Night walk', 'Mon', 'Announced']
+  - file: views/tour.yaml
+    contains: ['cards:', 'fill:', 'strip:', 'draft:']
+  - file: views/_app.yaml
+    contains: ['attention:', 'chart: heat', 'chart: funnel']

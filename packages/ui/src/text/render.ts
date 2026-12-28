@@ -935,12 +935,17 @@ function labelLines(vm: PrintViewModel): string[] {
   const label = vm.label!;
   const { places } = labelPaper(label, 'A4');
   // An address as long as most are, for the size of its code.
-  const l = labelLayout(vm, places[0]!, 'https://app.example.com');
+  const server = 'https://app.example.com';
+  const l = labelLayout(vm, places[0]!, server);
   const mm = (n: number) => Math.round(n * 10) / 10;
   return [
     `label ${mm(places[0]!.width)} x ${mm(places[0]!.height)} mm${'sheet' in label ? `, ${places.length} on a sheet of A4` : ''} · ${mm(l.font)} pt`,
     ...l.lines.map((x) => (x.bold ? `# ${x.text}` : x.text)),
-    ...(l.code ? [`code ${mm(l.code.width)} x ${mm(l.code.height)} mm: ${l.code.shape.text}`] : []),
+    ...(l.code
+      ? [
+          `code ${mm(l.code.width)} x ${mm(l.code.height)} mm: ${l.code.shape.text.replace(server, '<address of the server>')}`,
+        ]
+      : []),
     ...(l.codeCut ? ['(no code: the label is too small for one a reader can read)'] : []),
     ...(l.cut.length ? [`(no room for: ${l.cut.join(' · ')})`] : []),
   ];

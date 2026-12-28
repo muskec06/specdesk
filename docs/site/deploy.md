@@ -211,7 +211,8 @@ backup; run them again. The nightly tests cut, kill and fill for real (`scripts/
   the message says so. A changed record cannot be saved twice (its version differs); look for a new one
   before you send it again.
 - A file whose record was never saved is noted in `_pending/` of the file folder and removed by the
-  hourly job `sd:files` after an hour, also when a server ended in between.
+  hourly job `sd:files` after an hour, also when a server ended in between. Several apps, and several
+  databases, can share the folder: a file goes only when no app of its own database has it.
 
 ## Demo mode
 
@@ -312,7 +313,9 @@ dependencies, CycloneDX) at `/opt/specdesk/sbom.cdx.json`.
    `BACKUP_DIR`).
 3. Apply: `specdesk db apply <app-dir>`, or start with `serve --migrate`. Platform tables and
    app tables change in one transaction; a refused or failing change applies nothing. With
-   several processes, one takes the migration lock and the others wait.
+   several processes, one takes the migration lock and the others wait. When the platform schema
+   changes, stop every process of the old release first: one that still runs writes in the old form, and
+   from schema 34 on its entries are reported as put into the [history](timeline.md) by hand.
 
 The same command makes the search indexes when PostgreSQL has the `pg_trgm` extension (part of the
 official images) and lists them as `search index: …`. The database user needs `CREATE` on the

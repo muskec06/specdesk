@@ -80,7 +80,10 @@ function propsOf(
     const optional = e[3]!.endsWith('?');
     const type = optional ? e[3]!.slice(0, -1) : e[3]!;
     if (!(PROP_TYPES as readonly string[]).includes(type))
-      return { error: `prop '${e[1]}' has unknown type '${e[3]}'`, line };
+      return {
+        error: `prop '${e[1]}' has unknown type '${e[3]}'; it can be ${PROP_TYPES.join(', ')}, with ? when optional`,
+        line,
+      };
     props[e[1]!] = { type: type as PropType, optional };
   }
   return { props };
