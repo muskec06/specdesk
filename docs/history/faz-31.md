@@ -101,3 +101,11 @@
 - Run: `npx vitest run packages/server/src/watches.test.ts packages/cli/src/watches.test.ts packages/ui/src/app/watches.test.tsx`
 - Decision: D-311
 - Open: the value listed is that of the last look, up to ten minutes old; a silence is for one row, not a whole report
+
+### faz-31/08 — done (6fcdb4f)
+
+- What: `ui/src/model/code128.ts`, `codes.ts` (`recordCode`, `codeShape`, `codeSize`), `app/code-picture.tsx`, `app/code-choice.tsx` (studio), `spec/src/code-check.ts` (SD061, VW021); codes in `node/pdf.ts`; Enter of a scanner in `app/palette.tsx`; `scripts/ui-codes.mjs` (nightly) prints a label and reads it with ZXing.
+- For the next step: view models carry a code as `drawn` (`.code` is that of an error); schema texts are at 5748 of 5760 and 4436 of 4440; start bundle 231.7 of 232 KB, studio 99.8 of 100.
+- Run: `npx vitest run packages/ui/src/model/codes.test.ts packages/spec/src/code-check.test.ts && node scripts/ui-codes.mjs`
+- Decision: D-312
+- Open: no paper sizes for labels and no sheet of many labels; ZXing's own search misses about one QR code in ten at one size (its own codes too), so the check tries five sizes; not tried with a real phone or printer.

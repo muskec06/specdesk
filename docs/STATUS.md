@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-records-as-cards
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-needs-attention
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-31-faz-sonu.md](reports/2026-12-28-faz-31-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -51,7 +51,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-status-strip](steps/faz-32/01-status-strip.md) | done | 3338ce4 |
-| [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | pending | |
+| [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | done | 797b198 |
 | [03-needs-attention](steps/faz-32/03-needs-attention.md) | pending | |
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | pending | |
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | pending | |
@@ -63,6 +63,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/02 — done (3338ce4)
+
+- What: `cards: { title, status, number, fill: { value, of }, show }` on a list; ui model/cards.ts (`withCards`, loaded when needed), app/record-tiles.tsx (`RecordTiles`), app/cards-editor.tsx, text form, `examples/training` (sessions, seats, bookings), scripts/ui-cards.mjs (nightly).
+- For the next step: a list's view model has `as: 'cards' | 'table'` and `rows[].card`; `AS` (`_as`) in the address never reaches the API.
+- Run: `npx vitest run cards.test record-tiles training.test`; `node scripts/ui-cards.mjs`
+- Decision: D-316 (a setting of the list, not a view type; the choice is kept in the browser).
+- Fixed on the way: the demo write-limit test failed when the minute turned between two writes; its clock now stands.
+- Open: the start bundle has 0.1 KB left (231.9 of 232), so the next step that adds to it moves something out first.
 
 ### faz-32/01 — done (1c8c3be)
 
@@ -79,14 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/hidden-names.test.ts packages/evals -t "hidden|strict"`
 - Decision: D-313 (what a refusal may name), D-314 (phase 32, steps in docs/steps/faz-32).
 - Open: no `statement_timeout` for questions of the API; `MG013` shows two record numbers of any organisation; `agent-cli score` stops with a stack when a run never applied the database.
-
-### faz-31/08 — done (6fcdb4f)
-
-- What: `ui/src/model/code128.ts`, `codes.ts` (`recordCode`, `codeShape`, `codeSize`), `app/code-picture.tsx`, `app/code-choice.tsx` (studio), `spec/src/code-check.ts` (SD061, VW021); codes in `node/pdf.ts`; Enter of a scanner in `app/palette.tsx`; `scripts/ui-codes.mjs` (nightly) prints a label and reads it with ZXing.
-- For the next step: view models carry a code as `drawn` (`.code` is that of an error); schema texts are at 5748 of 5760 and 4436 of 4440; start bundle 231.7 of 232 KB, studio 99.8 of 100.
-- Run: `npx vitest run packages/ui/src/model/codes.test.ts packages/spec/src/code-check.test.ts && node scripts/ui-codes.mjs`
-- Decision: D-312
-- Open: no paper sizes for labels and no sheet of many labels; ZXing's own search misses about one QR code in ten at one size (its own codes too), so the check tries five sizes; not tried with a real phone or printer.
 
 ## Tried and dropped
 - (none)
