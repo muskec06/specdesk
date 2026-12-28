@@ -3,10 +3,11 @@
 import type { ObjectDef, ReportMeasure, ReportViewDef, SpecModel } from '@specdesk/spec/browser';
 import { label } from '../i18n.js';
 import { t } from '../i18n-more.js';
+import { groupName } from './cross.js';
 import { formatValue, percentText } from './format.js';
 import { SHARE_FIELD, measureName, reportField } from './report.js';
 import type { DataSource, WatchItem } from './source.js';
-import { findView, fmtOf, groupText, inZone, loadTitles, type ViewOptions } from './views.js';
+import { findView, fmtOf, inZone, loadTitles, type ViewOptions } from './views.js';
 import { AT } from './proposals.js';
 
 export interface WatchFound {
@@ -38,7 +39,7 @@ export async function watchTexts(
   const fmt = fmtOf(model, o, await loadTitles(source, model, targets));
   const { field, name } = measureName(model, def, measure, lang);
   return hits.map((h) => ({
-    name: groups.map((g, i) => groupText(g.f, h.keys[i]!, g.by, fmt, lang)).join(', ') || name,
+    name: groups.map((g, i) => groupName(g.f, h.keys[i]!, g.by, fmt, lang)).join(', ') || name,
     value:
       field === SHARE_FIELD ? percentText(h.value, lang) : formatValue(field, h.value, fmt) || '0',
   }));

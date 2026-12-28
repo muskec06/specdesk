@@ -20,6 +20,11 @@ narrows the page: ?_pick=ticket.priority:low|normal|high|urgent
 | Created              | Count | Low | Normal | High | Urgent |
 | Week of Jan 11, 2027 |     5 |   2 |      1 |    1 |      1 |
 narrows the page: ?_pick=ticket.created_at@week:2027-01-11
+row: [4] When tickets come in
+## When tickets come in (heat, Count, by Hour (Created))
+| Weekday (Created) | 09 |
+| Friday            |  5 |
+(nothing in 6 rows and 23 columns)
 row: [4] Most urgent open tickets
 ## Most urgent open tickets
 [list ticket] 5 of 5 · view urgent · sort -priority,due_at

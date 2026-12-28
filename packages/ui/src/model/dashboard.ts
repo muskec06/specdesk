@@ -9,6 +9,7 @@ import {
   type Field,
   type ImageFit,
   type ImageHeight,
+  isDatePart,
   isFileRef,
   currentOnly,
   type FileRef,
@@ -55,6 +56,7 @@ import {
   pickOf,
   pickText,
   pickable,
+  hasParts,
   showsPick,
   type ChartPart,
   type PickModel,
@@ -146,6 +148,8 @@ export interface ChartPoint {
 export interface StackPart {
   id: string;
   label: string;
+  /** Short label of a column, when it differs. */
+  axis?: string;
   /** Place of its color. */
   color?: number;
   tone?: StateTone;
@@ -163,7 +167,9 @@ export interface ChartModel {
   /** What its amounts are in, when they were converted (D-248). */
   note?: string;
   label: string;
-  chart: 'bar' | 'hbar' | 'line' | 'donut';
+  chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat';
+  /** Heat map (D-320): `points` are its rows, `stack.parts` its columns; the lowest and highest shade. */
+  heat?: { from: number; to: number; low: string; high: string; left?: string };
   groupLabel: string;
   measureLabel: string;
   points: ChartPoint[];
@@ -574,15 +580,18 @@ async function kpi(
 async function chart(
   source: DataSource,
   model: SpecModel,
-  b: ChartBlock,
+  b: Extract<Block, { kind: 'chart' }> & Pick<ChartBlock, 'opened'>,
   o: ViewOptions,
   page: PageDef,
   pick: ChartPart | undefined,
   chosen?: Period,
   open?: ReturnType<typeof openOf>,
 ): Promise<ChartModel> {
-  if (b.running || b.before)
-    return (await import('./year-chart.js')).yearChart(source, model, b, o, page, pick, chosen);
+  /** The chart if its parts can be chosen. */
+  const own = hasParts(b) ? b : undefined;
+  if (own && (b.running || b.before))
+    return (await import('./year-chart.js')).yearChart(source, model, own, o, page, pick, chosen);
+  if (b.chart === 'heat') return (await import('./heat.js')).heatChart(source, model, b, o);
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
   const { field, ...note } = measured(
@@ -605,7 +614,15 @@ async function chart(
     .join('&');
   const counted: AggregateRow[] = await source.aggregate(b.object, q);
   const stacks = split ? await import('./stacks.js') : undefined;
-  const rows = stacks ? stacks.folded(counted) : counted;
+  let rows = stacks ? stacks.folded(counted) : counted;
+  const again = isDatePart(b.by) ? { by: b.by, ...(await import('./cross.js')) } : undefined;
+  if (again && rows.length)
+    rows = [
+      ...again
+        .partKeys(again.by)
+        .map((key) => rows.find((r) => r.key === key) ?? { key, values: [] }),
+      ...rows.filter((r) => r.key === null),
+    ];
   // Select groups follow the option order of the spec; others come in key order.
   const order = group.options?.map((x) => x.value);
   if (order && !top)
@@ -619,7 +636,10 @@ async function chart(
   const titles = await loadTitles(source, model, targets);
   const fmt = fmtOf(model, o, titles);
   const tones = tonesOf(def, group);
-  const keyLabel = (key: string | null) => groupText(group, key, b.by, fmt, o.lang);
+  const keyLabel = (key: string | null) =>
+    again
+      ? again.groupName(group, key, again.by, fmt, o.lang)
+      : groupText(group, key, own?.by, fmt, o.lang);
   const out: ChartModel = {
     kind: 'chart',
     ...cell(b),
@@ -642,21 +662,21 @@ async function chart(
         }
       : {}),
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
-    ...(pickable(page, b) ? { picks: pickBase(b) } : {}),
+    ...(own && pickable(page, own) ? { picks: pickBase(own) } : {}),
     ...(pick && showsPick(b, pick) ? { picked: pick.key } : {}),
-    ...(insideOf(b) ? { inside: insideOf(b)! } : {}),
-    ...(open && b.opened
+    ...(own && insideOf(own) ? { inside: insideOf(own)! } : {}),
+    ...(open && own?.opened
       ? {
           opened: {
             text: periodLabel(open.key, open.by, o.lang),
             unit: open.by,
-            back: around(b, open),
-            part: pickValue(pickBase({ ...b, by: open.by }), open.key),
+            back: around(own, open),
+            part: pickValue(pickBase({ ...own, by: open.by }), open.key),
           },
         }
       : {}),
     points: rows.map((r) => {
-      const v = r.values[0] ?? null;
+      const v = r.values[0] ?? (again && (m.fn === 'count' || m.fn === 'sum') ? 0 : null);
       return {
         key: r.key,
         label: r.others ? t('chart.others', o.lang) : keyLabel(r.key),
@@ -664,6 +684,7 @@ async function chart(
         value: v === null ? 0 : Number(v),
         text: v === null ? '—' : formatValue(field, v, fmt) || '0',
         ...(r.key && b.by === 'week' ? { axis: dayLabel(r.key, o.lang) } : {}),
+        ...(r.key && again ? { axis: again.partLabel(r.key, again.by, o.lang, true) } : {}),
         ...(r.key && tones?.[r.key] ? { tone: tones[r.key]! } : {}),
       };
     }),
@@ -1250,7 +1271,7 @@ export async function loadDashboard(
       .filter((l) => linkAllowed(model, l.to, o.roles))
       .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
     ...(shownFilters.length ? { filters: shownFilters } : {}),
-    ...(open || allBlocks(page.blocks).some((b) => b.kind === 'chart' && pickable(page, b))
+    ...(open || allBlocks(page.blocks).some((b) => hasParts(b) && pickable(page, b))
       ? { picks: true as const }
       : {}),
     ...(last

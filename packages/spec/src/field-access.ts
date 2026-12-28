@@ -261,7 +261,9 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       lost.has(`${b.object}/${has('view') ?? ''}`)
     )
       return undefined;
-    if (b.kind === 'chart' && n.noGroup(b.stack ?? b.beside ?? '')) {
+    if (b.kind === 'chart' && n.noGroup(parseGroupBy(b.stack ?? b.beside ?? '').field)) {
+      // A heat map is nothing without its second group.
+      if (b.chart === 'heat') return undefined;
       // The chart itself says nothing about the field.
       const plain = { ...b };
       delete plain.stack;

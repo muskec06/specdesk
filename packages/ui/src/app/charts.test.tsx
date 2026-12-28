@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ChartModel } from '../model/dashboard.js';
 import { Chart } from './charts.js';
 import { partColors, seriesColor } from './colors.js';
+import { stepOf } from './heat-chart.js';
 import { stackColors } from './stack-chart.js';
 import { tidyNumber } from './widgets.js';
 
@@ -42,6 +43,67 @@ describe('tidyNumber', () => {
       ['abc.0', false, 'abc.0'],
     ];
     for (const [from, money, to] of cases) expect(tidyNumber(from, money)).toBe(to);
+  });
+});
+
+describe('a heat map (D-320)', () => {
+  const heat: ChartModel = {
+    ...model('heat'),
+    heat: { from: 0, to: 10, low: '0', high: '10' },
+    stack: {
+      label: 'Hour',
+      parts: [
+        { id: '=09', label: '09:00', axis: '09' },
+        { id: '=10', label: '10:00', axis: '10' },
+      ],
+    },
+    points: [
+      {
+        key: '1',
+        label: 'Monday',
+        axis: 'Mon',
+        value: 0,
+        text: '',
+        parts: [{ value: 10, text: '10' }, undefined],
+      },
+      {
+        key: '2',
+        label: 'Tuesday',
+        axis: 'Tue',
+        value: 0,
+        text: '',
+        parts: [
+          { value: 0, text: '0' },
+          { value: 1, text: '1' },
+        ],
+      },
+    ],
+  };
+
+  it('shades what is there and frames what is not; a zero is there', async () => {
+    const { container } = render(<Chart c={heat} lang="en" />);
+    await screen.findByRole('img', { name: 'Orders: most Monday, 09:00 10' });
+    const steps = [...container.querySelectorAll('[data-step]')].map((x) =>
+      x.getAttribute('data-step'),
+    );
+    expect(steps).toEqual(['4', '0', '0']);
+    expect(container.querySelectorAll('[data-empty]')).toHaveLength(1);
+    fireEvent.pointerEnter(container.querySelector('[data-empty]')!.parentElement!);
+    expect(container.textContent).toContain('Monday, 10:00: —');
+    // The same as a table, for everybody the shades say nothing to.
+    const rows = [...container.querySelectorAll('table tr')].map((r) =>
+      [...r.children].map((x) => x.textContent).join('|'),
+    );
+    expect(rows).toEqual(['Supplier|09|10', 'Monday|10|—', 'Tuesday|0|1']);
+  });
+
+  it('has the first shade for the lowest value and the last for the highest', () => {
+    const at = (from: number, to: number, ...v: number[]) =>
+      v.map((x) => stepOf(x, { from, to, low: '', high: '' }));
+    expect(at(0, 10, 0, 2, 2.1, 9, 10)).toEqual([0, 0, 1, 4, 4]);
+    expect(at(-2, 8, -2, 0, 8)).toEqual([0, 0, 4]);
+    expect(at(5, 5, 5)).toEqual([4]);
+    expect(at(0, 0, 0)).toEqual([0]);
   });
 });
 

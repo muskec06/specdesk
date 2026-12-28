@@ -28,6 +28,7 @@ import type { CalendarViewModel } from '../model/calendar.js';
 import {
   gridRows,
   type BlockModel,
+  type ChartModel,
   type DashboardModel,
   type Picture,
 } from '../model/dashboard.js';
@@ -378,6 +379,17 @@ const cellName = (b: BlockModel): string =>
       ? `section ${b.label ?? ''}`.trim()
       : (b.label ?? (b.kind === 'component' ? b.name : b.kind));
 
+/** The parts of a chart; of a heat map only rows and columns with something in them. */
+function shownCells(b: ChartModel) {
+  const all = (b.stack?.parts ?? []).map((p, k) => ({ p, k }));
+  if (!b.heat) return { parts: all, points: b.points };
+  const parts = all.filter(({ k }) => b.points.some((x) => x.parts![k]));
+  const points = b.points.filter((x) => x.parts!.some(Boolean));
+  const [rows, columns] = [b.points.length - points.length, all.length - parts.length];
+  const empty = [rows && `${rows} rows`, columns && `${columns} columns`].filter(Boolean);
+  return { parts, points, ...(empty.length ? { empty: `nothing in ${empty.join(' and ')}` } : {}) };
+}
+
 /**
  * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
  * `[span]` cells (faz-12/02) and the blocks' content: KPI lines, chart tables, mini lists.
@@ -425,7 +437,8 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       if (b.trend?.some((v) => v)) lines.push(`trend: ${b.trend.map((v) => v ?? '—').join(' ')}`);
       break;
     }
-    case 'chart':
+    case 'chart': {
+      const { parts, points, empty } = shownCells(b);
       lines.push(
         `## ${b.label} (${b.chart}, ${b.measureLabel}${b.stack ? `, by ${b.stack.label}` : ''})`,
       );
@@ -435,18 +448,22 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
           ...table(
             [
               { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
-              {
-                field: 'value',
-                label: b.lines?.[0] ?? b.measureLabel,
-                type: 'decimal',
-                align: 'right',
-              },
-              ...(b.stack?.parts.map((p) => ({
+              ...(b.heat
+                ? []
+                : [
+                    {
+                      field: 'value',
+                      label: b.lines?.[0] ?? b.measureLabel,
+                      type: 'decimal',
+                      align: 'right',
+                    } as const,
+                  ]),
+              ...parts.map(({ p }) => ({
                 field: p.id,
-                label: p.label,
+                label: p.axis ?? p.label,
                 type: 'decimal' as const,
                 align: 'right' as const,
-              })) ?? []),
+              })),
               ...(b.lines
                 ? [
                     {
@@ -459,10 +476,10 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
                   ]
                 : []),
             ],
-            b.points.map((p) => [
+            points.map((p) => [
               b.picked === p.key && !p.rest ? `* ${p.label}` : p.label,
-              p.text,
-              ...(b.stack?.parts.map((_, k) => p.parts?.[k]?.text ?? '—') ?? []),
+              ...(b.heat ? [] : [p.text]),
+              ...parts.map(({ k }) => p.parts?.[k]?.text ?? '—'),
               ...(b.lines
                 ? [
                     p.before?.text ?? '',
@@ -474,6 +491,8 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
             ]),
           ),
         );
+      if (empty) lines.push(`(${empty})`);
+      if (b.heat?.left) lines.push(`(${b.heat.left})`);
       if (b.soFar) lines.push(`(${b.soFar})`);
       if (b.picks && b.points.length) {
         // Ids say nothing to a reader; other values are what the route takes.
@@ -489,6 +508,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
           `inside ${b.opened.text}; around it: ${b.opened.back ? `?_in=${b.opened.back}` : 'without _in'}`,
         );
       break;
+    }
     case 'list':
       lines.push(`## ${b.label}`, renderList(b.list));
       break;

@@ -381,7 +381,8 @@ export function themeCss(theme: ThemeDef): string {
     `${sel} {\n${Object.entries(t)
       .map(([k, v]) => `  ${k}: ${v};`)
       .join('\n')}\n}`;
-  return `${block(':root', light)}\n${block("[data-theme='dark']", dark)}\n`;
+  // Paper is white: a dark screen prints light.
+  return `${block(':root', light)}\n@media screen {\n${block("[data-theme='dark']", dark)}\n}\n`;
 }
 
 /** One-line summary, e.g. `theme: accent teal #007685, neutral slate, radius large`. */

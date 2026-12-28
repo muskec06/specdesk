@@ -370,7 +370,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
         tags: tag,
         summary: `Count and sum ${label} records, optionally per group`,
         description:
-          'group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true).',
+          'group=<field>[&by=day|week|month|quarter|year|weekday|hour][&_stack=<field>][&_top=<n>][&_across=<field>[:<unit>]]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true). With _across a row per pair of groups, their keys in keys (at most 5000); it takes every measure. A weekday is 1 (Monday) to 7, an hour 00 to 23, on the clock of the app.',
         parameters: listParams(o).filter(
           (p) =>
             !['sort', 'limit', 'offset', '_assigned', '_group', '_totals'].includes(
@@ -387,6 +387,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
                   type: 'object',
                   properties: {
                     key: { type: ['string', 'null'] },
+                    keys: { type: 'array', items: { type: ['string', 'null'] } },
                     stack: { type: ['string', 'null'] },
                     rest: { type: 'boolean' },
                     others: { type: 'boolean' },

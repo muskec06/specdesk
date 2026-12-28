@@ -9,7 +9,7 @@ views/purchase_order.yaml:8 VW003 'status' is select; ':month' needs a date fiel
 views/purchase_order.yaml:8 VW003 'total' is money; reports group by text/select/bool/link/int/date/datetime fields
   hint: use a field of type text/select/bool/link/int/date/datetime
 views/purchase_order.yaml:8 VW004 unknown date unit 'fortnight'
-  hint: units: day, week, month, quarter, year
+  hint: units: day, week, month, quarter, year, weekday, hour
 views/purchase_order.yaml:8 VW003 'lines' is table; reports group by text/select/bool/link/int/date/datetime fields
   hint: use a field of type text/select/bool/link/int/date/datetime
 views/purchase_order.yaml:9 VW003 'status' is select; sum needs a number field
@@ -18,7 +18,7 @@ views/purchase_order.yaml:9 VW004 invalid measure 'median:total'
   hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"; or "share where <filter> of <filter>"
 views/purchase_order.yaml:10 VW004 'sum:total' is not a group or measure of the report
   hint: sort by suplier, status, total, lines, count, sum:status, avg:total, median:total
-views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
+views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut|heat
   hint: use one of the allowed values
 views/purchase_order.yaml:15 VW004 a chart needs group_by
   hint: add group_by: [<field>] or drop chart

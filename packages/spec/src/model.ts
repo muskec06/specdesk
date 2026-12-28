@@ -426,7 +426,7 @@ export interface TreeViewDef extends ViewBase {
 export interface ReportGroup {
   /** A field, `<table>.<field>`, `a|-b`, or a field of a linked record (`session.course.name`). */
   field: string;
-  by?: DateUnit;
+  by?: DateUnit | DatePart;
   /** The order of a select over a link, for `sort`. */
   options?: string[];
 }
@@ -451,13 +451,13 @@ export interface ReportViewDef extends ViewBase {
   filter?: string;
   group_by: ReportGroup[];
   measures: ReportMeasure[];
-  /** The group (its `field`) that goes across, one column per value (D-295). */
+  /** The group that goes across, one column per value (D-295): its `field`, with `:unit` when two groups read one date. */
   columns?: string;
   /** A group field or a measure (`sum:grand_total`), `-` for descending; default: groups. */
   sort?: string;
   /** Adds a total row (the measures over every row of the report). */
   totals: boolean;
-  chart?: 'bar' | 'line' | 'donut';
+  chart?: 'bar' | 'line' | 'donut' | 'heat';
 }
 
 /** A record laid out for printing (D-111); empty lists fall back to the default format. */
@@ -513,6 +513,8 @@ export interface MenuGroup {
 }
 
 export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
+/** Parts of a date that come again: Monday is `1`, nine in the morning `09` (D-320). */
+export type DatePart = 'weekday' | 'hour';
 
 /** `count`, or `sum|avg|min|max:<field>`. */
 export type Measure = string;
@@ -555,11 +557,14 @@ export type Block =
   | (BlockBase & {
       kind: 'chart';
       object: string;
-      chart: 'bar' | 'hbar' | 'line' | 'donut';
+      chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat';
       group: string;
       /** Groups a date field by this unit. */
-      by?: DateUnit;
-      /** What each bar, or the area under the line, is made of (D-307). */
+      by?: DateUnit | DatePart;
+      /**
+       * What each bar, or the area under the line, is made of (D-307); of `heat` the group that
+       * goes across, dates as `<field>:<unit>` (D-320).
+       */
       stack?: string;
       /** The same parts side by side (D-309). */
       beside?: string;

@@ -291,6 +291,13 @@ describe('report editor model', () => {
         },
       ),
     ).toEqual([{ at: 'views.y.measures', set: [{ measure: 'count', running: true }] }]);
+    // Two groups that read one date go by their units (D-320).
+    const heat = reportSettings(
+      "object: x\nviews:\n  y:\n    type: report\n    group_by: ['at:weekday', 'at:hour']\n    columns: 'at:hour'\n    chart: heat\n",
+      'y',
+    );
+    expect(heat).toMatchObject({ columns: 'at:hour', chart: 'heat' });
+    expect(reportOps('y', heat, { groupBy: [...heat.groupBy].reverse() })).toHaveLength(1);
     // What the studio has no field for yet stays when something else changes (faz-31/07a).
     const watched = reportSettings(
       `object: x

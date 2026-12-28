@@ -3,7 +3,11 @@
  * `running` and `before: year` (D-296): the year so far, beside the same days a year before.
  * Days are UTC midnights that stand for days of the app's calendar; ends are not included.
  */
-import type { DateUnit, ReportMeasure } from './model.js';
+import type { DatePart, DateUnit, ReportMeasure } from './model.js';
+
+/** A part of a date that comes again, not a period with a first day (D-320). */
+export const isDatePart = (by: string | undefined): by is DatePart =>
+  by === 'weekday' || by === 'hour';
 
 /** First day of the period that holds `d`, both by their UTC parts; weeks start on Monday. */
 export function periodStart(d: Date, unit: DateUnit): Date {

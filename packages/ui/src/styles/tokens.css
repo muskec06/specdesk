@@ -12,6 +12,8 @@
   --sd-border: #dfe1e6;
   --sd-accent: #3b5bdb;
   --sd-accent-text: #ffffff;
+  /* The palest shade of a heat map: 2:1 on the surface (faz-32/06a). */
+  --sd-heat-from: 46%;
   --sd-accent-soft: #e7ecfd;
   --sd-danger: #c92a2a;
   --sd-danger-soft: #fdecec;
@@ -48,41 +50,45 @@
   --sd-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
-[data-theme='dark'] {
-  color-scheme: dark;
-  --sd-bg: #111215;
-  --sd-surface: #1a1b20;
-  --sd-surface-2: #23252b;
-  --sd-text: #ececf1;
-  --sd-muted: #a0a3ad;
-  --sd-border: #30333b;
-  --sd-accent: #6d8bff;
-  --sd-accent-text: #0b0d14;
-  --sd-accent-soft: #232b45;
-  --sd-danger: #ff6b6b;
-  --sd-danger-soft: #3a1d1f;
-  --sd-success: #51cf66;
-  --sd-success-soft: #17301d;
-  --sd-warning: #ffa94d;
-  --sd-warning-soft: #38270f;
-  --sd-focus: #91a7ff;
-  --sd-chart-1: #338ced;
-  --sd-chart-2: #e76624;
-  --sd-chart-3: #00a888;
-  --sd-chart-4: #d28e05;
-  --sd-chart-5: #e24d8b;
-  --sd-chart-6: #0aac23;
-  --sd-chart-7: #9887ef;
-  --sd-chart-8: #eb6263;
-  --sd-nav: #0a1333;
-  --sd-nav-text: #dddee2;
-  --sd-nav-muted: #a2a5b1;
-  --sd-nav-active: #202c4e;
-  --sd-nav-on: #ffffff;
-  --sd-nav-mark: #a4bcfb;
-  --sd-line: var(--sd-border);
-  --sd-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-  --sd-shadow-pop: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+/* Paper is white: a dark screen prints light. */
+@media screen {
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --sd-bg: #111215;
+    --sd-surface: #1a1b20;
+    --sd-surface-2: #23252b;
+    --sd-text: #ececf1;
+    --sd-muted: #a0a3ad;
+    --sd-border: #30333b;
+    --sd-accent: #6d8bff;
+    --sd-accent-text: #0b0d14;
+    --sd-heat-from: 44%;
+    --sd-accent-soft: #232b45;
+    --sd-danger: #ff6b6b;
+    --sd-danger-soft: #3a1d1f;
+    --sd-success: #51cf66;
+    --sd-success-soft: #17301d;
+    --sd-warning: #ffa94d;
+    --sd-warning-soft: #38270f;
+    --sd-focus: #91a7ff;
+    --sd-chart-1: #338ced;
+    --sd-chart-2: #e76624;
+    --sd-chart-3: #00a888;
+    --sd-chart-4: #d28e05;
+    --sd-chart-5: #e24d8b;
+    --sd-chart-6: #0aac23;
+    --sd-chart-7: #9887ef;
+    --sd-chart-8: #eb6263;
+    --sd-nav: #0a1333;
+    --sd-nav-text: #dddee2;
+    --sd-nav-muted: #a2a5b1;
+    --sd-nav-active: #202c4e;
+    --sd-nav-on: #ffffff;
+    --sd-nav-mark: #a4bcfb;
+    --sd-line: var(--sd-border);
+    --sd-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    --sd-shadow-pop: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+  }
 }
 
 [data-density='compact'] {

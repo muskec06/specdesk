@@ -62,6 +62,15 @@ views:
       - {measure: 'share where in_time=true of resolved_at[null]=false', label: Resolved in time}
       - {measure: 'avg:resolve_hours', label: Average hours to resolve}
     totals: true
+  busy:
+    type: report
+    label: Hours to resolve by weekday
+    group_by: ['created_at:weekday', priority]
+    columns: priority
+    measures:
+      - {measure: 'avg:resolve_hours', label: Average hours to resolve}
+      - {measure: count, label: Tickets}
+    chart: heat
   urgent:
     type: list
     label: Most urgent

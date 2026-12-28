@@ -14,6 +14,7 @@ import {
   can,
   filterProblem,
   filteredObject,
+  isDatePart,
   periodStart,
   type Block,
   type DateUnit,
@@ -47,6 +48,7 @@ const INSIDE: Partial<Record<DateUnit, DateUnit>> = {
 export const PICK = '_pick';
 
 export type ChartBlock = Extract<Block, { kind: 'chart' }> & {
+  by?: DateUnit;
   /** Shows what is in the opened period; `by` of the spec. */
   opened?: DateUnit;
 };
@@ -74,7 +76,9 @@ export const pickBase = (b: { object: string; group: string; by?: DateUnit }): s
 export const pickValue = (base: string, key: string | null): string =>
   key === null ? base : `${base}:${key}`;
 
-const isChart = (b: Block): b is ChartBlock => b.kind === 'chart';
+/** A chart with parts to choose: no list can be asked for all Mondays, or for two groups at once. */
+export const hasParts = (b: Block): b is ChartBlock =>
+  b.kind === 'chart' && b.chart !== 'heat' && !isDatePart(b.by);
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 /** The part the address chooses, when a chart of the page has such parts. */
@@ -90,7 +94,7 @@ export function pickOf(
   const base = cut < 0 ? value : value.slice(0, cut);
   const key = cut < 0 ? null : value.slice(cut + 1);
   const b = allBlocks(page.blocks)
-    .filter(isChart)
+    .filter(hasParts)
     .find((x) => pickBase(x) === base);
   if (!b || !pickable(page, b) || !can(objectDef(model, b.object), o.roles, 'read'))
     return undefined;
@@ -122,7 +126,7 @@ const unitsOf = (by: DateUnit | undefined): DateUnit[] =>
   by && INSIDE[by] ? [by, ...unitsOf(INSIDE[by])] : [];
 
 const opens = (b: Block, p: { object: string; field: { name: string }; by?: DateUnit }) =>
-  isChart(b) &&
+  hasParts(b) &&
   insideOf(b) !== undefined &&
   b.object === p.object &&
   b.group === p.field.name &&
@@ -157,7 +161,7 @@ export function openedPage(page: PageDef, open: ReturnType<typeof openOf>): Page
     if (b.kind === 'section') return { ...b, blocks: b.blocks.map(one) };
     if (b.kind === 'tabs')
       return { ...b, tabs: b.tabs.map((t) => ({ ...t, blocks: t.blocks.map(one) })) };
-    if (!isChart(b) || !opens(b, open)) return b;
+    if (!hasParts(b) || !opens(b, open)) return b;
     const shown: ChartBlock = { ...b, by: INSIDE[open.by]!, opened: b.by! };
     return shown;
   };
@@ -200,7 +204,7 @@ export function choosePick(query: string, value: string): string {
 export const showsPick = (
   b: Block,
   p: { object: string; field: { name: string }; by?: DateUnit },
-) => isChart(b) && b.object === p.object && b.group === p.field.name && b.by === p.by;
+) => hasParts(b) && b.object === p.object && b.group === p.field.name && b.by === p.by;
 
 /** The field an object is asked by; not what every JavaScript object has (`constructor`). */
 export const tieOf = (

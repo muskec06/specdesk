@@ -18,6 +18,7 @@ import {
   yearBefore,
   yearGroup,
   yearStart,
+  type DateUnit,
   type ObjectDef,
   type ReportViewDef,
 } from '@specdesk/spec';
@@ -141,7 +142,8 @@ export function yearReader(
   order: (group: number, a: string | null, b: string | null) => number,
 ): (keep: readonly number[]) => Promise<YearLevel> {
   const date = yearGroup(view.group_by);
-  const unit = view.group_by[date]!.by!;
+  // `yearGroup` finds months and quarters only.
+  const unit = view.group_by[date]!.by as DateUnit;
   const datetime = def.fields.find((f) => f.name === span.field)?.type !== 'date';
   const from = utc(span.from);
   const until = utc(span.until);

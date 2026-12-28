@@ -263,6 +263,30 @@ no such row. The options of a select keep their own order unless `limit` is set,
 
 In the API, `_top=10` gives the largest groups of the first measure, the rest together with `others: true`.
 
+## Heat maps
+
+`chart: heat` shows two groups at once: `group` in rows, `stack` in columns, and the more there is in a cell, the more of
+the app's accent it has. Peaks and gaps stand out that no row of bars shows.
+
+```yaml
+- chart: { object: ticket, chart: heat, group: created_at, by: weekday, stack: 'created_at:hour', label: When tickets come in }
+- chart: { object: ticket, chart: heat, group: category, stack: 'created_at:month', measure: 'avg:resolve_hours' }
+```
+
+- Both groups are a choice, a link, yes or no, a text, a whole number, or a date with a unit; a date in `stack` has its unit
+  after a colon. `weekday` and `hour` are parts of a date that come again, on the clock of the app, Monday first. All seven
+  days and 24 hours are there, also the quiet ones. They work in bars and lines too: `group: created_at, by: weekday`.
+- `measure` is any: `count`, `sum`, `avg`, `min`, `max`. Counts and sums begin at zero, the others at their lowest value.
+- A cell without records is an empty frame; a cell whose value is 0 has the first shade.
+- The number stands in the cell when it fits, else it shows under the pointer. **Show data** has all of them as a table.
+- There are at most 31 rows and 31 columns: the largest names, the newest dates. A line says how many are left out.
+- A click chooses nothing here, as no list can be asked for all Mondays; the filters of the page work as always.
+
+A report draws one with `chart: heat` and exactly two groups: `group_by: ['created_at:weekday', 'created_at:hour']` and, to
+have the second one across the table too, `columns: 'created_at:hour'`.
+
+In the API, `_across=created_at:hour` beside `group=created_at&by=weekday` gives a row for each pair, with both `keys`.
+
 ## A click in a chart
 
 A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its

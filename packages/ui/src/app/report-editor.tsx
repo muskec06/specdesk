@@ -9,6 +9,7 @@ import { studioName } from '../model/studio-names.js';
 import {
   GROUP_TYPES,
   GROUP_UNITS,
+  groupRef,
   measureLabel,
   NUMBER_TYPES,
   REPORT_GROUPS_MAX,
@@ -148,8 +149,10 @@ export function ReportEditor({
           >
             <option value="">{t('studio.acrossNone', lang)}</option>
             {g.map((x) => (
-              <option key={x.field} value={x.field}>
-                {text(x.field)}
+              <option key={`${x.field}:${x.by}`} value={groupRef(g, x)}>
+                {groupRef(g, x) === x.field
+                  ? text(x.field)
+                  : `${text(x.field)} · ${studioName('value', x.by, lang)}`}
               </option>
             ))}
           </NativeSelect>
@@ -280,7 +283,7 @@ export function ReportEditor({
           className="w-auto min-w-40 self-start"
         >
           <option value="">{t('studio.noChart', lang)}</option>
-          {['bar', 'line', 'donut'].map((c) => (
+          {['bar', 'line', 'donut', 'heat'].map((c) => (
             <option key={c} value={c}>
               {studioName('value', c, lang)}
             </option>

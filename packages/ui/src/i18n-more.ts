@@ -3,6 +3,20 @@
 import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
+  'report.others': 'Others ({n})',
+  'report.earlier': 'Earlier ({n})',
+  'report.cells': 'In the cells: {what}',
+  'report.beforeOf': '{what}, a year before',
+  'report.changeOf': '{what}, change',
+  'report.span': 'From {from} to {to}',
+  'report.spanBefore': 'From {from} to {to}; beside it the same days a year before',
+  'report.share': 'Share',
+  'report.truncated': 'Only the first {n} groups are shown; narrow the filter',
+  'part.weekday': 'Weekday',
+  'part.hour': 'Hour',
+  'heat.left': '{what}: {n} more not shown',
+  'heat.none': 'none',
+  'heat.most': 'most',
   'list.stripAll': 'Show all again',
   'board.cards': '{n} {n|card|cards}',
   'board.card': 'card',
@@ -409,6 +423,20 @@ const en = {
 export type MoreKey = keyof typeof en;
 
 const tr: Record<MoreKey, string> = {
+  'report.others': 'Diğer ({n})',
+  'report.earlier': 'Daha önce ({n})',
+  'report.cells': 'Hücrelerde: {what}',
+  'report.beforeOf': '{what}, bir yıl önce',
+  'report.changeOf': '{what}, değişim',
+  'report.span': '{from} – {to} arası',
+  'report.spanBefore': '{from} – {to} arası; yanında bir yıl önceki aynı günler',
+  'report.share': 'Oran',
+  'report.truncated': 'Yalnızca ilk {n} grup gösteriliyor; filtreyi daraltın',
+  'part.weekday': 'Haftanın günü',
+  'part.hour': 'Saat',
+  'heat.left': '{what}: {n} tane daha var, gösterilmiyor',
+  'heat.none': 'yok',
+  'heat.most': 'en çok',
   'list.stripAll': 'Yine hepsini göster',
   'board.cards': '{n} kart',
   'board.card': 'kart',

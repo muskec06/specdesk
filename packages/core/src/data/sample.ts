@@ -276,9 +276,15 @@ export function makeFiller(
   return { fill, value, rand };
 }
 
-/** When record `i` of `n` was made: evenly over the eight weeks before `now`, newest last. */
+/**
+ * When record `i` of `n` was made: over the eight weeks before `now`, newest last; not in even
+ * steps, which would all fall on the same few weekdays and hours.
+ */
 export function madeAt(now: Date, i: number, n: number): Date {
-  return new Date(now.getTime() - ((n - 1 - i) / n) * 56 * 86_400_000 - 3 * 3_600_000);
+  const back = n - 1 - i;
+  const step = (56 * 86_400_000) / n;
+  const apart = ((back * 0.618) % 1) * 0.6 * step;
+  return new Date(now.getTime() - back * step - apart - 3 * 3_600_000);
 }
 
 /**

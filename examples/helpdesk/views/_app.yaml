@@ -1,5 +1,5 @@
 menu:
-  - {group: Support, items: [ticket, ticket/board, ticket/queue, ticket/mine, ticket/overdue, ticket/calendar, ticket/monthly]}
+  - {group: Support, items: [ticket, ticket/board, ticket/queue, ticket/mine, ticket/overdue, ticket/calendar, ticket/monthly, ticket/busy]}
   - {group: Knowledge, items: [article]}
   - {group: Setup, items: [customer, contact, category]}
 pages:
@@ -16,4 +16,5 @@ pages:
       - status: {object: ticket, label: Tickets by status}
       - chart: {object: ticket, chart: donut, group: priority, measure: count, label: Tickets by priority, span: 2}
       - chart: {object: ticket, chart: bar, group: created_at, by: week, stack: priority, measure: count, label: Tickets created per week, span: 2}
+      - chart: {object: ticket, chart: heat, group: created_at, by: weekday, stack: 'created_at:hour', measure: count, label: When tickets come in, span: 4}
       - list: {object: ticket, view: urgent, limit: 8, label: Most urgent open tickets, span: 4}

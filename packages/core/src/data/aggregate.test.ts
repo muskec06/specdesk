@@ -58,6 +58,29 @@ const agg = (ctx: Ctx, q: string) => {
 };
 
 describe('aggregate', () => {
+  it('takes a pair of groups and the parts of a date (D-320)', async () => {
+    const cells = async (query: string) =>
+      (await agg(boss, query)).map((r) => `${r.keys!.join('/')} ${String(r.values[0])}`);
+    // 3 January 2027 is a Sunday; every record is at half past eleven at night, UTC.
+    expect(await cells('group=at&by=weekday&_across=at:hour')).toEqual([
+      '1/23 2',
+      '3/23 1',
+      '7/23 2',
+    ]);
+    expect(await cells('group=region&_across=day:weekday&avg=amount')).toContain('north/7 10.50');
+    const codes = (query: string) => {
+      const q = parseAggregate(def, new URLSearchParams(query));
+      return Array.isArray(q) ? q.map((x) => `${x.target} ${x.message}`) : [];
+    };
+    expect(codes('_across=region')).toEqual(['_across _across needs group=<field>']);
+    expect(codes('group=region&_across=nope')).toEqual(["_across unknown field 'nope'"]);
+    expect(codes('group=region&_across=day:hour')).toEqual(["_across no unit 'hour' of a date"]);
+    expect(codes('group=day&by=hour')).toEqual(["by 'day' is not a datetime field"]);
+    expect(codes('group=region&_across=day:month&_top=3')).toEqual([
+      '_across _across goes without _stack and _top',
+    ]);
+  });
+
   it('counts and sums per group, empty group last', async () => {
     expect(await agg(boss, 'group=region&count&sum=amount&avg=amount')).toEqual([
       { key: 'north', values: [2, '14.75', '7.38'] },
@@ -99,13 +122,13 @@ describe('aggregate', () => {
   it('reports bad parameters', () => {
     const issues = parseAggregate(
       def,
-      new URLSearchParams('group=note&by=hour&sum=region&limit=5&regoin=x'),
+      new URLSearchParams('group=note&by=minute&sum=region&limit=5&regoin=x'),
     );
     expect(
       Array.isArray(issues) && issues.map((i) => `${i.target} ${i.code} ${i.message}`),
     ).toEqual([
       'group QL006 cannot group by a longtext field',
-      "by QL006 unknown unit 'hour'",
+      "by QL006 unknown unit 'minute'",
       "sum QL006 'region' is not a number field",
       "limit QL006 'limit' does not apply here",
       "regoin QL001 unknown field 'regoin'",

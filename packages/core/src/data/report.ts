@@ -144,6 +144,10 @@ export function reportQuery(
   };
 }
 
+/** The place of the group that goes across (`columns`). */
+const columnOf = (view: ReportViewDef) =>
+  view.group_by.findIndex((g) => view.columns === g.field || view.columns === `${g.field}:${g.by}`);
+
 /** The options of a select, also one of a child table (`lines.kind`). */
 function optionsOf(def: ObjectDef, name: string) {
   const [first, child] = name.split('.');
@@ -173,7 +177,7 @@ export async function runReport(
   const q = reportQuery(def, view, runtime, { userId: ctx.userId, now });
   if (Array.isArray(q)) return q;
   const sides = q.groups?.find((g) => g.sides)?.sides;
-  const column = view.columns ? view.group_by.findIndex((g) => g.field === view.columns) : -1;
+  const column = view.columns ? columnOf(view) : -1;
   const cross = column >= 0;
   /** The options of a group: like a list (D-214) it stands in their order. */
   const options = view.group_by.map(

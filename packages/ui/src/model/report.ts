@@ -17,10 +17,13 @@ import {
   type ReportViewDef,
   type SpecModel,
   farField,
+  isDatePart,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { label, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { formatValue, measured, percentText } from './format.js';
-import { crossColumns } from './cross.js';
+import { crossColumns, partLabel } from './cross.js';
+import { heatOf, sideLabel } from './heat.js';
 import { dayRange, groupFilter } from './periods.js';
 import { COUNT_FIELD, type ChartModel } from './dashboard.js';
 import { periodLabel } from './format.js';
@@ -236,6 +239,7 @@ export async function loadReportView(
   const keyText = (i: number, key: string | null): string => {
     const g = groups[i]!;
     if (key === null) return t('dash.none', o.lang);
+    if (isDatePart(g.by)) return partLabel(key, g.by, o.lang);
     if (g.by) return periodLabel(key, g.by, o.lang);
     return formatValue(g.field, g.field.type === 'bool' ? key === 'true' : key, fmt) || key;
   };
@@ -271,12 +275,12 @@ export async function loadReportView(
   const sums = (i: number) => adds(fns[i]!) && !(shown[i]!.running && along > 0);
   const span = data.span;
   /** The days of the report; its date stands in no other part of a list's filter then. */
-  const days = (key: string | null | undefined, by: DateUnit | undefined) => {
+  const days = (key: string | null | undefined, by: string | undefined) => {
     if (!span) return '';
     const start = new Date(`${key ?? span.from}T00:00:00Z`);
     const from = new Date(`${span.from}T00:00:00Z`);
     const until = new Date(`${span.until}T00:00:00Z`);
-    const end = key && by ? addPeriods(start, by, 1) : until;
+    const end = key && by ? addPeriods(start, by as DateUnit, 1) : until;
     return dayRange(
       def,
       span.field,
@@ -289,7 +293,8 @@ export async function loadReportView(
     .split('&')
     .filter((x) => !span || /^[a-z0-9_.]+/.exec(x)?.[0] !== span.field)
     .join('&');
-  const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
+  /** Groups that no filter of a list can name. */
+  const far = v.group_by.map((g) => isDatePart(g.by) || !!farField(model.objects, def, g.field));
   /** One key per group; undefined: any. */
   const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
     if (keys.some((k, i) => k !== undefined && far[i])) return {};
@@ -301,7 +306,12 @@ export async function loadReportView(
           ...keys.map((k, i) =>
             k === undefined || (span && i === along)
               ? ''
-              : groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
+              : groupFilter(
+                  groups[i]!.field,
+                  groups[i]!.by as DateUnit | undefined,
+                  k,
+                  model.app.timezone,
+                ),
           ),
         ]
           .filter(Boolean)
@@ -319,10 +329,10 @@ export async function loadReportView(
     columns: [
       ...groups.map((g): Column => ({
         field: g.field.name,
-        label: label(g.field.label, o.lang),
-        type: g.field.type,
+        label: sideLabel(label(g.field.label, o.lang), g.by, o.lang),
+        type: isDatePart(g.by) ? 'text' : g.field.type,
         align: 'left',
-        ...(g.by ? { period: true as const } : {}),
+        ...(g.by && !isDatePart(g.by) ? { period: true as const } : {}),
       })),
       ...measures.map((m, i): Column => ({
         field: `${shown[i]!.measure}${shown[i]!.running ? '@running' : ''}${shown[i]!.part ? `@${shown[i]!.part}` : ''}`,
@@ -383,21 +393,25 @@ export async function loadReportView(
       rows: idx,
     }));
   }
+  /** The choices of a group in the order of the spec. */
+  const optionsOf = (i: number) =>
+    groups[i]!.field.type === 'select'
+      ? (v.group_by[i]!.options ??
+        groups[i]!.field.options?.map((x) => (typeof x === 'string' ? x : x.value)))
+      : undefined;
   /** Puts one group across: the columns, rows and totals of `vm` become those of a wide table. */
   const crossTable = (cross: NonNullable<typeof data.cross>): void => {
     const g = groups[cross.column]!;
     const c = cross.column;
     const date = g.field.type === 'date' || g.field.type === 'datetime';
     const lead = Math.max(fns.findIndex(adds), 0);
-    const options =
-      v.group_by[c]!.options ?? g.field.options?.map((x) => (typeof x === 'string' ? x : x.value));
     const { keys, rest } = crossColumns(
       cross.columns.map((x) => ({ key: x.keys[0]!, size: Math.abs(Number(x.values[lead] ?? 0)) })),
       {
         by: g.by,
         date,
         desc: !!v.sort?.split(',').includes(`-${g.field.name}`),
-        options: g.field.type === 'select' ? options : undefined,
+        options: optionsOf(c),
         text: (k) => keyText(c, k),
         lang: o.lang,
       },
@@ -554,6 +568,37 @@ export async function loadReportView(
         text: p.value === null ? '—' : numberText(mi, p.value),
       })),
     };
+    if (v.chart === 'heat') {
+      // Its cells are those of the table, so every measure has a place in it.
+      const c = data.cross?.column ?? 1;
+      const side = (i: number) => ({
+        label: sideLabel(label(groups[i]!.field.label, o.lang), groups[i]!.by, o.lang),
+        by: groups[i]!.by,
+        date: ['date', 'datetime'].includes(groups[i]!.field.type),
+        options: optionsOf(i),
+        text: (k: string | null) => keyText(i, k),
+        desc: !!v.sort?.split(',').includes(`-${groups[i]!.field.name}`),
+      });
+      vm.chartModel = {
+        ...vm.chartModel,
+        groupLabel: side(1 - c).label,
+        measureLabel: measures[lead]!.label,
+        ...heatOf(
+          data.rows.map((r) => ({
+            row: r.keys[1 - c]!,
+            column: r.keys[c]!,
+            value: num(r.values[lead]!),
+          })),
+          side(1 - c),
+          side(c),
+          {
+            lang: o.lang,
+            adds: ['count', 'sum'].includes(fns[lead]!),
+            text: (x) => numberText(lead, x),
+          },
+        ),
+      };
+    }
     // Months alone on a line stand beside those of the year before.
     if (span && v.chart === 'line' && groups.length === 1 && shown[mi + 1]?.part === 'before') {
       const y = Number(span.from.slice(0, 4));

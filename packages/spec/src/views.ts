@@ -4,6 +4,7 @@
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
 import { parseGroupBy } from './far.js';
+import { isDatePart } from './over-time.js';
 import { yearGroup } from './over-time.js';
 import { COMPANY_KEYS, COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 import {
@@ -41,6 +42,7 @@ import type {
   PageDef,
   PageFilter,
   RelatedList,
+  DatePart,
   DateUnit,
   ReportGroup,
   ReportMeasure,
@@ -97,14 +99,19 @@ export const BLOCK_KINDS = [
 /** How a picture fills its box, and the box height (faz-12/03b). */
 export const IMAGE_FITS = ['cover', 'contain'] as const;
 export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
-export const CHARTS = ['bar', 'line', 'donut'] as const;
+export const CHARTS = ['bar', 'line', 'donut', 'heat'] as const;
 /** Of pages; `hbar` are lying bars, for names. */
-export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut'] as const;
+export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut', 'heat'] as const;
 /** What a chart can stack by: values that name a part. */
 const STACKABLE = ['text', 'select', 'bool', 'link'];
 
 /** Date grouping of charts and KPI periods. */
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+/** Parts of a date that come again, for the groups of charts and reports (D-320). */
+export const DATE_PARTS = ['weekday', 'hour'] as const;
+const GROUP_BY = [...DATE_UNITS, ...DATE_PARTS] as const;
+/** The type of the date a unit is read from; only a time has an hour. */
+const datesFor = (by: string) => (by === 'hour' ? ['datetime'] : ['date', 'datetime']);
 
 const section = z.strictObject({
   section: label.optional(),
@@ -315,7 +322,7 @@ export const BLOCK_SCHEMAS = {
     object: name,
     chart: z.enum(PAGE_CHARTS),
     group: z.string(),
-    by: z.enum(DATE_UNITS).optional(),
+    by: z.enum(GROUP_BY).optional(),
     stack: z.string().optional(),
     beside: z.string().optional(),
     limit: z.number().int().min(1).max(50).optional(),
@@ -1316,12 +1323,14 @@ function checkReport(
     src.diag('VW008', [...at, 'group_by'], `${list.length} group_by fields`, {
       hint: `at most ${REPORT_MAX_GROUPS}; use a filter or a second report`,
     });
-  const seen = new Set<string>();
+  const seen = new Map<string, (string | undefined)[]>();
   let sided = false;
   list.forEach((g, i) => {
     const [field = '', by] = g.split(':');
-    if (seen.has(field)) src.diag('VW005', path(i), `'${field}' is listed twice`);
-    seen.add(field);
+    // The weekday and the hour of one date are two groups.
+    if (seen.get(field)?.some((x) => x === by || !(isDatePart(x) || isDatePart(by))))
+      src.diag('VW005', path(i), `'${field}' is listed twice`);
+    seen.set(field, [...(seen.get(field) ?? []), by]);
     const sides = parseSides(field);
     if (sides) {
       // `to_warehouse|-from_warehouse` (faz-10/02): one row per side with a value.
@@ -1349,21 +1358,24 @@ function checkReport(
     const first = field.includes('.') ? parentFields.get(field.split('.')[0]!) : undefined;
     const far = first !== undefined && first.type !== 'table';
     if (!far) noteTable(path(i), field);
-    if (by !== undefined && !(DATE_UNITS as readonly string[]).includes(by)) {
+    if (by !== undefined && !(GROUP_BY as readonly string[]).includes(by)) {
       src.diag('VW004', path(i), `unknown date unit '${by}'`, {
-        hint: `units: ${DATE_UNITS.join(', ')}`,
+        hint: `units: ${GROUP_BY.join(', ')}`,
       });
       return;
     }
     const allowed = by
-      ? { types: ['date', 'datetime'], what: `':${by}' needs a date field` }
+      ? {
+          types: datesFor(by),
+          what: `':${by}' needs a ${by === 'hour' ? 'datetime' : 'date'} field`,
+        }
       : { types: GROUPABLE, what: `reports group by ${GROUPABLE.join('/')} fields` };
     const info = far
       ? farRef(src, path(i), field, parentFields, objects, allowed)
       : fieldRef(src, path(i), field, fields, allowed);
     groups.push({
       field,
-      ...(by ? { by: by as DateUnit } : {}),
+      ...(by ? { by: by as DateUnit | DatePart } : {}),
       ...(far && info?.options ? { options: info.options } : {}),
     });
   });
@@ -1439,7 +1451,12 @@ function checkReport(
   }
   // `order_date` or, as the group is written, `order_date:month`.
   const across = v['columns'] as string | undefined;
-  const column = groups.find((g) => across === g.field || across === `${g.field}:${g.by}`)?.field;
+  const chosen = groups.find((g) => across === g.field || across === `${g.field}:${g.by}`);
+  // The field is its name, unless another group reads the same date.
+  const column =
+    chosen && groups.filter((g) => g.field === chosen.field).length > 1
+      ? `${chosen.field}:${chosen.by}`
+      : chosen?.field;
   if (across !== undefined && column === undefined)
     src.diag('VW004', [...at, 'columns'], `'${across}' is not a group of the report`, {
       hint: groups.length
@@ -1457,6 +1474,10 @@ function checkReport(
   if (v['chart'] !== undefined && !groups.length)
     src.diag('VW004', [...at, 'chart'], 'a chart needs group_by', {
       hint: 'add group_by: [<field>] or drop chart',
+    });
+  else if (v['chart'] === 'heat' && groups.length !== 2)
+    src.diag('VW004', [...at, 'chart'], 'a heat map goes by two groups', {
+      hint: 'e.g. group_by: [created_at:weekday, created_at:hour]',
     });
   const out: ViewDef = {
     ...base,
@@ -2276,7 +2297,10 @@ function checkBlock(
       objects,
       o['by'] === undefined
         ? undefined
-        : { types: ['date', 'datetime'], what: `'by' needs a date field` },
+        : {
+            types: datesFor(o['by'] as string),
+            what: `'by${o['by'] === 'hour' ? ": hour' needs a datetime" : "' needs a date"} field`,
+          },
     );
   if (kind === 'chart') checkParts(src, p, o, out['measure'] as string, fields, objects, timed);
   if (
@@ -2312,6 +2336,10 @@ function checkParts(
         : 'only lying bars stand in the order of their size',
       'limit',
     );
+  if (chart === 'heat') {
+    checkHeat(src, p, o, fields, objects);
+    return;
+  }
   if (typeof o[key] !== 'string') return;
   if (o['stack'] !== undefined && o['beside'] !== undefined)
     bad('stack and beside show the same parts', 'on top of each other or side by side: keep one');
@@ -2332,6 +2360,45 @@ function checkParts(
       types: STACKABLE,
       what: `${key} goes by ${STACKABLE.join('/')} fields`,
     });
+}
+
+/** The two groups of a heat map (D-320): `group` with `by`, and `stack`, a date as `field:unit`. */
+function checkHeat(
+  src: SourceFile,
+  p: PathSeg[],
+  o: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  objects: Parameters<typeof farRef>[4],
+): void {
+  const bad = (what: string, hint: string, at: string) =>
+    src.diag('VW004', [...p, at], what, { hint });
+  if (o['beside'] !== undefined) bad('a heat map has no beside', 'use stack', 'beside');
+  if (typeof o['stack'] !== 'string') {
+    bad('a heat map goes by two groups', 'add stack: <field> or <date>:<unit>', 'chart');
+    return;
+  }
+  const { field, by }: { field: string; by?: string } = parseGroupBy(o['stack']);
+  if (by !== undefined && !(GROUP_BY as readonly string[]).includes(by))
+    bad(`unknown date unit '${by}'`, `units: ${GROUP_BY.join(', ')}`, 'stack');
+  else if (field === o['group'] && by === o['by'])
+    bad('stack is the group itself', 'name another field, or another unit of the date', 'stack');
+  else {
+    const info = farRef(
+      src,
+      [...p, 'stack'],
+      field,
+      fields,
+      objects,
+      by
+        ? {
+            types: datesFor(by),
+            what: `':${by}' needs a ${by === 'hour' ? 'datetime' : 'date'} field`,
+          }
+        : { types: GROUPABLE, what: `stack goes by ${GROUPABLE.join('/')} fields` },
+    );
+    if (!by && info && ['date', 'datetime'].includes(info.type))
+      bad(`'${field}' is a date and needs a unit`, `e.g. stack: ${field}:month`, 'stack');
+  }
 }
 
 /** `running` and `before` (D-296): a year on a line, or a tile that counts by a date. */

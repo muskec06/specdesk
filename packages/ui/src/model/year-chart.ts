@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** `running` and `before: year` on a line; only a page with such a chart loads this file. */
 import {
-  type Block,
   type PageDef,
   type SpecModel,
   wallClock,
@@ -19,7 +18,7 @@ import { formatValue, measured } from './format.js';
 import { measureText } from './measure-label.js';
 import type { Period } from './page-filters.js';
 import { dayRange } from './periods.js';
-import { pickBase, pickable, showsPick, type ChartPart } from './picks.js';
+import { pickBase, pickable, showsPick, type ChartBlock, type ChartPart } from './picks.js';
 import type { AggregateRow, DataSource } from './source.js';
 import { fieldOf, fmtOf, groupText, inZone, objectDef, type ViewOptions } from './views.js';
 
@@ -27,7 +26,7 @@ import { fieldOf, fmtOf, groupText, inZone, objectDef, type ViewOptions } from '
 export async function yearChart(
   source: DataSource,
   model: SpecModel,
-  b: Extract<Block, { kind: 'chart' }>,
+  b: ChartBlock,
   o: ViewOptions,
   page: PageDef,
   pick: ChartPart | undefined,

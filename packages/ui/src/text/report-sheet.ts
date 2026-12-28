@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A report as an Excel file (faz-25/01b): numbers as numbers, the total in bold. Server side only. */
 import { xlsxBuffer, type SheetCell, type SheetColumn } from '@specdesk/core';
-import { t, type Lang } from '../i18n.js';
+import type { Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import type { ReportViewModel } from '../model/report.js';
 
 export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {

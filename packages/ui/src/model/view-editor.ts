@@ -1047,7 +1047,11 @@ export const GROUP_TYPES = ['text', 'select', 'bool', 'link', 'int', 'date', 'da
 export const NUMBER_TYPES = ['int', 'decimal', 'money'];
 
 /** Units a date is grouped by. */
-export const GROUP_UNITS = ['day', 'week', 'month', 'quarter', 'year'];
+export const GROUP_UNITS = ['day', 'week', 'month', 'quarter', 'year', 'weekday', 'hour'];
+
+/** What `columns` calls a group: its field, with the unit when two groups read one date. */
+export const groupRef = (all: readonly ReportGroupSetting[], g: ReportGroupSetting): string =>
+  g.by && all.filter((x) => x.field === g.field).length > 1 ? `${g.field}:${g.by}` : g.field;
 
 /** Group fields of a report at most (VW008). */
 export const REPORT_GROUPS_MAX = 3;
@@ -1094,7 +1098,9 @@ export function reportSettings(source: string, view: string): ReportSettings {
       })
     : [];
   if (!out.measures.length) out.measures = [{ measure: 'count' }];
-  out.columns = text(v.get('columns', true)).split(':')[0]!;
+  const across = text(v.get('columns', true));
+  const over = out.groupBy.find((x) => across === x.field || across === `${x.field}:${x.by}`);
+  out.columns = over ? groupRef(out.groupBy, over) : across;
   out.sort = text(v.get('sort', true));
   out.filter = text(v.get('filter', true));
   out.totals = text(v.get('totals', true)) === 'true';
@@ -1135,7 +1141,7 @@ export function reportOps(
     if (
       cur.columns &&
       next.columns === undefined &&
-      (g.length < 2 || !next.groupBy.some((x) => x.field === cur.columns))
+      (g.length < 2 || !next.groupBy.some((x) => groupRef(next.groupBy!, x) === cur.columns))
     )
       set('columns', '', true);
   }

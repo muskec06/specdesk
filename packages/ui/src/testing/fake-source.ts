@@ -242,9 +242,13 @@ function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): D
 
 /** Date group key of the fake aggregate: first day of the unit (week = as given). */
 const dateKey = (iso: string, by: string): string =>
-  periodStart(new Date(`${iso.slice(0, 10)}T00:00:00Z`), by as DateUnit)
-    .toISOString()
-    .slice(0, 10);
+  by === 'weekday'
+    ? String(new Date(iso).getUTCDay() || 7)
+    : by === 'hour'
+      ? iso.slice(11, 13)
+      : periodStart(new Date(`${iso.slice(0, 10)}T00:00:00Z`), by as DateUnit)
+          .toISOString()
+          .slice(0, 10);
 
 const blank = (v: unknown) => v === undefined || v === null;
 function compare(a: unknown, b: unknown): number {
@@ -958,6 +962,24 @@ export function fakeSource(o: FakeOptions): FakeSource {
             })),
           ];
         });
+      }
+      const across = p.get('_across');
+      if (across) {
+        // One key of the second group at a time.
+        const [f = '', unit] = across.split(':');
+        const plain = new URLSearchParams(p);
+        plain.delete('_across');
+        const keyOf = (r: DocLike) =>
+          r[f] == null ? null : unit ? dateKey(String(r[f]), unit) : String(r[f]);
+        const keep = records[object]!;
+        const cells = [...new Set(rows.map(keyOf))].map((k) => {
+          records[object] = keep.filter((r) => keyOf(r) === k);
+          const got = src.aggregate(object, plain.toString());
+          src.calls.pop();
+          return got.then((all) => all.map((x) => ({ ...x, keys: [x.key, k] })));
+        });
+        records[object] = keep;
+        return Promise.all(cells).then((x) => x.flat());
       }
       const stack = p.get('_stack');
       if (stack) {

@@ -2520,12 +2520,15 @@ async function addTotals(
 const GROUP_COLUMNS = ['sd_n', 'sd_key', 'sd_rank', 'sd_at', 'sd_of'];
 
 /** The value of a group as text; a period is its first day on the clock of the app. */
-const groupKey = (value: Sql, type: string, by?: string, zone = 'UTC'): Sql =>
-  by
-    ? sql`to_char(date_trunc(${by}, ${
-        type.startsWith('timestamp') ? sql`${value} AT TIME ZONE ${zone}` : sql`${value}::timestamp`
-      }), 'YYYY-MM-DD')`
-    : sql`${value}::text`;
+const groupKey = (value: Sql, type: string, by?: string, zone = 'UTC'): Sql => {
+  if (!by) return sql`${value}::text`;
+  const at = type.startsWith('timestamp')
+    ? sql`${value} AT TIME ZONE ${zone}`
+    : sql`${value}::timestamp`;
+  if (by === 'weekday') return sql`to_char(${at}, 'ID')`;
+  if (by === 'hour') return sql`to_char(${at}, 'HH24')`;
+  return sql`to_char(date_trunc(${by}, ${at}), 'YYYY-MM-DD')`;
+};
 
 /**
  * What a select sorts by (D-214): the place of its value among the options as written, so that

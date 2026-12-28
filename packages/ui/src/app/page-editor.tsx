@@ -63,12 +63,12 @@ const FIELD_KEYS: Record<string, readonly string[]> = {
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
-  chart: ['bar', 'hbar', 'line', 'donut'],
+  chart: ['bar', 'hbar', 'line', 'donut', 'heat'],
   period: UNITS,
   running: FLAG,
   before: ['', 'year'],
   better: ['', 'up', 'down'],
-  by: UNITS,
+  by: [...UNITS, 'weekday', 'hour'],
   span: ['', '1', '2', '3', '4'],
   span_md: ['', '1', '2'],
   columns: ['', '1', '2', '3', '4'],
@@ -604,7 +604,15 @@ function BlockSetting({
       );
   }
   const views = (model.views ?? []).filter((v) => v.object === about?.name && v.type === 'list');
-  const fieldTypes = FIELD_KEYS[key];
+  /** A heat map takes any group across, dates with their unit in one choice (D-320). */
+  const heat = key === 'stack' && block.settings['chart'] === 'heat';
+  const fieldTypes = heat ? GROUP_TYPES : FIELD_KEYS[key];
+  const withUnits = (ref: string, type: string) =>
+    heat && ['date', 'datetime'].includes(type)
+      ? CHOICES['by']!.filter((u) => u && (u !== 'hour' || type === 'datetime')).map(
+          (u) => `${ref}:${u}`,
+        )
+      : [ref];
   /** Values to choose from and what they are called; undefined for a typed setting. */
   const pick: { options: string[]; show: (v: string) => string; fixed?: true } | undefined =
     key === 'object'
@@ -627,11 +635,20 @@ function BlockSetting({
           : fieldTypes
             ? {
                 options: [
-                  ...filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name),
+                  ...filterFields
+                    .filter((f) => fieldTypes.includes(f.type))
+                    .flatMap((f) => withUnits(f.name, f.type)),
                   // A chart also stands in groups of what is behind a link (D-285).
-                  ...far.filter((f) => fieldTypes.includes(f.field.type)).map((f) => f.ref),
+                  ...far
+                    .filter((f) => fieldTypes.includes(f.field.type))
+                    .flatMap((f) => withUnits(f.ref, f.field.type)),
                 ],
-                show: fieldName,
+                show: (v) => {
+                  const [f = '', unit] = v.split(':');
+                  return unit
+                    ? `${fieldName(f)} · ${studioName('value', unit, lang)}`
+                    : fieldName(f);
+                },
               }
             : key === 'name' && block.kind === 'component'
               ? {

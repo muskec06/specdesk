@@ -106,10 +106,11 @@ export function PartsTable({
           <thead>
             <tr className="text-left text-muted">
               <th className="font-medium">{c.groupLabel}</th>
-              <th className="pl-3 text-right font-medium">{c.measureLabel}</th>
+              {/* The cells of a heat map have no sum: an average has none. */}
+              {c.heat ? null : <th className="pl-3 text-right font-medium">{c.measureLabel}</th>}
               {parts.map((p) => (
                 <th key={p.id} className="pl-3 text-right font-medium">
-                  {p.label}
+                  {p.axis ?? p.label}
                 </th>
               ))}
             </tr>
@@ -135,7 +136,9 @@ export function PartsTable({
                     p.label
                   )}
                 </td>
-                <td className="pl-3 text-right font-medium tabular-nums">{p.text}</td>
+                {c.heat ? null : (
+                  <td className="pl-3 text-right font-medium tabular-nums">{p.text}</td>
+                )}
                 {parts.map((part, k) => (
                   <td key={part.id} className="pl-3 text-right tabular-nums">
                     {p.parts?.[k]?.text ?? '—'}

@@ -8,6 +8,7 @@ Support:
   - Overdue /ticket/views/overdue
   - Due dates /ticket/views/calendar
   - Tickets per category and month /ticket/views/monthly
+  - Hours to resolve by weekday /ticket/views/busy
 Knowledge:
   - Article /article
 Setup:

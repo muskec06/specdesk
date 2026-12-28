@@ -14,6 +14,7 @@ import { t, type Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 
 const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));
+const HeatChart = lazyPage(() => import('./heat-chart.js').then((m) => m.HeatChart));
 const StackChart = lazyPage(() => import('./stack-chart.js').then((m) => m.StackChart));
 
 /** One series says nothing by its color: it wears the app's accent. */
@@ -579,6 +580,7 @@ export function Chart({
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
   if (c.chart === 'hbar') return <LyingBars c={c} id={id} lang={lang} onPick={onPick} />;
+  if (c.heat) return <HeatChart c={c} id={id} lang={lang} />;
   if (c.stack) return <StackChart c={c} id={id} lang={lang} onPick={onPick} />;
   const summary = (
     c.lines ? c.points.map((p) => says(p, c.lines)) : c.points.map((p) => `${p.label} ${p.text}`)

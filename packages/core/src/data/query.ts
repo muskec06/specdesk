@@ -80,7 +80,7 @@ export const QUERY_CODES = {
   QL005: { title: 'invalid paging', hint: `limit 1..${LIST_LIMIT.max}, offset >= 0` },
   QL006: {
     title: 'invalid aggregate',
-    hint: 'group=<field>[&by=day|week|month|quarter|year][&_stack=<field>][&_top=<n>]&count&sum|avg|min|max=<number field>',
+    hint: 'group=<field>[&by=day|week|month|quarter|year|weekday|hour][&_stack=<field>][&_top=<n>][&_across=<field>[:<unit>]]&count&sum|avg|min|max=<number field>',
   },
   QL007: { title: 'nothing to search', hint: "add 'search: [fields]' to the object" },
 } as const;
