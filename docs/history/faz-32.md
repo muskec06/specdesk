@@ -83,3 +83,12 @@
 - Decision: D-324; the plain field stays in list cells, bulk changes, table rows and public forms
 - Also seen: a page block that throws no longer takes its page down
 - Open: a component that edits in a record block has no test of its own; schema text of the views 5191 of 5195 characters
+
+### faz-32/08 — done (6d65d61)
+
+- What exists: core `data/audit-chain.ts` (`AUDIT_CHAIN_DDL` with `sd_core.audit_append`, `sealAudit`, `auditMisfits`, `rewriteAudit`), `sd_core.audit_heads`, platform schema 34; `tampered` on the first page of a record's `_timeline`; `specdesk db verify`; `tamperedText` in the UI
+- For the next step: whoever changes rows of `sd_core.audit` in platform code goes through `rewriteAudit`; test data written by SQL needs `sealAudit(db)` afterwards
+- Run: `npx vitest run packages/core/src/data/audit-chain.test.ts`
+- Decision: D-325; erasing makes the chain of the record anew, one that did not fit before stays so
+- Cost: 0.05 ms a save, about 3% of the smallest through the API; the upgrade takes about 15 s for 500 000 entries, `db verify` 5 s
+- Open: who has all rights in the database can make every hash anew; the History panel, the `history` route and the page of people do not say it, `db verify` does; servers of the old version must be stopped before the upgrade, or their entries are reported

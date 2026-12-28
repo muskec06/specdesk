@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-signals-in-the-spec
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-publish-and-spread
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-faz-sonu.md](reports/2026-12-28-faz-32-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
 
@@ -51,7 +51,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | pending | |
+| [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | done | af47f24 |
 | [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | pending | |
 | [03-follow-the-values](steps/faz-33/03-follow-the-values.md) | pending | |
 | [04-values-on-pages](steps/faz-33/04-values-on-pages.md) | pending | |
@@ -60,6 +60,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-33/01 — done (af47f24)
+
+- What exists: `signals` in app.yaml (`signalSchema`), spec `signals.ts` (`checkSignals` SG001–SG005, `signalTime`, `signalMisfit`), `SignalDef` in `model.app.signals` (times in ms, `read` filled in from `of`); `modelFor` leaves out those a role may not read; `specdesk schema signals`, also over MCP
+- For the next step: whoever writes is asked against the whole model, as a role that only writes does not see the signal in its own; `signalMisfit(def, value)` says why a value is refused
+- Run: `npx vitest run packages/spec/src/signals.test.ts`
+- Decision: D-328
+- Room: views text 5097 of 5195 (its query line is short now, in full in the general one), studio 96.5 of 100 KB (settings and theme are parts of their own)
+- Open: no editor in the studio, as source only (planned in 33/04); `breaks` case `full` allows a refused read now, as PostgreSQL may let no new connection in
 
 ### faz-32/10 — done (68ee5c0)
 
@@ -79,15 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Found: one broken database connection ended the whole server, since the first release
 - After the nightly on GitHub (06ed71e): a new connection a full PostgreSQL refuses has no code, only words; `databaseFull` knows them, `/_health` says `database: no room`
 - Open: several disks full at once and a power cut were not tried
-
-### faz-32/08 — done (6d65d61)
-
-- What exists: core `data/audit-chain.ts` (`AUDIT_CHAIN_DDL` with `sd_core.audit_append`, `sealAudit`, `auditMisfits`, `rewriteAudit`), `sd_core.audit_heads`, platform schema 34; `tampered` on the first page of a record's `_timeline`; `specdesk db verify`; `tamperedText` in the UI
-- For the next step: whoever changes rows of `sd_core.audit` in platform code goes through `rewriteAudit`; test data written by SQL needs `sealAudit(db)` afterwards
-- Run: `npx vitest run packages/core/src/data/audit-chain.test.ts`
-- Decision: D-325; erasing makes the chain of the record anew, one that did not fit before stays so
-- Cost: 0.05 ms a save, about 3% of the smallest through the API; the upgrade takes about 15 s for 500 000 entries, `db verify` 5 s
-- Open: who has all rights in the database can make every hash anew; the History panel, the `history` route and the page of people do not say it, `db verify` does; servers of the old version must be stopped before the upgrade, or their entries are reported
 
 ## Tried and dropped
 - (none)
