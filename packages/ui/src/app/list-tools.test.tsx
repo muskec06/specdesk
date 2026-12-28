@@ -156,7 +156,7 @@ describe('printing the chosen records (faz-32/05)', () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     await select('Bolt');
     await select('Washer');
-    await userEvent.click(screen.getByRole('button', { name: 'Print' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Print' }));
     const box = await screen.findByRole('dialog', { name: 'Print 2 records' });
     expect(within(box).getAllByRole('button', { name: /^Place/ })).toHaveLength(6);
     await userEvent.click(within(box).getByRole('button', { name: 'Place 4' }));
@@ -187,7 +187,7 @@ describe('bulk actions', () => {
     );
     await select('Bolt');
     await select('Nut');
-    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    const bar = await screen.findByRole('toolbar', { name: 'Selected rows' });
     expect(within(bar).getByText('2 selected')).toBeTruthy();
     await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Set field…' }), [
       'Unit',
@@ -226,7 +226,7 @@ describe('bulk actions', () => {
     setup('/item', ['approver']);
     await waitFor(() => expect(rows()).toHaveLength(3));
     await select('Bolt');
-    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    const bar = await screen.findByRole('toolbar', { name: 'Selected rows' });
     expect(within(bar).queryByRole('button', { name: 'Delete selected' })).toBeNull();
     expect(within(bar).queryByRole('combobox', { name: 'Set field…' })).toBeNull();
   });
@@ -262,7 +262,7 @@ describe('bulk actions', () => {
     );
     await select('PO1');
     await select('PO2');
-    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    const bar = await screen.findByRole('toolbar', { name: 'Selected rows' });
     await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Run transition' }), [
       'Submit for approval',
     ]);
