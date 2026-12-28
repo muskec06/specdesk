@@ -66,3 +66,11 @@
 - Decision: D-332
 - Checked: 2242 tests, 20 browser scripts
 - Open: a component cannot link to a record without loading the page anew; `check` sees only signals that are written out, not those from props
+
+### faz-33/06 — done (acbfaec)
+
+- What exists: `scripts/load-signals.mjs` (+ `load-signals-savers.mjs`, a thread of people who save) → load-out/signals.md; a short run every night; "How much it takes" in docs/site/signals.md
+- For the next step: numbers for the phase report: 1,000 values a second to 20 clients 11.5% of a core, p95 223 ms, 419 ms across two servers, saves 6.8% slower, memory 207 → 208 MB in ten minutes; all goals met
+- Run: `DATABASE_URL=... SIGNAL_MINUTES=0 node scripts/load-signals.mjs`
+- Decision: D-333
+- Limit: at 100,000 values told a second in one process about 30% of a core, and one save in twenty waits 50 ms
