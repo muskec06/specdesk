@@ -58,3 +58,11 @@
 - Run: `npx vitest run packages/ui/src/node/open-period.test.ts packages/ui/src/app/picks.test.tsx`
 - Decision: D-308; step 06c (lying bars, bars side by side) is new, asked for by the user; funnel, scatter chart and components that edit are Phase 32 candidates
 - Open: the start bundle has 0.2 KB left: `yearChart` in `dashboard.ts` can go into a part of its own.
+
+### faz-31/06c — done (8329d87)
+
+- What: `ui/src/app/lying-bars.tsx`, bars side by side in `stack-chart.tsx`, `ui/src/model/year-chart.ts` (taken out of `dashboard.ts`); `_aggregate` has `_top`, and `stack` became `_stack`.
+- For the next step: nothing of it is needed; 07 is split into 07a (job and notices) and 07b (list, silence, studio).
+- Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/ui/src/app/charts.test.tsx`
+- Decision: D-309; the line limit of `render --text` in `render.test.ts` went from 70 to 85, as the activity page of the example has two more blocks
+- Open: the start bundle has 0.1 KB left: the next code for all screens has to take something out first.
