@@ -590,7 +590,11 @@ export async function renderCommand(
         return { code: 0, stdout: renderBoard(vm), stderr: '' };
       }
       if (view.type !== 'list' && view.type !== 'master_detail')
-        return usage(`${view.type} views are not rendered yet`);
+        return usage(
+          view.type === 'print'
+            ? `a print is of one record: /${object}/@1/print/${view.name}`
+            : `${view.type} views are not rendered yet`,
+        );
       if (detail && view.type !== 'master_detail') return usage(`unknown route '${route}'`);
       const vm = await loadListView(source, model, object, query, o, viewName);
       if (!detail) return { code: 0, stdout: renderList(vm), stderr: '' };

@@ -263,6 +263,8 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         seen.checks = seen.checks.filter(
           (c) => ![c.field, ...readsOf(c.must)].some((f) => n.no(f)),
         );
+      // Fields unique together would name one hidden from them.
+      if (seen.unique) seen.unique = seen.unique.filter((g) => !g.some((f) => n.no(f)));
       return {
         ...seen,
         fields: o.fields

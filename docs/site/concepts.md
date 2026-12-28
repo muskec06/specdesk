@@ -136,7 +136,8 @@ sku: { type: text, code: code128 }       label: { type: print, header: [sku], co
   `specdesk print` have no code of the address without `PUBLIC_URL`.
 
 `unique` on the object lists groups of fields. No two records have the same values in all fields of a group, also when
-two people save at the same moment (DA014, at the first field of the group). For one field write `unique: true` there.
+two people save at the same moment (DA014, at the first field of the group; who may not `read` one of them hears only
+that the values are used, which still says that such a record exists). For one field write `unique: true` there.
 
 - A record with an empty value in the group is not compared, and a deleted one does not count.
 - An index cannot be made around records that are already the same: `specdesk db plan` counts them and names two, and

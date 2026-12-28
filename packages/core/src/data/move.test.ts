@@ -23,7 +23,8 @@ CREATE TABLE product_parts (product_id int NOT NULL REFERENCES products, n int, 
 CREATE TABLE sales (id serial PRIMARY KEY, sold_on date, shop_code varchar(5) NOT NULL REFERENCES shops,
   state text NOT NULL, paid char(1));
 CREATE TABLE sale_items (sale_id int NOT NULL REFERENCES sales ON DELETE CASCADE, line int,
-  product_id int NOT NULL REFERENCES products, qty int NOT NULL, PRIMARY KEY (sale_id, line));
+  product_id int NOT NULL REFERENCES products, qty int NOT NULL,
+  twice int GENERATED ALWAYS AS (qty * 2) STORED, PRIMARY KEY (sale_id, line));
 CREATE TABLE log (what text, n int);
 INSERT INTO people VALUES (1, 'Ada', 3), (2, 'Bo', 1), (3, 'Cem', 3);
 INSERT INTO shops VALUES ('N', 'North', 2), ('S', 'South', NULL);
@@ -45,7 +46,7 @@ const spec = (sale = '', product = '') => {
       shops:
         'code: { type: text, unique: true }\n  title: { type: text }\n  owner: { type: link, to: people }',
       products: `name: { type: text }\n  price: { type: money }\n  weight: { type: decimal, scale: 2 }\n  kind: { type: select, options: [big, small] }\n  added: { type: datetime }\n  seen: { type: datetime }${product}\n  parts:\n    type: table\n    fields: { n: { type: int }, part: { type: link, to: products } }`,
-      sales: `sold_on: { type: date }\n  shop: { type: link, to: shops, required: true }\n  state: { type: select, options: [open, done], readonly: true }\n  paid: { type: bool }${sale}\n  items:\n    type: table\n    fields: { line: { type: int }, product: { type: link, to: products }, qty: { type: int } }`,
+      sales: `sold_on: { type: date }\n  shop: { type: link, to: shops, required: true }\n  state: { type: select, options: [open, done], readonly: true }\n  paid: { type: bool }${sale}\n  items:\n    type: table\n    fields: { line: { type: int }, product: { type: link, to: products }, qty: { type: int }, twice: { type: int, computed: qty * 2 } }`,
       log: 'what: { type: text }\n  n: { type: int }',
     }).map(([name, fields]) => ({
       path: `objects/${name}.yaml`,

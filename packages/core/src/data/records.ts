@@ -1462,10 +1462,14 @@ export function createRecordService(
       ...(old ? [old.id] : []),
       ...cols.map(([, v]) => stored(v)),
     ];
-    await guard(o.table, object, () =>
-      tx.query(
-        sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
-      ),
+    await guard(
+      o.table,
+      object,
+      () =>
+        tx.query(
+          sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
+        ),
+      unseen(ctx, o.def),
     );
     await checkRowRule(tx, ctx, o, id, 'create');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
@@ -1521,10 +1525,14 @@ export function createRecordService(
       sql`updated_at = now()`,
       sql`updated_by = ${ctx.userId ?? null}`,
     ];
-    const done = await guard(o.table, object, () =>
-      tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
+    const done = await guard(
+      o.table,
+      object,
+      () =>
+        tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}
             RETURNING id`),
+      unseen(ctx, o.def),
     );
     if (done.length === 0)
       await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
@@ -2384,6 +2392,8 @@ export function createRecordService(
               ORDER BY 3, 1 LIMIT 1`,
           ),
         );
+        if (none && unseen(ctx, o.def)(o.def.currency!.field))
+          throw new DataError(object, 'DA016', 'a rate for a currency is missing');
         if (none)
           throw new DataError(
             `${object}.${o.def.currency!.field}`,
@@ -2544,8 +2554,19 @@ async function missingOrConflict(
   throw new DataError(object, 'DA003', `record ${id} not found`);
 }
 
+const unseen =
+  (ctx: Ctx, def: ObjectDef) =>
+  (field: string): boolean =>
+    def.fields.some((f) => f.name === field && !mayReadField(f, ctx.roles));
+
 /** Runs a statement and turns PostgreSQL constraint errors into DataErrors. */
-async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise<T> {
+async function guard<T>(
+  t: Table,
+  target: string,
+  fn: () => Promise<T>,
+  /** A field the caller cannot read: what its values are is not said by its name. */
+  hidden: (field: string) => boolean = () => false,
+): Promise<T> {
   try {
     return await fn();
   } catch (e) {
@@ -2577,6 +2598,8 @@ async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise
       case '23505': {
         const f = byConstraint('uq');
         const group = f?.split(',') ?? [];
+        if (group.some(hidden))
+          throw new DataError(target, 'DA014', 'a value or values together are already used');
         // It stands at the first field; the words name them all.
         if (group.length > 1)
           throw new DataError(

@@ -101,12 +101,38 @@ permissions:
       '  left out: prefs: jsonb has no match',
       '  left out: photo: bytea has no match',
       '  left out: items.line_total: the database computes it; write it as computed',
+      '  left out: items.unique (order_id, product_id): rows of a table can repeat',
       'left out: keys_only: no column with a match',
       'nothing written',
     ])
       expect(stdout.split('\n')).toContain(line);
     expect(stdout).not.toContain('unique (year, no)');
     expect(stdout).toMatch(/ship_by.*: write it as a rule under checks/);
+  });
+
+  it('keeps texts of several lines on theirs, and runs nothing planted there', async () => {
+    const other = await testDb();
+    const dir = join(box, 'lines');
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'app.yaml'), 'app: lines\nroles: [admin]\n');
+    try {
+      await other.exec(`CREATE TABLE notes (id serial PRIMARY KEY, body text DEFAULT E'a\\nb',
+          kind text CHECK (kind IN ('x', 'y')));
+        COMMENT ON TABLE notes IS E'Notes\\nlabel:\\nEvil';
+        COMMENT ON COLUMN notes.body IS E'One\\r\\n\\r\\npermissions: all';
+        CREATE TYPE mood AS ENUM ('good', 'bad');
+        CREATE TABLE days (id serial PRIMARY KEY, felt mood);
+        CREATE FUNCTION planted(int, name) RETURNS int LANGUAGE sql AS 'SELECT 1';
+        CREATE AGGREGATE public.json_agg(name) (SFUNC = planted, STYPE = int);`);
+      const r = await scaffoldTables(dir, await readCatalogue(other), {});
+      expect([r.code, r.stdout]).toEqual([0, expect.stringContaining('ok lines: 2 objects')]);
+      const text = readFileSync(join(dir, 'objects/notes.yaml'), 'utf8');
+      expect(text).toContain('description: "Notes\\nlabel:\\nEvil"\n');
+      expect(text).toContain('default: "a\\nb"');
+      expect(readFileSync(join(dir, 'objects/days.yaml'), 'utf8')).toContain('[ good, bad ]');
+    } finally {
+      await other.close();
+    }
   });
 
   it('adds what an app has not, and links to what it has', async () => {

@@ -14,7 +14,7 @@ import {
   type SheetTable,
 } from '@specdesk/core';
 import { loadSpecDir } from '@specdesk/spec';
-import { stringify } from 'yaml';
+import { Document, Scalar, visit } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
 import { addToMenu, appRoles, permissionLines, type ObjectAccess } from './scaffold.js';
 
@@ -25,8 +25,24 @@ interface Source {
   sheet?: string;
 }
 
-export const flow = (v: unknown): string =>
-  stringify(v, { collectionStyle: 'flow', lineWidth: 0, flowCollectionPadding: true }).trim();
+/** On one line, whatever it holds: a comment of an old database may have several. */
+export const flow = (v: unknown): string => {
+  const doc = new Document(v);
+  visit(doc, {
+    Scalar(_, node) {
+      if (typeof node.value === 'string' && /[\n\r\u0085\u2028\u2029]/.test(node.value))
+        node.type = Scalar.QUOTE_DOUBLE;
+    },
+  });
+  return doc
+    .toString({
+      collectionStyle: 'flow',
+      lineWidth: 0,
+      flowCollectionPadding: true,
+      doubleQuotedMinMultiLineLength: 1e9,
+    })
+    .trim();
+};
 
 /** The label a name has without one: `vergi_no` → `Vergi No`. */
 const titled = (name: string) =>

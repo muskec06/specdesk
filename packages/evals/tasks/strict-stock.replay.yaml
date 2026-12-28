@@ -1,0 +1,69 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+      - { at: roles.-, set: store }
+- tool: spec_write
+  args:
+    path: objects/part.yaml
+    yaml: |
+      object: part
+      title_field: part_name
+      unique: [[shelf, place]]
+      fields:
+        part_no:
+          type: text
+          required: true
+          unique: true
+          code: code128
+          pattern: '[A-Z]{2}-\d{4}'
+          pattern_message: Two capital letters, a dash and four digits, like AB-1234
+        part_name: { type: text, required: true }
+        shelf: { type: select, options: [A, B, C] }
+        place: int
+        price: money
+      permissions: { store: all }
+- tool: spec_write
+  args:
+    path: objects/move.yaml
+    yaml: |
+      object: move
+      naming: M-{#####}
+      fields:
+        moved_on: { type: date, required: true }
+        part: { type: link, to: part, required: true }
+        kind: { type: select, options: [in, out, scrap] }
+        qty: { type: int, required: true }
+      permissions: { store: all }
+- tool: spec_write
+  args:
+    path: views/part.yaml
+    yaml: |
+      object: part
+      views:
+        list: { type: list, columns: [part_no, part_name, shelf, place, price], totals: [price], edit: true }
+        label: { type: print, header: [part_no], sections: [{ fields: [part_name, shelf, place] }], code: qr }
+- tool: spec_write
+  args:
+    path: views/move.yaml
+    yaml: |
+      object: move
+      views:
+        by_part:
+          type: report
+          group_by: [part]
+          measures: [{ measure: 'sum:qty', marks: { danger: '<5' }, watch: { to: store, for: 2h } }]
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        stock:
+          type: page
+          label: Stock
+          blocks:
+            - chart: { object: move, chart: bar, group: moved_on, by: month, stack: kind, measure: 'sum:qty' }
+      menu:
+        - items: [part, move, move/by_part, 'page:stock']
+- tool: db_apply

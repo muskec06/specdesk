@@ -182,7 +182,11 @@ export async function runCheck(
   }
   const text =
     'render' in c
-      ? (await (c.as ? await ctx.as(c.as) : call)('render', { route: c.render })).text
+      ? (
+          await (c.as ? await ctx.as(c.as) : call)('render', {
+            route: fillSaved(c.render, ctx.saved),
+          })
+        ).text
       : await readFile(join(dir, c.file), 'utf8').catch(() => '');
   const missing = c.contains.filter((s) => !text.includes(s));
   const found = ('render' in c ? (c.absent ?? []) : []).filter((s) => text.includes(s));

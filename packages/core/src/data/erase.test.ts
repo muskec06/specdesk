@@ -184,6 +184,10 @@ describe('erasing a person (faz-26/03b)', () => {
     await propose('update', jonas.id, { name: 'J. W. Kaya', amount: '99' }, 'as asked');
     await propose('comment', jonas.id, { body: 'Ask jonas@weber.test' }, 'as asked');
     await propose('insert', null, { name: 'Jonas Wéber jr', email: 'jr@weber.test' }, 'a new one');
+    // A report by name told about a row (faz-31/07); it is closed, and would stay for 90 days.
+    await db.query(sql`INSERT INTO sd_core.watches
+      (id, tenant_id, app, object, view, measure, key, value, closed_at)
+      VALUES (${uuidv7()}, ${tenantId}, ${at.app}, 'person', 'by_name', 'count', '["Jonas Weber"]', '3', now())`);
   }, 60_000);
   afterAll(async () => {
     await done?.();

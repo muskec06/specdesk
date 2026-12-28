@@ -732,3 +732,31 @@ passed; the filters of the page were right at the first or second try in every r
 
 - Left: four of the six runs wrote `columns: sold_on:month` without the group first; the error costs one call.
 - The last three looked at an empty report and page: `render` shows no sample rows once the database is there.
+
+## 2026-12-28 — moving in, and stricter records (faz-31/09)
+
+**Acceptance run: an old database moves in.** Sonnet and Haiku each got the address of a PostgreSQL database (the shop of
+`packages/cli/fixtures/old-shop.sql` with 100 orders of 300 lines and 6 other tables with rows), the command line and
+the docs, and built what the daily work needs: orders by state with their sum, prices typed in the list, a pattern and a
+barcode on the SKU, a label, a page with stacked months, a report that tells the store. Both did it, with about 30 and
+18 shell calls in under two minutes: every row is there, and the sums (€6,800.00; 476, 612 and 680 for the first months)
+are those of the old database, counted there by hand. Neither saw the notice after two hours.
+
+What cost them something, mended after it:
+
+- `specdesk <command> --help` was refused (both); it says now how the command is written.
+- A unique key over the lines of an order was dropped without a word; it is listed with what is left out.
+- "not taken: line_total" still came after the field was there as computed.
+- `render …/views/label` said that prints "are not rendered yet"; it names the route now.
+
+**New task `strict-stock`:** a pattern, fields unique together, a barcode and a label, typing and sums in a list, a
+stacked chart, a notice at a limit. Limit 16 calls, 15 checks. File: `2026-12-28-subagent-strict-stock.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Haiku, round 1, pass | 15/15 | 14 / 8 | 14/15 at first: the check asked for the part's name in a report, which the brief had not said; the check was mended |
+| Haiku, round 2, pass | 15/15 | 13 / 8 | – |
+
+Both wrote `app.yaml` anew without the role that another object used, and each write after it repeated the error; the
+hint named only the roles left. It now says to add the missing one. Both put `back: 5` beside `watch`, which the hint of
+VW020 shows. Two runs are few, and both had the schema with every new key in it.

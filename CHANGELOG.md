@@ -41,6 +41,12 @@ Phase 31 (from what is there):
   and what somebody else typed meanwhile is not written over. The studio has a box for it.
 - A year, quarter or month chosen in a chart of a page can be opened: the chart shows its months or weeks, the other
   blocks follow, and one button leads back. By keyboard too; it stands in the address (`_in`).
+- From the security review of this phase: fields unique together and a missing exchange rate no longer name a field or
+  a currency that the role may not read; a query has at most 40 measures (QL006); a comment of several lines in an old
+  database gives a valid file, and functions planted there are not run by `--from-db`; erasing a person also takes them
+  out of what watches keep.
+- `specdesk <command> --help` says how the command is written. `scaffold --from-db` lists a unique key it cannot take
+  over for the rows of a table; `data import --from-db` no longer lists a column that the app computes itself.
 - `code: qr` or `code: code128` on a text, and on a print or form view for the record itself: a label leads back to its
   record, by the camera of a phone or by a scanner that types into the search. PDFs take the address from `PUBLIC_URL`.
   A print of a record without a number is now headed by its title in place of its id.

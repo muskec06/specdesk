@@ -1,0 +1,83 @@
+task: strict-stock
+brief: |
+  A workshop keeps its spare parts here. The role store does everything with both objects.
+  `part`: `part_no` (always two capital letters, a dash and four digits, like AB-1234; anything else is refused with a
+  message that says so), `part_name`, `shelf` (A, B, C), `place` (whole number), `price` (money in EUR).
+  Two parts never lie on the same shelf at the same place. Whoever scans the label of a part comes to its record: draw
+  the part number as a barcode, and make a print view `label` with a QR code that opens the part.
+  The list of parts shows number, name, shelf, place and price, adds up the prices below, and people type in its cells.
+  `move`: `moved_on` (date), `part` (link), `kind` (in, out, scrap), `qty` (whole number).
+  A page `stock` with a chart of the quantity moved per month, one bar per month, divided by kind.
+  A report `by_part` of the moves: the quantity per part. Below 5 is critical; when that has been so for two hours
+  the people of the store are told. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      {
+        op: insert,
+        object: part,
+        values: { part_no: ab-1, part_name: Belt, shelf: A, place: 1, price: '7.25' },
+      }
+    as: store
+    expect: error
+    match: DV030
+  - data:
+      {
+        op: insert,
+        object: part,
+        values: { part_no: QX-1001, part_name: Belt, shelf: A, place: 1, price: '7.25' },
+      }
+    as: store
+    save: belt
+  - data:
+      {
+        op: insert,
+        object: part,
+        values: { part_no: QX-1002, part_name: Pump, shelf: A, place: 1, price: '90.50' },
+      }
+    as: store
+    expect: error
+    match: DA014
+  - data:
+      {
+        op: insert,
+        object: part,
+        values: { part_no: QX-1002, part_name: Pump, shelf: A, place: 2, price: '90.50' },
+      }
+    as: store
+  - data:
+      {
+        op: insert,
+        object: move,
+        values: { moved_on: '2019-01-10', part: $belt, kind: in, qty: 9 },
+      }
+    as: store
+  - data:
+      {
+        op: insert,
+        object: move,
+        values: { moved_on: '2019-01-20', part: $belt, kind: out, qty: -6 },
+      }
+    as: store
+  - render: /part?part_no[like]=QX-
+    as: store
+    contains: ['QX-1001', '€97.75']
+  - render: /part/$belt/print/label
+    as: store
+    contains: ['QX-1001', 'code qr: /part/', '[code128]']
+  - render: /part/$belt
+    as: store
+    contains: ['code code128: QX-1001']
+  - render: /p/stock
+    as: store
+    contains: ['Jan 2019', 'In', 'Out']
+  - render: /move/views/by_part?moved_on[lte]=2019-12-31
+    as: store
+    contains: ['!! 3']
+  - file: views/part.yaml
+    contains: ['edit: true']
+  - file: views/move.yaml
+    contains: ['watch:', 'store', '2h']

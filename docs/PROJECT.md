@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–30 done, Phase 31 in docs/steps/faz-31)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–31 done, Phase 32 in docs/steps/faz-32)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -151,18 +151,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   narrows the others, cross tables, running totals and the year before, colours by rule. Result: all of it built, in
   the studio, in Excel and in emails too; the small model builds such a page after its error texts were mended.
 - **Phase 31 — From what is there (D-301):** a first app and its rows from an existing PostgreSQL database; editing and
-  totals in the list, patterns and fields unique together, stacked charts down to months, a notice at a limit, codes.
-- **Candidates for Phase 32** (chosen or left when Phase 31 closes):
-  - records as cards: status badge, one main number, a bar for how full it is, two or three values;
-  - "whoever prepared it may not approve it" as one setting of a transition;
-  - a heat map over two groups, and "lower than its peers" as a mark;
-  - a funnel over the steps of a workflow, and a scatter chart of two numbers;
-  - an app component that also edits a field, not only shows it;
-  - DRAFT across the print of a record that is not approved yet;
-  - a "needs attention" block: which record, what is wrong, in one line;
-  - a bar of how many records are in each status, on pages and above lists;
-  - a history that shows when somebody changed it in the database (each entry carries a hash of the one before);
-  - tests with a full disk and a lost connection or power in the middle of a save.
+  totals in the list, patterns and fields unique together, stacked charts down to months, a notice at a limit, codes. Result: all of it built.
+  Two models moved an old shop with all its rows in and built its daily views, with sums equal to the old ones.
+- **Phase 32 — At a glance (D-314):** what matters shows without looking for it: how many records are where, cards, what
+  needs attention, heat maps, funnels; two pairs of eyes, labels on paper, components that edit, a history that shows
+  tampering, tests of what breaks. Steps in docs/steps/faz-32.
+- **Candidates for Phase 33:** "lower than its peers" as a mark; formats for label printers; what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

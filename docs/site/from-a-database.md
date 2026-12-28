@@ -52,6 +52,8 @@ not taken: customers.prefs: jsonb has no match
 - Emails to customers are not sent for moved rows; webhooks are, so switch them on afterwards.
 - Each object is one entry under "Imports" and can be taken back there; its records are then in the trash, and
   another run leaves them there.
+- Use a role of the old database that may only read (`GRANT SELECT`), not its superuser: rules its tables have of
+  their own run with the rights of who reads them.
 - When a row was made (`created_at`) becomes a field of its own (`order_created_at`): the record here is as old
   as the move.
 - About 100,000 rows took 90 seconds with both databases on one server; the old database can go on working meanwhile.

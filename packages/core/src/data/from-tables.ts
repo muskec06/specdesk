@@ -401,6 +401,10 @@ function objectOf(
       }
       o.left.push({ what: `unique (${k.columns.join(', ')})`, why: 'a key of several columns' });
     }
+  // `(order_id, product_id)` of order lines would be a rule within one record, which there is none of.
+  for (const k of t.uniques)
+    if (k.columns.length > 1 && k.columns.some((c) => c === parent))
+      o.left.push({ what: `unique (${k.columns.join(', ')})`, why: 'rows of a table can repeat' });
   for (const f of t.foreign)
     if (f.columns.length > 1)
       o.left.push({

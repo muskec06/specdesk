@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { addCommand, packageCommand } from './package.js';
-import { jobsCommand } from './jobs.js';
-import { mcpCommand } from './mcp.js';
+import { PACKAGE_USAGE, addCommand, packageCommand } from './package.js';
+import { JOBS_USAGE, jobsCommand } from './jobs.js';
+import { MCP_USAGE, mcpCommand } from './mcp.js';
 import { readFileSync } from 'node:fs';
 import {
   CODES,
@@ -14,13 +14,13 @@ import {
   workflowSummary,
   type Diagnostic,
 } from '@specdesk/spec';
-import { adminCommand } from './admin.js';
-import { dbCommand, upgradeCommand } from './db.js';
+import { ADMIN_USAGE, adminCommand } from './admin.js';
+import { DB_USAGE, UPGRADE_USAGE, dbCommand, upgradeCommand } from './db.js';
 import { i18nCommand } from './i18n.js';
-import { printCommand, renderCommand } from './render.js';
+import { RENDER_USAGE, PRINT_USAGE, printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
-import { dataCommand } from './data.js';
-import { serveCommand } from './serve.js';
+import { DATA_USAGE, dataCommand } from './data.js';
+import { SERVE_USAGE, serveCommand } from './serve.js';
 import { cliVersion } from './version.js';
 import { DOCS_CODES } from '@specdesk/docs';
 import { API_CODES, toOpenApi } from '@specdesk/server';
@@ -99,6 +99,21 @@ const COMMANDS = [
   '--help',
 ];
 
+/** What `specdesk <command> --help` says; the others are in the list of all commands. */
+const HELP: Record<string, string | undefined> = {
+  admin: ADMIN_USAGE,
+  data: DATA_USAGE,
+  db: DB_USAGE,
+  jobs: JOBS_USAGE,
+  mcp: MCP_USAGE,
+  package: PACKAGE_USAGE,
+  print: PRINT_USAGE,
+  render: RENDER_USAGE,
+  scaffold: SCAFFOLD_USAGE,
+  serve: SERVE_USAGE,
+  upgrade: UPGRADE_USAGE,
+};
+
 const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
 const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
   code: 2,
@@ -127,6 +142,7 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
 
 async function dispatch(argv: readonly string[]): Promise<CliResult> {
   const [cmd, ...rest] = argv;
+  if (cmd && rest.some((a) => a === '--help' || a === '-h')) return ok(HELP[cmd] ?? USAGE);
   switch (cmd) {
     case '--version':
     case '-v':

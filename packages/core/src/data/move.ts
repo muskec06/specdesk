@@ -99,9 +99,10 @@ function keyOf(t: SourceTable): string[] | undefined {
 function keySql(t: SourceTable, alias: string): Sql {
   const a = ident(alias);
   const cols = keyOf(t);
-  if (!cols) return sql`md5(${a}::text) || '#' || row_number() OVER (PARTITION BY ${a}::text)`;
+  if (!cols)
+    return sql`pg_catalog.md5(${a}::text) || '#' || row_number() OVER (PARTITION BY ${a}::text)::text`;
   if (cols.length === 1) return sql`${a}.${ident(cols[0]!)}::text`;
-  return sql`json_build_array(${join(cols.map((c) => sql`${a}.${ident(c)}::text`))})::text`;
+  return sql`pg_catalog.json_build_array(${join(cols.map((c) => sql`${a}.${ident(c)}::text`))})::text`;
 }
 
 /** A value as text without a doubt about it. */
@@ -114,12 +115,12 @@ function valueSql(p: Part, schema: string): Sql {
     return sql`(SELECT ${keySql(table, 'x')} FROM ${ident(schema, table.name)} x
       WHERE x.${ident(column)} = ${col})`;
   }
-  if (/\[\]$/.test(p.column.type)) return sql`to_json(${col})::text`;
+  if (/\[\]$/.test(p.column.type)) return sql`pg_catalog.to_json(${col})::text`;
   if (p.column.type === 'money') return sql`${col}::numeric::text`;
   // 0.1 + 0.2 is no amount: such a number is rounded to the places of its field.
   const places = p.field.type === 'int' ? 0 : placesOf(p.field);
   if (/^(real|double precision)$/.test(p.column.type) && places !== undefined)
-    return sql`round(${col}::numeric, ${unsafeRaw(String(places))})::text`;
+    return sql`pg_catalog.round(${col}::numeric, ${unsafeRaw(String(places))})::text`;
   return sql`${col}::text`;
 }
 
@@ -249,7 +250,11 @@ function planOf(
       parts.push(part);
     }
     // What the proposal leaves out itself is known; a rule is no column.
-    for (const l of o.left) if (t.columns.some((c) => c.name === l.what)) nothing(l.what, l.why);
+    // One the app computes under the same name is there.
+    const here = (column: string) =>
+      fields.some((f) => f.computed !== undefined && f.name === column.toLowerCase());
+    for (const l of o.left)
+      if (t.columns.some((c) => c.name === l.what) && !here(l.what)) nothing(l.what, l.why);
     return parts;
   };
 

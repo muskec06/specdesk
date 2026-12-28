@@ -87,7 +87,7 @@ export async function readCatalogue(db: Db, schema = 'public'): Promise<SourceTa
         CASE WHEN t.typtype = 'd' THEN format_type(t.typbasetype, t.typtypmod)
           ELSE format_type(a.atttypid, a.atttypmod) END AS type,
         (a.attnotnull OR t.typnotnull) AS not_null,
-        (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_catalog.pg_enum e
+        (SELECT pg_catalog.json_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_catalog.pg_enum e
           WHERE e.enumtypid IN (t.oid, t.typbasetype, t.typelem)) AS labels,
         CASE WHEN a.attgenerated = '' THEN pg_get_expr(d.adbin, d.adrelid) END AS def,
         a.attidentity <> '' AS identity, a.attgenerated <> '' AS generated,
@@ -131,13 +131,13 @@ export async function readCatalogue(db: Db, schema = 'public'): Promise<SourceTa
     }
   >(
     sql`SELECT c.relname::text AS tbl, k.contype::text AS kind,
-        (SELECT json_agg(a.attname ORDER BY x.i) FROM unnest(k.conkey) WITH ORDINALITY x(n, i)
+        (SELECT pg_catalog.json_agg(a.attname ORDER BY x.i) FROM pg_catalog.unnest(k.conkey) WITH ORDINALITY x(n, i)
           JOIN pg_catalog.pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = x.n) AS cols,
         CASE WHEN k.contype = 'f' THEN (SELECT CASE WHEN fn.nspname = n.nspname THEN ''
             ELSE fn.nspname || '.' END || f.relname FROM pg_catalog.pg_class f
           JOIN pg_catalog.pg_namespace fn ON fn.oid = f.relnamespace
           WHERE f.oid = k.confrelid) END AS ref,
-        (SELECT json_agg(a.attname ORDER BY x.i) FROM unnest(k.confkey) WITH ORDINALITY x(n, i)
+        (SELECT pg_catalog.json_agg(a.attname ORDER BY x.i) FROM pg_catalog.unnest(k.confkey) WITH ORDINALITY x(n, i)
           JOIN pg_catalog.pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = x.n) AS ref_cols,
         k.confdeltype = 'c' AS cascade,
         CASE WHEN k.contype = 'c' THEN pg_get_constraintdef(k.oid) END AS text, k.conname::text AS o
@@ -147,8 +147,8 @@ export async function readCatalogue(db: Db, schema = 'public'): Promise<SourceTa
       WHERE n.nspname = ${schema} AND k.contype IN ('p', 'u', 'f', 'c')
       UNION ALL
       SELECT c.relname::text, 'u',
-        (SELECT json_agg(a.attname ORDER BY x.i)
-          FROM unnest(i.indkey::int2[]) WITH ORDINALITY x(n, i)
+        (SELECT pg_catalog.json_agg(a.attname ORDER BY x.i)
+          FROM pg_catalog.unnest(i.indkey::int2[]) WITH ORDINALITY x(n, i)
           JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = x.n
           WHERE x.i <= i.indnkeyatts),
         NULL, NULL, false, NULL, i.indexrelid::text

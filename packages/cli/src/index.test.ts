@@ -19,6 +19,17 @@ describe('specdesk cli basics', () => {
     expect(await run(['--version'])).toEqual({ code: 0, stdout: '0.3.0', stderr: '' });
   });
 
+  it('says how a command is written with --help', async () => {
+    const help = async (...a: string[]) => {
+      const r = await run([...a, '--help']);
+      expect(r.code).toBe(0);
+      return r.stdout.split('\n')[0];
+    };
+    expect(await help('scaffold', 'app')).toMatch(/^usage: specdesk scaffold app/);
+    expect(await help('data', 'import', 'x')).toMatch(/^usage: specdesk data/);
+    expect(await help('check')).toBe('usage: specdesk <command>');
+  });
+
   it('rejects unknown commands with a hint', async () => {
     const r = await run(['chek']);
     expect(r.code).toBe(2);

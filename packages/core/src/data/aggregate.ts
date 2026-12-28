@@ -74,6 +74,8 @@ export const STACK_PARTS = 8;
 
 const NUMERIC = new Set(['int', 'decimal', 'money']);
 const GROUPABLE = new Set(['text', 'select', 'bool', 'uuid', 'int', 'date', 'datetime']);
+/** Measures one query may ask for; a report has far fewer. */
+const MEASURES = 40;
 const KEYS = new Set(['group', 'by', '_stack', '_top', ...AGGREGATE_FNS]);
 
 /**
@@ -134,6 +136,8 @@ export function parseAggregate(
     !['date', 'datetime'].includes(typeOf(q.group.field) ?? '')
   )
     bad('by', `'${q.group.field}' is not a date field`);
+  if (q.measures.length > MEASURES)
+    bad('count', `${q.measures.length} measures; at most ${MEASURES} at once`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
   if (q.top && !q.group?.field) bad('_top', '_top needs group=<field>');
   if (q.stack && !q.group?.field) bad('_stack', '_stack needs group=<field>');

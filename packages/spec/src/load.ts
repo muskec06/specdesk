@@ -741,7 +741,9 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       else if (roles && !roles.has(role)) {
         permSrc.diag('SD036', path, `role '${role}' is not declared in app.yaml`, {
           key: true,
-          hint: didYouMean(role, roles) ?? `roles: ${[...roles].join(', ')}`,
+          hint:
+            didYouMean(role, roles) ??
+            `add ${role} to roles in app.yaml (now ${[...roles].join(', ')}), or rename it here`,
         });
       }
       const where = o.permissions[role]?.where;
