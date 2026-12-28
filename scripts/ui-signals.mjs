@@ -193,7 +193,8 @@ try {
     /[\d.]+ °C/.test(await tile(`Temperature · ${name(1)}`)),
   );
   const seen = new Set();
-  for (let i = 0; i < 40; i++) {
+  // By the clock: looking takes time too, more of it on a busy machine.
+  for (const end = Date.now() + 4000; Date.now() < end;) {
     seen.add(await tile(`Temperature · ${name(1)}`));
     await page.waitForTimeout(100);
   }
