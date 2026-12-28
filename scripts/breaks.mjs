@@ -483,7 +483,12 @@ const CASES = {
     const health = await s.call('GET', '/_health');
     check('health tells it', health.json.database === 'no room', JSON.stringify(health.json));
     const read = await s.call('GET', '/paper?limit=1');
-    check('reading goes on', read.status === 200 && read.data.length === 1, read.code);
+    // Over an open connection. A new one may be refused already (deploy.md); then it says why.
+    check(
+      'reading goes on, or says why not',
+      read.status === 200 ? read.data.length === 1 : read.status === 507 && read.code === 'AP507',
+      `${read.status} ${read.code}`,
+    );
     // PostgreSQL drops this file now and then; without room to write it anew nobody new gets in.
     for (const f of readdirSync(dir, { recursive: true }))
       if (f.endsWith('pg_internal.init')) rmSync(join(dir, f));
