@@ -47,6 +47,11 @@ interface Parts {
   pale: (p: ChartPoint) => boolean;
 }
 export const PALE = 0.3;
+/** The bar of a value: past a limit in its color, pale when it is old (D-322). */
+export const barLook = (p: ChartPoint, pale: boolean) => ({
+  background: p.mark ? `var(--sd-${p.mark})` : ONE_SERIES,
+  opacity: pale || p.old ? PALE : 1,
+});
 
 /** The others together have no value either, but are not the records without one. */
 export const isPicked = (c: ChartModel, p: ChartPoint) => c.picked === p.key && !p.rest;
@@ -255,8 +260,8 @@ function Bars({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
             />
             <path
               d={roundTop(x, base - h, bw, h)}
-              fill={ONE_SERIES}
-              opacity={parts.pale(p) ? PALE : 1}
+              fill={barLook(p, false).background}
+              opacity={barLook(p, parts.pale(p)).opacity}
               pointerEvents="none"
             />
             {slot >= 28 && h > 0 && (roomy || i === top) ? (

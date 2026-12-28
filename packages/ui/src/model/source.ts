@@ -840,6 +840,8 @@ export interface DataSource {
   ): Promise<TimelinePage>;
   /** Live changes (faz-15/04b); returns a function that stops listening. Absent: no live. */
   live?(handlers: LiveHandlers, watch?: string): () => void;
+  /** The newest values of signals (D-322), of these keys or of all; absent: nobody tells them. */
+  signals?(watch: readonly { signal: string; key?: string }[]): Promise<SignalValue[]>;
   /** Search every readable object (faz-16/02); absent: the palette shows commands only. */
   search?(q: string, limit?: number): Promise<SearchGroupItem[]>;
   /** Open assignments and proposals to decide (faz-17/03); absent: no such screen. */
@@ -1517,6 +1519,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async timeline(object, id, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/${enc(id)}/_timeline${pageQs(opts)}`);
+    },
+    async signals(watch) {
+      const p = new URLSearchParams({ signal: [...new Set(watch.map((w) => w.signal))].join() });
+      // Too many keys for an address: then all of these signals.
+      if (watch.length <= 100 && watch.every((w) => w.key !== undefined))
+        for (const key of new Set(watch.map((w) => w.key!))) p.append('key', key);
+      return (await call<{ data: SignalValue[] }>('GET', `/_signals?${p.toString()}`)).data;
     },
     // EventSource sends the session cookie only; with a token it uses a ticket (faz-16/04b).
     ...(typeof EventSource !== 'undefined'

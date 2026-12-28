@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Signals on a page (D-322): which keys a block shows, and what it says of their values at a
+ * moment. Loaded only by pages that have such blocks. Pure: screen, text form and preview use it.
+ */
+import {
+  currentOnly,
+  markOf,
+  type Block,
+  type Field,
+  type MarkTone,
+  type Marks,
+  type SignalDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
+import { label, type Lang } from '../i18n.js';
+import { t as more } from '../i18n-more.js';
+import { cell, type Cell, type ChartModel } from './dashboard.js';
+import { formatValue, recordTitle } from './format.js';
+import { signed } from './marks.js';
+import type { KeptValue, Watched } from './signals.js';
+import type { DataSource, SignalValue } from './source.js';
+import { objectDef, type ViewOptions } from './views.js';
+
+type SignalBlock = Extract<Block, { kind: 'signal' }>;
+
+export interface SignalKey {
+  key: string;
+  label: string;
+  href?: string;
+}
+export interface SignalModel extends Cell {
+  kind: 'signal';
+  show: SignalBlock['show'];
+  label: string;
+  def: SignalDef;
+  /** What it shows; undefined: whatever keys there are, at most `limit`. */
+  keys?: SignalKey[];
+  /** Records left out by `limit`. */
+  left?: number;
+  limit: number;
+  marks?: Marks;
+  /** What was known when the page was loaded. */
+  first: KeptValue[];
+}
+
+export type AskSignals = (watch: Watched[]) => Promise<SignalValue[]>;
+
+/** What the blocks of a page ask for within a moment is one question. */
+export function askTogether(source: DataSource, ms = 20): AskSignals {
+  let open: { watch: Watched[]; answer: Promise<SignalValue[]> } | undefined;
+  return (watch) => {
+    if (!source.signals) return Promise.resolve([]);
+    if (open) open.watch.push(...watch);
+    else {
+      const mine = [...watch];
+      const answer = new Promise((done) => setTimeout(done, ms)).then(() => {
+        open = undefined;
+        return source.signals!(mine);
+      });
+      open = { watch: mine, answer };
+    }
+    return open.answer;
+  };
+}
+
+export const keep = (v: SignalValue, now: number): KeptValue => ({
+  signal: v.signal,
+  key: v.key,
+  value: v.value,
+  at: v.at,
+  since: now - v.age,
+});
+
+export const watchOf = (m: Pick<SignalModel, 'def' | 'keys'>): Watched[] =>
+  m.keys?.map((k) => ({ signal: m.def.name, key: k.key })) ?? [{ signal: m.def.name }];
+
+export async function loadSignalBlock(
+  source: DataSource,
+  model: SpecModel,
+  b: SignalBlock,
+  o: ViewOptions,
+  ask: AskSignals,
+): Promise<SignalModel> {
+  const def = model.app.signals!.find((s) => s.name === b.signal)!;
+  const one = b.show === 'number' || b.show === 'line';
+  const limit = one ? 1 : (b.limit ?? 20);
+  const out: SignalModel = {
+    kind: 'signal',
+    ...cell(b),
+    show: b.show,
+    label: b.label ? label(b.label, o.lang) : label(def.label, o.lang),
+    def,
+    limit,
+    ...(b.marks ? { marks: b.marks } : {}),
+    first: [],
+  };
+  if (b.object !== undefined) {
+    const of = objectDef(model, b.object);
+    const filter = b.key === undefined ? currentOnly(of, b.filter ?? '') : `id=${b.key}`;
+    const { rows, total } = await source.list(
+      b.object,
+      [filter, `sort=${of.title_field ?? 'record_name'}`, `limit=${limit}`]
+        .filter(Boolean)
+        .join('&'),
+    );
+    out.keys = rows.map((r) => ({
+      key: r.id,
+      label: recordTitle(of, r),
+      href: `/${b.object!}/${r.id}`,
+    }));
+    if (!one && total > rows.length) out.left = total - rows.length;
+  } else if (b.key !== undefined) out.keys = [{ key: b.key, label: b.key }];
+  // Which one it is, unless the app says it itself.
+  if (one && !b.label && out.keys?.[0]) out.label += ` · ${out.keys[0].label}`;
+  if (out.keys?.length !== 0) {
+    const mine = out.keys && new Set(out.keys.map((k) => k.key));
+    const got = (await ask(watchOf(out))).filter(
+      (v) => v.signal === def.name && (!mine || mine.has(v.key)),
+    );
+    const now = (o.now ?? new Date()).getTime();
+    out.first = got.map((v) => keep(v, now));
+  }
+  return out;
+}
+
+const field = (def: SignalDef): Field => ({
+  name: def.name,
+  type: def.type,
+  label: def.label,
+  required: false,
+  readonly: true,
+  hidden: false,
+  unique: false,
+  index: false,
+  ...(def.options ? { options: def.options } : {}),
+});
+
+/** `12 s`, `3 min`, `2 h`, `4 d`. */
+export function ageText(ms: number, lang: Lang): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const [n, unit] =
+    s < 60
+      ? [s, 'sec']
+      : s < 3600
+        ? [Math.floor(s / 60), 'min']
+        : s < 86_400
+          ? [Math.floor(s / 3600), 'hour']
+          : [Math.floor(s / 86_400), 'day'];
+  return more(`signal.${unit}` as 'signal.sec', lang, { n: n! });
+}
+
+/** What a value says now. */
+export interface Reading {
+  key: string;
+  label: string;
+  href?: string;
+  /** With its unit; `—` when none ever came. */
+  text: string;
+  value?: string | number | boolean;
+  at?: string;
+  tone?: MarkTone;
+  /** It is old, or was never there: how old, in words. */
+  old?: string;
+}
+
+/** Of the block's keys in their order, what is known of each at `now`. */
+export function readings(
+  m: SignalModel,
+  get: (key: string) => KeptValue | undefined,
+  all: () => KeptValue[],
+  now: number,
+  lang: Lang,
+): Reading[] {
+  const f = field(m.def);
+  const keys: SignalKey[] =
+    m.keys ??
+    all()
+      .map((v) => ({ key: v.key, label: v.key }))
+      // By name, so that they keep their places.
+      .sort((a, b) => a.label.localeCompare(b.label, lang, { numeric: true }))
+      .slice(0, m.limit);
+  return keys.map((k) => {
+    const v = get(k.key);
+    if (!v) return { ...k, text: '—', old: more('signal.none', lang) };
+    const age = now - v.since;
+    const text = formatValue(f, v.value, { lang });
+    const tone = typeof v.value === 'number' ? markOf(m.marks, v.value) : undefined;
+    return {
+      ...k,
+      text: m.def.unit ? `${text} ${m.def.unit}` : text,
+      value: v.value,
+      at: v.at,
+      ...(tone ? { tone } : {}),
+      ...(age > m.def.stale_after
+        ? { old: more('signal.old', lang, { age: ageText(age, lang) }) }
+        : {}),
+    };
+  });
+}
+
+/** The words all names begin with: under narrow bars they would be all there is to read. */
+function shared(names: readonly string[]): number {
+  const first = names[0]?.split(' ') ?? [];
+  let n = 0;
+  while (n < first.length - 1 && names.every((x) => x.split(' ')[n] === first[n])) n++;
+  // A name that is nothing else keeps it.
+  return names.length > 1 && names.every((x) => x.split(' ').length > n) ? n : 0;
+}
+
+/** Bars of what is known now; a sign stands before a number past its limit. */
+export function signalChart(m: SignalModel, rows: readonly Reading[], lang: Lang): ChartModel {
+  const skip = shared(rows.map((r) => r.label));
+  return {
+    kind: 'chart',
+    span: m.span,
+    spanMd: m.spanMd,
+    label: m.label,
+    chart: m.show === 'hbar' ? 'hbar' : 'bar',
+    groupLabel: m.keys ? more('signal.of', lang) : more('signal.key', lang),
+    measureLabel: m.def.unit
+      ? `${label(m.def.label, lang)} (${m.def.unit})`
+      : label(m.def.label, lang),
+    points: rows.map((r) => ({
+      key: r.key,
+      label: r.label,
+      ...(skip ? { axis: r.label.split(' ').slice(skip).join(' ') } : {}),
+      value: typeof r.value === 'number' ? r.value : 0,
+      text: signed(r.text, r.tone ? { tone: r.tone } : undefined),
+      ...(r.tone ? { mark: r.tone } : {}),
+      ...(r.old ? { old: true as const } : {}),
+    })),
+  };
+}
+
+/** Which of several are old, in one line; undefined: none. */
+export function oldLine(rows: readonly Reading[], lang: Lang): string | undefined {
+  const old = rows.filter((r) => r.old);
+  if (!old.length) return undefined;
+  if (rows.length > 1 && old.length === rows.length && old.every((r) => r.old === old[0]!.old))
+    return more('signal.all', lang, { age: old[0]!.old! });
+  const some = old.slice(0, 5).map((r) => `${r.label} (${r.old!})`);
+  if (old.length > 5) some.push(more('signal.more', lang, { n: old.length - 5 }));
+  return more('signal.oldOnes', lang, { which: some.join(', ') });
+}
+
+/**
+ * The samples of the signals as if they had just come: for the text form without a server, and for
+ * the preview in the studio, whose signals the server does not know yet. Every key has the same one
+ * each time: records by their age, texts by what they say.
+ */
+export function sampleSignals(
+  model: SpecModel,
+  list: DataSource['list'],
+  now: () => Date,
+): NonNullable<DataSource['signals']> {
+  const ages = new Map<string, Promise<string[]>>();
+  const place = async (of: string | undefined, key: string): Promise<number> => {
+    if (of === undefined) return [...key].reduce((n, c) => n + c.charCodeAt(0), 0);
+    if (!ages.has(of))
+      ages.set(
+        of,
+        list(of, 'sort=created_at,record_name&limit=50').then((x) => x.rows.map((r) => r.id)),
+      );
+    return Math.max(0, (await ages.get(of)!).indexOf(key));
+  };
+  return async (watch) => {
+    const at = now().toISOString();
+    const all = watch.map(async ({ signal, key }) => {
+      const s = model.app.signals?.find((x) => x.name === signal);
+      const sample = s?.sample;
+      if (!sample?.length) return [];
+      const one = (k: string, i: number): SignalValue => ({
+        signal,
+        key: k,
+        value: sample[i % sample.length]!,
+        at,
+        age: 0,
+        stale: false,
+      });
+      return key === undefined
+        ? sample.map((_, i) => one(`${signal} ${i + 1}`, i))
+        : [one(key, await place(s!.of, key))];
+    });
+    return (await Promise.all(all)).flat();
+  };
+}

@@ -248,6 +248,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       });
       return from.length ? { ...b, from } : undefined;
     }
+    if (b.kind === 'signal' && !out.app.signals?.some((s) => s.name === b.signal)) return undefined;
     if (!('object' in b) || b.object === undefined) return b;
     const n = names(b.object);
     const has = <K extends string>(k: K) => (b as { [P in K]?: unknown })[k] as string | undefined;

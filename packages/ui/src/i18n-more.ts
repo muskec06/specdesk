@@ -3,6 +3,20 @@
 import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
+  'signal.sec': '{n} s',
+  'signal.min': '{n} min',
+  'signal.hour': '{n} h',
+  'signal.day': '{n} {n|day|days}',
+  'signal.old': '{age} ago',
+  'signal.none': 'no value yet',
+  'signal.of': 'Record',
+  'signal.key': 'Key',
+  'signal.oldOnes': 'Old: {which}',
+  'signal.all': 'All values: {age}',
+  'signal.more': 'and {n} more',
+  'signal.left': '{n} more not shown',
+  'signal.since': 'Since this page was opened',
+  'signal.points': 'Since this page was opened: {n} {n|value|values}, from {low} to {high}',
   'report.others': 'Others ({n})',
   'report.earlier': 'Earlier ({n})',
   'report.cells': 'In the cells: {what}',
@@ -428,6 +442,20 @@ const en = {
 export type MoreKey = keyof typeof en;
 
 const tr: Record<MoreKey, string> = {
+  'signal.sec': '{n} sn',
+  'signal.min': '{n} dk',
+  'signal.hour': '{n} sa',
+  'signal.day': '{n} gün',
+  'signal.old': '{age} önce',
+  'signal.none': 'henüz değer yok',
+  'signal.of': 'Kayıt',
+  'signal.key': 'Anahtar',
+  'signal.oldOnes': 'Eski: {which}',
+  'signal.all': 'Bütün değerler: {age}',
+  'signal.more': 've {n} tane daha',
+  'signal.left': '{n} tanesi daha gösterilmiyor',
+  'signal.since': 'Bu sayfa açıldığından beri',
+  'signal.points': 'Bu sayfa açıldığından beri: {n} değer, {low} ile {high} arasında',
   'report.others': 'Diğer ({n})',
   'report.earlier': 'Daha önce ({n})',
   'report.cells': 'Hücrelerde: {what}',

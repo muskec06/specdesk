@@ -116,7 +116,7 @@ usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--mi
 ## render
 
 ```text
-usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--as <role>] [--lang en|tr]
+usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--server <url>] [--as <role>] [--lang en|tr]
 ```
 
 ## print

@@ -67,6 +67,8 @@ import {
   renderTree,
   renderPrint,
   renderDashboard,
+  sampleSignals,
+  type SignalValue,
   renderInbox,
   renderIntegrations,
   fillMessage,
@@ -125,7 +127,7 @@ import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
 export const RENDER_USAGE =
-  'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--as <role>] [--lang en|tr]';
+  'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--server <url>] [--as <role>] [--lang en|tr]';
 
 const usage = (message: string, hint = RENDER_USAGE.replace('usage: ', '')): CliResult => ({
   code: 2,
@@ -182,6 +184,25 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   return { db, ctx: { tenantId: tenant.id, userId: user.id, roles: model.app.roles } };
 }
 
+/** The values a running server has now; they are in its memory, not in the database. */
+const signalsOf =
+  (server: string, token: string) =>
+  async (watch: readonly { signal: string }[]): Promise<SignalValue[]> => {
+    const names = [...new Set(watch.map((w) => w.signal))].join();
+    const url = `${server.replace(/\/+$/, '')}/api/v1/_signals?signal=${names}`;
+    const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } }).catch(() => {
+      throw new Error(`no answer from ${server}`);
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      data?: SignalValue[];
+      errors?: { code: string; message: string }[];
+    };
+    if (body.data) return body.data;
+    throw new Error(
+      `${server} ${body.errors?.map((e) => `${e.code} ${e.message}`).join(', ') ?? res.status}`,
+    );
+  };
+
 /** `specdesk render --text <dir> <route>`: print a screen without a browser (D-044). */
 export async function renderCommand(
   args: readonly string[],
@@ -201,6 +222,7 @@ export async function renderCommand(
         tenant: { type: 'string' },
         as: { type: 'string' },
         lang: { type: 'string' },
+        server: { type: 'string' },
         pdf: { type: 'string' },
         paper: { type: 'string' },
       },
@@ -220,6 +242,14 @@ export async function renderCommand(
   const url = env['DATABASE_URL'];
   const real = v.pglite !== undefined || !!url;
   if (real && !v.user) return usage('with a database, pass --user <email>');
+  if (v.server !== undefined) {
+    const hint =
+      'DATABASE_URL=.. SPECDESK_TOKEN=<API key> specdesk render --text <dir> <route> --user <email> --server http://localhost:3000';
+    if (!real)
+      return usage('--server tells values of signals; the records come from its database', hint);
+    if (!/^https?:\/\/[^/]/.test(v.server)) return usage(`'${v.server}' is not an address`, hint);
+    if (!env['SPECDESK_TOKEN']) return usage('--server needs an API key in SPECDESK_TOKEN', hint);
+  }
 
   const { model, diagnostics } = await loadSpecDir(dir, overrides);
   if (!model) {
@@ -336,6 +366,8 @@ export async function renderCommand(
   const spec = model;
   try {
     const source = createRecordSource(db, spec, ctx, now);
+    if (v.server !== undefined) source.signals = signalsOf(v.server, env['SPECDESK_TOKEN']!);
+    else if (!real) source.signals = sampleSignals(spec, source.list.bind(source), () => now);
     const model = modelFor(spec, ctx.roles);
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
@@ -492,7 +524,7 @@ export async function renderCommand(
         }
       }
       const vm = await loadDashboard(source, model, page, o, asked.toString());
-      return { code: 0, stdout: renderDashboard(vm), stderr: '' };
+      return { code: 0, stdout: renderDashboard(vm, { now, lang }), stderr: '' };
     }
     if (!model.objects.some((d) => d.name === object)) {
       return usage(`unknown object '${object}'; routes: ${ROUTES}`);

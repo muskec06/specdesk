@@ -611,6 +611,19 @@ export type Block =
       /** A second line: the same months a year before. */
       before?: 'year';
     })
+  /** `kpi` or `chart` with `signal` (D-322): what a value from outside is now. */
+  | (BlockBase & {
+      kind: 'signal';
+      show: 'number' | 'bar' | 'hbar' | 'line';
+      signal: string;
+      /** What its keys are records of (`of`). */
+      object?: string;
+      /** One of them; or the first that meets `filter`, of bars all of them. */
+      key?: string;
+      filter?: string;
+      limit?: number;
+      marks?: Marks;
+    })
   | (BlockBase & {
       kind: 'list';
       object: string;

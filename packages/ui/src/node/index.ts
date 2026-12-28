@@ -108,7 +108,13 @@ export {
   type ListViewModel,
   type ViewOptions,
 } from '../model/views.js';
-export { SourceError, type DataSource, type PublicForm } from '../model/source.js';
+export { sampleSignals } from '../model/signal-values.js';
+export {
+  SourceError,
+  type SignalValue,
+  type DataSource,
+  type PublicForm,
+} from '../model/source.js';
 export {
   INBOX_SIZE,
   inboxView,

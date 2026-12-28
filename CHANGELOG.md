@@ -37,7 +37,8 @@ Phase 33 (live values, being built):
   belongs to, who reads and writes them, how often and how long they are fresh. They are checked (SG001–SG005) and
   described (`specdesk schema signals`). `POST /api/v1/_signals` takes up to 1000 values at once and `GET` tells the
   newest with their age; every server of a database has them, no table is written.
-  `GET /api/v1/_live?watch=` follows them, by the rights of the moment. Showing them on pages follows.
+  `GET /api/v1/_live?watch=` follows them, by the rights of the moment. On pages
+  `kpi`, `chart: bar`, `hbar` and `line` take a `signal` and show what it is now, pale and with its age once it is old.
 - The stream of live updates no longer queues without end for a client that does not read.
 
 Phase 32 (at a glance):

@@ -88,6 +88,8 @@ export function filteredObject(b: Block): string | undefined {
     case 'image':
     case 'gallery':
       return b.object;
+    case 'signal':
+      return b.key === undefined ? b.object : undefined;
     case 'record':
       return b.form || b.id !== undefined ? undefined : b.object;
     default:

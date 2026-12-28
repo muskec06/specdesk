@@ -577,6 +577,8 @@ export function parseViews(
   components: Map<string, ComponentInfo> = new Map(),
   /** Roles of app.yaml; undefined when it names none. */
   roles?: readonly string[],
+  /** Signals of app.yaml, as given. */
+  signals: Record<string, { type: string; of?: string | undefined }> = {},
 ): ParsedViews {
   const views: ViewDef[] = [];
   const seen = new Map<string, { path: string; pkg: string | undefined }>();
@@ -687,6 +689,7 @@ export function parseViews(
       pages: pageNames,
       components,
       linked,
+      signals,
     };
     checkRoles(at, p.roles);
     const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
@@ -1701,6 +1704,7 @@ interface BlockCtx {
   viewNames: Map<string, Set<string>>;
   pages: Set<string>;
   components: Map<string, ComponentInfo>;
+  signals: Record<string, { type: string; of?: string | undefined }>;
   /** Pages some link leads to, filled while links are checked. */
   linked: Set<string>;
 }
@@ -2095,6 +2099,94 @@ function attentionBlock(
   };
 }
 
+/** `kpi` and `chart` with `signal` (D-322): the value of now instead of records. */
+const signalBlock = {
+  ...blockCommon,
+  signal: name,
+  filter: query.optional(),
+  marks: marks.omit({ bar: true }).optional(),
+};
+export const SIGNAL_BLOCKS = {
+  kpi: z.strictObject({ ...signalBlock, key: z.string().min(1).max(200).optional() }),
+  chart: z.strictObject({
+    ...signalBlock,
+    chart: z.enum(['bar', 'hbar', 'line']),
+    /** Of a line. */
+    key: z.string().min(1).max(200).optional(),
+    /** Of bars: this many keys, 20 unless said. */
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+};
+
+function checkSignalBlock(
+  ctx: BlockCtx,
+  p: PathSeg[],
+  kind: 'kpi' | 'chart',
+  raw: unknown,
+  columns: number,
+): Block | undefined {
+  const { src, objects, signals } = ctx;
+  const schema = SIGNAL_BLOCKS[kind];
+  const o = parseWith(src, schema as (typeof SIGNAL_BLOCKS)['chart'], raw, p, () =>
+    Object.keys(schema.shape),
+  );
+  if (!o) return undefined;
+  const s = signals[o.signal];
+  if (!s) {
+    src.diag('VW001', [...p, 'signal'], `unknown signal '${o.signal}'`, {
+      hint: hintFor(o.signal, Object.keys(signals), 'signals in app.yaml'),
+    });
+    return undefined;
+  }
+  const bad = (key: string | undefined, what: string, hint: string) =>
+    src.diag('VW004', key ? [...p, key] : p, what, { hint });
+  const show = kind === 'kpi' ? 'number' : o.chart;
+  const numeric = s.type === 'int' || s.type === 'decimal';
+  if (!numeric && show !== 'number')
+    bad('signal', `a chart needs numbers; ${o.signal} is ${s.type}`, 'show it with kpi');
+  if (!numeric && o.marks)
+    bad('marks', `marks are limits of a number; ${o.signal} is ${s.type}`, 'leave them out');
+  const fields = s.of === undefined ? undefined : objects.get(s.of);
+  if (s.of !== undefined && !fields) return undefined; // said in app.yaml
+  if (fields) checkQuery(src, [...p, 'filter'], o.filter, 'filter', fields);
+  else if (o.filter !== undefined)
+    bad('filter', `${o.signal} is of no object, so there is nothing to filter`, 'key: <text>');
+  const one = show === 'number' || show === 'line';
+  if (one && (fields ? (o.key === undefined) === (o.filter === undefined) : o.key === undefined))
+    bad(
+      o.key === undefined ? undefined : 'key',
+      o.key === undefined
+        ? `which value of ${o.signal}? it has one for each ${s.of ?? 'key'}`
+        : 'key and filter: one says it',
+      s.of ? 'filter: name=<..> (the first that matches), or key: <id>' : 'key: <text>',
+    );
+  else if (one && fields && o.key !== undefined && !/^[0-9a-f-]{36}$/i.test(o.key))
+    bad('key', `'${o.key}' is not the id of a ${s.of!}`, 'filter: name=<..> finds it by a field');
+  if (!one && o.key !== undefined)
+    bad('key', `${show} shows many keys`, 'chart: line or kpi for one; filter narrows them');
+  if (one && o.limit !== undefined) bad('limit', 'a line has one key', 'leave limit out');
+  if (o.span !== undefined && o.span > columns)
+    src.diag('VW012', [...p, 'span'], `span ${o.span} is wider than the ${columns} columns`, {
+      hint: `use span 1..${columns}, or raise columns`,
+    });
+  const span = Math.min(o.span ?? (kind === 'kpi' ? 1 : 2), columns);
+  return {
+    kind: 'signal',
+    show,
+    signal: o.signal,
+    span,
+    spanMd: Math.min(o.span_md ?? span, 2, columns),
+    ...(o.span === undefined && kind === 'kpi' ? { grow: true } : {}),
+    ...(o.card === false ? { card: false } : {}),
+    ...(o.label !== undefined ? { label: i18n(o.label, o.signal) } : {}),
+    ...(s.of !== undefined ? { object: s.of } : {}),
+    ...(o.key !== undefined ? { key: o.key } : {}),
+    ...(o.filter !== undefined ? { filter: o.filter } : {}),
+    ...(o.limit !== undefined ? { limit: o.limit } : {}),
+    ...marksOf(src, [...p, 'marks'], o.marks as Marks | undefined),
+  };
+}
+
 function checkBlock(
   ctx: BlockCtx,
   at: PathSeg[],
@@ -2130,6 +2222,9 @@ function checkBlock(
     });
     return undefined;
   }
+  const inside = (raw as Record<string, unknown>)[kind];
+  if ((kind === 'kpi' || kind === 'chart') && isPlainObject(inside) && 'signal' in inside)
+    return checkSignalBlock(ctx, p, kind, inside, columns);
   const schema = BLOCK_SCHEMAS[kind as keyof typeof BLOCK_SCHEMAS];
   const keys =
     'shape' in schema

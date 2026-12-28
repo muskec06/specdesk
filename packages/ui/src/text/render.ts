@@ -35,6 +35,7 @@ import {
 import type { PrintItem, PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
 import { signed } from '../model/marks.js';
+import { readings, signalChart, type Reading } from '../model/signal-values.js';
 import { signedCells, type ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
@@ -395,7 +396,12 @@ function shownCells(b: ChartModel) {
  * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
  * `[span]` cells (faz-12/02) and the blocks' content: KPI lines, chart tables, mini lists.
  */
-export function renderDashboard(vm: DashboardModel): string {
+export function renderDashboard(
+  vm: DashboardModel,
+  /** What values of signals are aged and written by. */
+  { now = new Date(), lang = 'en' }: { now?: Date; lang?: Lang } = {},
+): string {
+  const at = { now: now.getTime(), lang };
   const lines = [`[page ${vm.name}] ${vm.title}`];
   if (vm.subtitle) lines.push(vm.subtitle);
   if (vm.cover || vm.band) lines.push(vm.cover ? `cover ${vm.cover}` : 'band');
@@ -407,22 +413,24 @@ export function renderDashboard(vm: DashboardModel): string {
     );
   if (vm.pick) lines.push(`narrowed to ${vm.pick.text} (${vm.pick.href})`);
   lines.push(`grid: ${vm.columns} columns`);
-  dashboardGrid(lines, vm.blocks, vm.columns);
+  dashboardGrid(lines, vm.blocks, vm.columns, at);
   return lines.join('\n');
 }
 
-function dashboardGrid(lines: string[], blocks: BlockModel[], columns: number): void {
+type At = { now: number; lang: Lang };
+function dashboardGrid(lines: string[], blocks: BlockModel[], columns: number, at: At): void {
   for (const row of gridRows(blocks, columns)) {
     lines.push(`row: ${row.map((b) => `[${b.span}] ${cellName(b)}`).join(' · ')}`);
     for (const b of row) {
-      dashboardBlock(lines, b);
+      dashboardBlock(lines, b, at);
       if ('note' in b && b.note) lines.push(`(${b.note})`);
       if (b.unfollowed) lines.push(`(not filtered by ${b.unfollowed.join(', ')})`);
     }
   }
 }
 
-function dashboardBlock(lines: string[], b: BlockModel): void {
+function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
+  const { now, lang } = at;
   switch (b.kind) {
     case 'text':
       lines.push(...markdownLines(b.text));
@@ -533,6 +541,40 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
         );
       break;
     }
+    case 'signal': {
+      const known = new Map(b.first.map((v) => [v.key, v]));
+      const rows = readings(
+        b,
+        (k) => known.get(k),
+        () => b.first,
+        now,
+        lang,
+      );
+      const say = (r: Reading) =>
+        `${signed(r.text, r.tone ? { tone: r.tone } : undefined)}${r.old ? ` (${r.old})` : ''}`;
+      if (b.show === 'number' || b.show === 'line') {
+        const text = rows[0] ? say(rows[0]) : '— (no such record)';
+        if (b.show === 'number') lines.push(`# ${b.label}: ${text}`);
+        else
+          lines.push(`## ${b.label} (line)`, `now: ${text}`, '(points since the page was opened)');
+        break;
+      }
+      const c = signalChart(b, rows, lang);
+      lines.push(`## ${b.label} (${c.chart}, ${c.measureLabel})`);
+      if (!rows.length) lines.push('(no data)');
+      else
+        lines.push(
+          ...table(
+            [
+              { field: 'key', label: c.groupLabel, type: 'text', align: 'left' },
+              { field: 'value', label: c.measureLabel, type: 'decimal', align: 'right' },
+            ],
+            rows.map((r) => [r.label, say(r)]),
+          ),
+        );
+      if (b.left) lines.push(`(${b.left} more not shown)`);
+      break;
+    }
     case 'list':
       lines.push(`## ${b.label}`, renderList(b.list));
       break;
@@ -635,7 +677,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       ].filter(Boolean);
       lines.push(`== ${b.label ?? 'section'} (${how.join(', ')}) ==`);
       if (b.description) lines.push(b.description);
-      dashboardGrid(lines, b.blocks, b.columns);
+      dashboardGrid(lines, b.blocks, b.columns, at);
       lines.push('== end ==');
       break;
     }
@@ -643,7 +685,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       lines.push(`tabs: ${b.tabs.map((t) => t.label).join(' | ')}`);
       for (const t of b.tabs) {
         lines.push(`=== tab: ${t.label} ===`);
-        dashboardGrid(lines, t.blocks, b.span);
+        dashboardGrid(lines, t.blocks, b.span, at);
       }
       lines.push('=== end tabs ===');
       break;

@@ -61,6 +61,11 @@ export function previewSource(
     },
   });
   delete source.live;
+  // The server knows the signals of the app as it is, not of the draft.
+  source.signals = async (watch) => {
+    const { sampleSignals } = await import('../model/signal-values.js');
+    return sampleSignals(await source.spec(), source.list.bind(source), () => new Date())(watch);
+  };
   return source;
 }
 

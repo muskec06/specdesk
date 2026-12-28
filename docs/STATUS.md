@@ -54,7 +54,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | done | af47f24 |
 | [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | done | 1d7c902 |
 | [03-follow-the-values](steps/faz-33/03-follow-the-values.md) | done | b55ab67 |
-| [04-values-on-pages](steps/faz-33/04-values-on-pages.md) | pending | |
+| [04a-values-on-pages](steps/faz-33/04a-values-on-pages.md) | pending | |
+| [04b-signals-in-the-studio](steps/faz-33/04b-signals-in-the-studio.md) | pending | |
 | [05-hook-and-example](steps/faz-33/05-hook-and-example.md) | pending | |
 | [06-measure](steps/faz-33/06-measure.md) | pending | |
 | [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |

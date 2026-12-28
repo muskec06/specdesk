@@ -39,7 +39,10 @@ import { PageFilters, PickLine } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
 import { Attention } from './attention.js';
 import { StatusStrip } from './status-strip.js';
+import { lazyPage } from './lazy-page.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
+
+const SignalBlock = lazyPage(() => import('./signal-block.js').then((m) => m.SignalBlock));
 
 // Static class names so Tailwind sees them (faz-12/02): phones 1 column, tablets 2, wide N.
 const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
@@ -400,6 +403,8 @@ function BlockView({ b }: { b: BlockModel }) {
           <Note text={b.note} />
         </section>
       );
+    case 'signal':
+      return <SignalBlock b={b} card={card} />;
     case 'list':
       return (
         <section className={card} aria-label={b.label}>

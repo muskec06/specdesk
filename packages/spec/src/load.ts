@@ -254,7 +254,14 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     checkCurrencies(app, objects);
   }
   const fieldMap = objectFields(objects.map(fieldsOf));
-  const views = parseViews(viewFiles, appViewFiles, fieldMap, comps.components, app?.def.roles);
+  const views = parseViews(
+    viewFiles,
+    appViewFiles,
+    fieldMap,
+    comps.components,
+    app?.def.roles,
+    app?.def.signals,
+  );
   for (const o of objects)
     for (const [name, t] of Object.entries(o.def.workflow?.transitions ?? {})) {
       if (t.send === undefined) continue;

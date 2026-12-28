@@ -22,13 +22,19 @@ const WATCH_TEXT_MAX = 6000;
 /** Screens mount piece by piece. */
 const SETTLE_MS = 50;
 
-/** `temperature:<key>:<key>,queue`; signals with too many keys are followed as a whole. */
-export function watchText(list: Iterable<Watched>): string {
-  const of = new Map<string, Set<string> | null>();
+/** Signal → its keys, or null for all of them. */
+type Keys = Map<string, Set<string> | null>;
+const keysOf = (list: Iterable<Watched>): Keys => {
+  const of: Keys = new Map();
   for (const { signal, key } of list) {
     if (key === undefined) of.set(signal, null);
     else if (of.get(signal) !== null) of.set(signal, (of.get(signal) ?? new Set()).add(key));
   }
+  return of;
+};
+
+/** `temperature:<key>:<key>,queue`; signals with too many keys are followed as a whole. */
+export function watchText(list: Iterable<Watched>, of = keysOf(list)): string {
   const text = () =>
     [...of]
       .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -62,9 +68,14 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Changes may have been missed: no stream was there for a while. */
   let gap = false;
+  /** What the open stream tells, once it has told all there is. */
+  let covered: Keys = new Map();
 
-  const news = (e: SignalNews) => {
-    if (e.all) values = new Map();
+  const news = (e: SignalNews, of: Keys) => {
+    if (e.all) {
+      values = new Map();
+      covered = of;
+    }
     for (const { signal, key, value, at, age } of e.values)
       values.set(id(signal, key), { signal, key, value, at, since: now() - age });
     for (const g of e.gone ?? []) values.delete(id(g.signal, g.key));
@@ -77,6 +88,8 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
     stopNext?.();
     let here = false;
     const asked = watching;
+    const of = keysOf([...wanted.values()].flat());
+    watchText([], of);
     const taken = () => {
       stopOld?.();
       stopOld = stop;
@@ -98,9 +111,11 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
         },
         down: () => {
           // One that never was there leaves the old one as it is.
-          if (here) gap = true;
+          if (!here) return;
+          gap = true;
+          if (stopOld === stop) covered = new Map();
         },
-        signal: news,
+        signal: (e) => news(e, of),
       },
       asked,
     );
@@ -132,6 +147,7 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
         stopNext = stopOld = undefined;
         gap = false;
         values = new Map();
+        covered = new Map();
       };
     },
     /** Follows these until the answer is called. */
@@ -146,6 +162,11 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
         wanted.delete(me);
         later();
       };
+    },
+    /** Whether the stream tells this one: without a value there is none then. */
+    follows(signal: string, key?: string): boolean {
+      const keys = covered.get(signal);
+      return keys === null || (keys !== undefined && key !== undefined && keys.has(key));
     },
     /** The same object until there is a newer one. */
     get: (signal: string, key: string): KeptValue | undefined => values.get(id(signal, key)),

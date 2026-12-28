@@ -15,6 +15,7 @@ import {
   type FileRef,
   type I18nText,
   type PageDef,
+  type MarkTone,
   type SpecModel,
   localDate,
   wallClock,
@@ -27,6 +28,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
+import type { AskSignals, SignalModel } from './signal-values.js';
 import {
   componentModule,
   contextOf,
@@ -145,6 +147,10 @@ export interface ChartPoint {
   tone?: StateTone;
   /** With `stack` (D-307): what it is made of, in the order of `ChartModel.stack.parts`. */
   parts?: ({ value: number; text: string } | undefined)[];
+  /** Past a limit (D-322): its color; the sign is in `text`. */
+  mark?: MarkTone;
+  /** Too old to be trusted, or never there: pale. */
+  old?: true;
   /** The same in words. */
   detail?: string;
 }
@@ -345,6 +351,7 @@ export type BlockModel = (
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
   | ChartModel
+  | SignalModel
   | ListBlockModel
   | TimelineModel
   | ActivityBlockModel
@@ -1151,6 +1158,8 @@ export async function loadDashboard(
     ),
   );
   const last = parts.at(-1);
+  /** All signals of the page are asked for together. */
+  let ask: AskSignals | undefined;
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
   const one = async (block: Block): Promise<BlockModel | undefined> => {
     const { b, period, unfollowed } = followedBlock(model, page, filters, block, o, parts);
@@ -1217,6 +1226,20 @@ export async function loadDashboard(
         const list = await loadAttention(source, model, b.from, b.limit, o);
         return list && { kind: 'attention', ...cell(b), label: title, ...list };
       } catch (e) {
+        return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
+      }
+    }
+    if (b.kind === 'signal') {
+      if (b.object !== undefined && !readable(b.object)) return undefined;
+      const name = b.signal;
+      const def = model.app.signals?.find((s) => s.name === name);
+      if (!def) return undefined;
+      try {
+        const { askTogether, loadSignalBlock } = await import('./signal-values.js');
+        ask ??= askTogether(source);
+        return await loadSignalBlock(source, model, b, o, ask);
+      } catch (e) {
+        const title = label(b.label ?? def.label, o.lang);
         return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
       }
     }

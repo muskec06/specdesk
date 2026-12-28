@@ -158,7 +158,7 @@ describe('labels as PDF (D-319)', () => {
   it('lets others work between two records', async () => {
     let turns = 0;
     const tick = setInterval(() => turns++, 1);
-    await printPdf(Array.from({ length: 400 }, (_, i) => vm(i)));
+    await printPdf(Array.from({ length: 1200 }, (_, i) => vm(i)));
     clearInterval(tick);
     expect(turns).toBeGreaterThan(3);
   });

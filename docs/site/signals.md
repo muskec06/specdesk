@@ -24,7 +24,29 @@ signals:
   three times `every`) counts as stale: a source that fell silent must not look alive.
 - What has to be kept, counted or reported is a field or an object, not a signal.
 
-Showing them on pages is being built; the API below is there. `specdesk schema signals` lists the keys.
+`specdesk schema signals` lists the keys.
+
+## Showing them
+
+`kpi` and `chart` on a [page](pages.md) take a `signal` instead of an object:
+
+```yaml
+blocks:
+  - kpi: { signal: temperature, filter: name=Press 1, marks: { danger: '>80', warning: '>70' } }
+  - kpi: { signal: queue, key: counter-1 }
+  - chart: { signal: temperature, chart: hbar, filter: hall=north, limit: 10 }
+  - chart: { signal: temperature, chart: line, filter: name=Press 1 }
+```
+
+- A `kpi` and a `line` show one key: `key`, or with `of` the first record that `filter` finds. `bar` and `hbar` show many,
+  by the names of the records (at most `limit`, 20 unless said), or of a signal without `of` whatever keys there are.
+- Filters of the page narrow the records of `of` as they do in other blocks.
+- `marks` are limits as in [reports and lists](pages.md): a sign stands before the number, so color never says it alone.
+- A value older than `stale_after` is pale and says how old it is; one that never came is `—`.
+- They are drawn anew at most once a second. A line has the points since the page was opened, at most 300.
+- Where a proxy lets no stream through, the page asks every 10 seconds.
+- `specdesk render --text` shows `sample`. With a database, `--server <address>` and an API key in `SPECDESK_TOKEN` it shows
+  what that server has now.
 
 ## Sending values
 

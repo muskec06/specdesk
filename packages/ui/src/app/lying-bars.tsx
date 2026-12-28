@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cn } from '../cn.js';
 import type { Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
-import { DataTable, ONE_SERIES, PALE, idOf, isPicked, useParts } from './charts.js';
+import { DataTable, barLook, idOf, isPicked, useParts } from './charts.js';
 import { Key, PartsTable, Says, stackColors } from './stack-chart.js';
 
 const ROW = 'col-span-3 grid grid-cols-subgrid items-center';
@@ -44,7 +44,7 @@ export function LyingBars({
       return (
         <span
           className="block h-4 rounded-r-[4px]"
-          style={{ width: share(long(p)), background: ONE_SERIES }}
+          style={{ width: share(long(p)), background: barLook(p, false).background }}
         />
       );
     if (beside)
@@ -94,7 +94,7 @@ export function LyingBars({
                 <span className={cn('[overflow-wrap:anywhere]', p.rest && 'text-muted')}>
                   {p.label}
                 </span>
-                <span style={{ opacity: marks.pale(p) ? PALE : 1 }}>{bar(p)}</span>
+                <span style={{ opacity: barLook(p, marks.pale(p)).opacity }}>{bar(p)}</span>
                 <span
                   className={cn('text-right tabular-nums', p.rest ? 'text-muted' : 'font-medium')}
                 >
