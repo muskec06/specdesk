@@ -1,0 +1,33 @@
+object: fault
+label: { en: Fault, tr: Arıza }
+icon: tools
+title_field: title
+naming: "F-{YYYY}-{####}"
+fields:
+  title: { type: text, label: { en: What is wrong, tr: Sorun }, required: true, max_length: 140,
+      sample: [Oil leaks at the gearbox, Belt slips, Guard does not close, Runs hot after an hour, Loud bearing, Coolant pump stops, Display flickers, Clamp does not hold] }
+  machine: { type: link, to: machine, label: { en: Machine, tr: Makine }, required: true }
+  hall: { type: select, label: { en: Hall, tr: Salon }, fetch: machine.hall, live: true,
+      options: [{ value: north, label: { en: North, tr: Kuzey } }, { value: south, label: { en: South, tr: Güney } }] }
+  weight: { type: select, label: { en: How bad, tr: Önem }, required: true, default: runs,
+      options: [{ value: runs, label: { en: It still runs, tr: Çalışıyor } }, { value: slow, label: { en: Runs slower, tr: Yavaş çalışıyor }, tone: warning }, { value: stops, label: { en: It stands still, tr: Duruyor }, tone: danger }] }
+  fitter: { type: link, to: user, label: { en: Fitter, tr: Bakımcı } }
+  note: { type: longtext, label: { en: Note, tr: Not } }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    default: reported
+    readonly: true
+    options:
+      - { value: reported, label: { en: Reported, tr: Bildirildi }, tone: warning }
+      - { value: repair, label: { en: In repair, tr: Onarımda } }
+      - { value: done, label: { en: Repaired, tr: Onarıldı }, tone: success }
+permissions:
+  chief: all
+  fitter: [read, create, update]
+workflow:
+  field: status
+  final: [done]
+  transitions:
+    start: { from: reported, to: repair, roles: [fitter, chief], label: { en: Start the repair, tr: Onarıma başla } }
+    finish: { from: repair, to: done, roles: [fitter, chief], label: { en: Repaired, tr: Onarıldı } }

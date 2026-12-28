@@ -31,7 +31,7 @@ Without --user, db_apply on PGlite creates agent@example.com with every role.
 ## CLI
 specdesk check <dir> | schema [<topic>] | explain [code]
 specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
-specdesk scaffold workflow <dir> <object> --states a,b,c | component <dir> <name> [--widget]
+specdesk scaffold workflow <dir> <object> --states a,b,c | component <dir> <name> [--signal s]
 specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | serve <dir> | mcp <dir>
 specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang tr (app.yaml languages)
 

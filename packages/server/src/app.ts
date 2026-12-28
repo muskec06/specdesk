@@ -132,6 +132,7 @@ import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
 import { sendingRoutes } from './sendings.js';
 import { reportMailRoutes } from './report-mails.js';
+import { moveSignals } from './demo-signals.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
 export interface ServerOptions {
@@ -429,6 +430,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   // From the start, not with the first who looks: a value sent now is not sent again.
   const signals = createSignalHub(opts.db, model, records);
   signals.start();
+  if (opts.demo) {
+    const still = moveSignals(signals, records, model, opts.demo.tenantId);
+    app.addHook('onClose', async () => still());
+  }
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {

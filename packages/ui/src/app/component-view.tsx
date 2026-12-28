@@ -2,6 +2,7 @@
 import { Component, type ComponentType, type ReactNode } from 'react';
 import {
   contextOf,
+  NO_DATA,
   type ComponentContext,
   type ComponentData,
   type WidgetProps,
@@ -53,8 +54,6 @@ export class Guarded extends Component<
     return this.state.broken ? this.props.instead : this.props.children;
   }
 }
-
-export const NO_DATA: ComponentData = { rows: [], total: 0 };
 
 /** A field value shown by its widget component (faz-12/04b); `text` while no view is loaded. */
 export function WidgetView({

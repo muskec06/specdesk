@@ -4,6 +4,7 @@
  * `components/<name>.tsx` the React view. The spec reads them as text (no import), so
  * `check` works without running app code; the props object must be a literal of type strings.
  */
+import { didYouMean } from './util.js';
 import type { Diagnostic } from './diagnostics.js';
 
 export const PROP_TYPES = ['string', 'number', 'boolean', 'object', 'string[]'] as const;
@@ -177,6 +178,33 @@ export function readComponents(sources: readonly { path: string; text: string }[
     });
   }
   return { components, diagnostics };
+}
+
+/** SG001 for signals a component names that the app does not have (D-332). */
+export function checkAsked(
+  sources: readonly { path: string; text: string }[],
+  signals: readonly string[],
+): Diagnostic[] {
+  return sources.flatMap(({ path: file, text }) =>
+    text.split('\n').flatMap((row, i) =>
+      /^\s*(\/\/|\/?\*)/.test(row)
+        ? []
+        : [...row.matchAll(/\b(?:useSignal\(\s*|signal:\s*)(['"])(\w+)\1/g)]
+            .filter((m) => !signals.includes(m[2]!))
+            .map((m) => ({
+              file,
+              line: i + 1,
+              col: m.index + 1,
+              code: 'SG001' as const,
+              message: `unknown signal '${m[2]!}'`,
+              hint:
+                didYouMean(m[2]!, signals) ??
+                (signals.length
+                  ? `signals: ${signals.join(', ')}`
+                  : 'app.yaml has no `signals` yet'),
+            })),
+    ),
+  );
 }
 
 /** Problems of block props against a component's declaration: [prop or '', message]. */

@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { contextOf, widgetEdits, type WidgetProps } from '../model/components.js';
 import type { DocLike } from '../model/source.js';
 import { fmtOf } from '../model/views.js';
-import { componentView, Guarded, NO_DATA } from './component-view.js';
+import { NO_DATA } from '../model/components.js';
+import { componentView, Guarded } from './component-view.js';
 import { useApp } from './context.js';
 import { Widget, type WidgetProps as EditorProps } from './widgets.js';
 

@@ -1,0 +1,16 @@
+object: machine
+label: { en: Machine, tr: Makine }
+icon: factory
+title_field: name
+fields:
+  name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 60,
+      sample: [Lathe 1, Lathe 2, Mill 1, Mill 2, Mill 3, Press 1, Press 2, Saw 1, Drill 1, Drill 2, Grinder 1, Grinder 2] }
+  hall: { type: select, label: { en: Hall, tr: Salon }, required: true, default: north,
+      options: [{ value: north, label: { en: North, tr: Kuzey } }, { value: south, label: { en: South, tr: Güney } }] }
+  max_temperature: { type: int, label: { en: Highest temperature (°C), tr: En yüksek sıcaklık (°C) }, required: true, min: 1, default: 75, sample: [75] }
+  max_speed: { type: int, label: { en: Highest speed (rpm), tr: En yüksek hız (rpm) }, required: true, min: 1, default: 2500, sample: [2500] }
+  open_faults: { type: int, label: { en: Open faults, tr: Açık arıza }, count: fault, where: "status[in]=reported,repair" }
+permissions:
+  chief: all
+  fitter: [read]
+  sensor: [read]

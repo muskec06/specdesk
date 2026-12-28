@@ -138,7 +138,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 
 | Code | Meaning | Hint |
 | --- | --- | --- |
-| SG001 | unknown name in a signal | use a role and an object of the app |
+| SG001 | unknown name in a signal | use a role and an object of the app; in a component a signal of app.yaml |
 | SG002 | signal named like an object | give the signal another name |
 | SG003 | a signal nobody may read or write | write: [\<role\>], and read: [\<role\>] unless `of` says who reads |
 | SG004 | bad time in a signal | a number and ms, s, m, h or d: '500ms', '2s', '5m' |

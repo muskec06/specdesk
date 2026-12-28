@@ -39,6 +39,9 @@ Phase 33 (live values, being built):
   newest with their age; every server of a database has them, no table is written.
   `GET /api/v1/_live?watch=` follows them, by the rights of the moment. On pages
   `kpi`, `chart: bar`, `hbar` and `line` take a `signal` and show what it is now, pale and with its age once it is old. The studio makes both by choice.
+- Components of an app show signals with `useSignal(name, key?)` and name them with `signals()` for the text form
+  (`scaffold component <dir> <name> --signal <signal>`); `data.signals` is new in what `text` gets. In a demo signals with
+  `sample` move by themselves. Example: `examples/workshop`, with a source in a few lines (`send.mjs`).
 - The stream of live updates no longer queues without end for a client that does not read.
 
 Phase 32 (at a glance):

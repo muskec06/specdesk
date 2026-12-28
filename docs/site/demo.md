@@ -11,6 +11,8 @@ Requester / Buyer / Approver"). One click signs in as that role's demo user. A b
 above every page says that the data is sample data and when it resets. Email and
 password sign-in stays available below the buttons.
 
+[Signals](signals.md) with `sample` get values that move, as if a source sent them; those without stay empty.
+
 ## Run it
 
 From a checkout of the repository:

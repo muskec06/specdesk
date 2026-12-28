@@ -1,0 +1,15 @@
+{
+  "name": "@specdesk/example-workshop",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "dependencies": {
+    "@specdesk/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@specdesk/ui": "workspace:*",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1"
+  }
+}

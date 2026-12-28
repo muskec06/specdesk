@@ -13,6 +13,7 @@ Start one with:
 specdesk scaffold component my-app order_steps            # a page block
 specdesk scaffold component my-app status_steps --widget  # shows a field
 specdesk scaffold component my-app shelf_plan --edits     # shows and edits a field
+specdesk scaffold component my-app heat_wall --signal heat # shows a signal as it changes
 ```
 
 ## Worked example: an order pipeline
@@ -90,7 +91,8 @@ A page uses it like any block:
 
 - `props` is an object literal of type strings: `string`, `number`, `boolean`, `object` (an
   object name), `string[]`; `?` makes a prop optional. `check` reads it as text.
-- `text(props, data, ctx)` is required. `data` holds `rows` and `total`; `ctx` gives `lang`,
+- `text(props, data, ctx)` is required. `data` holds `rows`, `total` and
+  `signals`, the values that `signals(props, data)` asked for ([signals](signals.md#in-a-component-of-the-app)); `ctx` gives `lang`,
   `object`, `label()`, `format(field, value)` and `tone(field, value)` (the color meaning of a
   select value: `success`, `warning`, …). Components never get the data source.
 - The view gets the same `props`, `data` and `ctx`. Its Tailwind classes may use the theme

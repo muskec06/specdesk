@@ -29,8 +29,10 @@ import {
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { AskSignals, SignalModel } from './signal-values.js';
+import type { KeptValue } from './signals.js';
 import {
   componentModule,
+  NO_DATA,
   contextOf,
   type ComponentContext,
   type ComponentData,
@@ -339,6 +341,8 @@ export interface ComponentBlockModel extends Cell {
   label?: string;
   props: Record<string, unknown>;
   data: ComponentData;
+  /** The values of `data.signals` as they are kept, for `useSignal` to go on from. */
+  first?: KeptValue[];
   /** The object `data(props)` read. */
   object?: string;
   /** The component's text form; empty when its module is not loaded. */
@@ -925,6 +929,7 @@ async function componentBlock(
   o: ViewOptions,
   readable: (object: string) => boolean,
   follow: (object: string) => { filter: string; unfollowed: string[] },
+  ask: () => Promise<AskSignals>,
 ): Promise<ComponentBlockModel | undefined> {
   const base = {
     kind: 'component' as const,
@@ -934,7 +939,7 @@ async function componentBlock(
     props: b.props,
   };
   const mod = componentModule(b.name);
-  if (!mod) return { ...base, data: { rows: [], total: 0 }, text: '', missing: true };
+  if (!mod) return { ...base, data: NO_DATA, text: '', missing: true };
   const want = mod.data?.(b.props as never);
   // The same rule as built-in blocks: a block over an object the user cannot read is left out.
   if (want && !model.objects.some((d) => d.name === want.object))
@@ -944,12 +949,21 @@ async function componentBlock(
   const query = [want?.query, filter].filter(Boolean).join('&');
   const page = want ? await source.list(want.object, query) : undefined;
   const data: ComponentData = page
-    ? { rows: page.rows, total: page.total }
-    : { rows: [], total: 0 };
+    ? { rows: page.rows, total: page.total, signals: [] }
+    : { ...NO_DATA };
+  let first: KeptValue[] | undefined;
+  const watch = mod.signals?.(b.props as never, data);
+  if (watch?.length) {
+    const { loadKept, signalsNow } = await import('./signal-values.js');
+    const now = (o.now ?? new Date()).getTime();
+    first = await loadKept(model, watch, await ask(), now);
+    data.signals = signalsNow(model, first, now, o.lang);
+  }
   const ctx = componentContext(model, want?.object, o);
   return {
     ...base,
     data,
+    ...(first ? { first } : {}),
     ...(want ? { object: want.object } : {}),
     ...(unfollowed.length ? { unfollowed } : {}),
     text: mod.text(b.props as never, data, ctx),
@@ -1160,6 +1174,10 @@ export async function loadDashboard(
   const last = parts.at(-1);
   /** All signals of the page are asked for together. */
   let ask: AskSignals | undefined;
+  const asking = async () => {
+    const { askTogether } = await import('./signal-values.js');
+    return (ask ??= askTogether(source));
+  };
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
   const one = async (block: Block): Promise<BlockModel | undefined> => {
     const { b, period, unfollowed } = followedBlock(model, page, filters, block, o, parts);
@@ -1203,8 +1221,14 @@ export async function loadDashboard(
       };
     if (b.kind === 'component') {
       try {
-        return await componentBlock(source, model, b, o, readable, (object) =>
-          followFilters(model, page, filters, object, o, undefined, parts),
+        return await componentBlock(
+          source,
+          model,
+          b,
+          o,
+          readable,
+          (object) => followFilters(model, page, filters, object, o, undefined, parts),
+          asking,
         );
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : b.name;
@@ -1235,9 +1259,8 @@ export async function loadDashboard(
       const def = model.app.signals?.find((s) => s.name === name);
       if (!def) return undefined;
       try {
-        const { askTogether, loadSignalBlock } = await import('./signal-values.js');
-        ask ??= askTogether(source);
-        return await loadSignalBlock(source, model, b, o, ask);
+        const { loadSignalBlock } = await import('./signal-values.js');
+        return await loadSignalBlock(source, model, b, o, await asking());
       } catch (e) {
         const title = label(b.label ?? def.label, o.lang);
         return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };

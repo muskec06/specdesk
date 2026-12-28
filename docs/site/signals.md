@@ -53,6 +53,39 @@ blocks:
 - `specdesk render --text` shows `sample`. With a database, `--server <address>` and an API key in `SPECDESK_TOKEN` it shows
   what that server has now.
 
+## In a component of the app
+
+What no block shows, a [component](components.md) does. `useSignal` tells a view what a signal says now, and goes on
+telling:
+
+```tsx
+const all = useSignal('temperature'); // every key this user may read
+const one = useSignal('temperature', record.id); // one, or undefined
+```
+
+| Field   | What it is                                                                     |
+| ------- | ------------------------------------------------------------------------------ |
+| `key`   | the id of the record with `of`, else the text the source named it              |
+| `value` | the bare value; `text` is the same with its unit, as the UI writes it          |
+| `at`    | when it was so; `age` is how long ago, in milliseconds                         |
+| `stale` | older than `stale_after`: say so, a source that fell silent must not look alive |
+
+- It uses the stream of the tab and the rights of the user, like the blocks; the view is drawn at most once a second.
+- For a signal the user may not read there are no values. One that is not in `app.yaml` is found by `check` (SG001).
+- `signals(props, data)` in `components/<name>.ts` names the values for the text form, `[{ signal: 'temperature' }]`:
+  `text` gets them as `data.signals`, and the view begins with them.
+
+```sh
+specdesk scaffold component my-app machine_wall --signal temperature
+```
+
+`examples/workshop` has all of this: machines with speed and temperature, a page with a chart, and a component of its own.
+In a [demo](demo.md) signals with `sample` move by themselves, around their samples.
+
+```sh
+specdesk serve examples/workshop --demo
+```
+
 ## Sending values
 
 A device, a script or a gateway sends them with an [API key](integrations.md) whose role is in `write`:
@@ -78,6 +111,41 @@ POST /api/v1/_signals      Authorization: Bearer sdk_…
   is 422 when none was good.
 - A key limited to objects sends only for those it may write (`--write machine`), and none of a signal without `of`.
   Agent keys send nothing.
+
+A source needs no library. This one, `examples/workshop/send.mjs`, tells a temperature for every machine every 5 seconds:
+
+```js
+const api = `${process.env.SPECDESK_URL}/api/v1`;
+const headers = {
+  authorization: `Bearer ${process.env.SPECDESK_TOKEN}`,
+  'content-type': 'application/json',
+};
+const ask = async (path, init) => {
+  const res = await fetch(api + path, { headers, ...init });
+  const body = await res.json();
+  if (body.errors) console.error(res.status, JSON.stringify(body.errors));
+  return body.data;
+};
+const machines = (await ask('/machine?limit=100')) ?? [];
+
+setInterval(async () => {
+  // Read the device here.
+  const values = machines.map((m) => ({
+    signal: 'temperature',
+    key: m.id,
+    value: Math.round(600 + Math.random() * 100) / 10,
+  }));
+  const body = JSON.stringify({ values });
+  // One that did not arrive is not sent again: the next one is newer.
+  await ask('/_signals', { method: 'POST', body }).catch((e) => console.error(e.message));
+}, 5000);
+```
+
+Make its key with a role that is in `write`:
+
+```sh
+specdesk admin integration add <tenant-id> hall-sensors --roles sensor
+```
 
 ## Reading them
 

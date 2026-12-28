@@ -5,14 +5,13 @@
  * to, not with every change.
  */
 import { MARK_SIGNS } from '@specdesk/spec/browser';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { formatValue } from '../model/format.js';
 import { LOCALES, t } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import {
-  keep,
   oldLine,
   readings,
   signalChart,
@@ -20,83 +19,28 @@ import {
   type Reading,
   type SignalModel,
 } from '../model/signal-values.js';
-import type { KeptValue } from '../model/signals.js';
 import { Chart, H, ONE_SERIES, PAD, useWidth } from './charts.js';
 import { useApp } from './context.js';
+import { useKept } from './follow-signals.js';
 import { Marked } from './marked.js';
 import { useZone } from './zone.js';
 
-const EVERY = 1000;
-/** Without a stream it is asked for. */
-const ASK_EVERY = 10_000;
 /** Points of a line. */
 const POINTS = 300;
 
 /** What the block says at this moment; the same object until that changes. */
 function useReadings(b: SignalModel): Reading[] {
-  const { signals: feed, source, lang } = useApp();
-  // The page is loaded again with other changes: what is watched stays the same then.
-  const what = JSON.stringify(watchOf(b));
-  const now = useRef(b);
-  now.current = b;
-  const asked = useRef<KeptValue[]>(undefined);
-
-  const read = (): Reading[] => {
-    const m = now.current;
-    const name = m.def.name;
-    const mine = asked.current ?? m.first;
-    const older = (key: string) => mine.find((v) => v.key === key);
-    const get = (key: string): KeptValue | undefined => {
-      const told = feed?.get(name, key);
-      // The stream knows: without a value there is none, or it is not for this reader any more.
-      if (feed?.follows(name, key)) return told;
-      const had = older(key);
-      return !told || (had && had.at > told.at) ? had : told;
-    };
-    const all = () => (feed?.follows(name) ? feed.all(name) : mine);
-    return readings(m, get, all, Date.now(), lang);
-  };
-  const [rows, setRows] = useState(read);
-
-  useEffect(() => {
-    asked.current = undefined;
-    let last = 0;
-    const draw = () => {
-      last = Date.now();
-      setRows((before) => {
-        const next = read();
-        return JSON.stringify(next) === JSON.stringify(before) ? before : next;
-      });
-    };
-    const watch = watchOf(now.current);
-    const offWatch = watch.length ? feed?.watch(watch) : undefined;
-    const offNews = feed?.on(() => {
-      if (Date.now() - last >= EVERY) draw();
-    });
-    // Values grow old by themselves; and what came within the second is drawn now.
-    const tick = setInterval(() => {
-      if (Date.now() - last >= EVERY - 50) draw();
-    }, EVERY);
-    const ask = setInterval(() => {
-      const name = now.current.def.name;
-      if (!watch.length || !source.signals) return;
-      if (watch.every((w) => feed?.follows(name, w.key))) return;
-      source
-        .signals(watch)
-        .then((got) => (asked.current = got.map((v) => keep(v, Date.now()))))
-        // They grow old, which says enough.
-        .catch(() => undefined);
-    }, ASK_EVERY);
-    draw();
-    return () => {
-      offWatch?.();
-      offNews?.();
-      clearInterval(tick);
-      clearInterval(ask);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `read` looks at the block of now
-  }, [what, feed, source, lang]);
-  return rows;
+  const { lang } = useApp();
+  const name = b.def.name;
+  return useKept(watchOf(b), b.first, (known, now) =>
+    readings(
+      b,
+      (key) => known.get(name, key),
+      () => known.all(name),
+      now,
+      lang,
+    ),
+  );
 }
 
 function NumberTile({ b, card }: { b: SignalModel; card: string }) {

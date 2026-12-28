@@ -1,0 +1,14 @@
+menu:
+  - items: ["page:home", fault, machine]
+pages:
+  home:
+    type: dashboard
+    label: { en: Shop floor, tr: Atölye alanı }
+    icon: factory
+    columns: 4
+    filters:
+      hall: { on: { machine: hall, fault: hall }, label: { en: Hall, tr: Salon } }
+    blocks:
+      - component: { name: machine_wall, label: { en: Machines now, tr: Makineler şu an }, span: 4 }
+      - chart: { signal: temperature, chart: hbar, marks: { danger: '>75', warning: '>70' }, span: 2 }
+      - list: { object: fault, view: short, filter: "status[ne]=done", limit: 8, label: { en: Open faults, tr: Açık arızalar }, span: 2 }

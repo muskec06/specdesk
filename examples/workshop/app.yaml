@@ -1,0 +1,25 @@
+app: workshop
+label: { en: Workshop, tr: Atölye }
+description: Reference app - machines with their speed and temperature as they are now, and their faults.
+roles: [chief, fitter, sensor]
+languages: [en, tr]
+theme: { accent: blue, neutral: slate }
+signals:
+  temperature:
+    type: decimal
+    label: { en: Temperature, tr: Sıcaklık }
+    unit: °C
+    of: machine
+    write: [sensor]
+    every: 2s
+    stale_after: 30s
+    sample: [64.5, 71.2, 21.4, 58.9, 76.8, 49.3, 66.1, 22.0, 69.7, 54.2, 61.8, 73.5]
+  speed:
+    type: int
+    label: { en: Speed, tr: Hız }
+    unit: rpm
+    of: machine
+    write: [sensor]
+    every: 2s
+    stale_after: 30s
+    sample: [1450, 2100, 0, 980, 2380, 720, 1600, 0, 1880, 1120, 1390, 2240] # 0: it stands still

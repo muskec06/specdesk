@@ -1,0 +1,11 @@
+object: fault
+views:
+  list:
+    type: list
+    label: { en: Faults, tr: Arızalar }
+    columns: [title, machine, weight, fitter, status]
+    strip: status
+  short:
+    type: list
+    label: { en: In short, tr: Kısa }
+    columns: [title, machine, status]

@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -82,9 +90,43 @@ describe('component bundle (faz-12/04c)', () => {
       delete g.__specdesk;
     }
     expect(
-      ui.componentModule('hello_card')?.text({ title: 'Hi' }, { rows: [], total: 0 }, {} as never),
+      ui
+        .componentModule('hello_card')
+        ?.text({ title: 'Hi' }, { rows: [], total: 0, signals: [] }, {} as never),
     ).toBe('Hi');
     expect(ui.componentModule('tag')).toBeDefined();
+    rmSync(out!, { recursive: true, force: true });
+  });
+
+  it('scaffolds a component that shows a signal (D-332)', async () => {
+    const app = join(root, 'signal');
+    await run(['scaffold', 'app', app, '--roles', 'chief,sensor']);
+    const add = (...a: string[]) => run(['scaffold', 'component', app, ...a]);
+    expect((await add('wall', '--signal', 'heat')).stderr).toMatch(
+      /unknown signal 'heat'; app.yaml has none/,
+    );
+    await run(['scaffold', 'object', app, 'room', '--fields', 'name:text!']);
+    appendFileSync(
+      join(app, 'app.yaml'),
+      'signals:\n  heat: { type: decimal, unit: °C, of: room, read: [chief], write: [chief], sample: [20.5, 30] }\n' +
+        '  queue: { type: int, read: [chief], write: [chief], sample: [4, 7] }\n',
+    );
+    expect((await add('wall', '--signal', 'heta')).stderr).toMatch(/signals: heat, queue/);
+    expect((await add('wall', '--signal', 'heat', '--widget')).stderr).toMatch(/page block/);
+    const wall = await add('wall', '--signal', 'heat');
+    expect(wall.stdout).toContain('- component: { name: wall } in a page');
+    expect(wall.code).toBe(0);
+    expect((await add('line', '--signal', 'queue')).code).toBe(0);
+    mkdirSync(join(app, 'views'), { recursive: true });
+    writeFileSync(
+      join(app, 'views/_app.yaml'),
+      'pages:\n  now:\n    type: dashboard\n    blocks:\n      - component: { name: wall, props: { limit: 2 } }\n      - component: { name: line }\n',
+    );
+    const text = (await run(['render', '--text', app, '/p/now'])).stdout;
+    expect(text).toMatch(/(\w+ \d: (20\.5|30) °C\n){2}queue 1: 4\nqueue 2: 7/);
+    const notes: string[] = [];
+    const out = await serveComponents(app, (await loadSpecDir(app)).model!, notes);
+    expect(notes).toEqual(['components: 2 view(s)']);
     rmSync(out!, { recursive: true, force: true });
   });
 

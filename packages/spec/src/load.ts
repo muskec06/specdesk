@@ -77,7 +77,7 @@ import { checkFieldRules } from './field-rules.js';
 import { checkTranslations } from './i18n.js';
 import { namesClash, namingTokens } from './form-fields.js';
 import { checkPersonalCopies } from './personal.js';
-import { COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
+import { checkAsked, COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
 import { parseSize, validAccept } from './files.js';
 
 export interface SpecSource {
@@ -247,7 +247,11 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     checkForms(app, objects, (path, where, object) =>
       checkRowRule(app.src, path, where, objectFields(objects.map(fieldsOf)).get(object)!),
     );
-  if (app) checkSignals(app, objects);
+  if (app) {
+    checkSignals(app, objects);
+    const named = sources.filter((s) => isComponent(s.path));
+    extra.push(...checkAsked(named, Object.keys(app.def.signals ?? {})));
+  }
   if (app) checkTheme(app);
   if (app) {
     checkDbNames(app, objects);

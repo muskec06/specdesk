@@ -173,6 +173,7 @@ export {
   type ComponentContext,
   type ComponentData,
   type ComponentModule,
+  type SignalNow,
   type WidgetProps,
 } from './model/components.js';
 export {
@@ -180,4 +181,5 @@ export {
   registerComponentView,
   type ComponentViewProps,
 } from './app/component-view.js';
+export { useSignal } from './app/follow-signals.js';
 export { COMPONENTS_BASE, loadComponentBundle, shareModules } from './app/component-bundle.js';

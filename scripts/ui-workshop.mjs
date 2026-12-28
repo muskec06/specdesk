@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * examples/workshop as a demo in a real browser (faz-33/05, nightly): its values move by
+ * themselves, the app's own component follows them like the blocks beside it, also after a filter,
+ * and its state is a word. Axe and pictures in light and dark, wide and on a phone go to
+ * workshop-out/. Needs `pnpm -s build` and build:app first.
+ * Usage: node scripts/ui-workshop.mjs [port]
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
+
+const port = Number(process.argv[2] ?? 3743);
+const base = `http://127.0.0.1:${port}`;
+const out = 'workshop-out';
+mkdirSync(out, { recursive: true });
+const axeSource = readFileSync(
+  createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
+  'utf8',
+);
+const step = (name) => console.log(`workshop: ${name}`);
+const must = (cond, what) => {
+  if (!cond) throw new Error(`workshop: ${what}`);
+};
+const server = spawn(
+  'node',
+  ['packages/cli/bin/specdesk.js', 'serve', 'examples/workshop', '--demo', '--port', String(port)],
+  { stdio: ['ignore', 'ignore', 'inherit'] },
+);
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    const up = await fetch(`${base}/api/v1/_health`).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (up) break;
+    must(i < 120, 'the server did not start');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  const look = async (name, width) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => (globalThis.document.documentElement.dataset.theme = t), theme);
+      await page.waitForTimeout(250);
+      const wide = await page.evaluate(
+        () =>
+          globalThis.document.documentElement.scrollWidth >
+          globalThis.document.documentElement.clientWidth,
+      );
+      must(!wide, `${name} scrolls sideways at ${width}px`);
+      await page.screenshot({ path: `${out}/${name}-${theme}.png` });
+      await page.evaluate(axeSource);
+      const bad = await page.evaluate(async () =>
+        (await globalThis.axe.run()).violations
+          .filter((v) => ['serious', 'critical'].includes(v.impact))
+          .map((v) => `${v.id}: ${v.nodes[0].html}`),
+      );
+      must(!bad.length, `${name} ${theme}: ${bad.join('; ')}`);
+    }
+    await page.evaluate(() => (globalThis.document.documentElement.dataset.theme = 'light'));
+  };
+  const until = async (what, check, ms = 10_000) => {
+    const from = Date.now();
+    while (!(await check())) {
+      must(Date.now() - from < ms, `${what}: ${problems.join('; ')}`);
+      await page.waitForTimeout(100);
+    }
+  };
+
+  step('its values move');
+  const r = await context.request.post(`${base}/api/v1/_demo/login`, { data: { role: 'chief' } });
+  must(r.ok(), `demo sign-in ${r.status()}`);
+  await page.goto(`${base}/p/home`);
+  const tiles = page.locator('[data-component="machine_wall"] li');
+  const tile = (name) => tiles.filter({ has: page.getByText(name, { exact: true }) });
+  await until('twelve machines', async () => (await tiles.count()) === 12);
+  const box = JSON.stringify(await tile('Mill 2').boundingBox());
+  const seen = new Set();
+  for (let i = 0; i < 80; i++) {
+    seen.add(await tile('Lathe 1').innerText());
+    await page.waitForTimeout(100);
+  }
+  // A new value comes every two seconds.
+  must(seen.size >= 3 && seen.size <= 6, `${seen.size} drawings in 8 seconds`);
+  must(
+    [...seen].every((t) => /rpm/.test(t) && /°C/.test(t) && /Runs/.test(t)),
+    [...seen][0],
+  );
+  must((await tile('Mill 1').innerText()).includes('Stands still'), 'a machine that stands still');
+  must((await tile('Mill 1').innerText()).includes('0 rpm'), 'it says 0');
+  must(JSON.stringify(await tile('Mill 2').boundingBox()) === box, 'a tile moved');
+  await look('home', 1280);
+  await look('home-phone', 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  step('a filter narrows the component too');
+  await page.goto(`${base}/p/home?hall=south`);
+  await until('only the south', async () => {
+    const all = await tiles.allInnerTexts();
+    return all.length > 0 && all.length < 12 && all.every((x) => x.includes('South'));
+  });
+  await until('with values', async () => /rpm/.test(await tiles.first().innerText()));
+
+  step('without the stream it asks');
+  await context.route('**/_live*', (x) => x.abort());
+  await page.goto(`${base}/p/home`);
+  await until('first values', async () => /\d rpm/.test(await tile('Lathe 1').innerText()));
+  const first = await tile('Lathe 1').innerText();
+  await until('later ones', async () => (await tile('Lathe 1').innerText()) !== first, 15_000);
+  // Aborted streams are written to the console by the browser.
+  const real = problems.filter((p) => !p.includes('ERR_FAILED'));
+  must(!real.length, real.join('; '));
+  step('done');
+} finally {
+  await browser?.close();
+  server.kill();
+}

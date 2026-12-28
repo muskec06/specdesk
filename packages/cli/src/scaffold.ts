@@ -8,7 +8,14 @@ import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { FIELD_TYPES, HOOK_EVENTS, RESERVED_FIELD_NAMES } from '@specdesk/spec';
+import {
+  FIELD_TYPES,
+  HOOK_EVENTS,
+  loadSpecDir,
+  RESERVED_FIELD_NAMES,
+  type ObjectDef,
+  type SignalDef,
+} from '@specdesk/spec';
 import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
 import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
@@ -26,7 +33,7 @@ export const SCAFFOLD_USAGE = [
   '  --from-db: one object per table of a PostgreSQL database, which is only read',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
-  '       specdesk scaffold component <dir> <name> [--widget | --edits]',
+  '       specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]',
 ].join('\n');
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
@@ -448,16 +455,18 @@ export function componentModuleStub(name: string, widget: boolean, edits = false
   ].join('\n');
 }
 
+const viewName = (name: string) =>
+  name.replace(/(^|_)([a-z0-9])/g, (_m, _s: string, c: string) => c.toUpperCase());
+
 /** components/<name>.tsx: the React view; it reuses the module's logic. */
 export function componentViewStub(name: string, widget: boolean, edits = false): string {
   const tag = widget ? 'span' : 'p';
   const cls = widget ? 'font-medium' : 'text-lg font-semibold';
-  const fn = name.replace(/(^|_)([a-z0-9])/g, (_m, _s: string, c: string) => c.toUpperCase());
   return [
     "import type { ComponentViewProps } from '@specdesk/ui';",
     `import { text, type Props } from './${name}.js';`,
     '',
-    `export default function ${fn}({ props, data, ctx }: ComponentViewProps<Props>) {`,
+    `export default function ${viewName(name)}({ props, data, ctx }: ComponentViewProps<Props>) {`,
     ...(edits
       ? [
           '  // Lists, and people who may not change the field.',
@@ -480,19 +489,125 @@ export function componentViewStub(name: string, widget: boolean, edits = false):
   ].join('\n');
 }
 
-async function scaffoldComponent(dir: string, name: string, widget: boolean, edits: boolean) {
+/** components/<name>.ts of a block that shows a signal, with the names of its records (D-332). */
+function signalModuleStub(name: string, signal: SignalDef, of: ObjectDef | undefined): string {
+  return [
+    "import type { ComponentContext, ComponentData, SignalNow } from '@specdesk/ui';",
+    '',
+    `/** Page block ${name}: what ${signal.name} says now${of ? ` of each ${of.name}` : ''}. */`,
+    "export const props = { limit: 'number?' } as const;",
+    '',
+    'export interface Props {',
+    '  limit?: number;',
+    '}',
+    '',
+    ...(of
+      ? [
+          '/** The records it names; the user must be allowed to read them. */',
+          'export function data(p: Props) {',
+          `  return { object: '${of.name}', query: \`sort=${of.title_field ?? 'record_name'}&limit=\${p.limit ?? 50}\` };`,
+          '}',
+          '',
+        ]
+      : []),
+    '/** The values that text() gets, and the view until newer ones come. */',
+    'export function signals() {',
+    `  return [{ signal: '${signal.name}' }];`,
+    '}',
+    '',
+    '/** What it says of `now`: the view and the text form both show this. */',
+    `export function lines(${of ? 'd: ComponentData' : 'p: Props'}, now: readonly SignalNow[]) {`,
+    ...(of
+      ? [
+          '  return d.rows.map((r) => {',
+          '    const v = now.find((x) => x.key === r.id);',
+          `    const name = String(r['${of.title_field ?? 'record_name'}'] ?? r.record_name);`,
+          "    return { key: r.id, name, value: v?.text ?? '—', old: v?.stale ?? true };",
+          '  });',
+        ]
+      : [
+          '  return now',
+          '    .slice(0, p.limit ?? 50)',
+          '    .map((v) => ({ key: v.key, name: v.key, value: v.text, old: v.stale }));',
+        ]),
+    '}',
+    '',
+    '/** The text form: what render --text, tests and agents read. */',
+    `export function text(${of ? '_p' : 'p'}: Props, d: ComponentData, _ctx: ComponentContext): string {`,
+    `  return lines(${of ? 'd' : 'p'}, d.signals)`,
+    "    .map((l) => `${l.name}: ${l.value}${l.old ? ' (old)' : ''}`)",
+    "    .join('\\n');",
+    '}',
+    '',
+  ].join('\n');
+}
+
+/** components/<name>.tsx beside it: `useSignal` gives the values as they change. */
+function signalViewStub(name: string, signal: SignalDef, of: ObjectDef | undefined): string {
+  return [
+    "import { useSignal, type ComponentViewProps } from '@specdesk/ui';",
+    `import { lines, type Props } from './${name}.js';`,
+    '',
+    `export default function ${viewName(name)}({ ${of ? 'data' : 'props'} }: ComponentViewProps<Props>) {`,
+    `  const now = useSignal('${signal.name}');`,
+    '  return (',
+    '    <ul className="flex flex-col gap-1">',
+    `      {lines(${of ? 'data' : 'props'}, now).map((l) => (`,
+    '        <li key={l.key} className="flex justify-between gap-3">',
+    '          <span>{l.name}</span>',
+    "          <span className={`tabular-nums ${l.old ? 'text-muted' : 'font-semibold'}`}>",
+    '            {l.value}',
+    "            {l.old ? ' (old)' : null}",
+    '          </span>',
+    '        </li>',
+    '      ))}',
+    '    </ul>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+}
+
+async function scaffoldComponent(
+  dir: string,
+  name: string,
+  widget: boolean,
+  edits: boolean,
+  signalName?: string,
+) {
   if (!NAME.test(name)) return usage(`bad component name '${name}' (lower_snake_case)`);
   if (!existsSync(join(dir, 'app.yaml'))) return usage(`no app.yaml in '${dir}'`);
   const base = join(dir, 'components', name);
   if (existsSync(`${base}.ts`) || existsSync(`${base}.tsx`))
     return usage(`component '${name}' already exists; edit components/${name}.ts`);
+  let signal: SignalDef | undefined;
+  let of: ObjectDef | undefined;
+  if (signalName !== undefined) {
+    if (widget) return usage('--signal goes with a page block, not with --widget or --edits');
+    const { model } = await loadSpecDir(dir);
+    // What is wrong with the app is said in full.
+    if (!model) return checkDir(dir);
+    const all = model.app.signals ?? [];
+    signal = all.find((s) => s.name === signalName);
+    if (!signal)
+      return usage(
+        `unknown signal '${signalName}'; ${all.length ? `signals: ${all.map((s) => s.name).join(', ')}` : 'app.yaml has none'}`,
+      );
+    of = model.objects.find((o) => o.name === signal!.of);
+  }
   await mkdir(join(dir, 'components'), { recursive: true });
-  await writeFile(`${base}.ts`, componentModuleStub(name, widget, edits));
-  await writeFile(`${base}.tsx`, componentViewStub(name, widget, edits));
+  await writeFile(
+    `${base}.ts`,
+    signal ? signalModuleStub(name, signal, of) : componentModuleStub(name, widget, edits),
+  );
+  await writeFile(
+    `${base}.tsx`,
+    signal ? signalViewStub(name, signal, of) : componentViewStub(name, widget, edits),
+  );
   const r = await checkDir(dir);
   const use = widget
     ? `use it: widget: ${name} on a ${edits ? 'text ' : ''}field`
-    : `use it: - component: { name: ${name}, props: { title: Hello } } in a page`;
+    : `use it: - component: { name: ${name}${signal ? '' : ', props: { title: Hello }'} } in a page`;
   return {
     ...r,
     stdout: `wrote components/${name}.ts, components/${name}.tsx; ${use}\n${r.stdout}`,
@@ -512,6 +627,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         field: { type: 'string' },
         widget: { type: 'boolean' },
         edits: { type: 'boolean' },
+        signal: { type: 'string' },
         from: { type: 'string', multiple: true },
         'from-db': { type: 'string' },
         schema: { type: 'string' },
@@ -575,7 +691,13 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     return scaffoldWorkflow(p[1]!, p[2]!, states, v.field ?? 'status');
   }
   if (p[0] === 'component' && p.length === 3)
-    return scaffoldComponent(p[1]!, p[2]!, v.widget === true || v.edits === true, v.edits ?? false);
+    return scaffoldComponent(
+      p[1]!,
+      p[2]!,
+      v.widget === true || v.edits === true,
+      v.edits ?? false,
+      v.signal,
+    );
   return usage(
     p[0]
       ? `bad scaffold command '${p.join(' ')}'`

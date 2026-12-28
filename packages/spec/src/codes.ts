@@ -392,9 +392,9 @@ export const CODES = {
   },
   SG001: {
     title: 'unknown name in a signal',
-    hint: 'use a role and an object of the app',
+    hint: 'use a role and an object of the app; in a component a signal of app.yaml',
     explain:
-      'app.yaml `signals` are values that come from outside and change often, kept without a table. Each names the roles that `read` and `write` it; with `of: <object>` each key is a record of that object, seen by those who may read the record.\nExample: signals: { temperature: { type: decimal, unit: °C, of: machine, write: [sensor] } }',
+      'app.yaml `signals` are values that come from outside and change often, kept without a table. Each names the roles that `read` and `write` it; with `of: <object>` each key is a record of that object, seen by those who may read the record. Components name signals in `useSignal` and `signals`.\nExample: signals: { temperature: { type: decimal, unit: °C, of: machine, write: [sensor] } }',
   },
   SG002: {
     title: 'signal named like an object',

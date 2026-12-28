@@ -1,0 +1,20 @@
+[page home] Shop floor
+filters: Hall: South (?hall=south)
+grid: 4 columns
+row: [4] Machines now
+## Machines now
+Lathe 2 (South): Runs, 2,100 rpm, 71.2 °C
+Mill 2 (South): Runs, 980 rpm, 58.9 °C
+row: [2] Temperature · [2] Open faults
+## Temperature (hbar, Temperature (°C))
+| Record  | Temperature (°C) |
+| Lathe 2 |        ! 71.2 °C |
+| Mill 2  |          58.9 °C |
+## Open faults
+[list fault] 3 of 3 · view short · filter status[ne]=done&hall=south
+| What is wrong          | Machine | Status   |
+| Loud bearing           | Mill 2  | Reported |
+| Runs hot after an hour | Mill 2  | Reported |
+| Guard does not close   | Lathe 2 | Reported |
+actions: new
+selection: delete, set machine|weight|fitter

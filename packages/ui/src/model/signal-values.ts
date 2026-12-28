@@ -15,6 +15,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
+import type { SignalNow } from './components.js';
 import { cell, type Cell, type ChartModel } from './dashboard.js';
 import { formatValue, recordTitle } from './format.js';
 import { signed } from './marks.js';
@@ -124,6 +125,60 @@ export async function loadSignalBlock(
   return out;
 }
 
+/** What a component asked for with `signals`, of the signals this user has. */
+export async function loadKept(
+  model: SpecModel,
+  watch: readonly Watched[],
+  ask: AskSignals,
+  now: number,
+): Promise<KeptValue[]> {
+  const mine = watch.filter((w) => model.app.signals?.some((s) => s.name === w.signal));
+  if (!mine.length) return [];
+  return (await ask(mine))
+    .filter((v) => mine.some((w) => w.signal === v.signal && (w.key ?? v.key) === v.key))
+    .map((v) => keep(v, now));
+}
+
+/** Values as a component gets them, by signal and then by key. */
+export function signalsNow(
+  model: SpecModel,
+  values: readonly KeptValue[],
+  now: number,
+  lang: Lang,
+): SignalNow[] {
+  return values
+    .flatMap((v) => {
+      const def = model.app.signals?.find((s) => s.name === v.signal);
+      if (!def) return [];
+      const age = Math.max(0, now - v.since);
+      const { signal, key, value, at } = v;
+      return [
+        {
+          signal,
+          key,
+          value,
+          text: valueText(def, value, lang),
+          at,
+          age,
+          stale: age > def.stale_after,
+        },
+      ];
+    })
+    .sort((a, b) =>
+      a.signal === b.signal
+        ? a.key.localeCompare(b.key, lang, { numeric: true })
+        : a.signal < b.signal
+          ? -1
+          : 1,
+    );
+}
+
+/** A value with its unit. */
+function valueText(def: SignalDef, value: unknown, lang: Lang): string {
+  const text = formatValue(field(def), value, { lang });
+  return def.unit ? `${text} ${def.unit}` : text;
+}
+
 const field = (def: SignalDef): Field => ({
   name: def.name,
   type: def.type,
@@ -172,7 +227,6 @@ export function readings(
   now: number,
   lang: Lang,
 ): Reading[] {
-  const f = field(m.def);
   const keys: SignalKey[] =
     m.keys ??
     all()
@@ -184,11 +238,10 @@ export function readings(
     const v = get(k.key);
     if (!v) return { ...k, text: '—', old: more('signal.none', lang) };
     const age = now - v.since;
-    const text = formatValue(f, v.value, { lang });
     const tone = typeof v.value === 'number' ? markOf(m.marks, v.value) : undefined;
     return {
       ...k,
-      text: m.def.unit ? `${text} ${m.def.unit}` : text,
+      text: valueText(m.def, v.value, lang),
       value: v.value,
       at: v.at,
       ...(tone ? { tone } : {}),
@@ -255,15 +308,18 @@ export function sampleSignals(
   now: () => Date,
 ): NonNullable<DataSource['signals']> {
   const ages = new Map<string, Promise<string[]>>();
-  const place = async (of: string | undefined, key: string): Promise<number> => {
-    if (of === undefined) return [...key].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const records = (of: string): Promise<string[]> => {
     if (!ages.has(of))
       ages.set(
         of,
         list(of, 'sort=created_at,record_name&limit=50').then((x) => x.rows.map((r) => r.id)),
       );
-    return Math.max(0, (await ages.get(of)!).indexOf(key));
+    return ages.get(of)!;
   };
+  const place = async (of: string | undefined, key: string): Promise<number> =>
+    of === undefined
+      ? [...key].reduce((n, c) => n + c.charCodeAt(0), 0)
+      : Math.max(0, (await records(of)).indexOf(key));
   return async (watch) => {
     const at = now().toISOString();
     const all = watch.map(async ({ signal, key }) => {
@@ -280,6 +336,7 @@ export function sampleSignals(
         age: 0,
         stale: false,
       });
+      if (key === undefined && s!.of) return (await records(s!.of)).map(one);
       return key === undefined
         ? sample.map((_, i) => one(`${signal} ${i + 1}`, i))
         : [one(key, await place(s!.of, key))];

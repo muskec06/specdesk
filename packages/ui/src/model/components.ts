@@ -8,13 +8,32 @@
 import type { Field, I18nText, ObjectDef } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { formatValue, type FormatOptions } from './format.js';
+import type { Watched } from './signals.js';
 import type { DocLike } from './source.js';
 import { tonesOf, type StateTone } from './workflow.js';
 
-/** The records a component asked for with `data(props)`. */
+/** What a signal says of one key (D-332). */
+export interface SignalNow {
+  signal: string;
+  /** With `of` the id of the record, else what the source named it. */
+  key: string;
+  value: string | number | boolean;
+  /** The value as the UI shows it, with its unit. */
+  text: string;
+  /** When it was so, in UTC. */
+  at: string;
+  /** Milliseconds since then. */
+  age: number;
+  /** Older than the signal's `stale_after`: the source fell silent. */
+  stale: boolean;
+}
+
+/** The records a component asked for with `data(props)`, the values it asked for with `signals`. */
 export interface ComponentData {
   rows: DocLike[];
   total: number;
+  /** As they were when the page was loaded; a view follows them with `useSignal`. */
+  signals: SignalNow[];
 }
 
 /** Helpers a component gets beside its props and data. */
@@ -37,10 +56,12 @@ export interface ComponentContext {
 export interface ComponentModule<P = Record<string, unknown>> {
   /** Declared props: name → 'string' | 'number' | 'boolean' | 'object' | 'string[]', '?' = optional. */
   props: Readonly<Record<string, string>>;
-  /** The records to read: a list query on one object. */
   /** As a field widget: the field types it also edits, e.g. ['text'] (D-324). */
   edits?: readonly string[];
+  /** The records to read: a list query on one object. */
   data?(props: P): { object: string; query?: string } | undefined;
+  /** The signals to read, each whole or one key of it; `data` has the records already. */
+  signals?(props: P, data: ComponentData): readonly Watched[];
   /** The text form (`render --text`, D-059): plain lines, no markup. */
   text(props: P, data: ComponentData, ctx: ComponentContext): string;
 }
@@ -104,7 +125,7 @@ export interface WidgetProps extends Record<string, unknown> {
 export const widgetEdits = (f: Field): boolean =>
   f.widget !== undefined && (modules.get(f.widget)?.edits?.includes(f.type) ?? false);
 
-const NO_DATA: ComponentData = { rows: [], total: 0 };
+export const NO_DATA: ComponentData = { rows: [], total: 0, signals: [] };
 
 /**
  * The text of a field through its widget component, when the field has one and its module

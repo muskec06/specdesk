@@ -130,6 +130,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ui-signals, path: signals-out/, if-no-files-found: ignore }
+      - run: node scripts/ui-workshop.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-workshop, path: workshop-out/, if-no-files-found: ignore }
       - run: node scripts/ui-codes.mjs
         if: always()
       - uses: actions/upload-artifact@v4

@@ -26,6 +26,7 @@ apps quickly, cheaply and correctly.
 | `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `serve`, `mcp` |
 | `examples/purchasing` | Reference app |
 | `examples/training` | Small app: sessions with seats, shown as cards |
+| `examples/workshop` | Small app: machines with live speed and temperature, and a component of its own |
 | `examples/quotes` | Small app: records in several currencies |
 
 ## License

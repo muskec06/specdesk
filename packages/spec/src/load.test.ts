@@ -1204,6 +1204,27 @@ describe('component blocks (faz-12/04a)', () => {
       "6 CM003 unknown prop 'color'; props: object, field, skip, size",
     ]);
   });
+  it('finds signals a component names that are not there (D-332)', () => {
+    const app = (signals: string) => [
+      { path: 'app.yaml', text: `app: a\nroles: [r]\n${signals}` },
+      comp(good),
+      {
+        path: 'components/steps.tsx',
+        text: "// useSignal('old')\nconst a = useSignal('heat');\nconst b = useSignal( \"haet\", key);\n",
+      },
+      {
+        path: 'components/wall.ts',
+        text: "export const props = {};\nexport const signals = () => [{ signal: 'speed' }];\nexport const text = () => '';\n",
+      },
+    ];
+    const said = (signals: string) =>
+      loadSpec(app(signals)).diagnostics.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`);
+    expect(said('signals: { heat: { type: int, read: [r], write: [r] } }\n')).toEqual([
+      "components/steps.tsx:3 SG001 unknown signal 'haet'",
+      "components/wall.ts:2 SG001 unknown signal 'speed'",
+    ]);
+    expect(said('')).toHaveLength(3);
+  });
   it('reads which field types a widget edits, and checks the field against them (D-324)', () => {
     const widget = (edits: string, type: string) =>
       loadSpec([

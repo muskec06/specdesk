@@ -3,6 +3,9 @@ import { t } from '../i18n.js';
 import { componentContext, type ComponentBlockModel } from '../model/dashboard.js';
 import { componentView, Guarded } from './component-view.js';
 import { useApp } from './context.js';
+import { FirstSignals } from './follow-signals.js';
+
+const NONE: never[] = [];
 
 /** A component block: the app's view, or its text form while no view is loaded. */
 export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: string }) {
@@ -14,7 +17,9 @@ export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: stri
       {b.label ? <h2 className="mb-2 text-sm font-semibold">{b.label}</h2> : null}
       {View ? (
         <Guarded instead={<pre className="text-xs whitespace-pre-wrap">{b.text}</pre>} of={b.data}>
-          <View props={b.props} data={b.data} ctx={ctx} />
+          <FirstSignals value={b.first ?? NONE}>
+            <View props={b.props} data={b.data} ctx={ctx} />
+          </FirstSignals>
         </Guarded>
       ) : b.missing ? (
         <p className="text-sm text-muted">{t('dash.noComponent', lang, { name: b.name })}</p>

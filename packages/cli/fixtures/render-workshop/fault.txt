@@ -1,0 +1,13 @@
+[form fault Loud bearing] v1
+What is wrong*: Loud bearing
+Machine*: Mill 2
+Hall = South
+How bad*: It still runs
+Fitter: Sample User
+Note: —
+Status: Reported (read-only)
+actions: save, delete, copy
+transitions: start -> repair
+comments: none
+activity (1):
+  Jan 15, 2027, 9:00 AM · Sample User created the record

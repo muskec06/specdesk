@@ -1,0 +1,11 @@
+object: machine
+views:
+  list:
+    type: list
+    label: { en: Machines, tr: Makineler }
+    columns: [name, hall, max_temperature, max_speed, open_faults]
+    sort: name
+  form:
+    type: form
+    related:
+      - { object: fault, link_field: machine, columns: [title, weight, status] }

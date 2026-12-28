@@ -250,4 +250,5 @@ export {
   type ComponentContext,
   type ComponentData,
   type ComponentModule,
+  type SignalNow,
 } from '../model/components.js';
