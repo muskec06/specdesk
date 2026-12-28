@@ -2,7 +2,7 @@
 import { studioName } from '../model/studio-names.js';
 import { CARD, STACK } from './studio-parts.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
@@ -18,7 +18,7 @@ import {
   NO_FIELD,
   shortFields,
 } from '../model/object-editor.js';
-import { newPageOps, pageNames } from '../model/page-editor.js';
+import { newPageOps, pageNames } from '../model/page-names.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { useSpecModel, useSpecRoles } from './studio-draft.js';
 import { RolePicks } from './role-picks.js';
@@ -28,8 +28,10 @@ import { lazyPage } from './lazy-page.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { SourceEditor } from './source-editor.js';
-import { FirstViews, ViewEditor } from './view-editor.js';
 
+/** Fetched as soon as the studio is open, so that a click finds it there (faz-34/01). */
+const ViewEditor = lazyPage(() => import('./view-editor.js').then((m) => m.ViewEditor));
+const FirstViews = lazyPage(() => import('./view-editor.js').then((m) => m.FirstViews));
 /** Only for people who bring sheets along. */
 const FormEditor = lazyPage(() => import('./form-editor.js').then((m) => m.FormEditor));
 /** Objects and lists are changed far more often than pages (faz-32/01). */
@@ -49,6 +51,9 @@ export function StudioPage() {
   setPlainLang(model.app.languages?.[0]);
   const { kind, name } = useParams();
   const [mode, setMode] = useState<'editor' | 'source'>('editor');
+  useEffect(() => {
+    void ViewEditor.ahead().then(() => FirstViews.ahead());
+  }, []);
   const q = useQuery({
     queryKey: ['studio', 'check'],
     queryFn: () => source.studioCheck!(),

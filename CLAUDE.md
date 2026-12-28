@@ -89,9 +89,11 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   docs/steps/<sonraki-faz>/ adım dosyalarını yazar ve STATUS tablosunu kurar.
 
 ### DECISIONS.md
-- Her karar tek satır: `D-NNN | tarih | adım | karar | gerekçe (kısa)`.
-- Karar değişirse eski satır silinmez; "→ D-MMM ile değişti" eklenir.
-- 60 satırı geçerse değişmiş kararları docs/history/decisions-archive.md'ye taşı.
+- Bugün geçerli olanın konuya göre özetidir; kararların tam metni ve gerekçesi docs/history/decisions-archive.md'dedir.
+  Bir kararın kapsadığı şeyi değiştirmeden önce tam metnini oku (grep "D-NNN ").
+- Yeni karar dosyanın sonundaki tabloya tek satır: `D-NNN | tarih | adım | karar | gerekçe (kısa)`.
+- Karar değişirse arşivdeki satır silinmez; "→ changed by D-MMM" eklenir, özet düzeltilir.
+- Fazın son adımı yeni satırları arşive taşır ve özete işler; dosya 20 KB'ı geçmez.
 
 ### Raporlama
 - Her faz sonunda (zorunlu), her 4 tamamlanan adımda bir veya kullanıcı "rapor" isterse.

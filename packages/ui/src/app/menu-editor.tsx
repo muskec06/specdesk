@@ -21,7 +21,7 @@ import {
   removeGroupOps,
 } from '../model/menu-editor.js';
 import type { PatchOp } from '../model/object-editor.js';
-import { pageNames } from '../model/page-editor.js';
+import { pageNames } from '../model/page-names.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { RolePicks } from './role-picks.js';

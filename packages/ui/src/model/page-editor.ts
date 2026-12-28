@@ -8,6 +8,7 @@ import type { Marks, SignalDef, SpecModel } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import { filterRows, type FilterRow } from './page-filter-editor.js';
 import { menuOf } from './menu-editor.js';
+import { newText, pageNames } from './page-names.js';
 import {
   labelOps,
   labelText,
@@ -17,6 +18,8 @@ import {
   type PatchOp,
 } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
+
+export { newPageOps, pageNames } from './page-names.js';
 
 export const BLOCK_KINDS = [
   'text',
@@ -355,11 +358,6 @@ const rolesOf = (n: unknown): string =>
         .filter(Boolean)
         .join(', ')
     : '';
-
-export function pageNames(source: string): string[] {
-  const pages = parseDocument(source).get('pages', true);
-  return isMap(pages) ? pages.items.map((p) => text(p.key)) : [];
-}
 
 /** One page with its blocks; undefined when it is not in the file. */
 export function pageOf(
@@ -814,7 +812,7 @@ export function newBlock(
   if (signal) return { [kind]: { signal, ...(kind === 'chart' ? { chart: 'bar' } : {}) } };
   switch (kind) {
     case 'text':
-      return { text: title('New text', 'Yeni metin') };
+      return newText(lang);
     case 'links':
       // The first link; `object` is its target here, the studio passes a label (addBlockOps).
       return { links: [{ label: object, to: object }] };
@@ -924,21 +922,6 @@ export const removeBlockOps = (page: string, info: PageInfo, i: number): PatchOp
 export const moveBlockOps = (page: string, i: number, by: number): PatchOp[] => [
   { at: bat(page, i), move: by },
 ];
-
-const NAME_RE = /^[a-z][a-z0-9_]*$/;
-
-/** Ops for a new page with one text block. */
-export function newPageOps(
-  source: string,
-  name: string,
-  type: 'dashboard' | 'page',
-  lang: Lang = 'en',
-): PatchOp[] | string {
-  const n = name.trim();
-  if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
-  if (pageNames(source).includes(n)) return `'${n}' already exists`;
-  return [{ at: `pages.${n}`, set: { type, blocks: [newBlock('text', '', lang)] } }];
-}
 
 /** Ops that delete a page and take it off the menu; a group left empty goes too. */
 export function removePageOps(source: string, name: string): PatchOp[] {
