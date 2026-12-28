@@ -8,6 +8,7 @@ import {
   applyMigration,
   createPlatform,
   createProposals,
+  lookAtWatches,
   memoryStore,
   sql,
   testDb,
@@ -53,7 +54,7 @@ views:
   all: { type: tree, parent: within }
   days: { type: calendar, date_field: day }
   sheet: { type: print }
-  sums: { type: report, group_by: [name], measures: [{ measure: count }] }
+  sums: { type: report, group_by: [name], measures: [{ measure: count, marks: { warning: '>0' }, watch: { to: clerk } }] }
 `,
   },
 ]);
@@ -162,6 +163,9 @@ describe('every route asked by somebody it is not for', () => {
     await make('POST', '/_admin/people', 'ann', people);
     id['takeOut'] = (await make('POST', '/_admin/take-out', 'ann', { password: PASSWORD })).id;
     const ctx = { tenantId: own, userId: id['ann']!, roles: ['clerk'] };
+    // A number past its limit (faz-31/07b).
+    await lookAtWatches(db, model, new Date());
+    id['watch'] = (await make('GET', '/_watches?object=note&view=sums', 'ann'))[0].id;
     id['proposal'] = (
       await createProposals(db, model, {} as never).propose(ctx, {
         object: 'note',
@@ -189,7 +193,9 @@ describe('every route asked by somebody it is not for', () => {
             ? 'takeOut'
             : path.includes('_imports/')
               ? 'import'
-              : 'id';
+              : path.startsWith('/_watches')
+                ? 'watch'
+                : 'id';
     const words: Record<string, string> = {
       object: 'note',
       field: path.includes('_tree') ? 'within' : 'paper',
@@ -201,6 +207,7 @@ describe('every route asked by somebody it is not for', () => {
   };
   const QUERY: Record<string, string> = {
     'GET /_search': `?q=${MARK.toLowerCase()}`,
+    'GET /_watches': '?object=note&view=sums',
     'GET /_views/filters': '?object=note',
     'POST /:object/:id/files/:field': '?name=a.pdf',
   };
@@ -214,6 +221,7 @@ describe('every route asked by somebody it is not for', () => {
     roles: ['admin'],
     user: 'eve@x.test',
     done: true,
+    hours: 24,
     every: 'week',
     next_on: '2099-02-02',
     on: true,
@@ -266,7 +274,7 @@ describe('every route asked by somebody it is not for', () => {
     }
     expect(refused).toEqual([]);
     const now = await stored();
-    for (const t of ['comments', 'assignments', 'proposals', 'imports', 'saved_filters'])
+    for (const t of ['comments', 'assignments', 'proposals', 'imports', 'saved_filters', 'watches'])
       expect((now[`sd_core.${t}`] as unknown[]).length, t).toBeGreaterThan(0);
   });
 
