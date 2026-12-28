@@ -247,6 +247,27 @@ describe('permission and workflow screen', () => {
     expect(after.transitions.at(-1)).toMatchObject({ name: 'reopen', from: ['rejected'] });
   });
 
+  it('keeps a step from whoever ran another one (D-318)', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    await userEvent.click(await screen.findByRole('button', { name: 'approve Conditions' }));
+    const add = () => screen.getByRole('combobox', { name: 'Add who may not…' });
+    const offered = within(add())
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(offered).toContain('created_by');
+    expect(offered).toContain('submit');
+    expect(offered).not.toContain('approve');
+    expect(offered).not.toContain('needed_by');
+    for (const x of ['created_by', 'submit']) await userEvent.selectOptions(add(), x);
+    await save();
+    const after = workflowOf(files['objects/purchase_request.yaml'])!;
+    expect(after.transitions.find((t) => t.name === 'approve')!.notBy).toEqual([
+      'created_by',
+      'submit',
+    ]);
+  });
+
   it('picks who hears about a transition (faz-20/05b)', async () => {
     const files = { 'objects/purchase_request.yaml': prYaml };
     setup(files, 'purchase_request');

@@ -1,4 +1,5 @@
 [print purchase_order PO-2027-00005] view order_print · en
+across every page: DRAFT
 Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
 # Purchase Order PO-2027-00005
 Order date: Jan 2, 2027 · Delivery date: Feb 9, 2027 · Status: Draft

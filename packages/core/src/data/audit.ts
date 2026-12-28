@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ObjectDef } from '@specdesk/spec';
-import { sql } from '../db/sql.js';
+import { join, sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { uuidv7 } from './uuid.js';
 
@@ -89,6 +89,24 @@ export async function writeAudit(
     VALUES (${uuidv7()}, ${e.tenantId}, ${e.userId ?? null}, ${e.app}, ${e.object},
       ${e.recordId}, ${e.action}, ${e.transition ?? null}, ${JSON.stringify(e.changes)}::jsonb,
       ${e.proposalId ?? null}, ${e.behalfOf ?? null}, ${e.importId ?? null})`);
+}
+
+/** Who ran, or approved, each of `names` on a record, at any time; with whom they stood in for. */
+export async function whoRan(
+  db: Db,
+  q: { tenantId: string; app: string; object: string; recordId: string },
+  names: readonly string[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!names.length) return out;
+  const rows = await db.query<{ transition: string; id: string }>(sql`
+    SELECT DISTINCT a.transition, p.id FROM sd_core.audit a,
+      LATERAL (VALUES (a.user_id), (a.behalf_of)) p(id)
+    WHERE a.tenant_id = ${q.tenantId} AND a.app = ${q.app} AND a.object = ${q.object}
+      AND a.record_id = ${q.recordId} AND a.action IN ('transition', 'approval')
+      AND a.transition IN (${join(names.map((n) => sql`${n}`))}) AND p.id IS NOT NULL`);
+  for (const r of rows) out.set(r.transition, [...(out.get(r.transition) ?? []), r.id]);
+  return out;
 }
 
 export async function readAudit(

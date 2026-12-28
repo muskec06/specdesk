@@ -135,6 +135,9 @@ sku: { type: text, code: code128 }       label: { type: print, header: [sku], co
 - PDFs take the address from `PUBLIC_URL`, else the one they were asked at. PDFs in emails that go by themselves and of
   `specdesk print` have no code of the address without `PUBLIC_URL`.
 
+`draft: [draft, pending]` on a `print` view names states of the workflow in which DRAFT (TASLAK) stands across every
+page: on the print page, on paper and in the PDF, so in every email that carries it.
+
 `unique` on the object lists groups of fields. No two records have the same values in all fields of a group, also when
 two people save at the same moment (DA014, at the first field of the group; who may not `read` one of them hears only
 that the values are used, which still says that such a record exists). For one field write `unique: true` there.
@@ -585,6 +588,25 @@ transitions:
   `_approvals: { need, have, missing, given, mine }`; approving twice is `422 DV027`.
 - An agent never approves: what it proposes counts as the approval of the person who accepts it. Code of the
   app (a hook, a job) runs the transition without waiting.
+
+### Two pairs of eyes
+
+`not_by` on a transition keeps people from it who had a hand in the record:
+
+```yaml
+approve: { from: pending, to: approved, roles: [approver], not_by: [created_by, submit, prepared_by] }
+```
+
+- `created_by` is whoever created the record, a link field to `user` whom it names, and the name of another transition
+  whoever ran it on this record at any time, or gave an approval for it. An order that was sent back and submitted
+  again by a colleague still keeps out the first one.
+- It holds for whom somebody stands in for as well: neither can the stand-in approve on behalf of the one who prepared
+  it, nor the one who prepared it on behalf of an approver. With their own role a stand-in is a second person.
+- The button is there and says who can. The API answers `422 DV031`, also for one record of many and for a proposal of
+  an agent, where whoever accepts it is the one who approves. Code of the app is not asked.
+- A field counts as it is when the transition runs, so whoever may write it can put another name there first. Give it a
+  `write` that keeps approvers out, or name `created_by` and a transition: nobody
+  writes these.
 
 ### Stand-ins
 

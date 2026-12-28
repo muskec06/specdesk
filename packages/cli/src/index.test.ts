@@ -181,6 +181,6 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['transitions*', 'from*', 'to*', 'roles', 'require', 'set', '$user', 'now()'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2000); // +80 send (25/06), +50 emails (28/01)
+    expect(r.stdout.length).toBeLessThan(2160); // +150 two pairs of eyes (32/04), +80 send (25/06), +50 emails (28/01)
   });
 });

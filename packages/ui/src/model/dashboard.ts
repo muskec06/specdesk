@@ -506,7 +506,7 @@ async function kpi(
     out.value = text(c);
     const day = formatValue({ ...COUNT_FIELD, type: 'date' }, from.toISOString().slice(0, 10), fmt);
     const about = b.running
-      ? [t('dash.since', o.lang, { day })]
+      ? [more('dash.since', o.lang, { day })]
       : [
           chosen?.label ??
             t(
@@ -517,7 +517,9 @@ async function kpi(
     if (p !== undefined) {
       out.previous = text(p);
       about.push(
-        t(s.until < s.to ? 'dash.beforeSameDays' : 'dash.before', o.lang, { value: out.previous }),
+        more(s.until < s.to ? 'dash.beforeSameDays' : 'dash.before', o.lang, {
+          value: out.previous,
+        }),
       );
       const change = changeOf(num(c), num(p));
       if (change !== undefined) out.change = change;

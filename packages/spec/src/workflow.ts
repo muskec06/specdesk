@@ -63,6 +63,10 @@ function updaters(o: ParsedObject): string[] {
 const amenders = (o: ParsedObject): string[] =>
   updaters(o).filter((r) => o.permissions[r]!.ops.includes('create'));
 
+/** Fields that name a person. */
+const peopleOf = (o: ParsedObject): string[] =>
+  o.fields.filter((x) => x.def.type === 'link' && x.def.to === 'user').map((x) => x.name);
+
 /** WF008 and WF009: who is told, and the fields in the text. */
 export function checkNotify(
   o: ParsedObject,
@@ -70,9 +74,7 @@ export function checkNotify(
   path: PathSeg[],
 ): void {
   const roles = new Set(Object.keys(o.permissions));
-  const people = o.fields
-    .filter((x) => x.def.type === 'link' && x.def.to === 'user')
-    .map((x) => x.name);
+  const people = peopleOf(o);
   const names = [...o.fields.map((f) => f.name), ...TITLE_SYSTEM];
   rules?.forEach((n, i) => {
     if (n.to !== '$creator' && !roles.has(n.to) && !people.includes(n.to))
@@ -152,6 +154,8 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
     return f;
   };
   const roles = new Set(Object.keys(o.permissions));
+  const names = Object.keys(wf.transitions);
+  const people = peopleOf(o);
   for (const [tn, t] of Object.entries(wf.transitions)) {
     const tp = [...WF, 'transitions', tn];
     const from = [t.from].flat();
@@ -194,6 +198,18 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
           },
         );
     }
+    t.not_by?.forEach((n, i) => {
+      if (n === 'created_by' || people.includes(n) || (n !== tn && names.includes(n))) return;
+      const can = ['created_by', ...people, ...names.filter((x) => x !== tn)];
+      o.src.diag(
+        'WF013',
+        [...tp, 'not_by', i],
+        n === tn
+          ? `'${tn}' cannot name itself`
+          : `'${n}' is not created_by, a link field to user or a transition`,
+        { hint: didYouMean(n, can) ?? `one of ${can.join(', ')}` },
+      );
+    });
     t.require?.forEach((n, i) => field(n, [...tp, 'require', i], false));
     for (const [n, text] of Object.entries(t.set ?? {})) {
       const f = field(n, [...tp, 'set', n], true);
@@ -304,6 +320,7 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
       const { need, if: when } = t.approvals;
       out.approvals = when === undefined ? { need } : { need, if: when };
     } else if (t.approvals !== undefined) out.approvals = { need: t.approvals };
+    if (t.not_by) out.notBy = t.not_by;
     return out;
   });
   const initial = initialOf(o, states);

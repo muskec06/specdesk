@@ -2,6 +2,7 @@
 // @vitest-environment node
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { inflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PrintViewModel } from '../model/print.js';
@@ -58,6 +59,36 @@ describe('printPdf', () => {
     expect(pdfPageCount(pdf)).toBeGreaterThanOrEqual(3);
     const letter = await printPdf(vm(150), { paper: 'Letter', now: NOW });
     expect(letter.toString('latin1')).toContain('/MediaBox [0 0 612 792]');
+  });
+
+  it('says DRAFT on every page, in its language (D-318)', async () => {
+    /** Pages that turn the paper and write a word over them. */
+    const marked = (pdf: Buffer) => {
+      const found: string[] = [];
+      for (let at = 0; (at = pdf.indexOf('stream\n', at)) >= 0; at += 7) {
+        if (pdf.subarray(at - 3, at).toString() === 'end') continue;
+        try {
+          const text = inflateSync(pdf.subarray(at + 7)).toString('latin1');
+          // Turned by the angle of the page's diagonal, at the same place on each.
+          const place =
+            /\n0\.57\d+ -0\.81\d+ 0\.81\d+ 0\.57\d+ \S+ \S+ cm[^]*?\nBT\n(1 0 0 1 \S+ \S+) Tm/.exec(
+              text,
+            );
+          if (place) found.push(place[1]!);
+        } catch {
+          // Not compressed: no page.
+        }
+      }
+      return found;
+    };
+    for (const lang of ['en', 'tr'] as const) {
+      const pdf = await printPdf({ ...vm(150, lang), draft: true }, { now: NOW });
+      expect(pdfPageCount(pdf)).toBeGreaterThanOrEqual(3);
+      const places = marked(pdf);
+      expect(places).toHaveLength(pdfPageCount(pdf));
+      expect(new Set(places).size).toBe(1);
+    }
+    expect(marked(await printPdf(vm(150), { now: NOW }))).toEqual([]);
   });
 
   it('draws the codes of the record and its fields (D-312)', async () => {

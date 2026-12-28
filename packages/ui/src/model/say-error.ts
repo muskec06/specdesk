@@ -250,6 +250,13 @@ const RULES: Record<string, Rule[]> = {
     ],
     [/^/, say('say.waits')],
   ],
+  DV031: [
+    [
+      /somebody else with role (.+)$/,
+      ([r = ''], at) => t('say.second', at.lang, { roles: roleNames(r, at) }),
+    ],
+    [/^/, say('say.waits')],
+  ],
   DV030: [
     [
       /^([^]*)$/,
@@ -530,7 +537,7 @@ export function sayPlace(target: string, lang: Lang, objects: Objects): string {
 }
 
 /** Problems that name their field themselves. */
-const NAMED = new Set(['DV015', 'DV016', 'DV017', 'DV027', 'PE001']);
+const NAMED = new Set(['DV015', 'DV016', 'DV017', 'DV027', 'DV031', 'PE001']);
 
 export function sayIssueAt(i: Problem, lang: Lang, objects: Objects = []): string {
   const where = NAMED.has(i.code) ? '' : sayPlace(i.target, lang, objects);

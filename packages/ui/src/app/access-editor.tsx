@@ -460,7 +460,7 @@ function TransitionLine({
 }) {
   const { lang } = useApp();
   const edit = (e: Parameters<typeof transitionOps>[1]) => onOps(transitionOps(tr, e, lang));
-  const count = (tr.if ? 1 : 0) + tr.require.length + tr.set.length;
+  const count = (tr.if ? 1 : 0) + tr.require.length + tr.notBy.length + tr.set.length;
   return (
     <>
       <tr className="border-t border-border align-top">
@@ -570,6 +570,11 @@ function TransitionLine({
               fields={fields}
               conditionFields={conditionFields}
               prints={prints}
+              others={[
+                'created_by',
+                ...people.filter((p) => fields.includes(p)),
+                ...wf.transitions.map((x) => x.name).filter((x) => x !== tr.name),
+              ]}
               onEdit={edit}
             />
           </td>
@@ -585,6 +590,7 @@ function Conditions({
   fields,
   conditionFields,
   prints,
+  others,
   onEdit,
 }: {
   tr: Transition;
@@ -592,6 +598,8 @@ function Conditions({
   conditionFields: CondField[];
   /** Prints of the object that can go out by email. */
   prints: string[];
+  /** What names people who may not run it (D-318). */
+  others: string[];
   onEdit: (e: TransitionEdit) => void;
 }) {
   const { lang } = useApp();
@@ -655,6 +663,17 @@ function Conditions({
         ordered={false}
         onChange={(require) => onEdit({ require })}
       />
+      <div title={t('studio.notBy.hint', lang)}>
+        <FieldList
+          label={t('studio.notBy', lang)}
+          name={`${tr.name} ${t('studio.notBy', lang)}`}
+          addLabel={t('studio.addNotBy', lang)}
+          items={tr.notBy}
+          fields={others}
+          ordered={false}
+          onChange={(notBy) => onEdit({ notBy })}
+        />
+      </div>
       <div
         role="group"
         aria-label={`${tr.name} ${t('studio.sets', lang)}`}

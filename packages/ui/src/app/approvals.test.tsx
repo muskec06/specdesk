@@ -123,3 +123,31 @@ it('runs for somebody the user stands in for, once more asked', async () => {
   );
   await waitFor(() => expect(ran).toEqual([['purchase_order', 'o1', 'approve', 4, 'u8']]));
 });
+
+it('says who can when the user prepared the record (D-318)', async () => {
+  const words = 'You prepared this; somebody else does this step: Approver.';
+  const step = async (doc: object, blockers: { code: string; message: string }[] = []) => {
+    const src = waiting();
+    src.get = () => Promise.resolve({ ...order, grand_total: '90.00', ...doc });
+    src.transitions = () => Promise.resolve([{ name: 'approve', allowed: false, blockers }]);
+    const vm = await loadFormView(src, model, 'purchase_order', 'o1', {
+      lang: 'en',
+      roles: ['approver'],
+      userId: fakeUser.id,
+    });
+    return { src, step: vm!.transitions!.find((x) => x.name === 'approve')! };
+  };
+  const own = await step({ created_by: fakeUser.id });
+  expect(own.step).toMatchObject({ allowed: false, reason: words });
+  // Who sent it on is in the history, which the server reads.
+  const message = "you ran 'submit'; it needs somebody else with role approver";
+  expect((await step({}, [{ code: 'DV031', message }])).step).toMatchObject({
+    allowed: false,
+    reason: words,
+  });
+  expect((await step({ created_by: 'u9' })).step.allowed).toBe(true);
+  render(<App source={own.src} initialPath="/purchase_order/o1" />);
+  const button = await screen.findByRole('button', { name: 'Approve' });
+  expect(button).toHaveProperty('disabled', true);
+  expect(button.getAttribute('aria-description')).toContain('somebody else');
+});

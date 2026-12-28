@@ -151,6 +151,9 @@ export function ViewEditor({
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const fields = rows.map((r) => r.name);
+  const def = model.objects.find((o) => o.name === object);
+  const states =
+    def?.fields.find((f) => f.name === def.workflow?.field)?.options?.map((x) => x.value) ?? [];
   const nameOf = (r: FieldRow) => r.label || r.labelFallback || humanize(r.name);
   const texts = new Map(allRows(rows).map((r) => [r.ref, nameOf(r)]));
   const far = farRows(
@@ -321,6 +324,7 @@ export function ViewEditor({
                         settings={printSettings(d.text ?? '', current.name, lang)}
                         rows={rows}
                         far={far}
+                        states={states}
                         onOps={d.add}
                       />
                     </div>

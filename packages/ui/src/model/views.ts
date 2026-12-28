@@ -279,6 +279,7 @@ const BLOCKED = {
   if: 'DV016',
   require: 'DV017',
   approval: 'DV027',
+  not_by: 'DV031',
 } as const;
 
 export async function runBulk(
@@ -1166,6 +1167,7 @@ export function formView(
     edit?: boolean;
     /** Approvals given so far, by transition (D-254). */
     approvals?: Map<string, GivenApprovals>;
+    barred?: Map<string, string>;
     /** People the user may run a transition for, by its name (faz-24/03c). */
     behalf?: Map<string, NamedUser[]>;
     /** What the layout names behind links (`loadFormFar`). */
@@ -1465,6 +1467,16 @@ export function formView(
               ),
             )
             .join(' ');
+        // Who ran what is in the history, which only the server reads.
+        const barred = extra.barred?.get(t.name);
+        if (barred && m.allowed) {
+          m.allowed = false;
+          m.reason = sayIssue(
+            { target: object, code: 'DV031', message: barred },
+            o.lang,
+            model.objects,
+          );
+        }
         const state = extra.approvals?.get(t.name);
         if (state && m.allowed && state.blocked) {
           m.allowed = false;
@@ -1699,6 +1711,8 @@ export interface FormData {
   prefill?: Record<string, unknown>;
   copyOf?: CopyOrigin;
   approvals?: Map<string, GivenApprovals>;
+  /** Transitions a second person has to run (D-318), with the reason. */
+  barred?: Map<string, string>;
   behalf?: Map<string, NamedUser[]>;
 }
 
@@ -1763,6 +1777,12 @@ export async function loadFormData(
         : [],
     ),
   );
+  const barred = new Map(
+    steps.flatMap((x) => {
+      const b = x.blockers.find((b) => b.code === 'DV031');
+      return b ? [[x.name, b.message] as const] : [];
+    }),
+  );
   const behalf = new Map(steps.flatMap((x) => (x.for ? [[x.name, x.for] as const] : [])));
   return {
     doc,
@@ -1770,6 +1790,7 @@ export async function loadFormData(
     ...(doc ? {} : { prefill }),
     ...(copyOf ? { copyOf } : {}),
     ...(approvals.size ? { approvals } : {}),
+    ...(barred.size ? { barred } : {}),
     ...(behalf.size ? { behalf } : {}),
   };
 }

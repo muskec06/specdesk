@@ -9,6 +9,7 @@ import {
   approvalsNeeded,
   isLocked,
   isReplaced,
+  notByRan,
   transitionBlockers,
   transitionsFrom,
   transitionValues,
@@ -63,7 +64,14 @@ import {
   type AggregateQuery,
   type AggregateRow,
 } from './aggregate.js';
-import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
+import {
+  diffRecords,
+  readAudit,
+  whoRan,
+  writeAudit,
+  type AuditAction,
+  type AuditEntry,
+} from './audit.js';
 import { DataError } from './errors.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { correctedName, recordName } from './naming.js';
@@ -234,9 +242,10 @@ export interface TransitionOption {
   label: Record<string, string>;
   to: string;
   allowed: boolean;
-  /** Codes: DV015 state, PE001 role, DV016 condition, DV017 required field, DV027 others. */
+  /** Codes: DV015 state, PE001 role, DV016 condition, DV017 required field, DV027 others,
+   * DV031 a second person. */
   blockers: {
-    code: 'DV015' | 'DV016' | 'DV017' | 'DV027' | 'PE001';
+    code: 'DV015' | 'DV016' | 'DV017' | 'DV027' | 'DV031' | 'PE001';
     target: string;
     message: string;
   }[];
@@ -252,6 +261,7 @@ const BLOCKER_CODES = {
   require: 'DV017',
   role: 'PE001',
   approval: 'DV027',
+  not_by: 'DV031',
 } as const;
 
 function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][number] {
@@ -1741,6 +1751,14 @@ export function createRecordService(
           // Out of a locked state only with what this transition asks for.
           if (!Object.keys(input).every((k) => t.require?.includes(k)))
             refuseLocked(ctx, o, before);
+          // Nobody writes their own name out of the way in the same call (D-318).
+          const at = { tenantId: ctx.tenantId, app, object, recordId: id };
+          const ran = await whoRan(tx, at, notByRan(o.def, t));
+          const same = transitionBlockers(o.def, t, before, { ...ctx, ran }, now).find(
+            (b) => b.kind === 'not_by',
+          );
+          if (same)
+            throw new ValidationError([{ target: object, code: 'DV031', message: same.message }]);
           const saved = await inner.update(
             ctx,
             object,
@@ -1755,7 +1773,7 @@ export function createRecordService(
         });
       return db.transaction(async (tx) => {
         // Two people who approve at once: the second one sees the first one's.
-        if ((t.approvals && ctx.roles) || moved(o.def))
+        if (((t.approvals || t.notBy) && ctx.roles) || moved(o.def))
           await tx.query(sql`SELECT id FROM ${ref(o.table)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
         const before = await read(tx, ctx, object, id, scope);
@@ -1773,7 +1791,9 @@ export function createRecordService(
             'DA004',
             `record ${id} is at version ${before.version}, not ${version}`,
           );
-        const blockers = transitionBlockers(o.def, t, before, ctx, now).map((b) =>
+        const at = { tenantId: ctx.tenantId, app, object, recordId: id };
+        const ran = await whoRan(tx, at, notByRan(o.def, t));
+        const blockers = transitionBlockers(o.def, t, before, { ...ctx, ran }, now).map((b) =>
           blockerOut(object, b),
         );
         const denied = blockers.find((b) => b.code === 'PE001');
@@ -1788,7 +1808,6 @@ export function createRecordService(
           );
         const need = ctx.roles && approvalsNeeded(o.def, t, before, ctx, now);
         if (need) {
-          const at = { tenantId: ctx.tenantId, app, object, recordId: id };
           const given = await readApprovals(tx, at, before.version, t.name);
           const standsAt = tally(t, need, given, ctx);
           if (standsAt.blocker)
@@ -1908,13 +1927,14 @@ export function createRecordService(
       const doc = await read(db, ctx, object, id, scope);
       if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
       const now = new Date();
-      const list = transitionsFrom(o.def, doc, ctx, now);
+      const at = { tenantId: ctx.tenantId, app, object, recordId: id };
+      const steps = o.def.workflow?.transitions.filter((t) =>
+        t.from.includes(String(doc[o.def.workflow!.field])),
+      );
+      const ran = await whoRan(db, at, [...new Set(steps?.flatMap((t) => notByRan(o.def, t)))]);
+      const list = transitionsFrom(o.def, doc, { ...ctx, ran }, now);
       const given = list.some((x) => x.transition.approvals)
-        ? await readApprovals(
-            db,
-            { tenantId: ctx.tenantId, app, object, recordId: id },
-            doc.version,
-          )
+        ? await readApprovals(db, at, doc.version)
         : [];
       /** What stops `who`, and the approvals so far. */
       const stand = (t: Transition, blockers: Blocker[], who: Ctx) => {
@@ -1923,7 +1943,7 @@ export function createRecordService(
         const count = need && tally(t, need, own, who);
         // Who may not run it anyway is not told to wait for others.
         const all =
-          count && count.blocker && !blockers.some((b) => b.kind === 'role')
+          count && count.blocker && !blockers.some((b) => b.kind === 'role' || b.kind === 'not_by')
             ? [...blockers, count.blocker]
             : blockers;
         return { all, ...(count ? { approvals: count.state } : {}) };
@@ -1942,7 +1962,8 @@ export function createRecordService(
         const others = all.length
           ? people.filter((p) => {
               const who: Ctx = { ...ctx, roles: p.roles, behalf: p.id };
-              return !stand(t, transitionBlockers(o.def, t, doc, who, now), who).all.length;
+              return !stand(t, transitionBlockers(o.def, t, doc, { ...who, ran }, now), who).all
+                .length;
             })
           : [];
         return {

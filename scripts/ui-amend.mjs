@@ -8,11 +8,14 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
 const port = Number(process.argv[2] ?? 3700);
 const base = `http://127.0.0.1:${port}`;
 const out = 'amend-out';
+/** Text along the diagonal of a page, in the file Chromium prints. */
+const TURNED = /1\.8\d+ -2\.5\d+ 2\.5\d+ 1\.8\d+ \S+ \S+ cm/;
 mkdirSync(out, { recursive: true });
 const axeSource = readFileSync(
   createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
@@ -94,7 +97,6 @@ try {
     await page.evaluate(() => (globalThis.document.documentElement.dataset.theme = 'light'));
   };
 
-  step('an order is approved');
   await as('buyer');
   const [supplier] = (await api('GET', '/supplier?active=true&limit=1')).body.data;
   const [item] = (await api('GET', '/item?limit=1')).body.data;
@@ -104,6 +106,32 @@ try {
   });
   must(made.status === 201, JSON.stringify(made.body));
   const old = made.body.data;
+
+  step('its print says DRAFT, turned, on every sheet of paper');
+  const long = await api('POST', '/purchase_order', {
+    supplier: supplier.id,
+    lines: Array.from({ length: 70 }, () => ({ item: item.id, qty: '1', price: '1' })),
+  });
+  const marks = async (id) => {
+    await page.goto(`${base}/purchase_order/${id}/print/order_print`);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    const pdf = await page.pdf({ path: `${out}/draft.pdf`, preferCSSPageSize: true });
+    let turned = 0;
+    for (let at = 0; (at = pdf.indexOf('stream\n', at)) >= 0; at += 7) {
+      if (pdf.subarray(at - 3, at).toString() === 'end') continue;
+      try {
+        const text = inflateSync(pdf.subarray(at + 7)).toString('latin1');
+        if (TURNED.test(text)) turned++;
+      } catch {
+        // Not a page.
+      }
+    }
+    return { turned, pages: pdf.toString('latin1').match(/\/Type \/Page\b/g).length };
+  };
+  const paper = await marks(long.body.data.id);
+  must(paper.pages > 2 && paper.turned === paper.pages, `DRAFT: ${JSON.stringify(paper)}`);
+
+  step('an order is approved');
   const total = async () =>
     (await api('GET', '/purchase_order/_aggregate?sum=grand_total&status[ne]=cancelled')).body
       .data[0].values[0];
@@ -111,6 +139,7 @@ try {
   await as('approver');
   await run(old.id, 'approve');
   await as('buyer');
+  must((await marks(old.id)).turned === 0, 'an approved order says DRAFT');
   const before = Number(await total());
 
   step('the buyer corrects it');

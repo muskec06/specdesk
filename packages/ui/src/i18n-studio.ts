@@ -345,6 +345,12 @@ const en = {
   'studio.approvals.none': 'One person is enough',
   'studio.approvals.each': 'One of each role',
   'studio.approvals.when': 'Only when',
+  'studio.notBy': 'Not by',
+  'studio.notBy.hint':
+    'Whoever created the record, whom a field names or who ran another step cannot run this one: a second person looks at it.',
+  'studio.addNotBy': 'Add who may not…',
+  'studio.printDraft': 'DRAFT across the page in',
+  'studio.addState': 'Add state…',
   'studio.locked': 'Locked in',
   'studio.locked.hint':
     'Nobody changes or deletes a record in these states; it can still move on, be corrected and be commented on.',
@@ -919,6 +925,12 @@ const tr: Record<StudioKey, string> = {
   'studio.approvals.none': 'Bir kişi yeter',
   'studio.approvals.each': 'Her rolden biri',
   'studio.approvals.when': 'Yalnız şu durumda',
+  'studio.notBy': 'Yapamayacak kişiler',
+  'studio.notBy.hint':
+    'Kaydı oluşturan, bir alanın adını verdiği veya başka bir adımı yapan kişi bu adımı yapamaz: kayda ikinci bir kişi bakar.',
+  'studio.addNotBy': 'Yapamayacak kişi ekle…',
+  'studio.printDraft': 'Sayfada TASLAK yazan durumlar',
+  'studio.addState': 'Durum ekle…',
   'studio.locked': 'Kilitli durumlar',
   'studio.locked.hint':
     'Bu durumdaki kaydı kimse değiştiremez veya silemez; ilerletmek, düzeltmek ve yorum yazmak sürer.',

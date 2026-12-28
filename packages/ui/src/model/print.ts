@@ -70,6 +70,8 @@ export interface PrintViewModel {
   footer?: string;
   /** Of the record: its address, or its number. */
   drawn?: CodeModel;
+  /** Its state is one of `draft`: every page says so (D-318). */
+  draft?: true;
 }
 
 /** Print views of an object, in spec order. */
@@ -180,6 +182,7 @@ export async function loadPrintView(
   };
   if (!isDefault) vm.view = spec.name;
   if (spec.code) vm.drawn = recordCode(spec.code, object, doc);
+  if (def.workflow && spec.draft?.includes(String(doc[def.workflow.field]))) vm.draft = true;
   if (title && title !== recordName) vm.subtitle = title;
   const org = await source.organisation?.();
   // What the organisation filled in stands in for the app's `company` as a whole: an address of

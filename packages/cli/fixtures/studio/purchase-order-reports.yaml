@@ -92,6 +92,7 @@ views:
     tables:
       lines: [item, qty, price, tax_rate, amount]
     totals: [subtotal, tax_total, grand_total]
+    draft: [draft, pending_approval]
     footer:
       en: Please quote the order number on your invoice.
       tr: Lütfen faturanızda sipariş numarasını belirtin.

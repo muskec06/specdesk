@@ -253,6 +253,7 @@ export const VIEW_SCHEMAS = {
     totals: fieldList.optional(),
     footer: label.optional(),
     code: z.enum(CODES_DRAWN).optional(),
+    draft: z.array(z.string()).min(1).optional(),
     send: z
       .strictObject({
         to: z.union([z.string(), z.array(z.string()).min(1).max(SEND_TO_MAX)]),
@@ -1176,6 +1177,19 @@ function checkPrint(
       for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
   }
   if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
+  const draft = v['draft'] as string[] | undefined;
+  if (draft) {
+    out.draft = [...draft];
+    const states = [...fields.values()].find((f) => f.states)?.options;
+    if (!states)
+      src.diag('VW022', [...at, 'draft'], `${base.object} has no workflow`, { key: true });
+    draft.forEach((s, i) => {
+      if (states && !states.includes(s))
+        src.diag('VW022', [...at, 'draft', i], `'${s}' is not a state of ${base.object}`, {
+          hint: hintFor(s, states, 'states'),
+        });
+    });
+  }
   const send = v['send'] as { to: string | string[]; subject?: string; text?: string } | undefined;
   if (send) {
     const to = typeof send.to === 'string' ? [send.to] : send.to;

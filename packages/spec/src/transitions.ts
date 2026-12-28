@@ -10,7 +10,7 @@ import type { Approvals, ObjectDef, Transition } from './model.js';
 
 /** Why a transition cannot run: wrong state, role, false condition, missing field. */
 export interface Blocker {
-  kind: 'state' | 'role' | 'if' | 'require' | 'approval';
+  kind: 'state' | 'role' | 'if' | 'require' | 'approval' | 'not_by';
   /** The field it is about (state: the workflow field). */
   field?: string;
   message: string;
@@ -20,6 +20,42 @@ export interface Blocker {
 export interface Actor {
   userId?: string | undefined;
   roles?: string[] | undefined;
+  /** Whom the user stands in for. */
+  behalf?: string | undefined;
+  /** Who ran which transition on this record; only the server knows. */
+  ran?: ReadonlyMap<string, readonly string[]> | undefined;
+}
+
+const isPerson = (def: ObjectDef, n: string): boolean =>
+  n === 'created_by' ||
+  def.fields.some((f) => f.name === n && f.type === 'link' && f.to === 'user');
+
+/** The transitions `t.notBy` asks the history for. */
+export const notByRan = (def: ObjectDef, t: Transition): string[] =>
+  (t.notBy ?? []).filter((n) => !isPerson(def, n));
+
+/** Two pairs of eyes (D-318): why neither the user nor whom they stand in for may run `t`. */
+function samePerson(
+  def: ObjectDef,
+  t: Transition,
+  doc: Record<string, unknown>,
+  actor: Actor,
+): string | undefined {
+  // Code of the app is nobody.
+  if (!t.notBy || !actor.roles) return undefined;
+  const other = `it needs somebody else with role ${t.roles.join(' or ')}`;
+  if (actor.userId === undefined) return `'${t.name}' needs a person; ${other}`;
+  for (const [id, who] of [
+    [actor.userId, 'you'],
+    [actor.behalf, 'the person you stand in for'],
+  ] as const)
+    for (const n of id === undefined ? [] : t.notBy) {
+      if (!isPerson(def, n)) {
+        if (actor.ran?.get(n)?.includes(id!)) return `${who} ran '${n}'; ${other}`;
+      } else if (doc[n] === id)
+        return `${n === 'created_by' ? `${who} created it` : `'${n}' is ${who}`}; ${other}`;
+    }
+  return undefined;
 }
 
 const parsed = new WeakMap<Transition, { if?: Expr; approvals?: Expr; set: [string, Expr][] }>();
@@ -118,6 +154,8 @@ export function transitionBlockers(
     });
   if (actor.roles && !actor.roles.some((r) => t.roles.includes(r)))
     out.push({ kind: 'role', message: `'${t.name}' needs role ${t.roles.join(' or ')}` });
+  const same = samePerson(def, t, doc, actor);
+  if (same) out.push({ kind: 'not_by', message: same });
   for (const f of t.require ?? [])
     if (empty(doc[f]))
       out.push({ kind: 'require', field: f, message: `'${f}' is required for '${t.name}'` });

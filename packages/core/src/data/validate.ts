@@ -95,6 +95,10 @@ export const VALIDATION_CODES = {
     title: 'text does not fit the pattern',
     hint: 'see pattern of the field in the object file',
   },
+  DV031: {
+    title: 'needs a second person',
+    hint: 'somebody who did not prepare the record runs it, see not_by of the transition',
+  },
   DV027: { title: 'waits for others', hint: 'somebody else has to approve it, see _transitions' },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;

@@ -6,6 +6,8 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DocLike } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
+import { loadPrintView } from '../model/print.js';
+import { renderPrint } from '../text/render.js';
 import { App } from './app.js';
 import { printCss } from './print.js';
 
@@ -122,6 +124,27 @@ describe('print page', () => {
     expect((screen.getByRole('button', { name: 'Print' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it('says DRAFT across the page in the states the view names, in its language (D-318)', async () => {
+    setup('/purchase_order/p1/print/order_print');
+    const mark = await screen.findByRole('img', { name: 'DRAFT' });
+    expect(mark.getAttribute('class')).toMatch(/no-print pointer-events-none/);
+    // On paper another one, drawn again on each sheet (scripts/ui-amend.mjs prints it).
+    expect(document.querySelector('.print-draft')!.getAttribute('alt')).toBe('DRAFT');
+    expect(printCss('A4')).toContain('@media print { .print-draft { display: block; } }');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'tr');
+    expect(await screen.findByRole('img', { name: 'TASLAK' })).toBeTruthy();
+    const source = fakeSource({ model, roles: ['buyer'], records: records() });
+    const o = { lang: 'en' as const, roles: ['buyer'] };
+    const draft = await loadPrintView(source, model, 'purchase_order', 'p1', undefined, o);
+    expect(renderPrint(draft!)).toContain('across every page: DRAFT');
+    const sent = records();
+    sent['purchase_order']![0]!['status'] = 'sent';
+    const later = fakeSource({ model, roles: ['buyer'], records: sent });
+    expect(
+      (await loadPrintView(later, model, 'purchase_order', 'p1', undefined, o))!.draft,
+    ).toBeUndefined();
   });
 
   it('offers a menu and a format switch when several print views exist', async () => {

@@ -151,6 +151,8 @@ export interface Transition {
   /** Print view whose `send` window opens after it. */
   send?: string;
   approvals?: Approvals;
+  /** Who may not run it (D-318): `created_by`, link-to-user fields and transitions, by name. */
+  notBy?: string[];
 }
 
 /** How many people must agree before a transition runs, or one of each of its roles (D-254). */
@@ -472,6 +474,8 @@ export interface PrintViewDef extends ViewBase {
   footer?: I18nText;
   /** Of the record: `qr` is its address, `code128` its number (D-312). */
   code?: CodeKind;
+  /** States in which every page says DRAFT (D-318). */
+  draft?: string[];
   /** Sending it to somebody outside by email, from the record (faz-25/05). */
   send?: SendDef;
 }

@@ -40,6 +40,10 @@ Phase 32 (at a glance):
   with seats.
 - The block `attention` on a page says which records need somebody and why: records that match a filter, what a report
   found past its limit and what waits for the approval of the reader, in one list with the worst first.
+- Two pairs of eyes: `not_by` on a transition keeps out whoever created the record, is named by a field or ran another
+  transition, also through a stand-in or the proposal of an agent.
+- `draft` on a print view writes DRAFT (TASLAK) across every page in the states it names, on screen, on paper and in the
+  PDF, so in emails too.
 
 Phase 31 (from what is there):
 

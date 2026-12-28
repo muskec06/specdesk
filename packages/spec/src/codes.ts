@@ -342,6 +342,12 @@ export const CODES = {
     explain:
       '`send` on a transition opens the window that emails a print of the record, once the transition ran. The print view says where it goes.\nExample: views: order_print: { type: print, send: { to: supplier.email } } and transitions: order: { from: approved, to: ordered, send: order_print }',
   },
+  WF013: {
+    title: 'not_by names nobody',
+    hint: 'not_by: [created_by, <link field to user>, <transition>]',
+    explain:
+      "`not_by` on a transition names people who may not run it, so that a second person looks at the record: whoever created it, whom a link field to user names, or whoever ran another transition on it. Those who stand in for them may not do it in their place either.\nExample: 'approve: { from: pending, to: approved, roles: [approver], not_by: [created_by, submit] }'",
+  },
   JB001: {
     title: 'invalid cron schedule',
     hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
@@ -569,6 +575,12 @@ export const CODES = {
     hint: "naming: 'IT-{####}' in the object, or code: qr",
     explain:
       '`code` on a form or print view stands for the record: `qr` opens its address with the camera of a phone, `code128` is its number, which a scanner types into the search. So the object needs a naming, and its `search`, when it has one, record_name.\nExample: label: { type: print, code: qr }',
+  },
+  VW022: {
+    title: 'draft names no state',
+    hint: 'draft: [<states of the workflow>]',
+    explain:
+      '`draft` on a print view lists the states of the workflow in which the word DRAFT stands across every page, on screen, on paper and in the PDF. So the object needs a workflow.\nExample: order_print: { type: print, draft: [draft, pending_approval] }',
   },
   CM001: {
     title: 'unknown component',

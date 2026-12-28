@@ -806,6 +806,8 @@ export interface PrintSettings {
   tables: Record<string, string[]>;
   totals: string[];
   footer: LabelText;
+  /** States with DRAFT across the page (D-318). */
+  draft: string[];
   /** Emailing it (faz-25/05b); no address: it is not sent. */
   send: { to: string[]; subject: LabelText; text: LabelText };
 }
@@ -832,6 +834,7 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
       : {},
     totals: names(get('totals')),
     footer: labelText(get('footer'), lang),
+    draft: names(get('draft')),
     send: {
       to: isSeq(to) ? names(to) : text(to) ? [text(to)] : [],
       subject: labelText(of('subject'), lang),
@@ -871,14 +874,14 @@ export const viewCodeOps = (view: string, code: string): PatchOp[] => [
 export function printOps(
   view: string,
   cur: PrintSettings,
-  next: { title?: string; footer?: string; header?: string[]; totals?: string[] },
+  next: { title?: string; footer?: string; header?: string[]; totals?: string[]; draft?: string[] },
   lang: Lang = 'en',
 ): PatchOp[] {
   return [
     ...(['title', 'footer'] as const).flatMap((k) =>
       next[k] === undefined ? [] : labelOps(at(view, k), cur[k], next[k], lang),
     ),
-    ...(['header', 'totals'] as const).flatMap((k) => namesOps(view, k, cur[k], next[k])),
+    ...(['header', 'totals', 'draft'] as const).flatMap((k) => namesOps(view, k, cur[k], next[k])),
   ];
 }
 
@@ -1210,6 +1213,7 @@ export function renderViews(
         lines.push(`    table ${x}: ${cols.join(', ')}`);
       if (p.totals.length) lines.push(`    totals: ${p.totals.join(', ')}`);
       if (p.footer.labelFallback) lines.push(`    footer: ${p.footer.labelFallback}`);
+      if (p.draft.length) lines.push(`    draft in: ${p.draft.join(', ')}`);
     }
     if (open?.report) {
       const r = open.report;

@@ -90,6 +90,8 @@ export interface Transition {
   require: string[];
   /** How many people must agree: '', a number or `each` role; `when` limits it (D-254). */
   approvals: { need: string; when: string };
+  /** People who may not run it: created_by, link fields to user, transitions. */
+  notBy: string[];
   /** Print view to email once it ran; '' when none (faz-25/05b). */
   send: string;
   /** Fields it writes, with their expressions. */
@@ -161,6 +163,7 @@ export function workflowOf(
         approvals: isMap(many)
           ? { need: text(many.get('need', true)), when: text(many.get('if', true)) }
           : { need: text(many), when: '' },
+        notBy: list(v.get('not_by', true)),
         send: text(v.get('send', true)),
         set: isMap(sets)
           ? sets.items.map((x) => ({ field: text(x.key), value: text(x.value) }))
@@ -197,6 +200,7 @@ export interface TransitionEdit {
   if?: string;
   require?: string[];
   approvals?: { need: string; when: string };
+  notBy?: string[];
   send?: string;
   /** One field to write; '' stops writing it. */
   set?: { field: string; value: string };
@@ -246,6 +250,12 @@ export function transitionOps(
       next.require.length
         ? { at: tat(n, 'require'), set: next.require }
         : { at: tat(n, 'require'), remove: true },
+    );
+  if (next.notBy && next.notBy.join(',') !== cur.notBy.join(','))
+    ops.push(
+      next.notBy.length
+        ? { at: tat(n, 'not_by'), set: next.notBy }
+        : { at: tat(n, 'not_by'), remove: true },
     );
   if (next.approvals) {
     const { need, when } = next.approvals;
@@ -447,6 +457,7 @@ export function renderAccess(rows: PermissionRow[], wf: Workflow | undefined): s
     const conditions = [
       t.if && ` if ${t.if}`,
       t.require.length && ` require ${t.require.join(', ')}`,
+      t.notBy.length && ` not by ${t.notBy.join(', ')}`,
       t.set.length && ` set ${t.set.map((x) => `${x.field} = ${x.value}`).join(', ')}`,
     ]
       .filter(Boolean)

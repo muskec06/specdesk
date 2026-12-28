@@ -316,6 +316,8 @@ export const transitionSchema = z.strictObject({
   approvals: z
     .union([approvalNeed, z.strictObject({ need: approvalNeed, if: z.string().optional() })])
     .optional(),
+  /** People who may not run it (D-318): created_by, a link-to-user field, or whoever ran a transition. */
+  not_by: z.array(name).min(1).optional(),
 });
 export type TransitionInput = z.infer<typeof transitionSchema>;
 

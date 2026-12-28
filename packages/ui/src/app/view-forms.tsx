@@ -139,12 +139,15 @@ export function PrintForm({
   settings,
   rows,
   far,
+  states,
   onOps,
 }: {
   view: string;
   settings: PrintSettings;
   rows: FieldRow[];
   far: FarRow[];
+  /** Of the workflow. */
+  states: string[];
   onOps: OnOps;
 }) {
   const { lang } = useApp();
@@ -261,6 +264,16 @@ export function PrintForm({
         onChange={(totals) => onOps(printOps(view, settings, { totals }))}
       />
       {line('footer')}
+      {states.length ? (
+        <FieldList
+          label={t('studio.printDraft', lang)}
+          addLabel={t('studio.addState', lang)}
+          items={settings.draft}
+          fields={states}
+          ordered={false}
+          onChange={(draft) => onOps(printOps(view, settings, { draft }))}
+        />
+      ) : null}
       <SendForm view={view} settings={settings.send} rows={rows} onOps={onOps} />
     </div>
   );

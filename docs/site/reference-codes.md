@@ -86,6 +86,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW019 | limits that contradict each other | let the limits leave each other room |
 | VW020 | watch that cannot work | marks: { danger: '\<10' }, watch: { to: \<a role that reads the whole report\> } |
 | VW021 | code of a record cannot be used | naming: 'IT-{####}' in the object, or code: qr |
+| VW022 | draft names no state | draft: [\<states of the workflow\>] |
 
 ## WF — Workflows
 
@@ -103,6 +104,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | WF010 | amend cannot work | list states a record is closed in, and keep amends and replaced_by free |
 | WF011 | approval by each role needs roles | name two or more roles on the transition, or a number: approvals: 2 |
 | WF012 | transition sends an unknown print | name a print view of the object that has `send` |
+| WF013 | not_by names nobody | not_by: [created_by, \<link field to user\>, \<transition\>] |
 
 ## HK — Hooks
 
@@ -165,6 +167,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV028 | over a limit of a linked record | free a place there, raise its limit, or link to another record |
 | DV029 | a rule of the object is broken | change one of the values it compares, see checks in the object file |
 | DV030 | text does not fit the pattern | see pattern of the field in the object file |
+| DV031 | needs a second person | somebody who did not prepare the record runs it, see not_by of the transition |
 
 ## DA — Data
 

@@ -1,4 +1,5 @@
 [print purchase_order PO-2027-00004] view order_print · tr
+across every page: TASLAK
 Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
 # Satınalma Siparişi PO-2027-00004
 Sipariş tarihi: 16 Ara 2026 · Teslim tarihi: 17 Oca 2027 · Durum: Taslak

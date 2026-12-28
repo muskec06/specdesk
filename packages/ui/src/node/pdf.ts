@@ -11,7 +11,8 @@ import SVGtoPDF from 'svg-to-pdfkit';
 import { createOrganisations, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
 import { codeShape, codeSize, type CodeModel } from '../model/codes.js';
-import { t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import type { Lang } from '../i18n.js';
 import {
   loadPrintView,
   type PrintItem,
@@ -327,11 +328,28 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
     font('body', 9, MUTED).text(vm.footer, left, doc.y, { width });
   }
 
+  /** The word corner to corner, over the page so that no picture hides it, thin enough to read through. */
+  const mark = (word: string) => {
+    const { width: w, height: h } = doc.page;
+    font('bold', 100);
+    const size = Math.min(170, (100 * Math.hypot(w, h) * 0.62) / doc.widthOfString(word));
+    font('bold', size, '#000000');
+    // Not heightOfString: it would break the word, wider than the text, into lines.
+    const tall = doc.currentLineHeight();
+    doc
+      .save()
+      .rotate((-Math.atan2(h, w) * 180) / Math.PI, { origin: [w / 2, h / 2] })
+      .fillOpacity(0.1)
+      .text(word, w / 2 - doc.widthOfString(word) / 2, h / 2 - tall / 2, { lineBreak: false })
+      .restore();
+  };
+
   // Page numbers and the record name in the bottom margin of every page.
   const range = doc.bufferedPageRange();
   for (let p = range.start; p < range.start + range.count; p++) {
     doc.switchToPage(p);
     doc.page.margins.bottom = 0;
+    if (vm.draft) mark(t('print.draft', vm.lang));
     const y = doc.page.height - MARGIN + 14;
     if (vm.company?.foot?.length)
       font('body', 7, MUTED).text(vm.company.foot.join('  ·  '), left, y + 13, {

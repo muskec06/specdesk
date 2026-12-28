@@ -26,6 +26,10 @@ export function printCss(paper: Paper): string {
     '  .print-sheet { box-shadow: none !important; border: 0 !important; padding: 0 !important; max-width: none !important; }',
     '  body { background: #fff !important; }',
     '}',
+    // A fixed box is drawn again on each page of the paper. It is one of its own: one that is
+    // on the screen as well, Chromium draws on the first page only.
+    '.print-draft { display: none; position: fixed; inset: 0; margin: auto; width: 100%; height: 100%; }',
+    '@media print { .print-draft { display: block; } }',
     '.print-sheet thead { display: table-header-group; }',
     '.print-sheet tr, .print-sheet .print-keep { break-inside: avoid; }',
   ].join('\n');
@@ -158,7 +162,7 @@ export function PrintPage() {
       </div>
       <article
         lang={lang}
-        className="print-sheet mx-auto max-w-[210mm] rounded-sd border border-border bg-white p-[15mm] text-sm text-black shadow-sm"
+        className="print-sheet relative mx-auto max-w-[210mm] rounded-sd border border-border bg-white p-[15mm] text-sm text-black shadow-sm"
       >
         {body}
       </article>
@@ -182,6 +186,17 @@ function Pairs({ items }: { items: PrintItem[] }) {
   );
 }
 
+/**
+ * Across the page, over whatever is on it. A picture, and not elements of the page: as such
+ * Chromium leaves out the turn when it draws them again on each sheet.
+ */
+function DraftMark({ word, className }: { word: string; className: string }) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297"><text x="105" y="148" font-family="sans-serif" font-size="${300 / word.length}" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(-54.7 105 148)" fill="#000" fill-opacity="0.1">${word}</text></svg>`;
+  return (
+    <img alt={word} src={`data:image/svg+xml,${encodeURIComponent(svg)}`} className={className} />
+  );
+}
+
 /** The document itself: company, title, header fields, sections, child tables, totals. */
 export function PrintSheet({ vm }: { vm: PrintViewModel }) {
   const { source } = useApp();
@@ -192,6 +207,12 @@ export function PrintSheet({ vm }: { vm: PrintViewModel }) {
       : undefined;
   return (
     <div className="flex flex-col gap-5" data-print={vm.view ?? 'default'}>
+      {vm.draft
+        ? [
+            'no-print pointer-events-none absolute inset-x-0 top-0 z-10 max-h-full w-full',
+            'print-draft',
+          ].map((c) => <DraftMark key={c} className={c} word={t('print.draft', vm.lang)} />)
+        : null}
       {vm.company ? (
         <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-3">
           <div>

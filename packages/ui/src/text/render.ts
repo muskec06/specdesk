@@ -892,6 +892,7 @@ export function renderPrint(vm: PrintViewModel): string {
   const lines = [
     `[print ${vm.object} ${vm.recordName}] ${vm.view ? `view ${vm.view}` : 'default format'} · ${vm.lang}`,
   ];
+  if (vm.draft) lines.push(`across every page: ${t('print.draft', vm.lang)}`);
   if (vm.company)
     lines.push(
       [
