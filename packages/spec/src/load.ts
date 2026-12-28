@@ -62,8 +62,7 @@ import {
 import { linkedFields, walkFields, walkPath } from './linked.js';
 import { checkLiveCopies } from './copies.js';
 import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
-import { access } from './permissions.js';
-import { modelFor } from './field-access.js';
+import { watchBlocked } from './watch-access.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
@@ -331,7 +330,6 @@ function checkWatches(
 ): void {
   for (const v of model.views ?? []) {
     if (v.type !== 'report') continue;
-    const def = model.objects.find((o) => o.name === v.object)!;
     const src = files.find(
       (f) =>
         f.data['object'] === v.object &&
@@ -348,33 +346,13 @@ function checkWatches(
           );
           continue;
         }
-        // The report itself and the records its groups go over.
-        const objects = [def];
-        for (const g of v.group_by)
-          for (const side of g.field.split('|')) {
-            let at: ObjectDef | undefined = def;
-            for (const step of side.replace(/^-/, '').split('.')) {
-              const f: Field | undefined = at?.fields.find((x) => x.name === step);
-              const table: Field | undefined = f?.type === 'table' ? f : undefined;
-              const child: Field | undefined = table?.fields?.find(
-                (x) => x.name === side.split('.')[1],
-              );
-              const to: string | undefined = (child ?? f)?.to;
-              at = model.objects.find((o) => o.name === to);
-              if (at) objects.push(at);
-              if (table) break;
-            }
-          }
-        const part = objects.find((o) => access(o, [role], 'read') !== 'all');
-        if (part)
+        const why = watchBlocked(model, v, role);
+        if (why && why !== 'field')
           bad(
-            `'${role}' does not read every ${part.name}, and would be told of others' records`,
-            `name a role that reads all of ${part.name}`,
+            `'${role}' does not read every ${why.name}, and would be told of others' records`,
+            `name a role that reads all of ${why.name}`,
           );
-        else if (
-          !modelFor(model, [role]).views?.some((x) => x.object === v.object && x.name === v.name)
-        )
-          bad(`'${role}' may not read a field of this report`, 'name a role that may');
+        else if (why) bad(`'${role}' may not read a field of this report`, 'name a role that may');
       }
   }
 }

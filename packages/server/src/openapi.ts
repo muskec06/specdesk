@@ -1933,6 +1933,24 @@ const STAND_IN: Json = {
     to: { type: 'string', format: 'date' },
   },
 };
+/** A row of a report past its limit (faz-31/07b). */
+const WATCH: Json = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    object: { type: 'string' },
+    view: { type: 'string', description: 'the report' },
+    measure: { type: 'integer', description: 'its place in the measures of the report' },
+    keys: { type: 'array', items: { type: ['string', 'null'] }, description: 'one per group' },
+    tone: { type: 'string', enum: ['warning', 'danger'] },
+    value: { type: 'string', description: 'at the last look, every ten minutes' },
+    since: { type: 'string', format: 'date-time' },
+    closed_at: { type: ['string', 'null'], format: 'date-time', description: 'null: still open' },
+    muted_until: { type: ['string', 'null'], format: 'date-time' },
+    muted_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+    told: { type: 'boolean', description: 'you are told of it and may silence it' },
+  },
+};
 /** Who stands in for the caller, and for whom they do (faz-24/03c). */
 const STAND_INS: Json = {
   type: 'object',
@@ -2259,11 +2277,56 @@ const NOTIFICATION_PATHS: Json = {
                     },
                   },
                 },
+                watches: {
+                  type: 'array',
+                  description: 'numbers past their limit that you are told of',
+                  items: WATCH,
+                },
                 more: { type: 'boolean', description: 'there are more than the 200 of a kind' },
               },
             },
           },
         }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_watches': {
+    get: {
+      operationId: 'list_watches',
+      tags: ['work'],
+      summary: 'Rows of a report past their limit now, and the last ten that are well again',
+      parameters: [
+        { name: 'object', in: 'query', required: true, schema: { type: 'string' } },
+        { name: 'view', in: 'query', required: true, schema: { type: 'string' } },
+      ],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: WATCH } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_watches/{id}/silence': {
+    parameters: [ID_PARAM],
+    put: {
+      operationId: 'silence_watch',
+      tags: ['work'],
+      summary: 'Nobody is told of it for some hours, unless it gets worse',
+      requestBody: bodyOf({ hours: { type: 'integer', minimum: 1, maximum: 720 } }, ['hours']),
+      responses: {
+        '200': json({ type: 'object', properties: { data: WATCH } }),
+        ...ERRORS,
+      },
+    },
+    delete: {
+      operationId: 'end_silence',
+      tags: ['work'],
+      summary: 'Be told of it again',
+      responses: {
+        '200': json({ type: 'object', properties: { data: WATCH } }),
         ...ERRORS,
       },
     },

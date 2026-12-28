@@ -230,6 +230,8 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL045: 409,
   PL046: 409,
   PL050: 409,
+  PL051: 422,
+  PL052: 404,
   PL047: 409,
   PL048: 404,
   PL049: 409,

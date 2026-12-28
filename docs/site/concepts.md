@@ -442,6 +442,10 @@ stock:
 - `for` (`30m`, `2h`, `3d`) waits until the number has been past its limit that long, so a short peak tells nobody.
 - `back` says how far on the good side it has to be before it is over: with 5, a stock at 11 is still low, at 15 not. It
   keeps a number that moves around its limit from telling every time.
+- What is open stands on **My work** of the people who are told, and on the report for everybody who reads all of it: the
+  value, since when, and below it the last ten that are well again.
+- **Silence** (4 hours to 30 days) keeps one row quiet for all of them; the others see who did it and until when. It is
+  told again when the time is over and it is still past its limit, or at once when a warning becomes a danger.
 - The number is counted once for all, so `check` takes only roles that read every record of the report and all its fields
   (VW020).
 - A row that is not there has no number: an item without any movement is not low. With more than 1000 rows only those that

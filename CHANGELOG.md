@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 32 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 33 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -42,7 +42,8 @@ Phase 31 (from what is there):
 - A year, quarter or month chosen in a chart of a page can be opened: the chart shows its months or weeks, the other
   blocks follow, and one button leads back. By keyboard too; it stands in the address (`_in`).
 - `watch: { to: buyer }` beside the marks of a report's measure tells people when a row passes its limit: once, and again
-  only when it had been well in between. `for` waits, `back` sets how clearly it has to be well. Platform schema 32.
+  only when it had been well in between. `for` waits, `back` sets how clearly it has to be well. What is open stands on **My
+  work** and on the report, and can be silenced for a time, which the others see. Platform schema 33.
 - `chart: hbar`: lying bars with names in full, the largest first and the rest as Others (`limit`). `beside: category`
   puts the parts of bars side by side. The API ranks groups with `_top=10`.
 - `stack: category` on a bar or line chart of a page shows what each bar or area is made of: up to eight parts with a
@@ -645,6 +646,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 30 | 0.3.0 (Phase 27) | index for the newest activity of an object |
 | 31 | 0.3.0 (Phase 28) | emails that go by themselves |
 | 32 | 0.3.0 (Phase 31) | numbers past their limit |
+| 33 | 0.3.0 (Phase 31) | silencing one of them |
 
 ## 0.1.0 — 2026-12-15
 

@@ -109,6 +109,9 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PUT | `/api/v1/_stand_in` | Names who runs transitions for you on some days; one person at a time |
 | DELETE | `/api/v1/_stand_in` | You are back: nobody stands in for you |
 | GET | `/api/v1/_work` | What waits for you: open assignments by due date, proposals you may decide |
+| GET | `/api/v1/_watches` | Rows of a report past their limit now, and the last ten that are well again |
+| PUT | `/api/v1/_watches/{id}/silence` | Nobody is told of it for some hours, unless it gets worse |
+| DELETE | `/api/v1/_watches/{id}/silence` | Be told of it again |
 | GET | `/api/v1/_proposals` | Proposals on records you may read, newest first (faz-15/05a) |
 | POST | `/api/v1/_proposals` | Propose a change; nothing is written until a person approves it |
 | GET | `/api/v1/_proposals/{proposal}` | One proposal |

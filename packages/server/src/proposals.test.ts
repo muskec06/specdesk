@@ -151,6 +151,7 @@ describe('proposals API (faz-15/05a)', () => {
       approvals: [],
       assignments: [],
       proposals: [],
+      watches: [],
       more: false,
     });
     expect((await call('nobody', 'GET', '/_work')).statusCode).toBe(401);

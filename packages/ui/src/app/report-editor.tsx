@@ -21,6 +21,7 @@ import {
 } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
+import { WatchEditor } from './watch-editor.js';
 import { MarksEditor } from './marks-editor.js';
 import { MeasureEditor } from './measure-editor.js';
 import { SortEditor } from './sort-editor.js';
@@ -213,11 +214,26 @@ export function ReportEditor({
                 onChange={(marks) => {
                   const next = { ...x };
                   delete next.marks;
+                  // Without a limit there is nothing to be told of (VW020).
+                  if (!marks?.danger && !marks?.warning) delete next.watch;
                   measures(
                     m.map((y, j) => (j === i ? { ...next, ...(marks ? { marks } : {}) } : y)),
                   );
                 }}
               />
+              {x.marks?.danger || x.marks?.warning ? (
+                <WatchEditor
+                  name={t('studio.measureFn', lang, { n })}
+                  watch={x.watch}
+                  onChange={(watch) => {
+                    const next = { ...x };
+                    delete next.watch;
+                    measures(
+                      m.map((y, j) => (j === i ? { ...next, ...(watch ? { watch } : {}) } : y)),
+                    );
+                  }}
+                />
+              ) : null}
             </div>
           );
         })}

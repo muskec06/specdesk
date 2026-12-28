@@ -176,7 +176,8 @@ const EDITED = new Set([
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
-  ...under('view.report.measures', ['measure', 'label', 'running', 'before', 'marks']),
+  ...under('view.report.measures', ['measure', 'label', 'running', 'before', 'marks', 'watch']),
+  ...under('view.report.measures.watch', ['to', 'for', 'back']),
   ...under('view.report.measures.marks', ['danger', 'warning', 'success', 'bar']),
 ]);
 
@@ -198,9 +199,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'view.report.measures.watch': 'faz-31/07b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -254,6 +253,8 @@ const TEXT_FORMS: Record<string, string> = {
 
 /** Inputs of a plain text or number (labels, names, limits), by file. */
 const PLAIN_INPUTS: Record<string, number> = {
+  // How far back a number has to be.
+  'watch-editor.tsx': 1,
   'access-editor.tsx': 3,
   'app-editor.tsx': 1,
   'condition-editor.tsx': 2,

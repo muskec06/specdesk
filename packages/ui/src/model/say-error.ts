@@ -492,6 +492,8 @@ const RULES: Record<string, Rule[]> = {
   PL048: words.gone,
   PL049: words.refused,
   PL050: words.again,
+  PL051: words.format,
+  PL052: words.gone,
   HTTP: words.again,
   UI001: words.again,
 };

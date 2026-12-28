@@ -469,7 +469,9 @@ CREATE TABLE IF NOT EXISTS sd_core.watches (
   closed_at timestamptz
 );
 CREATE UNIQUE INDEX IF NOT EXISTS watches_open_idx ON sd_core.watches
-  (tenant_id, app, object, view, measure, key) WHERE closed_at IS NULL;`;
+  (tenant_id, app, object, view, measure, key) WHERE closed_at IS NULL;
+ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_until timestamptz;
+ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL;`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -482,10 +484,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS watches_open_idx ON sd_core.watches
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
  * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04); 29: files with everything of an organisation (faz-26/05b);
- * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a). Raise it with every change to
+ * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a); 33: one of them silenced for a time (faz-31/07b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 32;
+export const PLATFORM_SCHEMA_VERSION = 33;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

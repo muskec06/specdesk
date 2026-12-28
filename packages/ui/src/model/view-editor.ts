@@ -878,8 +878,14 @@ export interface ReportMeasureSetting {
   running?: true;
   before?: 'year';
   marks?: Marks;
-  /** As it is in the file; edited there. */
-  watch?: object;
+  watch?: WatchSetting;
+}
+
+/** Who is told of a limit, as it is in the file (D-310). */
+export interface WatchSetting {
+  to?: string | string[];
+  for?: string;
+  back?: number;
 }
 
 /** A measure in its parts, `fn` '' for none. */
@@ -957,7 +963,7 @@ export function reportSettings(source: string, view: string): ReportSettings {
               ? { marks: (x.get('marks', true) as Node).toJSON() as Marks }
               : {}),
             ...(isMap(x.get('watch', true))
-              ? { watch: (x.get('watch', true) as Node).toJSON() as object }
+              ? { watch: (x.get('watch', true) as Node).toJSON() as WatchSetting }
               : {}),
           },
         ];

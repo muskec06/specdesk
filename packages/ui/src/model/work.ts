@@ -6,6 +6,7 @@ import { t } from '../i18n-more.js';
 import { proposalModels, type ProposalModel } from './proposals.js';
 import type { DataSource, StandInItem, WorkItems } from './source.js';
 import { formatValue } from './format.js';
+import { watchModels, type WatchModel } from './watch-texts.js';
 import {
   assignmentModels,
   inZone,
@@ -38,6 +39,8 @@ export interface WorkViewModel {
   overdue: number;
   approvals: ApprovalItem[];
   proposals: ProposalModel[];
+  /** Numbers past their limit the user is told of (faz-31/07b). */
+  watches: WatchModel[];
   /** Who stands in for the user (faz-24/03c). */
   away?: string;
   /** Whom they stand in for. */
@@ -98,6 +101,7 @@ export async function loadWork(
     standing: (away?.for ?? []).map((x) => inWords('away.for', x)),
     ...(away?.mine ? { away: inWords('away.mine', away.mine) } : {}),
     proposals: await proposalModels(source, model, work.proposals, o),
+    watches: await watchModels(source, model, work.watches ?? [], o),
     more: work.more,
     empty: t('work.empty', o.lang),
   };

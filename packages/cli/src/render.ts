@@ -42,6 +42,7 @@ import {
   loadCalendarView,
   loadGanttView,
   loadReportView,
+  watchModels,
   loadTree,
   loadPrintView,
   loadDashboard,
@@ -568,7 +569,11 @@ export async function renderCommand(
       if (view.type === 'report') {
         if (detail) return usage(`unknown route '${route}'`);
         const vm = await loadReportView(source, model, object, viewName, query, o);
-        return { code: 0, stdout: renderReport(vm), stderr: '' };
+        const watched =
+          view.measures.some((m) => m.watch) && source.watches
+            ? await watchModels(source, model, await source.watches(object, viewName), o)
+            : [];
+        return { code: 0, stdout: renderReport(vm, watched), stderr: '' };
       }
       if (view.type === 'tree') {
         if (detail) return usage(`unknown route '${route}'`);

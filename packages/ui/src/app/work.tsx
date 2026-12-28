@@ -10,6 +10,7 @@ import { loadWork, type WorkItem } from '../model/work.js';
 import { Away } from './away.js';
 import { useApp } from './context.js';
 import { ProposalActions, ProposalCard } from './proposals.js';
+import { WatchList } from './watches.js';
 import { sayProblems } from '../model/say-error.js';
 
 export function WorkPage() {
@@ -48,7 +49,11 @@ export function WorkPage() {
         <ErrorState lang={lang} lines={sayProblems(q.error, lang, model.objects)} />
       ) : null}
       {error ? <ErrorState lang={lang} lines={error} /> : null}
-      {vm && !vm.assignments.length && !vm.proposals.length && !vm.approvals.length ? (
+      {vm &&
+      !vm.assignments.length &&
+      !vm.proposals.length &&
+      !vm.approvals.length &&
+      !vm.watches.length ? (
         <p className="text-sm text-muted">{vm.empty}</p>
       ) : null}
       {vm?.approvals.length ? (
@@ -66,6 +71,14 @@ export function WorkPage() {
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+      {vm?.watches.length ? (
+        <section aria-labelledby="work-watches" className="flex flex-col gap-2">
+          <h2 id="work-watches" className="text-base font-semibold">
+            {t('watch.title', lang)}
+          </h2>
+          <WatchList items={vm.watches} links />
         </section>
       ) : null}
       {vm?.assignments.length ? (

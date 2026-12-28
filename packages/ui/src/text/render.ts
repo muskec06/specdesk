@@ -13,6 +13,7 @@ import type { MessageDraft } from '../model/send.js';
 import type { PeopleViewModel } from '../model/people.js';
 import type { RepeatsViewModel } from '../model/repeats.js';
 import type { DeletedViewModel } from '../model/trash.js';
+import type { WatchModel } from '../model/watch-texts.js';
 import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
@@ -671,21 +672,26 @@ export function renderDrafts(vm: DraftsViewModel): string {
   return lines.join('\n');
 }
 
+const watchLine = (w: WatchModel) =>
+  `  ${w.open ? w.tone : 'well again'}: ${w.title}: ${w.value} · ${w.when}${w.silenced ? ` · ${w.silenced}` : ''}`;
+
 /** Text form of the my-work screen (faz-17/03). */
 export function renderWork(vm: WorkViewModel): string {
   const lines = [
-    `[work] ${vm.title} · assignments ${vm.assignments.length}${vm.overdue ? ` (${vm.overdue} overdue)` : ''}${vm.approvals.length ? ` · approvals ${vm.approvals.length}` : ''} · proposals ${vm.proposals.length}${vm.more ? ' · more' : ''}`,
+    `[work] ${vm.title} · assignments ${vm.assignments.length}${vm.overdue ? ` (${vm.overdue} overdue)` : ''}${vm.approvals.length ? ` · approvals ${vm.approvals.length}` : ''} · proposals ${vm.proposals.length}${vm.watches.length ? ` · past their limit ${vm.watches.length}` : ''}${vm.more ? ' · more' : ''}`,
   ];
-  if (!vm.assignments.length && !vm.proposals.length && !vm.approvals.length)
+  if (!vm.assignments.length && !vm.proposals.length && !vm.approvals.length && !vm.watches.length)
     lines.push(`  (${vm.empty})`);
   for (const a of vm.assignments)
     lines.push(`  ${a.title}${a.due ? ` · due ${a.due}` : ''}${a.overdue ? ' · overdue' : ''}`);
   for (const a of vm.approvals) lines.push(`  approval: ${a.title} · ${a.what}`);
+  for (const w of vm.watches) lines.push(watchLine(w));
   for (const p of vm.proposals) lines.push(...proposalLines(p));
   if (vm.away) lines.push(`  away: ${vm.away}`);
   for (const x of vm.standing) lines.push(`  ${x}`);
   const actions = [
     ...(vm.assignments.length ? ['mark done'] : []),
+    ...(vm.watches.length ? ['silence for a time, tell again'] : []),
     ...(vm.proposals.length ? ['approve, reject (note)'] : []),
   ];
   if (actions.length) lines.push(`actions: ${actions.join(', ')}`);
@@ -810,7 +816,7 @@ export function renderIntegrations(vm: IntegrationsViewModel): string {
 }
 
 /** Text form of a report view (D-108): the grouped table, then the total row. */
-export function renderReport(vm: ReportViewModel): string {
+export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): string {
   const head = [
     `[report ${vm.object}.${vm.view}] ${vm.title} · ${vm.rows.length} ${vm.cross ? 'row' : 'group'}(s)`,
   ];
@@ -827,6 +833,7 @@ export function renderReport(vm: ReportViewModel): string {
   else lines.push(...table(vm.columns, rows));
   if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
   if (vm.note) lines.push(`(${vm.note})`);
+  for (const w of watches) lines.push(watchLine(w));
   return lines.join('\n');
 }
 

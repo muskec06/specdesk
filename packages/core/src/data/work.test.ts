@@ -12,6 +12,7 @@ import { createAssignments, type Assignments } from './assignments.js';
 import { createComments } from './comments.js';
 import { createProposals, type Proposals } from './proposals.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
+import { createOpenWatches } from './open-watches.js';
 import { myApprovals, myWork } from './work.js';
 
 let db: Db;
@@ -27,7 +28,12 @@ const ctx: Record<'bob' | 'ada' | 'ria', Ctx> = {
 /** Trusted code of the tenant: no roles, full access. */
 const trusted = (): Ctx => ({ tenantId: ctx.bob.tenantId, userId: ctx.bob.userId! });
 const work = (c: Ctx) =>
-  myWork(c, { assignments, proposals, approvals: (x) => myApprovals(db, model, svc, x) });
+  myWork(c, {
+    assignments,
+    proposals,
+    watches: createOpenWatches(db, model),
+    approvals: (x) => myApprovals(db, model, svc, x),
+  });
 
 beforeAll(async () => {
   model = (

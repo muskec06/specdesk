@@ -202,6 +202,12 @@ export {
   type WatchHit,
   type WatchNews,
 } from './watches.js';
+export {
+  SILENCE_HOURS,
+  createOpenWatches,
+  type OpenWatch,
+  type OpenWatches,
+} from './open-watches.js';
 export { REMINDERS_JOB, reminderDays, remindersJob, sendReminders } from './reminders.js';
 export {
   PERSONAL_AUDIT,

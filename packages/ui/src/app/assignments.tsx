@@ -5,7 +5,7 @@ import { Button } from '../components/button.js';
 import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { assignmentModels, inZone, type AssignmentModel } from '../model/views.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';

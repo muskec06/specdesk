@@ -2,6 +2,7 @@
 /** A stock that falls below its limit (faz-31/07a): the job, its words and the bell. */
 import {
   applyMigration,
+  createOpenWatches,
   createPlatform,
   createRecordService,
   lookAtWatches,
@@ -119,6 +120,64 @@ it('says several at once in one notice', async () => {
   for (const i of [1, 2, 3, 4]) await move(i, '1');
   const [ann] = await look();
   expect(ann).toMatch(/^ann: Critical: Stock · \w+: 1; \w+: 1; \w+: 1; 1 more \(limit <10\)$/);
+});
+
+it('is silenced by one, which the others see, and told again after', async () => {
+  const members = await db.query<{ id: string; name: string; roles: string[] }>(
+    sql`SELECT u.id, split_part(u.email, '@', 1) AS name, m.roles FROM sd_core.users u
+      JOIN sd_core.memberships m ON m.user_id = u.id WHERE m.tenant_id = ${ctx.tenantId}`,
+  );
+  const as = (name: string): Ctx => {
+    const m = members.find((x) => x.name === name)!;
+    return { tenantId: ctx.tenantId, userId: m.id, roles: m.roles };
+  };
+  let clock = new Date();
+  const api = createOpenWatches(db, model, () => clock);
+  const report = { object: 'move', view: 'stock' };
+  const all = await api.mine(as('ann'), 10);
+  expect(all).toHaveLength(5);
+  const nut = all.find((w) => w.keys[0] === items[1])!;
+  expect(nut).toMatchObject({ tone: 'danger', measure: 1, muted_until: null, told: true });
+  // A clerk reads the report and so the list, but is not told and cannot silence.
+  expect(await api.mine(as('dee'), 10)).toEqual([]);
+  expect((await api.list(as('dee'), report)).filter((w) => !w.closed_at && !w.told)).toHaveLength(
+    5,
+  );
+  await expect(api.silence(as('dee'), nut.id, 24)).rejects.toThrow('PL052');
+  await expect(api.silence(as('ann'), nut.id, 721)).rejects.toThrow('PL051');
+  await expect(
+    api.silence({ ...as('ann'), limits: { read: ['item'] } }, nut.id, 1),
+  ).rejects.toThrow('PL052');
+  const other = await db.query<{ id: string }>(
+    sql`SELECT id FROM sd_core.tenants WHERE id <> ${ctx.tenantId}`,
+  );
+  const eve: Ctx = { tenantId: other[0]!.id, roles: ['buyer'] };
+  expect(await api.list(eve, report)).toEqual([]);
+  await expect(api.silence(eve, nut.id, 1)).rejects.toThrow('PL052');
+
+  // The looks of this file run on their own clock.
+  clock = new Date(Date.UTC(2027, 4, 20, 9, 10 * minute));
+  await api.silence(as('ann'), nut.id, 1);
+  const seen = (await api.list(as('can'), report)).find((w) => w.id === nut.id)!;
+  expect(seen.muted_by).toMatchObject({ email: 'ann@x.test' });
+  expect(seen.muted_until).toBe(new Date(clock.getTime() + 3_600_000).toISOString());
+  // One that is over is listed after the open ones.
+  expect((await api.list(as('can'), report)).at(-1)!.closed_at).not.toBeNull();
+
+  for (let i = 0; i < 6; i++) expect(await look()).toEqual([]);
+  expect((await look())[0]).toBe('ann: Critical: Stock · Nut: 1 (limit <10)');
+  expect(await look()).toEqual([]);
+  // Back over the limit but not by five when the time is over: it waits until it falls again.
+  clock = new Date(Date.UTC(2027, 4, 20, 9, 10 * minute));
+  await api.silence(as('ann'), nut.id, 1);
+  await move(1, '11');
+  minute += 6;
+  expect(await look()).toEqual([]);
+  await move(1, '-11');
+  expect(await look()).toHaveLength(2);
+  // Taken back.
+  await api.silence(as('ann'), nut.id, 24);
+  expect((await api.silence(as('can'), nut.id, null)).muted_by).toBeNull();
 });
 
 it('is over when its records or its watch are gone', async () => {

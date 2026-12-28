@@ -427,6 +427,24 @@ export interface NamedUser {
 }
 
 /** Somebody who runs transitions for another person on some days (faz-24/03c). */
+/** A row of a report past its limit (GET /_watches, faz-31/07b). */
+export interface WatchItem {
+  id: string;
+  object: string;
+  view: string;
+  /** Its place in the measures of the report. */
+  measure: number;
+  keys: (string | null)[];
+  tone: 'warning' | 'danger';
+  value: string;
+  since: string;
+  closed_at: string | null;
+  muted_until: string | null;
+  muted_by: NamedUser | null;
+  /** The user is told of it, and so may silence it. */
+  told: boolean;
+}
+
 export interface StandInItem {
   user: NamedUser;
   from: string;
@@ -554,6 +572,8 @@ export interface WorkItems {
   }[];
   assignments: (AssignmentItem & { object: string; record_id: string; title: string })[];
   proposals: ProposalItem[];
+  /** Numbers past their limit the user is told of. */
+  watches?: WatchItem[];
   more: boolean;
 }
 
@@ -753,6 +773,10 @@ export interface DataSource {
     version: number,
     behalf?: string,
   ): Promise<DocLike>;
+  /** What of a report is past its limit, then what is well again; absent: no such list. */
+  watches?(object: string, view: string): Promise<WatchItem[]>;
+  /** Nobody is told of it for some hours; null: be told again. */
+  silenceWatch?(id: string, hours: number | null): Promise<unknown>;
   /** Who stands in for the user and for whom they do; absent: no such setting. */
   standIn?(): Promise<StandInItems>;
   setStandIn?(input: { user: string; from: string; to: string }): Promise<StandInItems>;
@@ -1490,6 +1514,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       const p = new URLSearchParams({ q });
       if (limit !== undefined) p.set('limit', String(limit));
       return (await call<{ data: SearchGroupItem[] }>('GET', `/_search?${p.toString()}`)).data;
+    },
+    async watches(object, view) {
+      const p = new URLSearchParams({ object, view });
+      return (await call<{ data: WatchItem[] }>('GET', `/_watches?${p.toString()}`)).data;
+    },
+    async silenceWatch(id, hours) {
+      const path = `/_watches/${enc(id)}/silence`;
+      return hours === null ? call('DELETE', path) : call('PUT', path, { hours });
     },
     async work() {
       return (await call<{ data: WorkItems }>('GET', '/_work')).data;

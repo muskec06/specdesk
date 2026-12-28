@@ -53,7 +53,7 @@ export interface ProposalsViewModel {
 }
 
 type Field = ReturnType<typeof objectDef>['fields'][number];
-const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
+export const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
 
 /** Proposals as the screen shows them, newest first. */
 export async function proposalModels(

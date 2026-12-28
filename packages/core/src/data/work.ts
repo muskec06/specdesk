@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Assignments, MyAssignment } from './assignments.js';
+import type { OpenWatch, OpenWatches } from './open-watches.js';
 import type { Proposal, Proposals } from './proposals.js';
 import { recordTitle } from './record-access.js';
 import type { Ctx, RecordService } from './records.js';
@@ -29,6 +30,8 @@ export interface Work {
   assignments: MyAssignment[];
   /** Open proposals the caller may decide, newest first. */
   proposals: Proposal[];
+  /** Numbers past their limit that the caller is told of, the worse ones first. */
+  watches: OpenWatch[];
   more: boolean;
 }
 
@@ -88,18 +91,21 @@ export async function myWork(
   services: {
     assignments: Assignments;
     proposals: Proposals;
+    watches: OpenWatches;
     approvals: (ctx: Ctx) => ReturnType<typeof myApprovals>;
   },
 ): Promise<Work> {
-  const [a, p, w] = await Promise.all([
+  const [a, p, w, n] = await Promise.all([
     services.assignments.mine(ctx, WORK_LIMIT + 1),
     services.proposals.list(ctx, { decidable: true, limit: WORK_LIMIT }),
     services.approvals(ctx),
+    services.watches.mine(ctx, WORK_LIMIT + 1),
   ]);
   return {
     approvals: w.list,
     assignments: a.slice(0, WORK_LIMIT),
     proposals: p,
-    more: a.length > WORK_LIMIT || p.length === WORK_LIMIT || w.more,
+    watches: n.slice(0, WORK_LIMIT),
+    more: a.length > WORK_LIMIT || n.length > WORK_LIMIT || p.length === WORK_LIMIT || w.more,
   };
 }

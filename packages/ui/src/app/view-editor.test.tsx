@@ -602,6 +602,33 @@ describe('view editor screen', () => {
     ]);
   });
 
+  it('says who is told at a limit, after how long; both go with the limit (faz-31/07b)', async () => {
+    const report =
+      '  live:\n    type: report\n    group_by: [unit]\n    measures: [{ measure: count, marks: { danger: ">9", bar: true } }, count]\n';
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n${report}`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const user = userEvent.setup();
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await user.click(await within(views).findByRole('tab', { name: /^Live/ }));
+    const measure = () => reportSettings(files['views/item.yaml'], 'live').measures[0]!;
+    // The second one has no limit, and so nothing to tell of.
+    await user.click(await within(views).findByText('Tell at a limit'));
+    await user.click(within(views).getByLabelText('Measure 1: Tell at a limit, buyer'));
+    const lasts = await within(views).findByLabelText('Measure 1: When it lasts');
+    expect(within(lasts).getByRole('option', { name: '2 hours' })).toBeTruthy();
+    await user.selectOptions(lasts, '2h');
+    await user.type(within(views).getByLabelText('Measure 1: Over when back by'), '2.5');
+    await user.tab();
+    await user.click(within(views).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(measure().watch).toEqual({ to: ['buyer'], for: '2h', back: 2.5 }));
+    await user.selectOptions(within(views).getByLabelText('Measure 1: Critical when'), '');
+    await user.click(within(views).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(measure()).toEqual({ measure: 'count', marks: { bar: true } }));
+  });
+
   it('builds a share and a sort from pickers (faz-20/05b)', async () => {
     const report =
       '  live:\n    type: report\n    group_by: [unit]\n    measures: ["share where active=true"]\n';

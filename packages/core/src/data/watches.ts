@@ -5,6 +5,7 @@
  * the whole report, so everybody's number is the same.
  */
 import {
+  pastLimit,
   reportColumns,
   watchStep,
   type ObjectDef,
@@ -62,6 +63,7 @@ type Row = {
   tone: WatchTone | null;
   warning_since: Date | string | null;
   danger_since: Date | string | null;
+  muted_until: Date | string | null;
 };
 
 /** One look at everything that is watched; returns how many numbers were told of. */
@@ -129,7 +131,8 @@ export async function lookAtWatches(
     truncated: boolean,
   ): Promise<number> {
     const name = watchName(measure);
-    const rows = await tx.query<Row>(sql`SELECT id, key, tone, warning_since, danger_since
+    const rows = await tx.query<Row>(sql`SELECT id, key, tone, warning_since, danger_since,
+        muted_until
       FROM sd_core.watches WHERE tenant_id = ${tenantId} AND app = ${app}
         AND object = ${def.name} AND view = ${view.name} AND measure = ${name}
         AND closed_at IS NULL FOR UPDATE`);
@@ -163,9 +166,14 @@ export async function lookAtWatches(
       const warning = state.since.warning?.toISOString() ?? null;
       const danger = state.since.danger?.toISOString() ?? null;
       const tone = state.open ?? null;
+      // A silenced one is told again when it gets worse, or when the time is over and it is
+      // still past its limit.
+      const over = row?.muted_until && (tell || new Date(row.muted_until) <= now);
+      const say = tell ?? (over ? pastLimit(marks, raw === null ? null : Number(raw)) : undefined);
       if (row)
         await tx.query(sql`UPDATE sd_core.watches SET tone = ${tone}, value = ${String(raw)},
           warning_since = ${warning}, danger_since = ${danger},
+          muted_until = CASE WHEN ${!!(over && say)} THEN NULL ELSE muted_until END,
           opened_at = CASE WHEN ${tone}::text IS NULL THEN NULL ELSE coalesce(opened_at, ${at}) END
           WHERE id = ${row.id}`);
       else
@@ -174,8 +182,8 @@ export async function lookAtWatches(
             danger_since, opened_at)
           VALUES (${uuidv7()}, ${tenantId}, ${app}, ${def.name}, ${view.name}, ${name}, ${key},
             ${tone}, ${String(raw)}, ${warning}, ${danger}, ${tone ? at : null})`);
-      if (tell)
-        hits.push({ keys: JSON.parse(key) as (string | null)[], value: String(raw), tone: tell });
+      if (say)
+        hits.push({ keys: JSON.parse(key) as (string | null)[], value: String(raw), tone: say });
     }
     if (!hits.length) return 0;
     hits.sort((a, b) => Number(b.tone === 'danger') - Number(a.tone === 'danger'));

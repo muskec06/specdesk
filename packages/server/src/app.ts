@@ -26,6 +26,7 @@ import {
   createCalendarFeeds,
   createImports,
   createStandIns,
+  createOpenWatches,
   myApprovals,
   myWork,
   createTimeline,
@@ -1398,13 +1399,32 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       // Assignments of a record (faz-15/02a).
       // What waits for the caller (faz-17/03): open assignments, proposals to decide.
+      const watches = createOpenWatches(db, model);
       api.get('/_work', async (req) => ({
         data: await myWork(req.ctx, {
           assignments,
           proposals,
+          watches,
           approvals: (ctx) => myApprovals(db, model, records, ctx),
         }),
       }));
+
+      // Numbers past their limit (faz-31/07b): of a report, and silencing one for a time.
+      api.get<{ Querystring: { object?: unknown; view?: unknown } }>('/_watches', async (req) => {
+        const { object, view } = req.query;
+        if (typeof object !== 'string' || typeof view !== 'string')
+          throw new ApiError('view', 'AP001', 'name the report: ?object=&view=');
+        return { data: await watches.list(req.ctx, { object, view }) };
+      });
+      const silence = async (req: FastifyRequest<{ Params: { id: string } }>, hours: unknown) => {
+        // Others read who silenced it: a person does, not a key.
+        signedIn(req, 'watch', 'who is told of a limit');
+        return { data: await watches.silence(req.ctx, req.params.id, hours as number | null) };
+      };
+      api.put<{ Params: { id: string } }>('/_watches/:id/silence', (req) =>
+        silence(req, bodyObject(req)['hours'] ?? 0),
+      );
+      api.delete<{ Params: { id: string } }>('/_watches/:id/silence', (req) => silence(req, null));
 
       // Who runs transitions for the caller while they are away (faz-24/03c). Naming somebody
       // hands over rights, so a key does not do it.

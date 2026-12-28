@@ -4738,9 +4738,473 @@
                             }
                           }
                         },
+                        "watches": {
+                          "type": "array",
+                          "description": "numbers past their limit that you are told of",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "object": {
+                                "type": "string"
+                              },
+                              "view": {
+                                "type": "string",
+                                "description": "the report"
+                              },
+                              "measure": {
+                                "type": "integer",
+                                "description": "its place in the measures of the report"
+                              },
+                              "keys": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "description": "one per group"
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "warning",
+                                  "danger"
+                                ]
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "at the last look, every ten minutes"
+                              },
+                              "since": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "closed_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time",
+                                "description": "null: still open"
+                              },
+                              "muted_until": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "muted_by": {
+                                "oneOf": [
+                                  {
+                                    "$ref": "#/components/schemas/TimelineUser"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "told": {
+                                "type": "boolean",
+                                "description": "you are told of it and may silence it"
+                              }
+                            }
+                          }
+                        },
                         "more": {
                           "type": "boolean",
                           "description": "there are more than the 200 of a kind"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/_watches": {
+      "get": {
+        "operationId": "list_watches",
+        "tags": [
+          "work"
+        ],
+        "summary": "Rows of a report past their limit now, and the last ten that are well again",
+        "parameters": [
+          {
+            "name": "object",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "object": {
+                            "type": "string"
+                          },
+                          "view": {
+                            "type": "string",
+                            "description": "the report"
+                          },
+                          "measure": {
+                            "type": "integer",
+                            "description": "its place in the measures of the report"
+                          },
+                          "keys": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "description": "one per group"
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "warning",
+                              "danger"
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "at the last look, every ten minutes"
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "closed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "null: still open"
+                          },
+                          "muted_until": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "muted_by": {
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/TimelineUser"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "told": {
+                            "type": "boolean",
+                            "description": "you are told of it and may silence it"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/_watches/{id}/silence": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "silence_watch",
+        "tags": [
+          "work"
+        ],
+        "summary": "Nobody is told of it for some hours, unless it gets worse",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hours"
+                ],
+                "properties": {
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "object": {
+                          "type": "string"
+                        },
+                        "view": {
+                          "type": "string",
+                          "description": "the report"
+                        },
+                        "measure": {
+                          "type": "integer",
+                          "description": "its place in the measures of the report"
+                        },
+                        "keys": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "description": "one per group"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "warning",
+                            "danger"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "description": "at the last look, every ten minutes"
+                        },
+                        "since": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "closed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "null: still open"
+                        },
+                        "muted_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "muted_by": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TimelineUser"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "told": {
+                          "type": "boolean",
+                          "description": "you are told of it and may silence it"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "end_silence",
+        "tags": [
+          "work"
+        ],
+        "summary": "Be told of it again",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "object": {
+                          "type": "string"
+                        },
+                        "view": {
+                          "type": "string",
+                          "description": "the report"
+                        },
+                        "measure": {
+                          "type": "integer",
+                          "description": "its place in the measures of the report"
+                        },
+                        "keys": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "description": "one per group"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "warning",
+                            "danger"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "description": "at the last look, every ten minutes"
+                        },
+                        "since": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "closed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "null: still open"
+                        },
+                        "muted_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "muted_by": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TimelineUser"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "told": {
+                          "type": "boolean",
+                          "description": "you are told of it and may silence it"
                         }
                       }
                     }

@@ -11,6 +11,7 @@ import {
   createTimeline,
   createProposals,
   createStandIns,
+  createOpenWatches,
   myApprovals,
   myWork,
   parseAggregate,
@@ -65,6 +66,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
 
   const inbox = createInbox(db);
   const away = createStandIns(db, model);
+  const watched = createOpenWatches(db, model);
   const page = (object: string, query: string, more: Pick<ListQuery, 'deleted' | 'tree'> = {}) =>
     wrap(async () => {
       const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
@@ -134,11 +136,14 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
         if (r.length && 'code' in r[0]!) throw new SourceError(422, r as QueryIssue[]);
         return r as SearchGroup[];
       }),
+    watches: (object, view) => wrap(() => watched.list(ctx, { object, view })),
+    silenceWatch: (id, hours) => wrap(() => watched.silence(ctx, id, hours)),
     work: () =>
       wrap(() =>
         myWork(ctx, {
           assignments: tasks,
           proposals: ideas,
+          watches: watched,
           approvals: (c) => myApprovals(db, model, records, c),
         }),
       ),

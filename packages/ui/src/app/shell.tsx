@@ -72,7 +72,8 @@ function Nav({ onPick }: { onPick?: () => void }) {
   const waiting =
     (work.data?.approvals?.length ?? 0) +
     (work.data?.assignments.length ?? 0) +
-    (work.data?.proposals.length ?? 0);
+    (work.data?.proposals.length ?? 0) +
+    (work.data?.watches?.filter((w) => !w.muted_until).length ?? 0);
   const drafts = useDrafts(source);
   const groups = navGroups(model, { lang, roles: me.roles });
   const path = useLocation().pathname;

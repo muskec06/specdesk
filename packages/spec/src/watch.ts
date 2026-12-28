@@ -59,6 +59,10 @@ function toneOf(
   });
 }
 
+/** The worst limit a number is past now, whatever was told of it. */
+export const pastLimit = (marks: Marks, value: number | null): WatchTone | undefined =>
+  toneOf(marks, value, undefined, 0);
+
 export function watchStep(
   marks: Marks,
   watch: Pick<Watch, 'for' | 'back'>,

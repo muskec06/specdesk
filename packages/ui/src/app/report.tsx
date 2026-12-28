@@ -19,13 +19,19 @@ import {
   type ReportCrossModel,
   type ReportViewModel,
 } from '../model/report.js';
-import { listViews } from '../model/views.js';
+import { findView, listViews } from '../model/views.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
 import { Marked } from './marked.js';
 import { ReportMailButton } from './report-mail.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { sayProblems } from '../model/say-error.js';
+import { lazyPage } from './lazy-page.js';
+
+const ReportWatches = lazyPage(
+  () => import('./watches.js').then((m) => m.ReportWatches),
+  'nothing',
+);
 
 export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
   const { model, source, me, lang } = useApp();
@@ -43,6 +49,8 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
     placeholderData: keepPreviousData,
   });
   const vm = q.data;
+  const spec = findView(model, object, view);
+  const watched = spec?.type === 'report' && spec.measures.some((m) => m.watch);
   let body;
   if (q.isError)
     body = (
@@ -109,6 +117,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
       <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
+      {watched && source.watches ? <ReportWatches object={object} view={view} /> : null}
       {body}
     </section>
   );
