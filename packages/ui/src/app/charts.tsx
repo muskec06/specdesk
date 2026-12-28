@@ -15,6 +15,8 @@ import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 
 const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));
 const HeatChart = lazyPage(() => import('./heat-chart.js').then((m) => m.HeatChart));
+const Funnel = lazyPage(() => import('./funnel-chart.js').then((m) => m.Funnel));
+const Scatter = lazyPage(() => import('./scatter-chart.js').then((m) => m.Scatter));
 const StackChart = lazyPage(() => import('./stack-chart.js').then((m) => m.StackChart));
 
 /** One series says nothing by its color: it wears the app's accent. */
@@ -580,6 +582,8 @@ export function Chart({
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
   if (c.chart === 'hbar') return <LyingBars c={c} id={id} lang={lang} onPick={onPick} />;
+  if (c.chart === 'funnel') return <Funnel c={c} id={id} lang={lang} />;
+  if (c.scatter) return <Scatter c={c} id={id} lang={lang} />;
   if (c.heat) return <HeatChart c={c} id={id} lang={lang} />;
   if (c.stack) return <StackChart c={c} id={id} lang={lang} onPick={onPick} />;
   const summary = (

@@ -254,6 +254,8 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       n.noFilter(has('filter')) ||
       n.noFilter(has('goalFilter')) ||
       n.no(has('date')) ||
+      n.no(has('x')) ||
+      n.no(has('y')) ||
       n.no(has('field')) ||
       n.noGroup(has('group') ?? '') ||
       n.noMeasure(has('measure') ?? '') ||

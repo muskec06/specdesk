@@ -134,6 +134,11 @@ export interface ChartPoint {
   axis?: string;
   /** The same period a year before (`before: year`). */
   before?: { value: number; text: string; change?: number };
+  /** Funnel: how many of the step before got here, and the same in words. */
+  share?: { percent: number; text: string };
+  /** Scatter chart: the number across, and the record. */
+  x?: { value: number; text: string };
+  href?: string;
   /** It has not begun yet: no value, but its place on the line. */
   later?: true;
   /** Meaning of a select value (D-203): a donut colors its parts by it. */
@@ -142,6 +147,14 @@ export interface ChartPoint {
   parts?: ({ value: number; text: string } | undefined)[];
   /** The same in words. */
   detail?: string;
+}
+
+/** One side of a scatter chart. */
+export interface Axis {
+  label: string;
+  from: number;
+  to: number;
+  ticks: { value: number; text: string }[];
 }
 
 /** One part of a stack, the same in every bar. */
@@ -167,7 +180,9 @@ export interface ChartModel {
   /** What its amounts are in, when they were converted (D-248). */
   note?: string;
   label: string;
-  chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat';
+  chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat' | 'funnel' | 'scatter';
+  /** Scatter chart (D-321): `points` are records, their `value` stands on the y axis. */
+  scatter?: { x: Axis; y: Axis; more?: string };
   /** Heat map (D-320): `points` are its rows, `stack.parts` its columns; the lowest and highest shade. */
   heat?: { from: number; to: number; low: string; high: string; left?: string };
   groupLabel: string;
@@ -591,6 +606,10 @@ async function chart(
   const own = hasParts(b) ? b : undefined;
   if (own && (b.running || b.before))
     return (await import('./year-chart.js')).yearChart(source, model, own, o, page, pick, chosen);
+  if (b.chart === 'funnel' || b.chart === 'scatter') {
+    const own = await import('./own-charts.js');
+    return own[b.chart](source, model, b, o);
+  }
   if (b.chart === 'heat') return (await import('./heat.js')).heatChart(source, model, b, o);
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);

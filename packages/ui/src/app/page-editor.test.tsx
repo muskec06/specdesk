@@ -237,6 +237,20 @@ describe('data block settings (faz-12/03a)', () => {
     expect(blockOps('activity', progress!, 'goal', '12.5')).toEqual([
       { at: 'pages.activity.blocks.1.progress.goal', set: 12.5 },
     ]);
+    // A funnel and a scatter chart have settings of their own (D-321): the others go.
+    const bars = {
+      ...activity.blocks.find((b) => b.kind === 'chart')!,
+      settings: { object: 'item', chart: 'bar', group: 'unit', measure: 'count', filter: 'a=1' },
+    };
+    expect(blockOps('activity', bars, 'chart', 'scatter')).toEqual([
+      { at: `${bars.path}.chart.chart`, set: 'scatter' },
+      { at: `${bars.path}.chart.group`, remove: true },
+      { at: `${bars.path}.chart.measure`, remove: true },
+    ]);
+    expect(blockOps('activity', bars, 'chart', 'line')).toHaveLength(1);
+    expect(blockOps('activity', bars, 'steps', 'draft, sent')).toEqual([
+      { at: `${bars.path}.chart.steps`, set: ['draft', 'sent'] },
+    ]);
     // The year so far, beside the one before (faz-30/05a).
     const year = activity.blocks.find((b) => b.kind === 'chart')!;
     expect(year.settings).toMatchObject({ running: 'true', before: 'year' });

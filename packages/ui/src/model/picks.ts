@@ -78,7 +78,7 @@ export const pickValue = (base: string, key: string | null): string =>
 
 /** A chart with parts to choose: no list can be asked for all Mondays, or for two groups at once. */
 export const hasParts = (b: Block): b is ChartBlock =>
-  b.kind === 'chart' && b.chart !== 'heat' && !isDatePart(b.by);
+  b.kind === 'chart' && !['heat', 'funnel', 'scatter'].includes(b.chart) && !isDatePart(b.by);
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 /** The part the address chooses, when a chart of the page has such parts. */

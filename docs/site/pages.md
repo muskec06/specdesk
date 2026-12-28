@@ -287,6 +287,43 @@ have the second one across the table too, `columns: 'created_at:hour'`.
 
 In the API, `_across=created_at:hour` beside `group=created_at&by=weekday` gives a row for each pair, with both `keys`.
 
+## Funnels
+
+`chart: funnel` shows how many records got to each state of the object's workflow, and which share of the step before that is.
+
+```yaml
+- chart: { object: quote, chart: funnel, label: From draft to won }
+- chart: { object: deal, chart: funnel, steps: [lead, offer, won], filter: 'created_at[gte]=start_of_year' }
+```
+
+- It is counted from the history: a record that is won now was a draft once, and counts in both. It counts once in a state,
+  however often it was there.
+- The steps are the states in the order of the field, without those that end badly (tone `danger`, such as lost or
+  cancelled). `steps` names them yourself.
+- A record that skipped a state does not count there, so a step can have more than 100% of the one before.
+- `filter` chooses the records by what they are now. Records that came without a history, as from an old system, count in
+  the state they are in.
+- There is no `group` or `measure`: it always counts records, only those the reader may see.
+
+## Two numbers of each record
+
+`chart: scatter` has a dot for each record: `x` across, `y` upwards. It shows whether two numbers go together, and which
+record is far from all others.
+
+```yaml
+- chart: { object: session, chart: scatter, x: price, y: taken, label: Seats booked by price }
+```
+
+- `x` and `y` are number fields of the object. Records without one of them have no dot. Amounts in several currencies are
+  converted to the app's.
+- The name and both numbers show under the pointer, and a click opens the record. On a phone the first touch says which it is
+  and the second opens it. **Show data** has all of them as a table of links.
+- At most the newest 1000 records are drawn; a line says when there are more.
+- Who may not read one of the two fields does not get the chart, and nobody gets a dot of a record they may not read.
+
+In the API, `_reached=<field of the workflow>` counts the records that were ever in each state, and `_points=<x>,<y>` gives
+both numbers of each record; either goes with filters only.
+
 ## A click in a chart
 
 A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its

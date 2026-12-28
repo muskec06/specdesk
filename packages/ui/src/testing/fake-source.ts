@@ -57,6 +57,8 @@ import {
 } from '../model/source.js';
 
 export interface FakeOptions {
+  /** States a record was in before, by id (`_reached`). */
+  was?: Record<string, string[]>;
   model: SpecModel;
   roles: string[];
   signedIn?: boolean;
@@ -936,6 +938,28 @@ export function fakeSource(o: FakeOptions): FakeSource {
       const rows = filtered(records[object] ?? [], resolved(object, p), searchOf(object));
       const measures = [...p].filter(([k]) => ['count', 'sum', 'avg', 'min', 'max'].includes(k));
       if (!measures.length) measures.push(['count', '']);
+      const reached = p.get('_reached');
+      if (reached) {
+        // The state now, and those `was` names before it.
+        const n = new Map<string, number>();
+        for (const r of rows) {
+          const past = o.was?.[r.id] ?? [];
+          for (const s of new Set([r[reached], ...past]))
+            if (typeof s === 'string') n.set(s, (n.get(s) ?? 0) + 1);
+        }
+        return Promise.resolve([...n].map(([key, v]) => ({ key, values: [v] })));
+      }
+      const xy = p.get('_points')?.split(',');
+      if (xy)
+        return Promise.resolve(
+          rows
+            .filter((r) => xy.every((f) => r[f] != null))
+            .map((r) => ({
+              key: r.id,
+              title: String(r['name'] ?? r.record_name),
+              values: xy.map((f) => String(r[f])),
+            })),
+        );
       const group = p.get('group');
       const by = p.get('by');
       const top = Number(p.get('_top'));

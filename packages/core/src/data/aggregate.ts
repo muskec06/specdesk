@@ -41,6 +41,10 @@ export interface AggregateQuery {
   group?: { field: string; by?: DateUnit | DatePart };
   /** What each group is made of (D-307): the largest parts, the others together. */
   stack?: { field: string };
+  /** How many records were ever in each state of this field, by the history (D-321). */
+  reached?: string;
+  /** Two numbers of each record, the newest first; the measures name them. */
+  points?: true;
   /** Only the largest groups by the first measure; counts and sums of the others in one row. */
   top?: number;
   /** Several groups (reports, D-108); takes the place of `group`. */
@@ -61,6 +65,8 @@ export interface AggregateRow {
   key: string | null;
   /** With `groups` (`_across`): one key per group. */
   keys?: (string | null)[];
+  /** With `points`: what the record is called; `key` is its id. */
+  title?: string;
   /** With `top`: all other groups together. */
   others?: true;
   /** With `stack`: the part; null = no value, or the others together (`rest`). */
@@ -79,6 +85,9 @@ export const STACK_PARTS = 8;
 /** At most this many cells of two groups (`_across`). */
 export const ACROSS_CELLS = 5000;
 
+/** At most this many points; one more comes back to say that there are more. */
+export const POINTS = 1000;
+
 const NUMERIC = new Set(['int', 'decimal', 'money']);
 const GROUPABLE = new Set(['text', 'select', 'bool', 'uuid', 'int', 'date', 'datetime']);
 /** A unit, or a part, that a field of type `t` has; only a time has an hour. */
@@ -86,7 +95,16 @@ const fits = (by: string, t: string): boolean =>
   GROUP_BY.includes(by) && (t === 'datetime' || (t === 'date' && by !== 'hour'));
 /** Measures one query may ask for; a report has far fewer. */
 const MEASURES = 40;
-const KEYS = new Set(['group', 'by', '_stack', '_top', '_across', ...AGGREGATE_FNS]);
+const KEYS = new Set([
+  'group',
+  'by',
+  '_stack',
+  '_top',
+  '_across',
+  '_reached',
+  '_points',
+  ...AGGREGATE_FNS,
+]);
 
 /**
  * Aggregate query from URL parameters: `group`, `by`, `count`, `sum=f` (repeatable, in
@@ -110,13 +128,24 @@ export function parseAggregate(
   const rest = new URLSearchParams();
   const q: AggregateQuery = { measures: [] };
   let across: AggregateGroup | undefined;
+  let points: string[] | undefined;
   for (const [k, v] of params) {
     if (!KEYS.has(k)) {
       if (k === 'sort' || k === 'limit' || k === 'offset') bad(k, `'${k}' does not apply here`);
       else rest.append(k, v);
       continue;
     }
-    if (k === '_across') {
+    if (k === '_reached') {
+      if (object.workflow?.field !== v || !fields.has(v))
+        bad(k, `'${v.slice(0, 60)}' is not the field of a workflow`);
+      else q.reached = v;
+    } else if (k === '_points') {
+      const two = v.split(',');
+      const no = two.find((f) => !NUMERIC.has(fields.get(f) ?? ''));
+      if (two.length !== 2) bad(k, 'two number fields: _points=<x>,<y>');
+      else if (no !== undefined) bad(k, `'${no.slice(0, 60)}' is not a number field`);
+      else points = two;
+    } else if (k === '_across') {
       const { field, by } = parseGroupBy(v);
       const t = tooFar(field) ? undefined : typeOf(field);
       if (!t)
@@ -152,6 +181,12 @@ export function parseAggregate(
     bad('by', `'${q.group.field}' is not a ${q.group.by === 'hour' ? 'datetime' : 'date'} field`);
   if (q.measures.length > MEASURES)
     bad('count', `${q.measures.length} measures; at most ${MEASURES} at once`);
+  if ((q.reached || points) && (q.group || q.measures.length || across || q.stack || q.top))
+    bad(points ? '_points' : '_reached', 'goes without groups and measures, only with filters');
+  if (points) {
+    q.points = true;
+    q.measures = points.map((field) => ({ fn: 'sum', field }));
+  }
   if (!q.measures.length) q.measures.push({ fn: 'count' });
   if (q.top && !q.group?.field) bad('_top', '_top needs group=<field>');
   if (q.stack && !q.group?.field) bad('_stack', '_stack needs group=<field>');

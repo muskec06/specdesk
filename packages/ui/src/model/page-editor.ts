@@ -66,6 +66,9 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'by',
     'stack',
     'beside',
+    'steps',
+    'x',
+    'y',
     'measure',
     'filter',
     'limit',
@@ -160,7 +163,19 @@ export const BLOCK_TEXT_FORMS: Record<string, string> = {
 const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns', 'history']);
 const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form', 'running']);
 /** Comma lists in the editor, YAML lists in the file. */
-const LISTS = new Set(['fields', 'roles']);
+const LISTS = new Set(['fields', 'roles', 'steps']);
+
+/** Settings that only some charts take (D-321); the others are for all. */
+const GROUPED = ['group', 'by', 'stack', 'beside', 'measure', 'limit', 'running', 'before'];
+const ONLY: Record<string, readonly string[]> = { funnel: ['steps'], scatter: ['x', 'y'] };
+
+/** Whether a chart of this kind has the setting. */
+export function chartTakes(chart: string | undefined, key: string): boolean {
+  const own = ONLY[chart ?? ''];
+  return own
+    ? own.includes(key) || !(GROUPED.includes(key) || Object.values(ONLY).flat().includes(key))
+    : !Object.values(ONLY).flat().includes(key);
+}
 
 export interface BlockRow {
   index: number;
@@ -508,7 +523,11 @@ export function blockOps(
     if (!v) return 'a text block needs text';
     return [{ at: `${row.path}${row.maps.includes('text') ? `.text.${lang}` : '.text'}`, set: v }];
   }
-  return settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
+  const ops = settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
+  if (row.kind !== 'chart' || key !== 'chart' || typeof ops === 'string') return ops;
+  // What the new kind of chart does not take would only be refused.
+  const lost = Object.keys(row.settings).filter((k) => !chartTakes(v, k));
+  return [...ops, ...lost.map((k) => ({ at: `${row.path}.chart.${k}`, remove: true as const }))];
 }
 
 /** A gallery picture's text and link (faz-19/03b). */

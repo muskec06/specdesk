@@ -101,7 +101,7 @@ export const IMAGE_FITS = ['cover', 'contain'] as const;
 export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
 export const CHARTS = ['bar', 'line', 'donut', 'heat'] as const;
 /** Of pages; `hbar` are lying bars, for names. */
-export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut', 'heat'] as const;
+export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut', 'heat', 'funnel', 'scatter'] as const;
 /** What a chart can stack by: values that name a part. */
 const STACKABLE = ['text', 'select', 'bool', 'link'];
 
@@ -321,9 +321,13 @@ export const BLOCK_SCHEMAS = {
     ...blockCommon,
     object: name,
     chart: z.enum(PAGE_CHARTS),
-    group: z.string(),
+    /** All but `funnel` (the workflow's own field) and `scatter` need it. */
+    group: z.string().optional(),
     by: z.enum(GROUP_BY).optional(),
     stack: z.string().optional(),
+    steps: z.array(name).optional(),
+    x: name.optional(),
+    y: name.optional(),
     beside: z.string().optional(),
     limit: z.number().int().min(1).max(50).optional(),
     measure: z.string().optional(),
@@ -2259,6 +2263,11 @@ function checkBlock(
     out['field'] = field;
     return out as unknown as Block;
   }
+  if (kind === 'chart') {
+    const own = checkOwnShape(src, p, o, fields);
+    if (own === null) return undefined;
+    if (own) return { ...out, ...own, measure: 'count' } as unknown as Block;
+  }
   const dateRef = (key: string) =>
     fieldRef(src, [...p, key], o[key], fields, {
       types: ['date', 'datetime'],
@@ -2312,6 +2321,82 @@ function checkBlock(
       hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
     });
   return out as unknown as Block;
+}
+
+/**
+ * A funnel or a scatter chart (D-321): they go by other settings than the charts of groups.
+ * undefined: another chart; null: not to be drawn.
+ */
+function checkOwnShape(
+  src: SourceFile,
+  p: PathSeg[],
+  o: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+): Partial<Extract<Block, { kind: 'chart' }>> | null | undefined {
+  const chart = o['chart'] as string;
+  const bad = (what: string, hint: string, at?: string) => {
+    src.diag('VW004', at ? [...p, at] : p, what, { hint });
+    return null;
+  };
+  const mine = { funnel: ['group', 'steps'], scatter: ['x', 'y'] }[chart] ?? [];
+  const other = [
+    ...(mine.length
+      ? ['group', 'by', 'stack', 'beside', 'limit', 'measure', 'running', 'before']
+      : []),
+    'steps',
+    'x',
+    'y',
+  ].find((k) => o[k] !== undefined && !mine.includes(k));
+  if (other)
+    return bad(
+      `chart: ${chart} takes no ${other}`,
+      other === 'steps'
+        ? 'steps are the states of chart: funnel'
+        : other === 'x' || other === 'y'
+          ? 'x and y are the numbers of chart: scatter'
+          : chart === 'funnel'
+            ? 'it counts records by the states of the workflow; filter narrows them'
+            : 'it shows single records by two numbers: x and y',
+      other,
+    );
+  if (chart === 'scatter') {
+    const numbers = [...fields].filter(([, f]) => NUMERIC.has(f.type)).map(([n]) => n);
+    for (const k of ['x', 'y'])
+      if (o[k] === undefined)
+        return bad(
+          `a scatter chart needs ${k}`,
+          `${k}: ${numbers.join(' | ') || '<number field>'}`,
+        );
+    const ok = ['x', 'y'].every((k) =>
+      fieldRef(src, [...p, k], o[k] as string, fields, {
+        types: [...NUMERIC],
+        what: `${k} needs a number field`,
+      }),
+    );
+    return ok ? { group: '', x: o['x'] as string, y: o['y'] as string } : null;
+  }
+  if (chart !== 'funnel') {
+    if (o['group'] !== undefined) return undefined;
+    return bad(`chart: ${chart} needs group`, 'group: <field>, dates with by: month');
+  }
+  const [flow, info] = [...fields].find(([, f]) => f.states) ?? [];
+  if (!flow || !info)
+    return bad(`${String(o['object'])} has no workflow`, 'a funnel counts its states');
+  if (o['group'] !== undefined && o['group'] !== flow)
+    return bad(`a funnel goes by the states of the workflow, '${flow}'`, 'drop group', 'group');
+  const steps = o['steps'] as string[] | undefined;
+  for (const [i, s] of (steps ?? []).entries())
+    if (!info.options?.includes(s))
+      return bad(
+        `'${s}' is no state of the workflow`,
+        `states: ${info.options?.join(', ')}`,
+        'steps',
+      );
+    else if (steps!.indexOf(s) !== i)
+      return bad(`'${s}' is listed twice`, 'name each state once', 'steps');
+  if (steps && steps.length < 2)
+    return bad('a funnel has two steps or more', 'add a state', 'steps');
+  return { group: flow, ...(steps ? { steps } : {}) };
 }
 
 /** `stack`, `beside` (D-307, D-309) and `limit` of a chart. */

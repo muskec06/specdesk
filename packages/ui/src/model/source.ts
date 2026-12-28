@@ -934,6 +934,8 @@ export interface ReportData {
 /** One group of an aggregate: count as a number, sums and averages as decimal text. */
 export interface AggregateRow {
   key: string | null;
+  /** With `_points=`: the name of the record; `key` is its id. */
+  title?: string;
   /** With `_across=`: the keys of both groups. */
   keys?: (string | null)[];
   /** With `_top=`: all groups after the first ones together. */

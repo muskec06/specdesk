@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChartModel } from '../model/dashboard.js';
+import { MemoryRouter, useLocation } from 'react-router';
 import { Chart } from './charts.js';
 import { partColors, seriesColor } from './colors.js';
 import { stepOf } from './heat-chart.js';
@@ -43,6 +44,84 @@ describe('tidyNumber', () => {
       ['abc.0', false, 'abc.0'],
     ];
     for (const [from, money, to] of cases) expect(tidyNumber(from, money)).toBe(to);
+  });
+});
+
+describe('a funnel and a scatter chart (D-321)', () => {
+  it('says each step with its share of the one before', async () => {
+    const c: ChartModel = {
+      ...model('funnel'),
+      points: [
+        { key: 'a', label: 'Lead', value: 4, text: '4' },
+        {
+          key: 'b',
+          label: 'Won',
+          value: 1,
+          text: '1',
+          share: { percent: 25, text: '25% of Lead' },
+        },
+      ],
+    };
+    const { container } = render(<Chart c={c} lang="en" />);
+    expect((await screen.findAllByRole('listitem')).map((x) => x.textContent)).toEqual([
+      'Lead4',
+      '↓ 25% of LeadWon1',
+    ]);
+    expect([...container.querySelectorAll('rect')].map((x) => x.getAttribute('width'))).toEqual([
+      '100%',
+      '25%',
+    ]);
+  });
+
+  it('leads from each dot, and from the table, to the record', async () => {
+    const side = (label: string, to: number) => ({
+      label,
+      from: 0,
+      to,
+      ticks: [0, to].map((value) => ({ value, text: String(value) })),
+    });
+    const c: ChartModel = {
+      ...model('scatter'),
+      scatter: { x: side('Hours', 10), y: side('Price', 100) },
+      points: [
+        {
+          key: '1',
+          label: 'Ash',
+          value: 0,
+          text: '0',
+          x: { value: 0, text: '0' },
+          href: '/deal/1',
+        },
+        {
+          key: '2',
+          label: 'Elm',
+          value: 100,
+          text: '100',
+          x: { value: 10, text: '10' },
+          href: '/deal/2',
+        },
+      ],
+    };
+    const At = () => <output>{useLocation().pathname}</output>;
+    render(
+      <MemoryRouter>
+        <Chart c={c} lang="en" />
+        <At />
+      </MemoryRouter>,
+    );
+    const svg = await screen.findByRole('img', { name: 'Orders: Hours 0–10, Price 0–100' });
+    const dot = svg.querySelectorAll('circle')[1]!;
+    const at = {
+      clientX: Number(dot.getAttribute('cx')) - 3,
+      clientY: Number(dot.getAttribute('cy')) + 3,
+    };
+    fireEvent.pointerMove(svg, { ...at, pointerType: 'mouse' });
+    expect(screen.getByText('Price: 100')).toBeTruthy();
+    fireEvent.pointerUp(svg, { ...at, pointerType: 'mouse' });
+    expect(screen.getByRole('status').textContent).toBe('/deal/2');
+    fireEvent.click(screen.getByText('Show data'));
+    const link = await screen.findByRole('link', { name: 'Ash' });
+    expect(link.getAttribute('href')).toBe('/deal/1');
   });
 });
 

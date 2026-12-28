@@ -59,6 +59,7 @@ import type { FileStore } from '../files/store.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import {
   AGGREGATE_GROUPS,
+  POINTS,
   STACK_PARTS,
   type AggregateGroup,
   type AggregateQuery,
@@ -2424,6 +2425,39 @@ export function createRecordService(
               hint: `add a ${model.app.rates} record: ${none.currency}, dated ${none.day} or earlier`,
             },
           );
+      }
+      if (query.points) {
+        const xy = query.measures.flatMap((m) => ('field' in m ? [m.field] : []));
+        const named = def.fields.find((f) => f.name === def.title_field && f.type === 'text');
+        const title = named
+          ? sql`coalesce(nullif(${col(named.name)}, ''), ${col('record_name')})`
+          : col('record_name');
+        const rows = await guard(o.table, object, () =>
+          db.query<{ id: string; title: string; x: string; y: string }>(sql`SELECT
+              ${col('id')}::text AS id, ${title} AS title,
+              (${amount(xy[0]!)})::text AS x, (${amount(xy[1]!)})::text AS y
+            FROM ${from}
+            WHERE ${join([...where, ...xy.map((f) => sql`${col(f)} IS NOT NULL`)], ' AND ')}
+            ORDER BY ${col('created_at')} DESC, ${col('id')} DESC LIMIT ${POINTS + 1}`),
+        );
+        return rows.map((r) => ({ key: r.id, title: r.title, values: [r.x, r.y] }));
+      }
+      if (query.reached) {
+        const f = query.reached;
+        // The state a record is in counts too: a record may be older than its history. Each line
+        // of the history names the state before and the one after.
+        const rows = await guard(o.table, object, () =>
+          db.query<{ state: string; n: string }>(sql`WITH r AS (
+              SELECT ${col('id')} AS id, ${col(f)}::text AS state FROM ${from}
+              WHERE ${join(where, ' AND ')}),
+            s AS (SELECT id, state FROM r UNION
+              SELECT r.id, was.state FROM r JOIN sd_core.audit a ON a.record_id = r.id
+              CROSS JOIN LATERAL (VALUES (a.changes -> ${f} ->> 0), (a.changes -> ${f} ->> 1)) AS was(state)
+              WHERE a.tenant_id = ${ctx.tenantId} AND a.app = ${app} AND a.object = ${object}
+                AND a.changes -> ${f} IS NOT NULL)
+            SELECT state, count(*) AS n FROM s WHERE state IS NOT NULL GROUP BY 1 ORDER BY 1`),
+        );
+        return rows.map((r) => ({ key: r.state, values: [Number(r.n)] }));
       }
       if (query.stack || query.top) {
         const vs = query.measures.map((_, i) => ident(`v${i}`));

@@ -557,7 +557,8 @@ export type Block =
   | (BlockBase & {
       kind: 'chart';
       object: string;
-      chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat';
+      chart: 'bar' | 'hbar' | 'line' | 'donut' | 'heat' | 'funnel' | 'scatter';
+      /** Of a funnel the field of the workflow; of a scatter chart ''. */
       group: string;
       /** Groups a date field by this unit. */
       by?: DateUnit | DatePart;
@@ -566,6 +567,11 @@ export type Block =
        * goes across, dates as `<field>:<unit>` (D-320).
        */
       stack?: string;
+      /** States of a funnel in their order (D-321). */
+      steps?: string[];
+      /** The two numbers of a scatter chart (D-321). */
+      x?: string;
+      y?: string;
       /** The same parts side by side (D-309). */
       beside?: string;
       /** The first groups by size, the others together: lying bars only. */

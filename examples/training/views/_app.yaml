@@ -1,2 +1,10 @@
 menu:
-  - items: [session, session/calendar, booking, course]
+  - items: [session, session/calendar, booking, course, "page:filling"]
+pages:
+  filling:
+    type: dashboard
+    label: { en: How sessions fill, tr: Oturumlar nasıl doluyor }
+    icon: chart
+    blocks:
+      - chart: { object: session, chart: scatter, x: price, y: taken, filter: "status[ne]=planned", label: { en: Seats booked by price, tr: Ücrete göre dolan yer } }
+      - chart: { object: session, chart: funnel, label: { en: From plan to held, tr: Plandan yapılana } }

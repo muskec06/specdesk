@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment node
+/** Funnel and scatter chart (faz-32/06b, D-321): states by the history, and numbers of records. */
+import {
+  applyMigration,
+  createPlatform,
+  createRecordService,
+  parseAggregate,
+  sql,
+  testDb,
+  toPhysical,
+  uuidv7,
+  type Ctx,
+  type Db,
+} from '@specdesk/core';
+import { loadSpec, modelFor } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadDashboard, type ChartModel } from '../model/dashboard.js';
+import { axisOf } from '../model/own-charts.js';
+import { renderDashboard } from '../text/render.js';
+import { createRecordSource } from './record-source.js';
+
+const files = (blocks: string) => [
+  { path: 'app.yaml', text: 'app: fs\nroles: [office, desk, half]\nlanguages: [en, tr]\n' },
+  {
+    path: 'objects/deal.yaml',
+    text: `object: deal
+title_field: name
+fields:
+  name: text
+  hours: { type: decimal, scale: 1 }
+  price: { type: decimal, scale: 2, read: [office, desk] }
+  state: { type: select, options: [lead, offer, won, lost], default: lead, readonly: true }
+permissions: { office: all, desk: { ops: [read, create, update], only: own }, half: [read] }
+workflow:
+  field: state
+  final: [won, lost]
+  transitions:
+    send: { from: lead, to: offer, roles: [office, desk] }
+    back: { from: offer, to: lead, roles: [office, desk] }
+    win: { from: offer, to: won, roles: [office, desk] }
+    lose: { from: [lead, offer], to: lost, roles: [office, desk] }
+`,
+  },
+  {
+    path: 'objects/note.yaml',
+    text: 'object: note\nfields: { n: int }\npermissions: { office: all }\n',
+  },
+  {
+    path: 'views/_app.yaml',
+    text: `pages:\n  home:\n    type: dashboard\n    blocks:\n${blocks}`,
+  },
+];
+const chart = (more: string, object = 'deal') => `      - chart: { object: ${object}, ${more} }\n`;
+const spec = loadSpec(
+  files(
+    chart('chart: funnel, label: Steps') +
+      chart('chart: funnel, steps: [lead, lost], filter: "hours[gt]=1", label: Lost') +
+      chart('chart: scatter, x: hours, y: price, label: Worth it') +
+      '      - list: { object: deal }\n',
+  ),
+);
+const model = spec.model!;
+
+let db: Db;
+let tenantId: string;
+const office = (): Ctx => ({ tenantId, roles: ['office'], userId: OFFICE });
+const [OFFICE, DESK] = [uuidv7(), uuidv7()];
+beforeAll(async () => {
+  expect(spec.diagnostics).toEqual([]);
+  db = await testDb();
+  await applyMigration(db, toPhysical(model), { model });
+  tenantId = (await createPlatform(db).createTenant('T')).id;
+  const svc = createRecordService(db, model);
+  const make = async (userId: string, name: string, n: [string, string | null], path: string[]) => {
+    const ctx: Ctx = { tenantId, userId, roles: ['office'] };
+    let r = await svc.insert(ctx, 'deal', { name, hours: n[0], price: n[1] });
+    for (const t of path) r = await svc.transition(ctx, 'deal', r.id, t, r.version);
+    return r;
+  };
+  await make(OFFICE, 'Ash', ['1', '100'], []);
+  await make(OFFICE, 'Birch', ['2.5', '250'], ['send']);
+  // To and fro: once in each state, however often it was there.
+  await make(OFFICE, 'Cedar', ['3', '90'], ['send', 'back', 'send', 'win']);
+  await make(DESK, 'Dogwood', ['8', null], ['send', 'lose']);
+  await make(DESK, 'Elm', ['4', '400'], ['lose']);
+  const gone = await make(OFFICE, 'Fir', ['5', '10'], ['send', 'win']);
+  await svc.remove(office(), 'deal', gone.id);
+  // Moved in from elsewhere: a state without any history.
+  const old = await make(OFFICE, 'Gum', ['0.5', '20'], []);
+  await db.query(sql`DELETE FROM sd_core.audit WHERE record_id = ${old.id}`);
+  await db.query(sql`UPDATE app_fs.deal SET state = 'won' WHERE id = ${old.id}`);
+  // A line of another organisation, and of another app, about the same record says nothing here.
+  for (const [tenant, app] of [
+    [uuidv7(), 'fs'],
+    [tenantId, 'other'],
+  ])
+    await db.query(sql`INSERT INTO sd_core.audit (id, tenant_id, app, object, record_id, action, changes)
+      VALUES (${uuidv7()}, ${tenant!}, ${app!}, 'deal', ${old.id}, 'transition', '{"state":["offer","lost"]}')`);
+});
+afterAll(() => db.close());
+
+const page = async (ctx: Ctx) => {
+  const seen = modelFor(model, ctx.roles);
+  return loadDashboard(
+    createRecordSource(db, model, ctx),
+    seen,
+    seen.pages!.find((p) => p.name === 'home')!,
+    { lang: 'en' },
+  );
+};
+const charts = async (ctx: Ctx): Promise<ChartModel[]> =>
+  (await page(ctx)).blocks.filter((b): b is ChartModel => b.kind === 'chart');
+const counts = (c: ChartModel) => c.points.map((p) => [p.key, p.value, p.share?.percent]);
+
+describe('a funnel', () => {
+  it('counts each record once in every state it was ever in', async () => {
+    const [all, lost] = await charts(office());
+    // By hand: lead Ash, Birch, Cedar, Dogwood, Elm; offer Birch, Cedar, Dogwood; won Cedar, Gum.
+    expect(counts(all!)).toEqual([
+      ['lead', 5, undefined],
+      ['offer', 3, 60],
+      ['won', 2, 66.7],
+    ]);
+    expect(all!.points[1]!.share!.text).toBe('60% of Lead');
+    // Steps of one's own, and a filter: Birch, Cedar, Dogwood, Elm.
+    expect(counts(lost!)).toEqual([
+      ['lead', 4, undefined],
+      ['lost', 2, 50],
+    ]);
+  });
+
+  it('counts only the records a role may read', async () => {
+    const [mine] = await charts({ tenantId, userId: DESK, roles: ['desk'] });
+    expect(counts(mine!)).toEqual([
+      ['lead', 2, undefined],
+      ['offer', 1, 50],
+      ['won', 0, 0],
+    ]);
+  });
+});
+
+describe('a scatter chart', () => {
+  it('has a point for each record with both numbers, leading to it', async () => {
+    const c = (await charts(office()))[2]!;
+    expect(c.points.map((p) => [p.label, p.x!.text, p.text]).sort()).toEqual([
+      ['Ash', '1', '100'],
+      ['Birch', '2.5', '250'],
+      ['Cedar', '3', '90'],
+      ['Elm', '4', '400'],
+      ['Gum', '0.5', '20'],
+    ]);
+    expect(c.points[0]!.href).toBe(`/deal/${c.points[0]!.key}`);
+    expect([c.scatter!.x.from, c.scatter!.x.to, c.scatter!.y.from, c.scatter!.y.to]).toEqual([
+      0, 4, 0, 400,
+    ]);
+    expect(renderDashboard(await page(office()))).toContain('| Elm   |     4 |   400 |');
+  });
+
+  it('shows a role only the records and fields it may read', async () => {
+    const mine = (await charts({ tenantId, userId: DESK, roles: ['desk'] }))[2]!;
+    expect(mine.points.map((p) => p.label)).toEqual(['Elm']);
+    // Without the price there is no such chart, and the server refuses the question.
+    expect(await charts({ tenantId, roles: ['half'] })).toHaveLength(2);
+    const seen = modelFor(model, ['half']).objects.find((o) => o.name === 'deal')!;
+    expect(parseAggregate(seen, new URLSearchParams('_points=hours,price'))).toMatchObject([
+      { target: '_points', message: "'price' is not a number field" },
+    ]);
+    const svc = createRecordService(db, model);
+    const priced = parseAggregate(model.objects[0]!, new URLSearchParams('_points=hours,price'));
+    await expect(
+      svc.aggregate({ tenantId, roles: ['half'] }, 'deal', priced as never),
+    ).rejects.toThrow(/cannot aggregate/);
+  });
+
+  it('has sides from one round number to another', () => {
+    const at = (...v: number[]) => axisOf('x', v, String).ticks.map((t) => t.value);
+    expect(at(3, 97)).toEqual([0, 50, 100]);
+    expect(at(-0.3, 0.4)).toEqual([-0.4, -0.2, 0, 0.2, 0.4]);
+    expect(axisOf('x', [0, 2], String, true).ticks.map((t) => t.value)).toEqual([0, 1, 2]);
+    expect(axisOf('x', [3], String, true).ticks.map((t) => t.value)).toEqual([3, 4]);
+    expect(at(7)).toEqual([6, 8]);
+    expect(at(0)).toEqual([0, 0.5]);
+    expect(at(10010, 10030)).toEqual([10010, 10015, 10020, 10025, 10030]);
+  });
+});
+
+describe('questions that are refused', () => {
+  it.each([
+    ['_reached=name', "'name' is not the field of a workflow"],
+    ['_reached=state&group=name', 'goes without groups and measures, only with filters'],
+    ['_points=hours', 'two number fields: _points=<x>,<y>'],
+    ['_points=hours,name', "'name' is not a number field"],
+    ['_points=hours,price&count', 'goes without groups and measures, only with filters'],
+  ])('%s', (q, message) => {
+    expect(parseAggregate(model.objects[0]!, new URLSearchParams(q))).toMatchObject([{ message }]);
+  });
+
+  it.each([
+    [chart('chart: bar'), 'chart: bar needs group'],
+    [chart('chart: bar, group: name, x: hours'), 'chart: bar takes no x'],
+    [chart('chart: funnel, by: month'), 'chart: funnel takes no by'],
+    [chart('chart: funnel, group: name'), "a funnel goes by the states of the workflow, 'state'"],
+    [chart('chart: funnel, steps: [lead, gone]'), "'gone' is no state of the workflow"],
+    [chart('chart: funnel, steps: [lead, lead]'), "'lead' is listed twice"],
+    [chart('chart: funnel, steps: [lead]'), 'a funnel has two steps or more'],
+    [chart('chart: funnel', 'note'), 'note has no workflow'],
+    [chart('chart: scatter, x: hours'), 'a scatter chart needs y'],
+    [
+      chart('chart: scatter, x: hours, y: price, measure: count'),
+      'chart: scatter takes no measure',
+    ],
+  ])('%s', (block, message) => {
+    const { diagnostics } = loadSpec(files(block));
+    expect(diagnostics.map((d) => d.message)).toEqual([message]);
+  });
+});

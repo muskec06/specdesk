@@ -21,6 +21,12 @@ narrows the page: ?_pick=quote.currency:EUR|USD|GBP
 narrows the page: ?_pick=quote.quote_date@month:2026-12-01|2027-01-01
 opens by week: ?_in= with one of the same
 (Amounts in EUR, at the rate of the day of each record)
+row: [3] From draft to won
+## From draft to won (funnel, Ever reached)
+| Status | Ever reached | % of before |
+| Draft  |            5 |             |
+| Sent   |            0 |          0% |
+| Won    |            0 |             |
 row: [3] Latest quotes
 ## Latest quotes
 [list quote] 5 of 5 · sort -quote_date

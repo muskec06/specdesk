@@ -15,6 +15,7 @@ import { farRows, modelRows, type PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
+  chartTakes,
   BLOCK_TEXT_FORMS,
   INNER_KINDS,
   addActionOps,
@@ -59,11 +60,13 @@ const FIELD_KEYS: Record<string, readonly string[]> = {
   group: GROUP_TYPES,
   stack: ['text', 'select', 'bool', 'link'],
   beside: ['text', 'select', 'bool', 'link'],
+  x: NUMBER_TYPES,
+  y: NUMBER_TYPES,
 };
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
-  chart: ['bar', 'hbar', 'line', 'donut', 'heat'],
+  chart: ['bar', 'hbar', 'line', 'donut', 'heat', 'funnel', 'scatter'],
   period: UNITS,
   running: FLAG,
   before: ['', 'year'],
@@ -382,7 +385,10 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
     n: number,
     kind: kind ? studioName('block', kind, lang) : '?',
   });
-  const keys = kind ? BLOCK_SETTINGS[kind] : [];
+  // What this chart does not take is not offered; what is set all the same can be taken away.
+  const keys = (kind ? BLOCK_SETTINGS[kind] : []).filter(
+    (k) => kind !== 'chart' || block.settings[k] || chartTakes(block.settings['chart'], k),
+  );
   const more = keys.filter((k) => kind && MORE[kind]?.includes(k));
   const look = keys.filter((k) => LOOK.has(k));
   const what = keys.filter((k) => !more.includes(k) && !look.includes(k));
@@ -602,6 +608,22 @@ function BlockSetting({
           onChange={(v) => onSet(v.join(', '))}
         />
       );
+  }
+  if (key === 'steps') {
+    const states = about?.fields.find((f) => f.name === about.workflow?.field)?.options ?? [];
+    return (
+      <FieldList
+        label={studioName('set', key, lang)}
+        name={label}
+        addLabel={`${label}: ${t('studio.addColumn', lang)}`}
+        addText={t('studio.addColumn', lang)}
+        itemPrefix={`${label} `}
+        items={value.split(', ').filter(Boolean)}
+        fields={states.map((s) => s.value)}
+        show={(v) => labelText(states.find((s) => s.value === v)?.label ?? { en: v }, lang)}
+        onChange={(v) => onSet(v.join(', '))}
+      />
+    );
   }
   const views = (model.views ?? []).filter((v) => v.object === about?.name && v.type === 'list');
   /** A heat map takes any group across, dates with their unit in one choice (D-320). */

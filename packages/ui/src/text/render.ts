@@ -443,6 +443,29 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
         `## ${b.label} (${b.chart}, ${b.measureLabel}${b.stack ? `, by ${b.stack.label}` : ''})`,
       );
       if (!b.points.length) lines.push('(no data)');
+      else if (b.chart === 'funnel' || b.scatter)
+        lines.push(
+          ...table(
+            [
+              { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
+              ...(b.scatter
+                ? [b.scatter.x.label, b.scatter.y.label]
+                : [b.measureLabel, '% of before']
+              ).map(
+                (text) => ({ field: text, label: text, type: 'decimal', align: 'right' }) as const,
+              ),
+            ],
+            b.points
+              .slice(0, 20)
+              .map((p) =>
+                p.x
+                  ? [p.label, p.x.text, p.text]
+                  : [p.label, p.text, p.share ? `${p.share.percent}%` : ''],
+              ),
+          ),
+          ...(b.points.length > 20 ? [`(${b.points.length - 20} more points)`] : []),
+          ...(b.scatter?.more ? [`(${b.scatter.more})`] : []),
+        );
       else
         lines.push(
           ...table(
