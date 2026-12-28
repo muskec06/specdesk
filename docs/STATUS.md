@@ -45,6 +45,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 30 | Living dashboards | done |
 | 31 | From what is there | done |
 | 32 | At a glance | active |
+| 33 | Live values ([plan](steps/faz-33/)) | planned |
 
 ## Phase 32 — At a glance
 

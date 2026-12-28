@@ -5,7 +5,7 @@
 **Tasks**
 
 - Evals of the new parts, an acceptance run, security review, docs and changelog, phase-end report.
-- Plan of phase 33; left from the candidates: "lower than its peers" as a mark.
+- Look over the plan of phase 33 (docs/steps/faz-33, D-322) with what this phase taught, and set up its table in STATUS.
 
 **Done when:** the report is pushed and the next plan is in docs/steps.
 

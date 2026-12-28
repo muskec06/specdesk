@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–31 done, Phase 32 in docs/steps/faz-32)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–31 done, Phase 32 in docs/steps/faz-32, Phase 33 planned)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -156,7 +156,10 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 32 — At a glance (D-314):** what matters shows without looking for it: how many records are where, cards, what
   needs attention, heat maps, funnels; two pairs of eyes, labels on paper, components that edit, a history that shows
   tampering, tests of what breaks. Steps in docs/steps/faz-32.
-- **Candidates for Phase 33:** "lower than its peers" as a mark; formats for label printers; what users of 0.3.0 ask for.
+- **Phase 33 — Live values (D-322, planned):** values that change often and are not kept, from machines or other programs:
+  named signals in the spec, one call that sends many, the open stream carries those a screen shows, tiles and charts that
+  say when a value is old, a hook for own components, an example, measured numbers. Steps in docs/steps/faz-33.
+- **Candidates for Phase 34:** "lower than its peers" as a mark; formats for label printers; what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
