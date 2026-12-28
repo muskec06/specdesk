@@ -16,3 +16,11 @@
 - Decision: D-316 (a setting of the list, not a view type; the choice is kept in the browser).
 - Fixed on the way: the demo write-limit test failed when the minute turned between two writes; its clock now stands.
 - Open: the start bundle has 0.1 KB left (231.9 of 232), so the next step that adds to it moves something out first.
+
+### faz-32/03 — done (5077bdc)
+
+- What: page block `attention: { from: [{ object, where, why, tone, sort, show } | { object, report } | { object, approvals: true }], limit }`; ui model/attention.ts (`loadAttention`), app/attention.tsx, app/attention-editor.tsx (studio), text form; on the start page of purchasing and the overview of inventory.
+- For the next step: `source.work().approvals` is asked once per block; `checkAttention` in spec load.ts looks at blocks with the whole model.
+- Run: `npx vitest run attention`
+- Decision: D-317 (each source is of one kind and has its turn in the limit; page filters do not narrow it).
+- Open: a record with two reasons has two rows and is counted twice; the start bundle has 0.2 KB left (231.8 of 232).

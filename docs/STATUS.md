@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06a-heat-map
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06b-funnel-and-scatter
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-ara.md](reports/2026-12-28-faz-32-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -55,7 +55,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-needs-attention](steps/faz-32/03-needs-attention.md) | done | dfe2b2d |
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | done | 6bda076 |
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | done | ca2bc33 |
-| [06a-heat-map](steps/faz-32/06a-heat-map.md) | pending | |
+| [06a-heat-map](steps/faz-32/06a-heat-map.md) | done | 5923a13 |
 | [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | pending | |
 | [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | pending | |
 | [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | pending | |
@@ -63,6 +63,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/06a — done (5923a13)
+
+- What exists: `chart: heat` on pages (`group`/`by` × `stack`, dates as `created_at:hour`) and reports (exactly two groups; `columns: 'at:hour'` when both read one date); `model/heat.ts` (`heatOf`, `heatChart`), `app/heat-chart.tsx` (`stepOf`), `checkHeat` in spec; `weekday`/`hour` (`isDatePart`) in every chart and report, `partKeys`/`partLabel`/`groupName` in `model/cross.ts`; API `_across`
+- For the next step: `ChartModel.heat` + `stack.parts` (columns) + `points[].parts` (cells); `hasParts(b)` in picks.ts says which charts can be clicked; lazy chart files hang on `charts.tsx`
+- Run: `npx vitest run packages/ui/src/node/heat.test.ts`
+- Decision: D-320. Shades checked with the palette validator and by `tokens.test.ts`; a dark screen prints in light colours now (`@media screen` around the dark tokens)
+- Demo records are no longer made in even steps (`madeAt`), so weekdays and hours differ
+- Open: cells are not links; Monday is first in every language; start bundle 231.8 of 232 KB
 
 ### faz-32/05 — done (ca2bc33)
 
@@ -79,14 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run not-by print pdf`; paper in Chromium: `node scripts/ui-amend.mjs`
 - Decision: D-318 (who prepared a record is read from the audit entries, stand-ins count for both people).
 - Open: a user field named in `not_by` counts as it is at run time, so it protects as far as the field does; a stand-in with a role of their own is a second person. The start bundle is at its limit (232.0 of 232 KB).
-
-### faz-32/03 — done (5077bdc)
-
-- What: page block `attention: { from: [{ object, where, why, tone, sort, show } | { object, report } | { object, approvals: true }], limit }`; ui model/attention.ts (`loadAttention`), app/attention.tsx, app/attention-editor.tsx (studio), text form; on the start page of purchasing and the overview of inventory.
-- For the next step: `source.work().approvals` is asked once per block; `checkAttention` in spec load.ts looks at blocks with the whole model.
-- Run: `npx vitest run attention`
-- Decision: D-317 (each source is of one kind and has its turn in the limit; page filters do not narrow it).
-- Open: a record with two reasons has two rows and is counted twice; the start bundle has 0.2 KB left (231.8 of 232).
 
 ## Tried and dropped
 - (none)
