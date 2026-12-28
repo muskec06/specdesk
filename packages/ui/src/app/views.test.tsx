@@ -104,12 +104,19 @@ describe('configured views', () => {
       'Status',
       'Total',
     ]);
-    expect(source.calls.at(-1)).toContain('sort=-order_date,record_name');
+    // The counts above the list are asked for beside it.
+    expect(source.calls.filter((c) => !c.includes('_aggregate')).at(-1)).toContain(
+      'sort=-order_date,record_name',
+    );
     expect(screen.getByRole('columnheader', { name: /Order date/ }).getAttribute('aria-sort')).toBe(
       'descending',
     );
     await userEvent.click(screen.getByRole('button', { name: /Order date/ }));
-    await waitFor(() => expect(source.calls.at(-1)).toContain('sort=order_date'));
+    await waitFor(() =>
+      expect(source.calls.filter((c) => !c.includes('_aggregate')).at(-1)).toContain(
+        'sort=order_date',
+      ),
+    );
     await userEvent.click(screen.getByRole('button', { name: /Order date/ }));
     await waitFor(() => expect(source.calls.at(-1)).toContain('sort=-order_date'));
   });

@@ -9,7 +9,7 @@ import {
   type Db,
 } from '@specdesk/core';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createServer } from './app.js';
 import { WriteLimiter } from './demo.js';
 
@@ -44,6 +44,9 @@ describe('demo guardrails (D-123)', () => {
   });
 
   it('answers 429 over the write limit and caps uploads', async () => {
+    // The limit counts by the minute of the clock, which must not turn between two writes.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    onTestFinished(() => void vi.useRealTimers());
     const app = await createServer({
       db,
       model,

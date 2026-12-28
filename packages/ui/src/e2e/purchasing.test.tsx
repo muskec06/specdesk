@@ -161,7 +161,7 @@ describe('purchasing flow over HTTP', () => {
     await userEvent.click(within(tabs()).getByRole('link', { name: 'List' }));
     await screen.findByRole('table', { name: 'Item' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
-    const form = screen.getByRole('form', { name: 'Add filter' });
+    const form = await screen.findByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'unit');
     await userEvent.selectOptions(within(form).getByLabelText('Value'), 'kg');
     await userEvent.click(within(form).getByRole('button', { name: 'Apply' }));
