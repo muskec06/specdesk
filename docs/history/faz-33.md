@@ -8,3 +8,12 @@
 - Decision: D-328
 - Room: views text 5097 of 5195 (its query line is short now, in full in the general one), studio 96.5 of 100 KB (settings and theme are parts of their own)
 - Open: no editor in the studio, as source only (planned in 33/04); `breaks` case `full` allows a refused read now, as PostgreSQL may let no new connection in
+
+### faz-33/02 — done (1d7c902)
+
+- What exists: core `live/signals.ts` (`createSignalHub`: `start`, `publish`, `read`, `close`), channel `specdesk_signals`; `records.readable(ctx, object, ids)`; `Db.listen(channel, on, back)` calls `back` when it listens again; server `signals.ts` (`POST` and `GET /_signals`), `DA023`; page docs/site/signals.md; `breaks` case `signals` with two servers
+- For the next step: the hub has no subscribers yet; a value that is taken goes through `put` (own ones at once, those of others when they are heard), that is the place to tell streams; rights are in `mayRead` and `readable`
+- Run: `npx vitest run packages/core/src/live packages/server/src/signals.test.ts`; `node scripts/breaks.mjs signals`
+- Decision: D-329
+- Measured (real PostgreSQL, 8 savers, 2 listeners): 8,609 saves a second without and 8,699 with 1,000 values a second; spread within 2 ms of the batch
+- Open: the whole way of 1,000 values a second through the API is measured in 33/06; a server of an app with signals keeps a second connection of its pool for listening
