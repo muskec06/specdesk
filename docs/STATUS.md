@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-publish-and-spread
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-follow-the-values
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-faz-sonu.md](reports/2026-12-28-faz-32-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
 
@@ -52,7 +52,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | done | af47f24 |
-| [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | pending | |
+| [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | done | 1d7c902 |
 | [03-follow-the-values](steps/faz-33/03-follow-the-values.md) | pending | |
 | [04-values-on-pages](steps/faz-33/04-values-on-pages.md) | pending | |
 | [05-hook-and-example](steps/faz-33/05-hook-and-example.md) | pending | |
@@ -60,6 +60,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-33/02 — done (1d7c902)
+
+- What exists: core `live/signals.ts` (`createSignalHub`: `start`, `publish`, `read`, `close`), channel `specdesk_signals`; `records.readable(ctx, object, ids)`; `Db.listen(channel, on, back)` calls `back` when it listens again; server `signals.ts` (`POST` and `GET /_signals`), `DA023`; page docs/site/signals.md; `breaks` case `signals` with two servers
+- For the next step: the hub has no subscribers yet; a value that is taken goes through `put` (own ones at once, those of others when they are heard), that is the place to tell streams; rights are in `mayRead` and `readable`
+- Run: `npx vitest run packages/core/src/live packages/server/src/signals.test.ts`; `node scripts/breaks.mjs signals`
+- Decision: D-329
+- Measured (real PostgreSQL, 8 savers, 2 listeners): 8,609 saves a second without and 8,699 with 1,000 values a second; spread within 2 ms of the batch
+- Open: the whole way of 1,000 values a second through the API is measured in 33/06; a server of an app with signals keeps a second connection of its pool for listening
 
 ### faz-33/01 — done (af47f24)
 
@@ -78,16 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-327 (`not_by` knows who took their own name out)
 - Fixed from the reviews: the sweep of files asks every app of the database; a label with a long text and a PDF of many rows held up the server; a stand-in's way round `not_by`; hook errors in imports
 - Open: `draft` goes by the state only; cards do not show the picture of a linked record; an integration key counts as a second person; no `statement_timeout` for questions of the API
-
-### faz-32/09 — done (7867ade)
-
-- What exists: core `db/faults.ts` (`ConnectionFault`, `faultOf`, `maybeKept`), `files/journal.ts` (`withFiles`, `noteGoing`, `discard`, `sweepFiles`, job `sd:files`), server `room.ts`, `AP503`, `AP507`, `/_health` with `limited`; `scripts/breaks.mjs` with eight cases, nightly job `breaks`
-- For the next step: code that writes a file beside a record goes through `withFiles`; an error of the database keeps its cause, ask `faultOf`
-- Run: `node scripts/breaks.mjs [case ...]` (root or sudo, about a minute)
-- Decision: D-326
-- Found: one broken database connection ended the whole server, since the first release
-- After the nightly on GitHub (06ed71e): a new connection a full PostgreSQL refuses has no code, only words; `databaseFull` knows them, `/_health` says `database: no room`
-- Open: several disks full at once and a power cut were not tried
 
 ## Tried and dropped
 - (none)

@@ -92,3 +92,13 @@
 - Decision: D-325; erasing makes the chain of the record anew, one that did not fit before stays so
 - Cost: 0.05 ms a save, about 3% of the smallest through the API; the upgrade takes about 15 s for 500 000 entries, `db verify` 5 s
 - Open: who has all rights in the database can make every hash anew; the History panel, the `history` route and the page of people do not say it, `db verify` does; servers of the old version must be stopped before the upgrade, or their entries are reported
+
+### faz-32/09 — done (7867ade)
+
+- What exists: core `db/faults.ts` (`ConnectionFault`, `faultOf`, `maybeKept`), `files/journal.ts` (`withFiles`, `noteGoing`, `discard`, `sweepFiles`, job `sd:files`), server `room.ts`, `AP503`, `AP507`, `/_health` with `limited`; `scripts/breaks.mjs` with eight cases, nightly job `breaks`
+- For the next step: code that writes a file beside a record goes through `withFiles`; an error of the database keeps its cause, ask `faultOf`
+- Run: `node scripts/breaks.mjs [case ...]` (root or sudo, about a minute)
+- Decision: D-326
+- Found: one broken database connection ended the whole server, since the first release
+- After the nightly on GitHub (06ed71e): a new connection a full PostgreSQL refuses has no code, only words; `databaseFull` knows them, `/_health` says `database: no room`
+- Open: several disks full at once and a power cut were not tried
