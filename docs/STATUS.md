@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 09-phase-31-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-27-faz-31-ara-2.md](reports/2026-12-27-faz-31-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
+**Next step:** 01-status-strip
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-28-faz-31-faz-sonu.md](reports/2026-12-28-faz-31-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
 ## Phases
 
@@ -43,26 +43,34 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 28 | Fewer hooks | done |
 | 29 | Values that stay right | done |
 | 30 | Living dashboards | done |
-| 31 | From what is there | active |
+| 31 | From what is there | done |
+| 32 | At a glance | active |
 
-## Phase 31 — From what is there
+## Phase 32 — At a glance
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | done | 981a3d7 |
-| [02-its-rows](steps/faz-31/02-its-rows.md) | done | e09f726 |
-| [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | done | 87f365b |
-| [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | done | 64687f4 |
-| [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
-| [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
-| [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
-| [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | done | 8329d87 |
-| [07a-notice-at-a-limit](steps/faz-31/07a-notice-at-a-limit.md) | done | 2b3b20a |
-| [07b-open-notices](steps/faz-31/07b-open-notices.md) | done | 28678ce |
-| [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | done | 6fcdb4f |
-| [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
+| [01-status-strip](steps/faz-32/01-status-strip.md) | pending | |
+| [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | pending | |
+| [03-needs-attention](steps/faz-32/03-needs-attention.md) | pending | |
+| [04-four-eyes](steps/faz-32/04-four-eyes.md) | pending | |
+| [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | pending | |
+| [06a-heat-map](steps/faz-32/06a-heat-map.md) | pending | |
+| [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | pending | |
+| [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | pending | |
+| [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | pending | |
+| [09-when-things-break](steps/faz-32/09-when-things-break.md) | pending | |
+| [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/09 — done (01f2474)
+
+- What: eval task `strict-stock` with replay and two runs, acceptance run "moving in" (evals/results/README.md); `--help` for every command (`HELP` in cli index.ts); fixes of the review: `unseen` in records.ts (DA014, DA016), `unique` in field-access.ts, `MEASURES` in aggregate.ts, `flow` in scaffold-sheet.ts, watches in erase.ts.
+- For the next step: 32/01 needs room first: start bundle 231.7 of 232 KB, studio 99.8 of 100; schema texts 5748 of 5760 and 4436 of 4440. `table.*`, `file.*`, `filter.*` in `i18n.ts` are used by few files and can move out.
+- Run: `npx vitest run packages/server/src/hidden-names.test.ts packages/evals -t "hidden|strict"`
+- Decision: D-313 (what a refusal may name), D-314 (phase 32, steps in docs/steps/faz-32).
+- Open: no `statement_timeout` for questions of the API; `MG013` shows two record numbers of any organisation; `agent-cli score` stops with a stack when a run never applied the database.
 
 ### faz-31/08 — done (6fcdb4f)
 
@@ -79,14 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/watches.test.ts packages/cli/src/watches.test.ts packages/ui/src/app/watches.test.tsx`
 - Decision: D-311
 - Open: the value listed is that of the last look, up to ten minutes old; a silence is for one row, not a whole report
-
-### faz-31/07a — done (2b3b20a)
-
-- What: `spec/src/watch.ts` (`watchStep`), `checkWatches` in `load.ts` (VW020), `core/src/data/watches.ts` (`lookAtWatches`, job `sd:watches` every ten minutes, table `sd_core.watches`, schema 32), words in `ui/src/model/watch-notice.ts`.
-- For the next step: open rows are `closed_at IS NULL AND tone IS NOT NULL`, with `opened_at`, `value` and `key` (JSON of the group keys); a row without a tone only waits for `for`. Silence needs columns of its own and a second notice when it ends.
-- Run: `npx vitest run packages/cli/src/watches.test.ts packages/spec/src/watch.test.ts`
-- Decision: D-310; every notice goes by email too when mail is set up, as all others do, so there is no setting for it
-- Open: tiles have no marks and no `watch`; an item without any movement has no row and tells nobody; the studio keeps `watch` but has no field for it (07b).
 
 ## Tried and dropped
 - (none)

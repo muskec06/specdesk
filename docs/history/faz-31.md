@@ -1,5 +1,24 @@
 # faz-31: handoff notes
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-spec-from-a-database](../steps/faz-31/01-spec-from-a-database.md) | done | 981a3d7 |
+| [02-its-rows](../steps/faz-31/02-its-rows.md) | done | e09f726 |
+| [03-editing-in-the-list](../steps/faz-31/03-editing-in-the-list.md) | done | 87f365b |
+| [04-totals-under-a-list](../steps/faz-31/04-totals-under-a-list.md) | done | 64687f4 |
+| [05-stricter-fields](../steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
+| [06a-stacked-charts](../steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
+| [06b-from-a-year-to-its-months](../steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
+| [06c-bars-lying-and-side-by-side](../steps/faz-31/06c-bars-lying-and-side-by-side.md) | done | 8329d87 |
+| [07a-notice-at-a-limit](../steps/faz-31/07a-notice-at-a-limit.md) | done | 2b3b20a |
+| [07b-open-notices](../steps/faz-31/07b-open-notices.md) | done | 28678ce |
+| [08-codes-on-records](../steps/faz-31/08-codes-on-records.md) | done | 6fcdb4f |
+| [09-phase-31-close](../steps/faz-31/09-phase-31-close.md) | done | 01f2474 |
+
+## Notes
+
 ### faz-31/01 — done (981a3d7)
 
 - What: `specdesk scaffold app|object --from-db <address|VARIABLE> [--schema] [--tables] [--dry-run]`; `readCatalogue` (core data/catalogue.ts), `objectsOf` (data/from-tables.ts: names, types, options, limits, rows of a record), `readSource` (db/read-only.ts: one read-only transaction, never tells the address), cli scaffold-db.ts.
@@ -66,3 +85,11 @@
 - Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/ui/src/app/charts.test.tsx`
 - Decision: D-309; the line limit of `render --text` in `render.test.ts` went from 70 to 85, as the activity page of the example has two more blocks
 - Open: the start bundle has 0.1 KB left: the next code for all screens has to take something out first.
+
+### faz-31/07a — done (2b3b20a)
+
+- What: `spec/src/watch.ts` (`watchStep`), `checkWatches` in `load.ts` (VW020), `core/src/data/watches.ts` (`lookAtWatches`, job `sd:watches` every ten minutes, table `sd_core.watches`, schema 32), words in `ui/src/model/watch-notice.ts`.
+- For the next step: open rows are `closed_at IS NULL AND tone IS NOT NULL`, with `opened_at`, `value` and `key` (JSON of the group keys); a row without a tone only waits for `for`. Silence needs columns of its own and a second notice when it ends.
+- Run: `npx vitest run packages/cli/src/watches.test.ts packages/spec/src/watch.test.ts`
+- Decision: D-310; every notice goes by email too when mail is set up, as all others do, so there is no setting for it
+- Open: tiles have no marks and no `watch`; an item without any movement has no row and tells nobody; the studio keeps `watch` but has no field for it (07b).
