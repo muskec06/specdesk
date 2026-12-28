@@ -1,4 +1,17 @@
-# faz-33: handoff notes
+# Phase 33 — Live values (done)
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-signals-in-the-spec](../steps/faz-33/01-signals-in-the-spec.md) | done | af47f24 |
+| [02-publish-and-spread](../steps/faz-33/02-publish-and-spread.md) | done | 1d7c902 |
+| [03-follow-the-values](../steps/faz-33/03-follow-the-values.md) | done | b55ab67 |
+| [04a-values-on-pages](../steps/faz-33/04a-values-on-pages.md) | done | 8bb2b37 |
+| [04b-signals-in-the-studio](../steps/faz-33/04b-signals-in-the-studio.md) | done | e676b6a |
+| [05-hook-and-example](../steps/faz-33/05-hook-and-example.md) | done | 1dd8cb8 |
+| [06-measure](../steps/faz-33/06-measure.md) | done | acbfaec |
+| [07-phase-33-close](../steps/faz-33/07-phase-33-close.md) | done | 6cb02f6 |
+
+## Handoff notes
 
 ### faz-33/01 — done (af47f24)
 
@@ -35,3 +48,12 @@
 - Decision: step split into 04a and 04b; D-331
 - Fixed beside it: the test "lets others work between two records" was too short for a fast machine (1200 labels now)
 - Open: each number with `of` asks for its record by a request of its own, as each `kpi` over records does
+
+### faz-33/04b — done (e676b6a)
+
+- What exists: `/studio/app/signals` (`app/signals-editor.tsx`, `model/signal-editor.ts`); in the page editor `kpi` and `chart` take an object or `signal:<name>` in one choice (`sourceSwitchOps`, `blockTakes` in model/page-editor.ts), limits by `MarksEditor` with `bar={false}`; scripts/ui-studio-signals.mjs (nightly)
+- For the next step: nothing of the studio is needed for the hook; `PLANNED` in studio-coverage.test.ts is empty
+- Run: `npx vitest run packages/ui/src/app/signals-editor.test.tsx`; `node scripts/ui-studio-signals.mjs` (build:app first)
+- Decision: a new figure of a signal with `of` starts without a filter and says so; a signal that a page shows is not removed; choices and yes/no need no `sample` for the preview
+- Fixed beside it: blocks of a page and groups of the menu were no list for a screen reader
+- Open: a signal is renamed in YAML only; the studio bundle has 2 KB left (97.8 of 100)

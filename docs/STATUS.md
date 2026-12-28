@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-phase-33-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-28-faz-33-ara.md](reports/2026-12-28-faz-33-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+**Next step:** 01-room
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-28-faz-33-faz-sonu.md](reports/2026-12-28-faz-33-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33
 
 ## Phases
 
@@ -45,22 +45,32 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 30 | Living dashboards | done |
 | 31 | From what is there | done |
 | 32 | At a glance | done |
-| 33 | Live values | active |
+| 33 | Live values | done |
+| 34 | Rounded off | active |
 
-## Phase 33 — Live values
+## Phase 34 — Rounded off
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-signals-in-the-spec](steps/faz-33/01-signals-in-the-spec.md) | done | af47f24 |
-| [02-publish-and-spread](steps/faz-33/02-publish-and-spread.md) | done | 1d7c902 |
-| [03-follow-the-values](steps/faz-33/03-follow-the-values.md) | done | b55ab67 |
-| [04a-values-on-pages](steps/faz-33/04a-values-on-pages.md) | done | 8bb2b37 |
-| [04b-signals-in-the-studio](steps/faz-33/04b-signals-in-the-studio.md) | done | e676b6a |
-| [05-hook-and-example](steps/faz-33/05-hook-and-example.md) | done | 1dd8cb8 |
-| [06-measure](steps/faz-33/06-measure.md) | done | acbfaec |
-| [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |
+| [01-room](steps/faz-34/01-room.md) | pending | |
+| [02-draft-by-condition](steps/faz-34/02-draft-by-condition.md) | pending | |
+| [03-picture-of-a-linked-record](steps/faz-34/03-picture-of-a-linked-record.md) | pending | |
+| [04-lower-than-its-peers](steps/faz-34/04-lower-than-its-peers.md) | pending | |
+| [05-components-go-places](steps/faz-34/05-components-go-places.md) | pending | |
+| [06-a-value-tells-somebody](steps/faz-34/06-a-value-tells-somebody.md) | pending | |
+| [07-label-printers](steps/faz-34/07-label-printers.md) | pending | |
+| [08-answers-nobody-reads](steps/faz-34/08-answers-nobody-reads.md) | pending | |
+| [09-phase-34-close](steps/faz-34/09-phase-34-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-33/07 — done (6cb02f6)
+
+- What: security review of live values with its fixes (`STREAMS`, `PART` in server live.ts, `take(most)` of the follower, `more` in the `signal` event, `keepRate` in app.ts), eval task `live-values` with replay and two runs, report, steps of phase 34
+- For the next step: 34/01 makes room first (studio 97.8 of 100 KB, DECISIONS.md, browser scripts of the night)
+- Run: `npx vitest run packages/server/src/signals.test.ts packages/core/src/live packages/evals`
+- Decision: D-334
+- Open: large ordinary answers nobody reads fill the memory (34/08); a decimal signal has no number of places to show; the MCP tool `objects` says that a spec has errors without naming them
 
 ### faz-33/06 — done (acbfaec)
 
@@ -78,15 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-332
 - Checked: 2242 tests, 20 browser scripts
 - Open: a component cannot link to a record without loading the page anew; `check` sees only signals that are written out, not those from props
-
-### faz-33/04b — done (e676b6a)
-
-- What exists: `/studio/app/signals` (`app/signals-editor.tsx`, `model/signal-editor.ts`); in the page editor `kpi` and `chart` take an object or `signal:<name>` in one choice (`sourceSwitchOps`, `blockTakes` in model/page-editor.ts), limits by `MarksEditor` with `bar={false}`; scripts/ui-studio-signals.mjs (nightly)
-- For the next step: nothing of the studio is needed for the hook; `PLANNED` in studio-coverage.test.ts is empty
-- Run: `npx vitest run packages/ui/src/app/signals-editor.test.tsx`; `node scripts/ui-studio-signals.mjs` (build:app first)
-- Decision: a new figure of a signal with `of` starts without a filter and says so; a signal that a page shows is not removed; choices and yes/no need no `sample` for the preview
-- Fixed beside it: blocks of a page and groups of the menu were no list for a screen reader
-- Open: a signal is renamed in YAML only; the studio bundle has 2 KB left (97.8 of 100)
 
 ## Tried and dropped
 - (none)
