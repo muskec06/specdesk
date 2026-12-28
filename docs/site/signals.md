@@ -198,3 +198,30 @@ data: {"values":[{"signal":"queue","key":"counter-1","value":5,"at":"…","age":
 - An organisation has room for 5000 keys. When it is full, stale ones make room for new keys; when all are fresh, a new key is
   refused.
 - Backups, exports and the history know nothing of signals.
+
+## How much it takes
+
+Measured on 2026-12-28 on a machine with 4 CPUs (2.3 GHz) that also ran PostgreSQL, the source and the clients. Each key gets a
+value a second, and every client follows all of them.
+
+| Keys and clients | One process | Until a client has it (95%) | A save, median and 95% |
+| --- | --- | --- | --- |
+| nothing sent, 20 clients | 1% of a core | | 6 ms, 9 ms |
+| 1,000 keys, 20 clients | 12% of a core | 0.22 s | 6 ms, 16 ms |
+| 1,000 keys, 100 clients | 32% of a core | 0.28 s | 6 ms, 54 ms |
+| 5,000 keys, 20 clients | 29% of a core | 0.28 s | 5 ms, 58 ms |
+
+- With two processes a value sent to one is at the clients of the other within 0.42 s (95%), as it waits for two batches.
+- Memory stayed level for ten minutes at about 210 MB. A client gets about 130 KB a second for 1,000 values.
+- **The limit is keys times clients.** Up to about 20,000 values told a second in one process nobody who saves notices
+  (7% slower on average); at 100,000 most saves are as quick as before, but one in twenty waits about 50 ms.
+  Above that add a process: two at 100,000 made saves quicker again (95% within 30 ms).
+- Followers count, not values sent: a page follows only the keys it shows.
+
+To repeat it on Linux with an empty database (about 16 minutes; `SIGNAL_MINUTES=0` leaves out the long run):
+
+```bash
+DATABASE_URL=postgres://user:password@localhost:5432/empty_db node scripts/load-signals.mjs
+```
+
+`SIGNAL_KEYS`, `SIGNAL_CLIENTS` and `SIGNAL_SECONDS` change the steps. The nightly run of the repository reports the same table.

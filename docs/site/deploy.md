@@ -101,6 +101,8 @@ DATABASE_URL=postgres://user:password@localhost:5432/empty_db node scripts/load.
 `LOAD_CLIENTS=50,400`, `LOAD_PAUSE` (milliseconds) and `LOAD_SECONDS` change the steps. The nightly
 run of the repository reports the same table.
 
+What live values cost is measured on their [own page](signals.md#how-much-it-takes).
+
 ### How quick single screens are
 
 One person on the same machine, 100 000 tickets with 500 000 entries of history and as many customers

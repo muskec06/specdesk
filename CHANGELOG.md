@@ -42,6 +42,8 @@ Phase 33 (live values, being built):
 - Components of an app show signals with `useSignal(name, key?)` and name them with `signals()` for the text form
   (`scaffold component <dir> <name> --signal <signal>`); `data.signals` is new in what `text` gets. In a demo signals with
   `sample` move by themselves. Example: `examples/workshop`, with a source in a few lines (`send.mjs`).
+- Measured (`scripts/load-signals.mjs`): 1,000 values a second for 20 clients take 12% of a processor core and arrive
+  within 0.22 s, 0.42 s across two processes; saves are 7% slower. The limits are in docs/site/signals.md.
 - The stream of live updates no longer queues without end for a client that does not read.
 
 Phase 32 (at a glance):
