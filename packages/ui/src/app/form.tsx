@@ -46,6 +46,7 @@ import { lazyPage } from './lazy-page.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
+import { FieldEditor } from './field-editor.js';
 import { useDrafts } from './offline.js';
 import { newKey } from '../model/drafts.js';
 import { CellText } from './cell-text.js';
@@ -57,7 +58,7 @@ import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
 import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
-import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
+import { editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
 const CodePicture = lazyPage(
   () => import('./code-picture.js').then((m) => m.CodePicture),
@@ -712,6 +713,11 @@ export function FormPage({
 
   const current = (n: string) =>
     n in values ? values[n] : (vm?.fields.find((x) => x.name === n)?.value ?? data.data?.doc?.[n]);
+  /** The record with what is typed so far. */
+  const asTyped = () => ({
+    ...data.data?.doc,
+    ...Object.fromEntries(def.fields.map((f) => [f.name, current(f.name)])),
+  });
   /** The currency an amount is typed in, where records may differ (D-248). */
   const signOf = (f: Field): string | undefined =>
     f.type === 'money' && f.currency_field
@@ -813,7 +819,10 @@ export function FormPage({
             lang={lang}
           />
         ) : editable ? (
-          <Widget
+          <FieldEditor
+            object={object}
+            record={asTyped()}
+            said={f.error && sayError(f.error, lang, model.objects, `${object}.${f.name}`)}
             id={`f-${f.name}`}
             field={fdef}
             label={f.label}

@@ -7,6 +7,7 @@ fields:
   name: {type: text, required: true, sample: [Ball bearing 6204, Hex bolt M8, Oil filter, Bearing grease, V-belt 13 mm, Temperature sensor, Hose 12 mm, Water pump]}
   unit: {type: select, options: [pcs, kg, l]}
   reorder_level: {type: decimal, sample: [20, 200, 15, 10, 8]}
+  shelf: {type: text, label: {en: Shelf, tr: Raf}, max_length: 10, widget: shelf_plan, sample: [A1, B3, D6, C2, A4]}
 permissions:
   manager: all
   storekeeper: [read]

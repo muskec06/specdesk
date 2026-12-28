@@ -40,7 +40,7 @@ const CASES: [string, string][] = [
 describe('examples/inventory', () => {
   it('checks clean', async () => {
     const r = await run(['check', APP]);
-    expect(r.stdout).toBe('ok inventory: 4 objects, 24 fields, 8 views, 1 page');
+    expect(r.stdout).toBe('ok inventory: 4 objects, 25 fields, 8 views, 1 page');
   });
 
   it.each(CASES)(

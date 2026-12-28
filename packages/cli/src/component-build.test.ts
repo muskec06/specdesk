@@ -54,13 +54,16 @@ describe('component bundle (faz-12/04c)', () => {
     expect(r.code).toBe(0);
     expect(r.stdout.split('\n')[0]).toMatch(/^wrote components\/hello_card\.ts, .*hello_card\.tsx/);
     expect((await run(['scaffold', 'component', app, 'tag', '--widget'])).code).toBe(0);
+    const place = await run(['scaffold', 'component', app, 'place', '--edits']);
+    expect(place.stdout).toMatch(/use it: widget: place on a text field/);
+    expect(readFileSync(join(app, 'components/place.ts'), 'utf8')).toContain("edits = ['text']");
     expect((await run(['scaffold', 'component', app, 'tag'])).stderr).toMatch(/already exists/);
     expect((await run(['scaffold', 'component', app, 'Bad'])).stderr).toMatch(/bad component/);
 
     const model = (await loadSpecDir(app)).model!;
     const notes: string[] = [];
     const out = await serveComponents(app, model, notes);
-    expect(notes).toEqual(['components: 2 view(s)']);
+    expect(notes).toEqual(['components: 3 view(s)']);
     // Run the bundle the way the served UI does: shared modules on globalThis.
     ui.clearComponents();
     ui.clearComponentViews();

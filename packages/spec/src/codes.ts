@@ -610,7 +610,7 @@ export const CODES = {
     title: 'component is not a field widget',
     hint: "a widget component declares value: { value: 'string?' }",
     explain:
-      '`widget: <name>` on a field shows its value with an app component on forms and lists. The component gets `value`, `field` (the field name) and `record`; it must declare `value` and no other required prop. Widgets go on top-level fields.\nExample: status: { type: select, widget: status_steps }',
+      '`widget: <name>` on a field shows its value with an app component on forms and lists. The component gets `value`, `field` (the field name) and `record`; it must declare `value` and no other required prop. Widgets go on top-level fields. With `export const edits = ["text"]` it also edits fields of these types on forms, through `onChange`.\nExample: status: { type: select, widget: status_steps }',
   },
   PK001: {
     title: 'package not found',

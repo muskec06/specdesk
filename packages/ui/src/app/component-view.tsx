@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ComponentType } from 'react';
+import { Component, type ComponentType, type ReactNode } from 'react';
 import {
   contextOf,
   type ComponentContext,
@@ -34,7 +34,27 @@ export function clearComponentViews(): void {
   views.clear();
 }
 
-const NO_DATA: ComponentData = { rows: [], total: 0 };
+/**
+ * Keeps a component that throws from taking its screen down (D-324): `instead` stands in its
+ * place, until `of` is another value. React writes the error to the console.
+ */
+export class Guarded extends Component<
+  { children: ReactNode; instead: ReactNode; of?: unknown },
+  { broken: boolean }
+> {
+  override state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  override componentDidUpdate(prev: { of?: unknown }) {
+    if (this.state.broken && !Object.is(prev.of, this.props.of)) this.setState({ broken: false });
+  }
+  override render() {
+    return this.state.broken ? this.props.instead : this.props.children;
+  }
+}
+
+export const NO_DATA: ComponentData = { rows: [], total: 0 };
 
 /** A field value shown by its widget component (faz-12/04b); `text` while no view is loaded. */
 export function WidgetView({
@@ -56,10 +76,16 @@ export function WidgetView({
   const View = views.get(name);
   if (!View) return <>{text}</>;
   const def = model.objects.find((d) => d.name === object);
-  const props: WidgetProps = { value, field, record };
+  const props: WidgetProps = { value, field, record, readonly: true };
   return (
-    <span data-widget={name} className="inline-block max-w-full">
-      <View props={props} data={NO_DATA} ctx={contextOf(def, fmtOf(model, { lang }, new Map()))} />
-    </span>
+    <Guarded instead={text} of={value}>
+      <span data-widget={name} className="inline-block max-w-full">
+        <View
+          props={props}
+          data={NO_DATA}
+          ctx={contextOf(def, fmtOf(model, { lang }, new Map()))}
+        />
+      </span>
+    </Guarded>
   );
 }

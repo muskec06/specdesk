@@ -38,6 +38,8 @@ export interface ComponentModule<P = Record<string, unknown>> {
   /** Declared props: name → 'string' | 'number' | 'boolean' | 'object' | 'string[]', '?' = optional. */
   props: Readonly<Record<string, string>>;
   /** The records to read: a list query on one object. */
+  /** As a field widget: the field types it also edits, e.g. ['text'] (D-324). */
+  edits?: readonly string[];
   data?(props: P): { object: string; query?: string } | undefined;
   /** The text form (`render --text`, D-059): plain lines, no markup. */
   text(props: P, data: ComponentData, ctx: ComponentContext): string;
@@ -82,8 +84,25 @@ export function contextOf(
 export interface WidgetProps extends Record<string, unknown> {
   value: unknown;
   field: string;
+  /** The record as saved; where the field is edited, with what is typed so far. */
   record: DocLike | undefined;
+  /** Only shown: in lists, for a field the user may not change. */
+  readonly: boolean;
+  /** Where the field is edited: takes the new value, null for none. */
+  onChange?(value: unknown): void;
+  /** What is wrong with the value, in the user's language; the form shows it below. */
+  error?: string;
+  /** For the element that takes the value: the form's label points at it. */
+  id?: string;
+  label?: string;
+  required?: boolean;
+  /** Id of the shown error, for `aria-describedby`. */
+  describedBy?: string;
 }
+
+/** Whether the field's widget also edits it; false while its code is not loaded. */
+export const widgetEdits = (f: Field): boolean =>
+  f.widget !== undefined && (modules.get(f.widget)?.edits?.includes(f.type) ?? false);
 
 const NO_DATA: ComponentData = { rows: [], total: 0 };
 
@@ -100,6 +119,6 @@ export function widgetText(
 ): string | undefined {
   const mod = f.widget ? modules.get(f.widget) : undefined;
   if (!mod) return undefined;
-  const props: WidgetProps = { value, field: f.name, record };
+  const props: WidgetProps = { value, field: f.name, record, readonly: true };
   return mod.text(props, NO_DATA, contextOf(def, fmt, record));
 }

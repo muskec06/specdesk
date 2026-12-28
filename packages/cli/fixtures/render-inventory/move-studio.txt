@@ -4,7 +4,7 @@ views: contact, item, stock_move, warehouse
 pages: overview
 app: settings, menu, theme, forms
 file: objects/stock_move.yaml
-check: ok inventory: 4 objects, 24 fields, 8 views, 1 page
+check: ok inventory: 4 objects, 25 fields, 8 views, 1 page
 fields:
   date: date required default=today
   kind: select required options=receipt|issue|transfer

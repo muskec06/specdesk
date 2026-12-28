@@ -1204,6 +1204,34 @@ describe('component blocks (faz-12/04a)', () => {
       "6 CM003 unknown prop 'color'; props: object, field, skip, size",
     ]);
   });
+  it('reads which field types a widget edits, and checks the field against them (D-324)', () => {
+    const widget = (edits: string, type: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+        {
+          path: 'objects/x.yaml',
+          text: `object: x\nfields:\n  f: { type: ${type}, widget: w }\npermissions: { r: all }\n`,
+        },
+        {
+          path: 'components/w.ts',
+          text: `export const props = { value: 'string?' };\n${edits}\nexport function text() { return ''; }\n`,
+        },
+      ]);
+    const said = (r: ReturnType<typeof widget>) =>
+      r.diagnostics.map((d) => `${d.code} ${d.message}`);
+    const both = 'export const edits = [\'text\', "int"] as const;';
+    expect(widget(both, 'int').model!.components![0]!.edits).toEqual(['text', 'int']);
+    expect(widget('', 'int').model!.components![0]).not.toHaveProperty('edits');
+    expect(said(widget(both, 'date'))).toEqual(["CM004 component 'w' edits text/int, not date"]);
+    expect(said(widget(both, 'date, readonly: true'))).toEqual([]);
+    expect(said(widget("export const edits = ['table'];", 'int'))[0]).toMatch(
+      /^CM002 edits names 'table'; it can be text, /,
+    );
+    expect(said(widget('export const edits = TYPES;', 'int'))[0]).toMatch(
+      /^CM002 edits is not a list of field types/,
+    );
+  });
+
   it('reports broken component files', () => {
     const r = load('      - text: hi\n', [
       { path: 'components/a.ts', text: 'export const props = {};\n' },

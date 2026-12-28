@@ -116,7 +116,7 @@ export function viewsSummary(): string {
     '  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before; the same days of last year: a kpi with running, before) | activity: {object, limit} | status: {object, field, filter}: counts per value | attention: {from: [{object, where, why, tone: warning|danger, sort, show} | {object, report: <one with watch>} | {object, approvals: true}], limit}: what needs somebody',
     '  image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}',
     '  record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}',
-    '  component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name>',
+    '  component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name> (edits it too with `export const edits`)',
     '  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only',
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
     QUERY_SYNTAX,

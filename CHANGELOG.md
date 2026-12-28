@@ -33,6 +33,9 @@
 
 Phase 32 (at a glance):
 
+- A field widget can also edit: `export const edits = ['text']` in `components/<name>.ts` and it gets `onChange`, `error`,
+  `readonly`, `id` and `label` on forms (`scaffold component --edits`). The plain field stands there when its code is
+  missing or breaks, and a view that throws no longer takes a page down. `examples/inventory` has a plan of the shelves.
 - `chart: funnel` on a page counts how many records ever reached each state of the workflow, from their history, with
   the share of the step before. `chart: scatter` has a dot for each record by two numbers, `x` and `y`, leading to it.
 - `chart: heat` on a page or a report shows two groups at once, `group` in rows and `stack` in columns, darker where there

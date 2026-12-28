@@ -2,7 +2,8 @@
 /**
  * A label is printed, photographed and read (faz-31/08): the print page of examples/inventory on
  * a real browser, its two codes read from the picture by ZXing, the address opened on another
- * device, and the number typed as a scanner does. Pictures go to codes-out/.
+ * device, and the number typed as a scanner does. The app's own field editor, a plan of the
+ * shelves (faz-32/07), is used at a desk and by thumb on a phone. Pictures go to codes-out/.
  * Usage: node scripts/ui-codes.mjs (after `pnpm build` and the UI build)
  */
 import { spawn } from 'node:child_process';
@@ -160,6 +161,48 @@ try {
       () => other.url(),
     );
   check('its address opens the record after a sign-in', title === 'there', title);
+
+  // The app's own component edits a field: at a desk by keyboard, on a phone by thumb.
+  await page.goto(address);
+  const plan = page.getByRole('radiogroup', { name: 'Shelf' });
+  await plan.waitFor();
+  const saved = async () =>
+    (await (await desk.request.get(`${URL_}/api/v1/item/${item.id}`)).json()).data.shelf;
+  const until = async (value) => {
+    for (let i = 0; i < 40 && (await saved()) !== value; i++)
+      await new Promise((r) => setTimeout(r, 100));
+    return saved();
+  };
+  await plan.locator('[tabindex="0"]').press('ArrowDown');
+  const by = await plan.getByRole('radio', { checked: true }).textContent();
+  await page.screenshot({ path: `${OUT}/plan.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  let shelf = await until(by);
+  check('the plan of the shelves edits by keyboard', shelf === by && by !== item.shelf, shelf);
+  await page.evaluate(
+    readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'),
+  );
+  const wrong = await page.evaluate(async () =>
+    (await globalThis.axe.run('[data-edits]')).violations.map((v) => v.id),
+  );
+  check('and axe finds nothing in it', wrong.length === 0, wrong.join());
+  const hand = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+  });
+  await signIn(hand);
+  const thumb = await hand.newPage();
+  await thumb.goto(address);
+  const place = thumb.getByRole('radio', { name: 'D5' });
+  await place.tap();
+  const size = await place.boundingBox();
+  check('its places are large enough for a thumb', size.height >= 43, size.height);
+  await thumb.screenshot({ path: `${OUT}/plan-phone.png`, fullPage: true });
+  await thumb.getByRole('button', { name: 'Save', exact: true }).first().tap();
+  shelf = await until('D5');
+  check('and on a phone', shelf === 'D5', shelf);
 
   // A scanner types faster than the search answers, then presses Enter.
   await page.goto(`${URL_}/`);

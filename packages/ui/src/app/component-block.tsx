@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n.js';
 import { componentContext, type ComponentBlockModel } from '../model/dashboard.js';
-import { componentView } from './component-view.js';
+import { componentView, Guarded } from './component-view.js';
 import { useApp } from './context.js';
 
 /** A component block: the app's view, or its text form while no view is loaded. */
@@ -13,7 +13,9 @@ export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: stri
     <section className={card} aria-label={b.label ?? b.name} data-component={b.name}>
       {b.label ? <h2 className="mb-2 text-sm font-semibold">{b.label}</h2> : null}
       {View ? (
-        <View props={b.props} data={b.data} ctx={ctx} />
+        <Guarded instead={<pre className="text-xs whitespace-pre-wrap">{b.text}</pre>} of={b.data}>
+          <View props={b.props} data={b.data} ctx={ctx} />
+        </Guarded>
       ) : b.missing ? (
         <p className="text-sm text-muted">{t('dash.noComponent', lang, { name: b.name })}</p>
       ) : (

@@ -173,6 +173,7 @@ export {
   type ComponentContext,
   type ComponentData,
   type ComponentModule,
+  type WidgetProps,
 } from './model/components.js';
 export {
   clearComponentViews,

@@ -24,7 +24,24 @@ export interface ComponentInfo {
   data: boolean;
   /** components/<name>.tsx exists. */
   view: boolean;
+  /** `export const edits`: the field types it edits as a widget (D-324). */
+  edits?: string[];
 }
+
+/** Field types a widget can edit; files and tables have editors of their own. */
+export const EDITED_TYPES = [
+  'text',
+  'longtext',
+  'select',
+  'multiselect',
+  'bool',
+  'int',
+  'decimal',
+  'money',
+  'date',
+  'datetime',
+  'link',
+] as const;
 
 export const COMPONENT_FILE = /(?:^|[\\/])components[\\/]([A-Za-z0-9_]+)\.(tsx?)$/;
 const NAME = /^[a-z][a-z0-9_]*$/;
@@ -67,6 +84,25 @@ function propsOf(
     props[e[1]!] = { type: type as PropType, optional };
   }
   return { props };
+}
+
+/** The `export const edits = [...]` literal; undefined when there is none. */
+function editsOf(text: string): { edits?: string[] } | { error: string; line: number } {
+  const m = /^export\s+const\s+edits\b[^=\n]*=\s*/m.exec(text);
+  if (!m) return {};
+  const line = lineAt(text, m.index);
+  const list = /^\[([^\]]*)\]/.exec(text.slice(m.index + m[0].length));
+  const items = list?.[1]!
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!items?.length || items.some((x) => !/^(['"])\w+\1$/.test(x)))
+    return { error: "edits is not a list of field types, e.g. ['text']", line };
+  const edits = items.map((x) => x.slice(1, -1));
+  const wrong = edits.find((x) => !(EDITED_TYPES as readonly string[]).includes(x));
+  return wrong === undefined
+    ? { edits }
+    : { error: `edits names '${wrong}'; it can be ${EDITED_TYPES.join(', ')}`, line };
 }
 
 /** Components of an app from its components/ files, with CM002 for broken ones. */
@@ -123,12 +159,18 @@ export function readComponents(sources: readonly { path: string; text: string }[
       );
       continue;
     }
+    const e = editsOf(f.text);
+    if ('error' in e) {
+      bad(f.path, e.line, e.error, "e.g. export const edits = ['text'] as const");
+      continue;
+    }
     components.set(name, {
       name,
       path: f.path,
       props: p.props,
       data: names.has('data'),
       view: views.has(name),
+      ...e,
     });
   }
   return { components, diagnostics };

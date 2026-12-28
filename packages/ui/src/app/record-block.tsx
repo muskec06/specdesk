@@ -11,7 +11,9 @@ import { recordTitle } from '../model/format.js';
 import { SourceError, type ApiIssue } from '../model/source.js';
 import { objectDef } from '../model/views.js';
 import { useApp } from './context.js';
-import { Widget, labelClass, toApi } from './widgets.js';
+import { FieldEditor } from './field-editor.js';
+import { labelClass, toApi } from './widgets.js';
+import { widgetEdits } from '../model/components.js';
 
 /** A `record` block (faz-12/03c): one record's fields and changes, or a quick-entry form. */
 export function RecordBlock({ b, card }: { b: RecordBlockModel; card: string }) {
@@ -112,12 +114,15 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
           const id = `${prefix}-${f.name}`;
           return (
             <div key={f.name} className="flex flex-col gap-1">
-              {fd.type === 'bool' ? null : (
+              {fd.type === 'bool' && !widgetEdits(fd) ? null : (
                 <label htmlFor={id} className={labelClass(f.required)}>
                   {f.label}
                 </label>
               )}
-              <Widget
+              <FieldEditor
+                object={b.object}
+                record={Object.fromEntries(vm.fields.map((x) => [x.name, x.value]))}
+                said={f.error && sayError(f.error, lang, model.objects, `${b.object}.${f.name}`)}
                 id={id}
                 field={fd}
                 label={f.label}

@@ -26,7 +26,7 @@ export const SCAFFOLD_USAGE = [
   '  --from-db: one object per table of a PostgreSQL database, which is only read',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
-  '       specdesk scaffold component <dir> <name> [--widget]',
+  '       specdesk scaffold component <dir> <name> [--widget | --edits]',
 ].join('\n');
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
@@ -415,23 +415,30 @@ async function scaffoldWorkflow(dir: string, object: string, states: string[], f
 }
 
 /** components/<name>.ts: props and the text form (faz-12/04c). */
-export function componentModuleStub(name: string, widget: boolean): string {
+export function componentModuleStub(name: string, widget: boolean, edits = false): string {
   const [props, iface, body] = widget
     ? [
         "{ value: 'string?' }",
-        '  value?: string;\n  field: string;\n  record: Record<string, unknown>;',
+        edits ? '' : '  value?: string;\n  field: string;\n  record: Record<string, unknown>;',
         "  return p.value ?? '';",
       ]
     : ["{ title: 'string' }", '  title: string;', '  return p.title;'];
   return [
-    "import type { ComponentContext } from '@specdesk/ui';",
+    `import type { ComponentContext${edits ? ', WidgetProps' : ''} } from '@specdesk/ui';`,
     '',
     widget
-      ? `/** Field widget ${name}: shows one value (use it with widget: ${name} on a field). */`
+      ? `/** Field widget ${name}: ${edits ? 'shows and edits' : 'shows'} one value (use it with widget: ${name} on a field). */`
       : `/** Page block ${name}: props come from the block, optional data() reads records. */`,
     `export const props = ${props} as const;`,
     '',
-    `export interface Props {\n${iface}\n}`,
+    ...(edits
+      ? [
+          '/** The field types it edits on forms; elsewhere it shows the value. */',
+          "export const edits = ['text'] as const;",
+          '',
+          'export type Props = WidgetProps & { value: string | null };',
+        ]
+      : [`export interface Props {\n${iface}\n}`]),
     '',
     '/** The text form: what render --text, tests and agents read. */',
     'export function text(p: Props, _data: unknown, _ctx: ComponentContext): string {',
@@ -442,7 +449,7 @@ export function componentModuleStub(name: string, widget: boolean): string {
 }
 
 /** components/<name>.tsx: the React view; it reuses the module's logic. */
-export function componentViewStub(name: string, widget: boolean): string {
+export function componentViewStub(name: string, widget: boolean, edits = false): string {
   const tag = widget ? 'span' : 'p';
   const cls = widget ? 'font-medium' : 'text-lg font-semibold';
   const fn = name.replace(/(^|_)([a-z0-9])/g, (_m, _s: string, c: string) => c.toUpperCase());
@@ -451,24 +458,40 @@ export function componentViewStub(name: string, widget: boolean): string {
     `import { text, type Props } from './${name}.js';`,
     '',
     `export default function ${fn}({ props, data, ctx }: ComponentViewProps<Props>) {`,
-    `  return <${tag} className="${cls}">{text(props, data, ctx)}</${tag}>;`,
-    '}',
-    '',
+    ...(edits
+      ? [
+          '  // Lists, and people who may not change the field.',
+          '  if (props.readonly) return <span>{text(props, data, ctx)}</span>;',
+          '  return (',
+          '    <input',
+          '      id={props.id}',
+          '      aria-required={props.required}',
+          '      aria-invalid={props.error ? true : undefined}',
+          '      aria-describedby={props.describedBy}',
+          '      className="h-9 w-full rounded-sd-sm border border-border bg-surface px-2 touch:min-h-11"',
+          "      value={props.value ?? ''}",
+          '      onChange={(e) => props.onChange?.(e.target.value)}',
+          '    />',
+          '  );',
+          '}',
+          '',
+        ]
+      : [`  return <${tag} className="${cls}">{text(props, data, ctx)}</${tag}>;`, '}', '']),
   ].join('\n');
 }
 
-async function scaffoldComponent(dir: string, name: string, widget: boolean) {
+async function scaffoldComponent(dir: string, name: string, widget: boolean, edits: boolean) {
   if (!NAME.test(name)) return usage(`bad component name '${name}' (lower_snake_case)`);
   if (!existsSync(join(dir, 'app.yaml'))) return usage(`no app.yaml in '${dir}'`);
   const base = join(dir, 'components', name);
   if (existsSync(`${base}.ts`) || existsSync(`${base}.tsx`))
     return usage(`component '${name}' already exists; edit components/${name}.ts`);
   await mkdir(join(dir, 'components'), { recursive: true });
-  await writeFile(`${base}.ts`, componentModuleStub(name, widget));
-  await writeFile(`${base}.tsx`, componentViewStub(name, widget));
+  await writeFile(`${base}.ts`, componentModuleStub(name, widget, edits));
+  await writeFile(`${base}.tsx`, componentViewStub(name, widget, edits));
   const r = await checkDir(dir);
   const use = widget
-    ? `use it: widget: ${name} on a field`
+    ? `use it: widget: ${name} on a ${edits ? 'text ' : ''}field`
     : `use it: - component: { name: ${name}, props: { title: Hello } } in a page`;
   return {
     ...r,
@@ -488,6 +511,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         states: { type: 'string' },
         field: { type: 'string' },
         widget: { type: 'boolean' },
+        edits: { type: 'boolean' },
         from: { type: 'string', multiple: true },
         'from-db': { type: 'string' },
         schema: { type: 'string' },
@@ -551,7 +575,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     return scaffoldWorkflow(p[1]!, p[2]!, states, v.field ?? 'status');
   }
   if (p[0] === 'component' && p.length === 3)
-    return scaffoldComponent(p[1]!, p[2]!, v.widget ?? false);
+    return scaffoldComponent(p[1]!, p[2]!, v.widget === true || v.edits === true, v.edits ?? false);
   return usage(
     p[0]
       ? `bad scaffold command '${p.join(' ')}'`

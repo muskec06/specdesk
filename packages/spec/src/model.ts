@@ -283,7 +283,14 @@ export interface SpecModel {
   /** Packages the app uses (D-125), as resolved from app.yaml `use`. */
   packages?: { name: string; version: string }[];
   /** App components (components/<name>.ts, faz-12/04a): declared props, data, a view. */
-  components?: { name: string; props: Record<string, PropSpec>; data: boolean; view: boolean }[];
+  components?: {
+    name: string;
+    props: Record<string, PropSpec>;
+    data: boolean;
+    view: boolean;
+    /** The field types it edits (D-324). */
+    edits?: string[];
+  }[];
 }
 
 /** Common keys of a view of one object (views/<object>.yaml, D-052). */

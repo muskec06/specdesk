@@ -284,6 +284,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       props: c.props,
       data: c.data,
       view: c.view,
+      ...(c.edits ? { edits: c.edits } : {}),
     }));
   checkWatches(model, viewFiles);
   checkAttention(model, appViewFiles[0]?.src);
@@ -1067,6 +1068,18 @@ function checkWidgets(objects: ParsedObject[], components: Map<string, Component
             : `component '${name}' needs prop '${extra[0]![0]}', which a widget cannot give`,
           { hint: "a widget declares value (and may use field and record): { value: 'string?' }" },
         );
+      else {
+        const d = f.def as { type?: string; readonly?: boolean; computed?: string };
+        if (comp.edits && d.type && !comp.edits.includes(d.type) && !d.readonly && !d.computed)
+          src.diag(
+            'CM004',
+            at,
+            `component '${name}' edits ${comp.edits.join('/')}, not ${d.type}`,
+            {
+              hint: `add '${d.type}' to its edits, or make the field readonly`,
+            },
+          );
+      }
     }
 }
 

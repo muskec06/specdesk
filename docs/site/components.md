@@ -11,7 +11,8 @@ Start one with:
 
 ```sh
 specdesk scaffold component my-app order_steps            # a page block
-specdesk scaffold component my-app status_steps --widget  # a field widget
+specdesk scaffold component my-app status_steps --widget  # shows a field
+specdesk scaffold component my-app shelf_plan --edits     # shows and edits a field
 ```
 
 ## Worked example: an order pipeline
@@ -94,6 +95,8 @@ A page uses it like any block:
   select value: `success`, `warning`, …). Components never get the data source.
 - The view gets the same `props`, `data` and `ctx`. Its Tailwind classes may use the theme
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
+- A view that throws does not take its screen down: its text form stands there, for a field that
+  is being edited the plain field.
 - `react`, `react-dom` and `@specdesk/ui` come from the served UI, so the view shares its
   React; other imports are bundled with the view.
 - `@specdesk/ui` gives the models of lists, forms and pages, the components and the formats as
@@ -114,5 +117,52 @@ status: { type: select, options: [...], readonly: true, widget: status_steps }
 
 A widget declares `value` in its props and no other required prop. It gets `value`, `field`
 (the field name) and `record`, and its `text` replaces the formatted value in the text form.
-Widgets show values; editing still uses the built-in editor. CM004 reports a component that
-is not a widget, or a widget on a table's child field.
+CM004 reports a component that is not a widget, or a widget on a table's child field.
+
+### Widgets that edit
+
+A widget that names field types in `edits` also edits them on forms and in record
+blocks of a page. This one, from `examples/inventory`, picks a place on a plan of
+the shelves:
+
+```ts
+import type { WidgetProps } from '@specdesk/ui';
+
+export const props = { value: 'string?' } as const;
+export const edits = ['text'] as const;
+
+export type Props = WidgetProps & { value: string | null };
+
+export function text(p: Props): string {
+  return p.value ?? '';
+}
+```
+
+| Prop                       | What it is                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `readonly`                 | only show the value: in lists, and for people who may not change the field      |
+| `onChange(value)`          | the new value, `null` for none; missing where `readonly`                        |
+| `error`, `describedBy`     | what is wrong, in the user's language, and the id of the text under the field   |
+| `id`, `label`, `required`  | for the element that takes the value                                            |
+| `record`                   | the record with what is typed so far                                            |
+
+`edits` takes `text`, `longtext`, `select`, `multiselect` (a list of values), `bool`, `int`,
+`decimal`, `money`, `date` (`2027-01-31`), `datetime` (UTC) and `link` (the id of a record); `check`
+compares it with the type of the field (CM004). The value goes the way of every other: rules and
+live checks, saving, and drafts kept offline. The component does not save, and does not
+show the error: the form does.
+
+What the component has to do itself:
+
+- **Label:** the element that takes the value gets `id={props.id}`; the form's label points at it.
+  A group of buttons gets `role="radiogroup"` or `role="group"` and `aria-label={props.label}`.
+- **Keyboard:** everything a pointer does works with the keyboard. A group is one tab stop: the
+  chosen button has `tabIndex={0}`, the others `-1`, and the arrow keys move.
+- **State:** `aria-required={props.required}`, `aria-describedby={props.describedBy}` and, for an
+  input, `aria-invalid`. Colour alone says nothing.
+- **Phones:** a touch area of 44 pixels: `touch:min-h-11`.
+- **Values:** call `onChange` when the user did something, never while drawing. A component that
+  keeps changing its value by itself is replaced by the plain field.
+
+The plain field stands there when the component's code did not load or broke, with what was typed.
+Editing in list cells, bulk changes, table rows and public forms always use the plain field.
