@@ -4,8 +4,9 @@ import { afterEach } from 'vitest';
 
 afterEach(() => cleanup());
 
-// A busy machine can take over the default second to load a screen's lazy chunk.
-configure({ asyncUtilTimeout: 4000 });
+// The first to open a screen waits until its lazy chunk is compiled: on a busy CI machine more
+// than 4 s. Only a test that fails takes longer by this.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom lacks these; Radix uses them for pointer and scroll handling.
 // (Files marked `@vitest-environment node` have no DOM at all.)
