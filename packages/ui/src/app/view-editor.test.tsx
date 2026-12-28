@@ -64,6 +64,7 @@ describe('view editor model', () => {
       pageSize: '',
       groupBy: '',
       marks: {},
+      strip: '',
       edit: false,
       totals: [],
     });

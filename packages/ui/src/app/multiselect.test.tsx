@@ -53,7 +53,7 @@ describe('multiselect in the interface (D-217)', () => {
     expect(within(one).getByText('Green')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tags' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
-    const form = screen.getByRole('form', { name: 'Add filter' });
+    const form = await screen.findByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Field' }), 'tags');
     const values = within(form).getByRole('group', { name: 'Value' });
     await userEvent.click(within(values).getByRole('checkbox', { name: 'Green' }));

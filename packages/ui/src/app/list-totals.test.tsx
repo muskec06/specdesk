@@ -87,7 +87,7 @@ it('says why there is no total, and shows the rows', async () => {
 it('goes in the studio with its column', () => {
   const cur: ListSettings = {
     ...{ columns: ['what', 'worth'], filter: '', pageSize: '', groupBy: '', marks: {} },
-    ...{ sort: [], edit: false, totals: ['worth'] },
+    ...{ sort: [], strip: '', edit: false, totals: ['worth'] },
   };
   expect(listOps('list', cur, { totals: [] })).toEqual([{ at: 'views.list.totals', remove: true }]);
   expect(listOps('list', cur, { columns: ['what'] })).toEqual([

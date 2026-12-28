@@ -5,6 +5,9 @@ row: [1] Open · [1] Overdue · [1] Unassigned · [1] Waiting for customer
 # Overdue: 1
 # Unassigned: 3
 # Waiting for customer: 0
+row: [4] Tickets by status
+## Tickets by status (5)
+status: New 5 (100%)
 row: [2] Tickets by priority · [2] Tickets created per week
 ## Tickets by priority (donut, Count)
 | Priority | Count |

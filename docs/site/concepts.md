@@ -344,6 +344,18 @@ views:
 - Lists on pages, on a phone, in the text form and as an Excel file have it too. An import leaves the row with the totals out. CSV has none.
 - The API has the same: `GET /api/v1/purchase_order?_totals=grand_total` answers with `totals` beside the rows.
 
+With `strip` a line above the list says how many records have each value of a select field, mostly the status:
+
+```yaml
+views:
+  list: { type: list, columns: [record_name, supplier, status], strip: status }
+```
+
+- A click on a part shows only these, another one all of them again. The other parts keep their numbers meanwhile.
+- The numbers follow the filters, the search and the rights of the reader: each is the number of records the list then
+  has. Values without records are left out.
+- On a page the block `status` shows the same, see [Pages](pages.md#data-blocks). Without a network a list has no counts.
+
 With `edit: true` people type in the cells of a list, without opening each record:
 
 ```yaml

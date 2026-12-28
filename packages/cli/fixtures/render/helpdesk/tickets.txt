@@ -1,4 +1,5 @@
 [list ticket] 5 of 5 · sort -created_at
+status: New 5 (100%)
 | Number      | Subject                         | Customer          | Priority | Status | Assigned To | Due At                 |
 | T-2027-0005 | New phone does not get email    |                   | Low      | New    |             |                        |
 | T-2027-0004 | Report export stops halfway     |                   | Urgent   | New    |             | Jan 24, 2027, 7:18 AM  |

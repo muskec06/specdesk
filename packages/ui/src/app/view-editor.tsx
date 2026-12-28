@@ -432,6 +432,15 @@ function ListForm({
             onChange={(f) => setGroup(f, unitOf(f), false)}
           />
         ) : null}
+        {paged ? (
+          <FieldSelect
+            label={t('studio.strip', lang)}
+            value={settings.strip}
+            fields={filterFields.filter((f) => f.type === 'select').map((f) => f.name)}
+            optional
+            onChange={(strip) => onOps(listOps(view, settings, { strip }))}
+          />
+        ) : null}
         {paged && group.field ? (
           <>
             {group.by ? (

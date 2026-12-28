@@ -12,12 +12,11 @@ import {
   fit,
   idOf,
   isPicked,
-  partColors,
   roundTop,
-  seriesColor,
   useParts,
   useWidth,
 } from './charts.js';
+import { partColors, seriesColor } from './colors.js';
 
 /** Colors by meaning when every named part has one, else by the place of the value. */
 export function stackColors(parts: readonly StackPart[]): string[] {

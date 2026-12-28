@@ -313,9 +313,13 @@ function AddBlock({
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
   const add = (object: string, link?: NewLink) => {
-    const files = model.objects
-      .find((o) => o.name === object)
-      ?.fields.find((f) => f.type === 'attachment')?.name;
+    const def = model.objects.find((o) => o.name === object);
+    // Counts go by the workflow's field without a word; else by the first that has options.
+    const type = kind === 'status' ? 'select' : 'attachment';
+    const files =
+      type === 'select' && def?.workflow
+        ? undefined
+        : def?.fields.find((f) => f.type === type)?.name;
     ed.add(addBlockOps(ed.page, kind, object, lang, container, files, link));
   };
   // Nested forms carry their owner's name so every control has a name of its own.
@@ -464,8 +468,9 @@ function BlockSetting({
           lang,
         )
       : [];
+  const word = key === 'field' && block.kind === 'status' ? 'counted' : key;
   const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
-  const label = `${owner} ${studioName('set', key, lang)}`;
+  const label = `${owner} ${studioName('set', word, lang)}`;
   const value = block.settings[key] ?? '';
   const onSet = (v: string) => ed.add(blockOps(ed.page, block, key, v, lang));
   const fieldName = (f: string) => {
@@ -474,7 +479,7 @@ function BlockSetting({
     return far.find((x) => x.ref === f)?.text ?? studioName('field', f, lang);
   };
   const setting = (children: ReactNode, as?: 'div', className?: string) => (
-    <Setting name={key} lang={lang} {...(as ? { as } : {})} {...(className ? { className } : {})}>
+    <Setting name={word} lang={lang} {...(as ? { as } : {})} {...(className ? { className } : {})}>
       {children}
     </Setting>
   );
@@ -612,7 +617,7 @@ function BlockSetting({
         : key === 'field'
           ? {
               options: (about?.fields ?? [])
-                .filter((f) => f.type === 'attachment')
+                .filter((f) => f.type === (block.kind === 'status' ? 'select' : 'attachment'))
                 .map((f) => f.name),
               show: fieldName,
             }

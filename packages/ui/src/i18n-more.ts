@@ -3,6 +3,7 @@
 import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
+  'list.stripAll': 'Show all again',
   'board.cards': '{n} {n|card|cards}',
   'board.card': 'card',
   'board.readonly': 'Cards cannot be moved here: {field} is set by the system.',
@@ -386,6 +387,7 @@ const en = {
 export type MoreKey = keyof typeof en;
 
 const tr: Record<MoreKey, string> = {
+  'list.stripAll': 'Yine hepsini göster',
   'board.cards': '{n} kart',
   'board.card': 'kart',
   'board.readonly': 'Kartlar burada taşınamaz: {field} sistem tarafından belirlenir.',

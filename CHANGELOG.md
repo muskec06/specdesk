@@ -31,6 +31,11 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 32 (at a glance):
+
+- `strip: status` on a list says on one line how many records have each status; a click shows only these. The block
+  `status: { object: ticket }` does it on a page. The numbers are those of the filtered lists, for every role.
+
 Phase 31 (from what is there):
 
 - `specdesk scaffold app|object --from-db <address or variable>` makes objects, links, options, limits and

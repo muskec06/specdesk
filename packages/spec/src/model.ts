@@ -302,6 +302,8 @@ export interface ListViewDef extends ViewBase {
   group_by?: string;
   /** Columns whose sum over all records of the filter is shown, also for each group (D-305). */
   totals?: string[];
+  /** The select field whose values are counted above the list (faz-32/01). */
+  strip?: string;
   /** Its cells can be written into, where the person may (D-304). */
   edit?: boolean;
   /** What the numbers of a column mean, by its field (D-299). */
@@ -570,6 +572,7 @@ export type Block =
       group?: string;
       better?: 'up' | 'down';
     })
+  | (BlockBase & { kind: 'status'; object: string; field: string; filter?: string })
   | (BlockBase & {
       kind: 'image';
       fit: ImageFit;

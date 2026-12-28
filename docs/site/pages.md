@@ -106,12 +106,13 @@ overview:
 
 ## Data blocks
 
-Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use four more blocks:
+Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use five more blocks:
 
 ```yaml
 - timeline: { object: purchase_order, date: order_date, fields: [supplier, status], limit: 8 }
 - progress: { object: purchase_order, measure: count, filter: "status[ne]=draft", goal: count, goal_filter: "status[ne]=cancelled" }
 - compare: { object: purchase_order, date: order_date, period: month, group: status }
+- status: { object: purchase_order }
 - activity: { object: purchase_request, limit: 5 }
 ```
 
@@ -124,6 +125,8 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use four more blo
 - **compare** puts this period next to the previous one (`period`, default `month`), with
   the change in percent and an arrow (`better: up|down` colors it). With `group` (a select, link or bool field) there is
   one row per group.
+- **status** says on one line how many records have each value of a select `field`; without one it takes the field of
+  the workflow. A click opens the list with these records. It is as wide as the page unless `span` says otherwise.
 - **activity** lists the latest events of the object's records the reader may read: changes,
   transitions, comments and assignments, each linked to its record (see
   [Activity timeline](timeline.md)). `limit` is 1–50 (default 10).

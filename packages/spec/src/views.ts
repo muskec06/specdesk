@@ -82,6 +82,7 @@ export const BLOCK_KINDS = [
   'activity',
   'progress',
   'compare',
+  'status',
   'image',
   'gallery',
   'record',
@@ -148,6 +149,7 @@ export const VIEW_SCHEMAS = {
     marks: z.record(z.string(), marks).optional(),
     edit: z.boolean().optional(),
     totals: fieldList.optional(),
+    strip: name.optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -335,6 +337,13 @@ export const BLOCK_SCHEMAS = {
     group: name.optional(),
     better: z.enum(BETTER).optional(),
   }),
+  /** How many records are in each status, on one line (faz-32/01); the field of the workflow. */
+  status: z.strictObject({
+    ...blockCommon,
+    object: name,
+    field: name.optional(),
+    filter: query.optional(),
+  }),
   /** One picture: an asset (`src`) or a record's attachment field (faz-12/03b). */
   image: z.strictObject({
     ...blockCommon,
@@ -451,6 +460,8 @@ export const pageSchema = z.strictObject({
 /** What view checks need to know about an object's fields. */
 export interface FieldInfo {
   type: FieldType | 'system';
+  /** The field of the object's workflow. */
+  states?: true;
   options?: string[];
   to?: string;
   /** Table fields: the child field names. */
@@ -829,6 +840,7 @@ function checkView(
         ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by', 'edit']),
         ...listMarks(src, at, v, fields, objects),
         ...listTotals(src, at, v, fields),
+        ...listStrip(src, at, v, fields),
       } as ViewDef;
     case 'tree': {
       const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
@@ -1405,6 +1417,19 @@ function listTotals(
   return { totals };
 }
 
+/** What stands on the line of counts (faz-32/01). */
+const STRIP = { types: ['select'], what: 'the counts are of the options of a select field' };
+function listStrip(
+  src: SourceFile,
+  at: PathSeg[],
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+): { strip?: string } {
+  if (v['type'] !== 'list' || v['strip'] === undefined) return {};
+  const strip = v['strip'] as string;
+  return fieldRef(src, [...at, 'strip'], strip, fields, STRIP) ? { strip } : {};
+}
+
 /** The marks as given; VW019 where two limits contradict each other. */
 function marksOf(src: SourceFile, at: PathSeg[], raw: Marks | undefined): { marks?: Marks } {
   if (!raw) return {};
@@ -1911,7 +1936,10 @@ function checkBlock(
     src.diag('VW012', [...p, 'span'], `span ${o.span} is wider than the ${columns} columns`, {
       hint: `use span 1..${columns}, or raise columns`,
     });
-  const span = Math.min(o.span ?? (kind === 'kpi' || kind === 'progress' ? 1 : 2), columns);
+  const span = Math.min(
+    o.span ?? (kind === 'kpi' || kind === 'progress' ? 1 : kind === 'status' ? columns : 2),
+    columns,
+  );
   const out: Record<string, unknown> = {
     kind,
     span,
@@ -1941,6 +1969,20 @@ function checkBlock(
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
     return dataBlock(src, p, kind, o, fields, out);
   if (kind === 'record') return recordBlock(src, p, o, fields, out);
+  if (kind === 'status') {
+    const states = [...fields].find(([, f]) => f.states)?.[0];
+    const field = o['field'] ?? states;
+    if (field === undefined) {
+      const selects = [...fields].filter(([, f]) => f.type === 'select').map(([n]) => n);
+      src.diag('VW004', p, `${o.object} has no workflow, so status needs a field`, {
+        hint: selects.length ? `field: ${selects.join(' | ')}` : 'give the object a select field',
+      });
+      return undefined;
+    }
+    if (!fieldRef(src, [...p, 'field'], field, fields, STRIP)) return undefined;
+    out['field'] = field;
+    return out as unknown as Block;
+  }
   const dateRef = (key: string) =>
     fieldRef(src, [...p, key], o[key], fields, {
       types: ['date', 'datetime'],
@@ -2185,6 +2227,7 @@ export function objectFields(
     fields: {
       name: string;
       type: FieldType;
+      states?: true;
       options?: string[];
       to?: string;
       columns?: string[];
@@ -2200,6 +2243,7 @@ export function objectFields(
     if (o.amend) for (const s of AMEND_FIELDS) m.set(s, { type: 'link', to: o.name });
     for (const f of o.fields) {
       const info: FieldInfo = { type: f.type };
+      if (f.states) info.states = true;
       if (f.options) info.options = f.options;
       if (f.to) info.to = f.to;
       if (f.columns) info.columns = f.columns;

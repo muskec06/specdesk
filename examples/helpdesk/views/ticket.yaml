@@ -5,6 +5,7 @@ views:
     label: All tickets
     columns: [record_name, subject, customer, priority, status, assigned_to, due_at]
     sort: -created_at
+    strip: status
   form:
     type: form
     layout:

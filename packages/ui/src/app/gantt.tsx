@@ -31,7 +31,7 @@ import {
   type GanttViewModel,
 } from '../model/gantt.js';
 import { listViews } from '../model/views.js';
-import { markColor } from './charts.js';
+import { markColor } from './colors.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { usePhone } from './phone.js';

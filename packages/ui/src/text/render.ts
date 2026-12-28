@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { StripModel } from '../model/status.js';
 import type { DraftsViewModel } from '../model/drafts.js';
 import { formatSize } from '@specdesk/spec/browser';
 import { t } from '../i18n-more.js';
@@ -79,6 +80,7 @@ export function renderList(vm: ListViewModel): string {
   const lines = [head.join(' · ')];
   if (vm.applied?.dropped)
     lines.push(`notice: view '${vm.applied.name}' lost columns ${vm.applied.dropped.join(', ')}`);
+  if (vm.strip) lines.push(`${vm.strip.field}: ${stripText(vm.strip)}`);
   if (vm.rows.length === 0) lines.push('(no rows)');
   else
     lines.push(
@@ -102,6 +104,11 @@ export function renderList(vm: ListViewModel): string {
   if (vm.rows.length && bulk.length) lines.push(`selection: ${bulk.join(', ')}`);
   return lines.join('\n');
 }
+
+/** `* Open 12 (40%) | Done 18 (60%)`: the counts of a select field, `*` what is chosen. */
+const stripText = (s: StripModel): string =>
+  s.parts.map((p) => `${p.chosen ? '* ' : ''}${p.label} ${p.count} (${p.percent}%)`).join(' | ') ||
+  '(no rows)';
 
 /** The sums under their columns; what they are of stands in the first one. */
 const footOf = (columns: Column[], t: NonNullable<ListViewModel['totals']>): string[] =>
@@ -497,6 +504,9 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
           b.rows.map((r) => [r.label, r.current, r.previous, changeText(r)]),
         ),
       );
+      break;
+    case 'status':
+      lines.push(`## ${b.label} (${b.strip.total})`, `${b.strip.field}: ${stripText(b.strip)}`);
       break;
     case 'image':
       if (b.label) lines.push(`## ${b.label}`);

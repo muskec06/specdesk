@@ -84,6 +84,7 @@ export function filteredObject(b: Block): string | undefined {
     case 'timeline':
     case 'progress':
     case 'compare':
+    case 'status':
     case 'image':
     case 'gallery':
       return b.object;

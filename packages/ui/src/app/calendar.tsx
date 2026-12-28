@@ -17,7 +17,7 @@ import {
   type CalendarMode,
 } from '../model/calendar.js';
 import { listViews } from '../model/views.js';
-import { markColor } from './charts.js';
+import { markColor } from './colors.js';
 import { CalendarFeedButton } from './calendar-feed.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';

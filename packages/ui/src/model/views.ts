@@ -38,6 +38,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, t as tr, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
+import type { StripModel } from './status.js';
 import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
 import {
   alignOf,
@@ -185,6 +186,8 @@ export interface ListViewModel {
   groups?: ListGroupModel[];
   /** Sums over all records, by column, or why there are none (D-305). */
   totals?: { cells: Record<string, string>; label: string; note?: string; problem?: string };
+  /** The counts above it (faz-32/01). */
+  strip?: StripModel;
 }
 
 export interface ListGroupModel {
@@ -658,7 +661,7 @@ function listDef(
   | Partial<
       Pick<
         ListViewDef,
-        'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks' | 'totals'
+        'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks' | 'totals' | 'strip'
       >
     >
   | undefined {
@@ -1512,9 +1515,21 @@ export async function loadListView(
         .filter(Boolean)
         .join('&'),
     );
-  const [page, saved] = savedKey(query)
-    ? await Promise.all([ask(query), filters])
-    : await filters.then(async (s) => [await ask(effectiveQuery(s, query)), s] as const);
+  // The counts are an extra too: a list shows without them, as from a copy without a network.
+  const counted = async (q: string) =>
+    shape?.strip && !draft.flat
+      ? (await import('./status.js'))
+          .loadStrip(source, model, object, shape.strip, o, {
+            fixed: shape.filter,
+            query: q,
+            to: '?',
+          })
+          .catch(() => undefined)
+      : undefined;
+  const both = (q: string) => Promise.all([ask(q), counted(q)]);
+  const [[page, strip], saved] = savedKey(query)
+    ? await Promise.all([both(query), filters])
+    : await filters.then(async (s) => [await both(effectiveQuery(s, query)), s] as const);
   const cols = listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query));
   const { rows, titles } = await loadShown(source, model, def, page.rows, cols);
   const head = by === undefined ? undefined : fieldAt(model, def, parseGroupBy(by).field, o.lang);
@@ -1523,7 +1538,8 @@ export async function loadListView(
     for (const [k, v] of await loadTitles(source, model, new Map([[head.to, ids]])))
       titles.set(k, v);
   }
-  return listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
+  const vm = listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
+  return strip?.parts.length ? { ...vm, strip } : vm;
 }
 
 /** Loads a record (or none, for create) with link titles, then builds the view model. */

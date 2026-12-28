@@ -13,7 +13,7 @@ import { label } from '../i18n.js';
 import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../model/board.js';
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
-import { markColor } from './charts.js';
+import { markColor } from './colors.js';
 import { useApp } from './context.js';
 import { FileThumb } from './file-field.js';
 import { CellText } from './cell-text.js';

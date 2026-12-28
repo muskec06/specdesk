@@ -28,13 +28,14 @@ import { NewFields } from './new-fields.js';
 import { lazyPage } from './lazy-page.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
-import { PageEditor } from './page-editor.js';
 import { SourceEditor } from './source-editor.js';
 import { ThemeEditor } from './theme-editor.js';
 import { FirstViews, ViewEditor } from './view-editor.js';
 
 /** Only for people who bring sheets along. */
 const FormEditor = lazyPage(() => import('./form-editor.js').then((m) => m.FormEditor));
+/** Objects and lists are changed far more often than pages (faz-32/01). */
+const PageEditor = lazyPage(() => import('./page-editor.js').then((m) => m.PageEditor));
 const FromSheet = lazyPage(() => import('./from-sheet.js').then((m) => m.FromSheet));
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 

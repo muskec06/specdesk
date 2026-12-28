@@ -60,7 +60,7 @@ reserved field names: id, tenant_id, created_at, updated_at, created_by, updated
 
 ```text
 views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others: /<object>/views/<name>
-  list: label, columns, sort, filter, page_size, group_by, marks, edit, totals
+  list: label, columns, sort, filter, page_size, group_by, marks, edit, totals, strip
   form: label, layout, rules, related, code
   kanban: label, group_by*, color_by, card, filter, limits
   calendar: label, date_field*, end_field, color_by, show, filter
@@ -71,7 +71,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   print: label, title, header, sections, tables, totals, footer, code, send
   columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)
   list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
-  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]
+  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field, match: <link field here: same target>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
@@ -80,7 +80,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record
   blocks: one kind key, settings inside: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down, running, before} | chart: {object, chart: bar|hbar|line|donut (hbar: by size, limit), group: field, by: unit if a date, stack|beside: second field (count|sum), measure, running: true (adds up from 1 January), before: year; both: line by month|quarter} | list: {object, view, filter, sort, limit} | links: [{label, to}]
-  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before; the same days of last year: a kpi with running, before) | activity: {object, limit}
+  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before; the same days of last year: a kpi with running, before) | activity: {object, limit} | status: {object, field, filter}: counts per value
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}
   component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name>

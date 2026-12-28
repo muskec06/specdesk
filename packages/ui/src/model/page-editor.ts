@@ -28,6 +28,7 @@ export const BLOCK_KINDS = [
   'activity',
   'progress',
   'compare',
+  'status',
   'image',
   'gallery',
   'record',
@@ -101,6 +102,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'span_md',
     'card',
   ],
+  status: ['label', 'object', 'field', 'filter', 'span', 'span_md', 'card'],
   image: [
     'label',
     'src',
@@ -605,8 +607,8 @@ export function newBlock(
   kind: BlockKind,
   object: string,
   lang: Lang = 'en',
-  /** The object's attachment field, for image and gallery. */
-  field = 'image',
+  /** The object's attachment field, for image and gallery; the select field of a status block. */
+  field = kind === 'status' ? '' : 'image',
 ): unknown {
   const title = (en: string, tr: string) => (lang === 'tr' ? tr : en);
   switch (kind) {
@@ -629,6 +631,8 @@ export function newBlock(
       return { progress: { object, measure: 'count', goal: 10 } };
     case 'compare':
       return { compare: { object, date: 'created_at', period: 'month' } };
+    case 'status':
+      return { status: { object, ...(field ? { field } : {}) } };
     case 'image':
       return { image: { object, field, fit: 'cover' } };
     case 'gallery':

@@ -121,6 +121,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         );
         if (out.type === 'list' && out.group_by && n.no(parseGroupBy(out.group_by).field))
           delete out.group_by;
+        if (out.type === 'list' && n.no(out.strip)) delete out.strip;
         // A limit would tell something of the number behind it (D-299).
         if (out.type === 'list' && out.marks) {
           const seen = Object.entries(out.marks).filter(([f]) => !n.no(f) && reads(v.object, f));

@@ -55,6 +55,8 @@ export interface ListSettings {
   groupBy: string;
   /** What the numbers of a column mean (D-299). */
   marks: Record<string, Marks>;
+  /** The select field counted above the list (faz-32/01); '' for none. */
+  strip: string;
   /** Its cells can be written into (D-304). */
   edit: boolean;
   /** Number columns with their sum below (D-305). */
@@ -117,6 +119,7 @@ export function listSettings(source: string, name: string): ListSettings {
       pageSize: '',
       groupBy: '',
       marks: {},
+      strip: '',
       edit: false,
       totals: [],
     };
@@ -131,6 +134,7 @@ export function listSettings(source: string, name: string): ListSettings {
     pageSize: text(v.get('page_size', true)),
     groupBy: text(v.get('group_by', true)),
     marks: isMap(marks) ? (marks.toJSON() as Record<string, Marks>) : {},
+    strip: text(v.get('strip', true)),
     edit: text(v.get('edit', true)) === 'true',
     totals: isSeq(totals) ? totals.items.map((c) => text(c)).filter(Boolean) : [],
   };
@@ -191,6 +195,7 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
       ops.push(s ? { at: at(view, 'sort'), set: s } : { at: at(view, 'sort'), remove: true });
   }
   ops.push(...keyOps(view, 'group_by', cur.groupBy, next.groupBy));
+  ops.push(...keyOps(view, 'strip', cur.strip, next.strip));
   if (next.filter !== undefined && next.filter.trim() !== cur.filter)
     ops.push(
       next.filter.trim()
@@ -1097,6 +1102,7 @@ export function renderViews(
       if (l.filter) lines.push(`    filter: ${l.filter}`);
       if (l.pageSize) lines.push(`    page size: ${l.pageSize}`);
       if (l.totals.length) lines.push(`    totals: ${l.totals.join(', ')}`);
+      if (l.strip) lines.push(`    counts above: ${l.strip}`);
       if (l.edit) lines.push('    cells to edit');
     }
     if (open?.form) {

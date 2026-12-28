@@ -405,6 +405,7 @@ function fieldsOf(o: ParsedObject) {
       const out: {
         name: string;
         type: FieldType;
+        states?: true;
         options?: string[];
         to?: string;
         columns?: string[];
@@ -412,6 +413,7 @@ function fieldsOf(o: ParsedObject) {
       } = {
         name: f.name,
         type: d.type,
+        ...(o.def.workflow?.field === f.name ? { states: true as const } : {}),
       };
       if (isPlainObject(d['fields'])) {
         out.columns = Object.keys(d['fields']);

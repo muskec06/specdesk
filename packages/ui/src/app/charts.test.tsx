@@ -2,7 +2,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChartModel } from '../model/dashboard.js';
-import { Chart, partColors, seriesColor } from './charts.js';
+import { Chart } from './charts.js';
+import { partColors, seriesColor } from './colors.js';
 import { stackColors } from './stack-chart.js';
 import { tidyNumber } from './widgets.js';
 

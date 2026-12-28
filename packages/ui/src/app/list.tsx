@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { formatValue } from '../model/format.js';
-import { clockValue } from '../model/clock.js';
 import { useZone } from './zone.js';
 import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -10,7 +9,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -23,11 +21,9 @@ import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { label, t, type Lang } from '../i18n.js';
 import {
-  addFilter,
   assignedToMe,
   dynamicText,
   filterableFields,
-  operatorsFor,
   pageQuery,
   parseFilters,
   removeFilter,
@@ -38,7 +34,6 @@ import {
   setSort,
   toggleSort,
   type Filter,
-  type FilterOp,
   withDefaults,
 } from '../model/filters.js';
 import { type ViewColumn } from '../model/source.js';
@@ -61,7 +56,6 @@ import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { lazyPage } from './lazy-page.js';
 import { FileThumb } from './file-field.js';
-import { Picks } from '../components/picks.js';
 import { usePhone } from './phone.js';
 import { CellText } from './cell-text.js';
 import { RecordCards } from './record-cards.js';
@@ -74,6 +68,11 @@ import { sayProblems } from '../model/say-error.js';
 export const BulkBar = lazyPage(() => import('./bulk-bar.js').then((m) => m.BulkBar), 'nothing');
 const ListEditing = lazyPage(
   () => import('./list-editing.js').then((m) => m.ListEditing),
+  'nothing',
+);
+const AddFilter = lazyPage(() => import('./add-filter.js').then((m) => m.AddFilter), 'nothing');
+const StatusStrip = lazyPage(
+  () => import('./status-strip.js').then((m) => m.StatusStrip),
   'nothing',
 );
 const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
@@ -200,103 +199,9 @@ export function FilterBar({
 }) {
   const { lang } = useApp();
   const zone = useZone();
-  const fields = filterableFields(def);
   const filters = parseFilters(query);
   const names = useFilterNames(def, filters);
   const [adding, setAdding] = useState(false);
-  const [field, setField] = useState(fields[0]?.name ?? '');
-  const def0 = fields.find((f) => f.name === field);
-  const ops = def0 ? operatorsFor(def0.type) : [];
-  const [op, setOp] = useState<FilterOp>(ops[0] ?? 'eq');
-  const [value, setValue] = useState('');
-  const [many, setMany] = useState<string[]>([]);
-  const several = op === 'in' || op === 'has';
-  /** `is` and `is not` on a time ask for a day: nobody looks for a minute. */
-  const wholeDay = def0?.type === 'datetime' && (op === 'eq' || op === 'ne');
-
-  const pickField = (name: string) => {
-    setField(name);
-    const f = fields.find((x) => x.name === name);
-    setOp(f ? (operatorsFor(f.type)[0] ?? 'eq') : 'eq');
-    setValue('');
-    setMany([]);
-  };
-  const pickOp = (next: FilterOp) => {
-    setOp(next);
-    setValue(next === 'null' || def0?.type === 'bool' ? 'true' : '');
-    setMany([]);
-  };
-  const raw = (): string => {
-    if (several) return many.join(',');
-    if (def0?.type === 'datetime' && !wholeDay) return clockValue(value, zone);
-    return value.trim();
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const v = raw();
-    if (!def0 || !v) return;
-    onChange(addFilter(query, { field: def0.name, op, value: v }));
-    setAdding(false);
-    setValue('');
-    setMany([]);
-  };
-
-  const yesNo = (
-    <NativeSelect
-      aria-label={t('list.value', lang)}
-      value={value || 'true'}
-      onChange={(e) => setValue(e.target.value)}
-    >
-      <option value="true">{t('value.yes', lang)}</option>
-      <option value="false">{t('value.no', lang)}</option>
-    </NativeSelect>
-  );
-  let editor;
-  if (op === 'null' || def0?.type === 'bool') editor = yesNo;
-  else if (def0?.options && several)
-    editor = (
-      <Picks
-        name={t('list.value', lang)}
-        options={def0.options.map((o) => ({ value: o.value, label: label(o.label, lang) }))}
-        value={many}
-        onChange={setMany}
-      />
-    );
-  else if (def0?.options) {
-    editor = (
-      <NativeSelect
-        aria-label={t('list.value', lang)}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      >
-        <option value="">{t('select.placeholder', lang)}</option>
-        {def0.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {label(o.label, lang)}
-          </option>
-        ))}
-      </NativeSelect>
-    );
-  } else {
-    const type =
-      def0?.type === 'date' || wholeDay
-        ? 'date'
-        : def0?.type === 'datetime'
-          ? 'datetime-local'
-          : ['int', 'decimal', 'money'].includes(def0?.type ?? '')
-            ? 'number'
-            : 'text';
-    editor = (
-      <Input
-        aria-label={t('list.value', lang)}
-        className="w-48"
-        type={type}
-        step={type === 'number' ? 'any' : undefined}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-    );
-  }
 
   return (
     <div
@@ -338,42 +243,8 @@ export function FilterBar({
           {t('list.clearFilters', lang)}
         </Button>
       ) : null}
-      {fields.length === 0 ? null : adding ? (
-        <form
-          className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:w-full"
-          aria-label={t('list.addFilter', lang)}
-          onSubmit={submit}
-        >
-          <NativeSelect
-            aria-label={t('list.field', lang)}
-            value={field}
-            onChange={(e) => pickField(e.target.value)}
-          >
-            {fields.map((f) => (
-              <option key={f.name} value={f.name}>
-                {label(f.label, lang)}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
-            aria-label={t('list.operator', lang)}
-            value={op}
-            onChange={(e) => pickOp(e.target.value as FilterOp)}
-          >
-            {ops.map((o) => (
-              <option key={o} value={o}>
-                {t(`op.${o}`, lang)}
-              </option>
-            ))}
-          </NativeSelect>
-          {editor}
-          <Button size="sm" type="submit" variant="primary">
-            {t('list.apply', lang)}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
-            {t('action.cancel', lang)}
-          </Button>
-        </form>
+      {filterableFields(def).length === 0 ? null : adding ? (
+        <AddFilter def={def} query={query} onChange={onChange} onClose={() => setAdding(false)} />
       ) : (
         <Button size="sm" variant="ghost" icon="filter" onClick={() => setAdding(true)}>
           {t('list.addFilter', lang)}
@@ -1113,6 +984,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           ) : null}
         </div>
       </div>
+      {vm?.strip ? <StatusStrip strip={vm.strip} /> : null}
       {vm && bulk ? (
         <BulkBar def={def} vm={vm} ids={Object.keys(selection)} onDone={() => setSelection({})} />
       ) : null}

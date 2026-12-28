@@ -37,6 +37,7 @@ import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
 import { PageFilters, PickLine } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
+import { StatusStrip } from './status-strip.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
 // Static class names so Tailwind sees them (faz-12/02): phones 1 column, tablets 2, wide N.
@@ -579,6 +580,24 @@ function BlockView({ b }: { b: BlockModel }) {
           </span>
           <Note text={b.note} />
         </Link>
+      );
+    case 'status':
+      return (
+        <section className={cn(card, 'flex flex-col gap-3')} aria-label={b.label}>
+          <header className="flex items-center touch:min-h-11">
+            <h2 className="flex-1 text-sm font-semibold">
+              {b.label} <span className="font-normal text-muted tabular-nums">{b.strip.total}</span>
+            </h2>
+            <Link to={b.href} className="sd-tap text-xs text-muted hover:text-text hover:underline">
+              {t('dash.open', lang)}
+            </Link>
+          </header>
+          {b.strip.parts.length ? (
+            <StatusStrip strip={b.strip} />
+          ) : (
+            <p className="text-sm text-muted">{t('dash.empty', lang)}</p>
+          )}
+        </section>
       );
     case 'compare':
       return (

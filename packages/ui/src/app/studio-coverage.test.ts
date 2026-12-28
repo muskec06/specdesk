@@ -157,6 +157,7 @@ const EDITED = new Set([
     'sort',
     'filter',
     'page_size',
+    'strip',
     'group_by',
     'marks',
     'edit',

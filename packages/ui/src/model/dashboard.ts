@@ -32,6 +32,7 @@ import {
   type ComponentData,
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
+import { loadStrip, type StripModel } from './status.js';
 import { tonesOf, type StateTone } from './workflow.js';
 import { formatValue, measured, periodLabel, recordTitle } from './format.js';
 import {
@@ -223,6 +224,14 @@ export interface ProgressModel extends Cell {
 }
 
 /** This period against the previous one, per group or as one row (faz-12/03a). */
+/** How many records are in each status (faz-32/01). */
+export interface StatusModel extends Cell {
+  kind: 'status';
+  label: string;
+  href: string;
+  strip: StripModel;
+}
+
 export interface CompareModel extends Cell {
   kind: 'compare';
   label: string;
@@ -312,6 +321,7 @@ export type BlockModel = (
   | ActivityBlockModel
   | ProgressModel
   | CompareModel
+  | StatusModel
   | ImageModel
   | GalleryModel
   | RecordBlockModel
@@ -1170,6 +1180,11 @@ export async function loadDashboard(
       if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
       if (b.kind === 'compare') return await compare(source, model, b, o, title, period);
+      if (b.kind === 'status') {
+        const to = `/${b.object}?${b.filter ? `${b.filter}&` : ''}`;
+        const strip = await loadStrip(source, model, b.object, b.field, o, { fixed: b.filter, to });
+        return { kind: 'status', ...cell(b), label: title, href: to.slice(0, -1), strip };
+      }
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
       const shown = [b.filter, b.sort && `sort=${b.sort}`].filter(Boolean).join('&');
       const ask = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');

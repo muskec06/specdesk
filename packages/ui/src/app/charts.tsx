@@ -8,26 +8,14 @@ import {
   type RefObject,
 } from 'react';
 import { cn } from '../cn.js';
+import { partColors, SERIES } from './colors.js';
 import { lazyPage } from './lazy-page.js';
 import { t, type Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
-import type { StateTone } from '../model/workflow.js';
 
 const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));
 const StackChart = lazyPage(() => import('./stack-chart.js').then((m) => m.StackChart));
 
-/** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
-export const SERIES = 8;
-/** Chart color of option or series `i`; boards and calendars mark records with it too. */
-export const seriesColor = (i: number) => `var(--sd-chart-${(i % SERIES) + 1})`;
-
-/** Color of a record's mark: what the value means, else its place among the options (D-203). */
-export const markColor = (m: { tone?: StateTone; color?: number }): string | undefined =>
-  m.tone
-    ? `var(--sd-${m.tone === 'neutral' ? 'muted' : m.tone})`
-    : m.color === undefined
-      ? undefined
-      : seriesColor(m.color);
 /** One series says nothing by its color: it wears the app's accent. */
 export const ONE_SERIES = 'var(--sd-accent)';
 /** The year before stands back; its dashes say so without color. */
@@ -433,23 +421,6 @@ function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
       ))}
     </g>
   );
-}
-
-/**
- * Colors of a donut's parts: what the values mean when all have a tone (the second value of the
- * same tone is lighter), else the categorical order.
- */
-export function partColors(points: { tone?: StateTone; nth?: number }[]): string[] {
-  if (!points.every((p) => p.tone)) return points.map((_, i) => seriesColor(i));
-  const seen = new Map<StateTone, number>();
-  return points.map((p) => {
-    const n = p.nth ?? seen.get(p.tone!) ?? 0;
-    seen.set(p.tone!, n + 1);
-    const base = markColor(p)!;
-    return n
-      ? `color-mix(in oklab, ${base} ${Math.max(20, 80 - n * 30)}%, var(--sd-surface))`
-      : base;
-  });
 }
 
 /** Side of the donut's square. */

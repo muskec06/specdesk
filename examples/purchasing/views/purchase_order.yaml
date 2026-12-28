@@ -6,6 +6,7 @@ views:
     sort: -order_date,record_name
     marks: { grand_total: { warning: ">=5000", bar: true } }
     totals: [grand_total]
+    strip: status
   form:
     type: form
     layout:

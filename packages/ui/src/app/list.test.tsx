@@ -131,7 +131,7 @@ describe('list view', () => {
     const source = setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
-    const form = screen.getByRole('form', { name: 'Add filter' });
+    const form = await screen.findByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'status');
     expect(
       [...within(form).getByLabelText<HTMLSelectElement>('Operator').options].map((o) => o.value),
@@ -220,7 +220,7 @@ describe('list view', () => {
     setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
-    const form = screen.getByRole('form', { name: 'Add filter' });
+    const form = await screen.findByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'order_date');
     expect(within(form).getByLabelText('Value').getAttribute('type')).toBe('date');
     await userEvent.selectOptions(within(form).getByLabelText('Operator'), 'null');
@@ -237,7 +237,7 @@ describe('list view', () => {
     const source = setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
-    const form = screen.getByRole('form', { name: 'Add filter' });
+    const form = await screen.findByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'approved_at');
     await userEvent.selectOptions(within(form).getByLabelText('Operator'), 'eq');
     const value = within(form).getByLabelText('Value');
@@ -334,7 +334,7 @@ describe('list keyboard', () => {
     setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
-    await userEvent.type(screen.getByLabelText('Value'), 'n');
+    await userEvent.type(await screen.findByLabelText('Value'), 'n');
     expect(screen.queryByRole('heading', { name: 'New Purchase Order' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.keyboard('n');
