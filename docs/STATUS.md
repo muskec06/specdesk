@@ -77,6 +77,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/breaks.mjs [case ...]` (root or sudo, about a minute)
 - Decision: D-326
 - Found: one broken database connection ended the whole server, since the first release
+- After the nightly on GitHub (06ed71e): a new connection a full PostgreSQL refuses has no code, only words; `databaseFull` knows them, `/_health` says `database: no room`
 - Open: several disks full at once and a power cut were not tried
 
 ### faz-32/08 — done (6d65d61)
