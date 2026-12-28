@@ -306,7 +306,11 @@ try {
     .getByRole('heading', { name: `Purchase Order ${po.record_name}`, level: 1 })
     .waitFor();
   await sheet.getByRole('img', { name: 'Acme Trading Ltd' }).waitFor();
-  if (!(await sheet.getByRole('img').evaluate((img) => img.naturalWidth > 0)))
+  if (
+    !(await sheet
+      .getByRole('img', { name: 'Acme Trading Ltd' })
+      .evaluate((img) => img.naturalWidth > 0))
+  )
     throw new Error('print page: company logo did not load');
   await page.screenshot({ path: `${out}/13-print.png`, fullPage: true });
   const pdfHref = await page.getByRole('link', { name: 'Download PDF' }).getAttribute('href');

@@ -114,7 +114,7 @@ describe('workflow transitions', () => {
     const run = (name: string, values: Record<string, unknown>) =>
       svc.transition(buyer, 'purchase_order', po.id, name, po.version, { values });
     // The transition is refused after the values were written: both are rolled back.
-    expect(await failure(() => run('approve', { notes: 'Fast' }))).toMatch(/PE001|DV01/);
+    expect(await failure(() => run('send', { notes: 'Fast' }))).toMatch(/DV015/);
     expect(await failure(() => run('submit', { status: 'approved' }))).toMatch(/status DV014/);
     expect(await svc.get(buyer, 'purchase_order', po.id)).toMatchObject({ version: 1 });
     const done = await run('submit', { notes: 'Fast' });

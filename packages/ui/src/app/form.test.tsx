@@ -294,7 +294,7 @@ describe('workflow', () => {
   }
 
   it('shows the state badge and runs an allowed transition after confirming what it sets', async () => {
-    const source = wfSetup(['approver'], order());
+    const source = wfSetup(['approver'], order({ created_by: 'u-buyer' }));
     await screen.findByRole('heading', { name: 'PO-1' });
     expect(screen.getByText('Pending approval', { selector: 'span' })).toBeTruthy();
     const approve = screen.getByRole('button', { name: 'Approve' });
@@ -321,7 +321,7 @@ describe('workflow', () => {
   });
 
   it('disables blocked transitions with their reason', async () => {
-    wfSetup(['approver'], order({ grand_total: '0.00' }));
+    wfSetup(['approver'], order({ grand_total: '0.00', created_by: 'u-buyer' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     expect(approve.parentElement!.title).toBe('Not possible yet. Look at: Total.');
