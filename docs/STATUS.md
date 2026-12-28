@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-components-that-edit
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-28-faz-32-ara.md](reports/2026-12-28-faz-32-ara.md)
+**Next step:** 08-history-that-shows-tampering
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-28-faz-32-ara-2.md](reports/2026-12-28-faz-32-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
 ## Phases
@@ -58,12 +58,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | done | ca2bc33 |
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | done | 5923a13 |
 | [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | done | 59f85f0 |
-| [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | pending | |
+| [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | done | b135a13 |
 | [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | pending | |
 | [09-when-things-break](steps/faz-32/09-when-things-break.md) | pending | |
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/07 — done (b135a13)
+
+- What exists: `edits` in `components/<name>.ts`, read by `editsOf` (spec `components.ts`), checked in `checkWidgets` (CM004); `widgetEdits`, `WidgetProps` in `model/components.ts`; `app/field-editor.tsx` (`FieldEditor`) on forms and record blocks; `Guarded` in `app/component-view.tsx` around every view of an app; `scaffold component --edits`; `examples/inventory/components/shelf_plan`
+- For the next step: nothing of it touches the history
+- Run: `npx vitest run packages/ui/src/app/field-editor.test.tsx`
+- Decision: D-324; the plain field stays in list cells, bulk changes, table rows and public forms
+- Also seen: a page block that throws no longer takes its page down
+- Open: a component that edits in a record block has no test of its own; schema text of the views 5191 of 5195 characters
 
 ### faz-32/06b — done (59f85f0)
 
@@ -82,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-320. Shades checked with the palette validator and by `tokens.test.ts`; a dark screen prints in light colours now (`@media screen` around the dark tokens)
 - Demo records are no longer made in even steps (`madeAt`), so weekdays and hours differ
 - Open: cells are not links; Monday is first in every language; start bundle 231.8 of 232 KB
-
-### faz-32/05 — done (ca2bc33)
-
-- What: `paper: {width, height}` or `sheet: {columns, rows, margin, gap}` on a print view (spec labels.ts `sheetPlaces`, VW023); ui model/label.ts (`labelLayout`, one layout for PDF and page), app/label.tsx, app/bulk-print.tsx (Print on chosen rows), node/pdf.ts (`printPdf` takes several records), `POST /<object>/_pdf {ids, view, lang, paper, first}`; studio size form; views `label` and `roll` of inventory.
-- For the next step: `source.printMany`; app/save.ts hands a file to the browser; keys of `i18n.ts` may be built from templates (`period.${..}`), look for those before moving one.
-- Run: `npx vitest run labels`; paper in Chromium: `node scripts/ui-codes.mjs`
-- Decision: D-319 (sizes in mm, lines are cut and labels clipped, all chosen records or none).
-- Open: not tried on a real label printer; no copies of one label in the screens (the API takes an id twice); the command line prints one record. 500 labels take 2.5 s.
 
 ## Tried and dropped
 - (none)

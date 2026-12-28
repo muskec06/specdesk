@@ -32,3 +32,11 @@
 - Run: `npx vitest run not-by print pdf`; paper in Chromium: `node scripts/ui-amend.mjs`
 - Decision: D-318 (who prepared a record is read from the audit entries, stand-ins count for both people).
 - Open: a user field named in `not_by` counts as it is at run time, so it protects as far as the field does; a stand-in with a role of their own is a second person. The start bundle is at its limit (232.0 of 232 KB).
+
+### faz-32/05 — done (ca2bc33)
+
+- What: `paper: {width, height}` or `sheet: {columns, rows, margin, gap}` on a print view (spec labels.ts `sheetPlaces`, VW023); ui model/label.ts (`labelLayout`, one layout for PDF and page), app/label.tsx, app/bulk-print.tsx (Print on chosen rows), node/pdf.ts (`printPdf` takes several records), `POST /<object>/_pdf {ids, view, lang, paper, first}`; studio size form; views `label` and `roll` of inventory.
+- For the next step: `source.printMany`; app/save.ts hands a file to the browser; keys of `i18n.ts` may be built from templates (`period.${..}`), look for those before moving one.
+- Run: `npx vitest run labels`; paper in Chromium: `node scripts/ui-codes.mjs`
+- Decision: D-319 (sizes in mm, lines are cut and labels clipped, all chosen records or none).
+- Open: not tried on a real label printer; no copies of one label in the screens (the API takes an id twice); the command line prints one record. 500 labels take 2.5 s.
