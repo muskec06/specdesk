@@ -58,11 +58,12 @@ try {
   /**
    * What the reader sees in the picture of an element. As with a camera a few sizes are tried: its
    * search for the corners misses about one QR code in ten at any one size, its own ones as well.
+   * The address is another one in each run: of 2952, 9 were missed at five sizes and 2 at ten.
    */
   const empty = await (await browser.newContext()).newPage();
   const read = async (locator, name) => {
     const png = await locator.screenshot({ path: `${OUT}/${name}.png` });
-    for (const scale of [1, 1.5, 0.75, 2, 1.25]) {
+    for (const scale of [1, 1.5, 0.75, 2, 1.25, 1.1, 0.9, 1.75, 1.35, 0.6]) {
       const { w, h, grey } = await empty.evaluate(
         async ([src, scale]) => {
           const img = new globalThis.Image();
