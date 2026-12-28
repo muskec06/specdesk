@@ -505,6 +505,8 @@ export interface PrintViewDef extends ViewBase {
   code?: CodeKind;
   /** States in which every page says DRAFT (D-318). */
   draft?: string[];
+  /** Records that say it too, whatever their state (D-336). */
+  draft_where?: string;
   /** A label of this size, or a sheet of labels (D-319); neither: pages of A4 or Letter. */
   paper?: PaperSize;
   sheet?: SheetDef;

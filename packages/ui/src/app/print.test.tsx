@@ -147,6 +147,33 @@ describe('print page', () => {
     ).toBeUndefined();
   });
 
+  it('says it by a condition on the record too, over the values as they are stored (D-336)', async () => {
+    const o = { lang: 'en' as const, roles: ['buyer'] };
+    const drawn = async (where: string, more: object = {}, draft?: string[]) => {
+      const own = {
+        ...model,
+        views: model.views!.map((v) =>
+          v.type === 'print' && v.object === 'purchase_order'
+            ? { ...v, draft: draft ?? [], draft_where: where }
+            : v,
+        ),
+      };
+      const kept = records();
+      Object.assign(kept['purchase_order']![0]!, { status: 'sent', grand_total: '300.0000' }, more);
+      const source = fakeSource({ model: own, roles: ['buyer'], records: kept });
+      return (await loadPrintView(source, own, 'purchase_order', 'p1', undefined, o))!.draft;
+    };
+    expect(await drawn('status=sent&grand_total[gt]=299')).toBe(true);
+    expect(await drawn('grand_total=300')).toBe(true);
+    expect(await drawn('grand_total[in]=1,300')).toBe(true);
+    expect(await drawn('grand_total[ne]=300')).toBeUndefined();
+    expect(await drawn('status=sent&grand_total[gt]=300')).toBeUndefined();
+    // Of the states and the condition one is enough.
+    expect(await drawn('grand_total[gt]=900', {}, ['sent'])).toBe(true);
+    // Nothing is no number.
+    expect(await drawn('grand_total=0', { grand_total: null })).toBeUndefined();
+  });
+
   it('offers a menu and a format switch when several print views exist', async () => {
     setup('/purchase_order/p1', twoFormats());
     await userEvent.click(await screen.findByRole('button', { name: /Print/ }));

@@ -210,6 +210,7 @@ const EDITED = new Set([
   ]),
   ...under('view.print.paper', ['width', 'height']),
   ...under('view.print.sheet', ['columns', 'rows', 'margin', 'gap']),
+  ...under('view.print.draft', ['states', 'where']),
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),

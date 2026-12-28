@@ -860,6 +860,8 @@ export interface PrintSettings {
   footer: LabelText;
   /** States with DRAFT across the page (D-318). */
   draft: string[];
+  /** Records that have it too (D-336). */
+  draftWhere: string;
   /** Labels instead of pages (D-319), in millimetres. */
   size: PrintSize;
   /** Emailing it (faz-25/05b); no address: it is not sent. */
@@ -872,8 +874,8 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
   const sections = get('sections');
   const tables = get('tables');
   const send = get('send');
-  const of = (k: string) => (isMap(send) ? send.get(k, true) : undefined);
-  const to = of('to');
+  const of = (m: unknown, k: string) => (isMap(m) ? (m.get(k, true) as Node) : undefined);
+  const to = of(send, 'to');
   return {
     title: labelText(get('title'), lang),
     header: names(get('header')),
@@ -888,12 +890,13 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
       : {},
     totals: names(get('totals')),
     footer: labelText(get('footer'), lang),
-    draft: names(get('draft')),
+    draft: names(isMap(get('draft')) ? of(get('draft'), 'states') : get('draft')),
+    draftWhere: text(of(get('draft'), 'where')),
     size: printSize(v),
     send: {
       to: isSeq(to) ? names(to) : text(to) ? [text(to)] : [],
-      subject: labelText(of('subject'), lang),
-      text: labelText(of('text'), lang),
+      subject: labelText(of(send, 'subject'), lang),
+      text: labelText(of(send, 'text'), lang),
     },
   };
 }
@@ -929,14 +932,31 @@ export const viewCodeOps = (view: string, code: string): PatchOp[] => [
 export function printOps(
   view: string,
   cur: PrintSettings,
-  next: { title?: string; footer?: string; header?: string[]; totals?: string[]; draft?: string[] },
+  next: {
+    title?: string;
+    footer?: string;
+    header?: string[];
+    totals?: string[];
+    draft?: string[];
+    draftWhere?: string;
+  },
   lang: Lang = 'en',
 ): PatchOp[] {
+  const states = next.draft ?? cur.draft;
+  const where = next.draftWhere ?? cur.draftWhere;
+  const same = where === cur.draftWhere && JSON.stringify(states) === JSON.stringify(cur.draft);
+  // The short form as long as there is no condition.
+  const draft = where ? { ...(states.length ? { states } : {}), where } : states;
   return [
     ...(['title', 'footer'] as const).flatMap((k) =>
       next[k] === undefined ? [] : labelOps(at(view, k), cur[k], next[k], lang),
     ),
-    ...(['header', 'totals', 'draft'] as const).flatMap((k) => namesOps(view, k, cur[k], next[k])),
+    ...(['header', 'totals'] as const).flatMap((k) => namesOps(view, k, cur[k], next[k])),
+    ...(same
+      ? []
+      : where || states.length
+        ? [{ at: at(view, 'draft'), set: draft }]
+        : [{ at: at(view, 'draft'), remove: true }]),
   ];
 }
 
@@ -1280,6 +1300,7 @@ export function renderViews(
           `    labels: ${p.size.columns} x ${p.size.rows} on a sheet, margin ${p.size.margin.join(' / ')}, gap ${p.size.gap.join(' / ')} mm`,
         );
       if (p.draft.length) lines.push(`    draft in: ${p.draft.join(', ')}`);
+      if (p.draftWhere) lines.push(`    draft where: ${p.draftWhere}`);
     }
     if (open?.report) {
       const r = open.report;

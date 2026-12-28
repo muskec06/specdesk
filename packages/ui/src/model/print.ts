@@ -16,6 +16,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { recordCode, type CodeModel } from './codes.js';
+import { matches } from './filters.js';
 import { formatValue, recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import {
@@ -72,7 +73,7 @@ export interface PrintViewModel {
   footer?: string;
   /** Of the record: its address, or its number. */
   drawn?: CodeModel;
-  /** Its state is one of `draft`: every page says so (D-318). */
+  /** By its state or the view's condition: every page says so (D-318, D-336). */
   draft?: true;
   /** Not pages but labels (D-319). */
   label?: { paper: PaperSize } | { sheet: SheetDef };
@@ -186,7 +187,11 @@ export async function loadPrintView(
   };
   if (!isDefault) vm.view = spec.name;
   if (spec.code) vm.drawn = recordCode(spec.code, object, doc);
-  if (def.workflow && spec.draft?.includes(String(doc[def.workflow.field]))) vm.draft = true;
+  if (
+    (def.workflow && spec.draft?.includes(String(own[def.workflow.field]))) ||
+    (spec.draft_where && matches(spec.draft_where, own, def, { userId: o.userId, now: o.now }))
+  )
+    vm.draft = true;
   if (title && title !== recordName) vm.subtitle = title;
   if (spec.sheet) vm.label = { sheet: spec.sheet };
   else if (spec.paper) vm.label = { paper: spec.paper };

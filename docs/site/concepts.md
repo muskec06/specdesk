@@ -155,7 +155,10 @@ shelf: { type: print, header: [sku], code: qr, sheet: { columns: 3, rows: 8, mar
 - In the printer's window choose the size of the label and 100 %: "fit to page" moves the labels.
 
 `draft: [draft, pending]` on a `print` view names states of the workflow in which DRAFT (TASLAK) stands across every
-page: on the print page, on paper and in the PDF, so in every email that carries it.
+page: on the print page, on paper and in the PDF, so in every email that carries it. A reason of the app is a condition:
+`draft: { states: [open], where: total[gt]=300&checked=false }` says it in the state `open`, and in every state for a
+large job nobody has checked; one of the two is enough. Everybody who may read the record has to be able to read the fields
+of the condition (VW022), or the print would not say it to some. A label has no room for the word.
 
 `unique` on the object lists groups of fields. No two records have the same values in all fields of a group, also when
 two people save at the same moment (DA014, at the first field of the group; who may not `read` one of them hears only

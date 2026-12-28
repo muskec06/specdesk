@@ -189,6 +189,8 @@ export function dynamicText(value: string, lang: Lang): string {
   return `${base} ${p.sign === '-' ? '−' : '+'} ${p.n} ${t(`unit.${p.unit}`, lang)}`;
 }
 
+const NUMBERS = new Set(['int', 'decimal', 'money']);
+
 /** Whether a record's values meet a filter (form rules, D-052); same operators as the API. */
 export function matches(
   filter: string,
@@ -204,16 +206,20 @@ export function matches(
     const s = empty ? '' : String(v);
     const type = def && filterField(def, f.field);
     const spans = type && daySpans(type, f.value.split(','), at);
+    // `300` and `300.0000` are one amount, as in the database.
+    const same = (x: string) =>
+      s === x ||
+      (!empty && x !== '' && NUMBERS.has(String(type && type.type)) && Number(s) === Number(x));
     if (spans) return meetsSpans(empty ? undefined : s, f.op, spans);
     switch (f.op) {
       case 'null':
         return empty === (f.value === 'true');
       case 'eq':
-        return s === f.value;
+        return same(f.value);
       case 'ne':
-        return s !== f.value;
+        return !same(f.value);
       case 'in':
-        return f.value.split(',').includes(s);
+        return f.value.split(',').some(same);
       case 'has':
         return Array.isArray(v) && f.value.split(',').some((x) => v.includes(x));
       case 'like':

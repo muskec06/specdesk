@@ -587,6 +587,7 @@ export type AppInput = z.infer<typeof appSchema>;
 /** Hints for values whose schema is a union (zod reports those without detail). */
 export const UNION_HINTS: Record<string, string> = {
   label: 'use text, or a language map like {en: Order, tr: Sipariş}',
+  draft: 'a list of states, or a map: {states: [..], where: total[gt]=300}',
   options: "use text, or a map like {value: draft, label: Draft}; 'options' must be a list",
   default: 'use a value of the field type (date: today or YYYY-MM-DD; datetime: now or ISO UTC)',
 };

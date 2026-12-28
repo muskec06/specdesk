@@ -129,6 +129,23 @@ describe('board, calendar and print settings', () => {
     ]);
   });
 
+  it('writes the states of a draft short until there is a condition (D-336)', () => {
+    const name = 'p';
+    const of = (draft: string) => printSettings(`views:\n  p:\n    type: print\n${draft}`, name);
+    const at = 'views.p.draft';
+    const none = of('');
+    expect(printOps(name, none, { draft: ['open'] })).toEqual([{ at, set: ['open'] }]);
+    expect(printOps(name, none, { draftWhere: 'n=1' })).toEqual([{ at, set: { where: 'n=1' } }]);
+    const both = of('    draft: { states: [open], where: n=1 }\n');
+    expect(both).toMatchObject({ draft: ['open'], draftWhere: 'n=1' });
+    expect(printOps(name, both, { draftWhere: 'n=1', title: '' })).toEqual([]);
+    expect(printOps(name, both, { draftWhere: '' })).toEqual([{ at, set: ['open'] }]);
+    expect(printOps(name, both, { draft: [] })).toEqual([{ at, set: { where: 'n=1' } }]);
+    const listed = of('    draft: [open]\n');
+    expect(listed.draft).toEqual(['open']);
+    expect(printOps(name, listed, { draft: [] })).toEqual([{ at, remove: true }]);
+  });
+
   it('edits a print format', () => {
     const { views } = objectViews(poViews);
     const name = views.find((v) => v.type === 'print')!.name;
@@ -273,6 +290,7 @@ describe('view types on screen', () => {
     const cols = await enabled(() => screen.getByRole('group', { name: 'Columns of Items' }));
     await userEvent.click(within(cols).getByRole('button', { name: 'Unit price Remove' }));
     await screen.findByText('2 unsaved changes');
+    expect(screen.getByRole('group', { name: 'DRAFT also where' })).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: /^Board/ }));
     const limit = await enabled(() =>
       screen.getByRole('textbox', { name: 'Sent to supplier limit' }),
@@ -283,6 +301,7 @@ describe('view types on screen', () => {
     await save();
     const out = files['views/purchase_order.yaml'];
     expect(printSettings(out, 'slip').tables['lines']).not.toContain('price');
+    expect(printSettings(out, 'slip')).toMatchObject({ draft: [], draftWhere: '' });
     expect(kanbanSettings(out, 'board').limits).toEqual({ sent: 4 });
   });
 

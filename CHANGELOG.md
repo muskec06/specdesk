@@ -31,7 +31,13 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 33 (live values, being built):
+Phase 34 (rounded off, being built):
+
+- `draft` of a print view takes a condition too: `draft: { states: [open], where: 'total[gt]=300&checked=false' }`. One of
+  the two is enough; `check` names who could print the record without seeing why it is a draft (VW022). The studio has it.
+- Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
+
+Phase 33 (live values):
 
 - `signals` in app.yaml name values that come from outside and change often, without a table: type, unit, the object each
   belongs to, who reads and writes them, how often and how long they are fresh. They are checked (SG001–SG005) and

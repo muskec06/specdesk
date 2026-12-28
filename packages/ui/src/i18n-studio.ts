@@ -363,6 +363,7 @@ const en = {
   'studio.gapY': 'Gap between rows (mm)',
   'studio.gapX': 'Gap between columns (mm)',
   'studio.printDraft': 'DRAFT across the page in',
+  'studio.printDraftWhere': 'DRAFT also where',
   'studio.addState': 'Add state…',
   'studio.locked': 'Locked in',
   'studio.locked.hint':
@@ -984,6 +985,7 @@ const tr: Record<StudioKey, string> = {
   'studio.gapY': 'Satır arası boşluk (mm)',
   'studio.gapX': 'Sütun arası boşluk (mm)',
   'studio.printDraft': 'Sayfada TASLAK yazan durumlar',
+  'studio.printDraftWhere': 'Şu koşulda da TASLAK',
   'studio.addState': 'Durum ekle…',
   'studio.locked': 'Kilitli durumlar',
   'studio.locked.hint':

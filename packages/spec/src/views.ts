@@ -267,7 +267,12 @@ export const VIEW_SCHEMAS = {
     totals: fieldList.optional(),
     footer: label.optional(),
     code: z.enum(CODES_DRAWN).optional(),
-    draft: z.array(z.string()).min(1).optional(),
+    draft: z
+      .union([
+        z.array(z.string()).min(1),
+        z.strictObject({ states: z.array(z.string()).min(1).optional(), where: query.optional() }),
+      ])
+      .optional(),
     paper: z.strictObject({ width: side, height: side }).optional(),
     sheet: z
       .strictObject({
@@ -636,7 +641,13 @@ export function parseViews(
         continue;
       }
       const schema = VIEW_SCHEMAS[type as ViewType];
-      const v = parseWith(src, schema, raw, at, () => Object.keys(schema.shape));
+      const v = parseWith(
+        src,
+        schema,
+        raw,
+        at,
+        (rel) => (type === 'print' && PRINT_PARTS[rel.join('.')]) || Object.keys(schema.shape),
+      );
       if (!v) continue;
       names.add(vname);
       const view = checkView(
@@ -1070,6 +1081,14 @@ function checkView(
   }
 }
 
+/** Keys inside the settings of a print view, for the words about an unknown one. */
+const PRINT_PARTS: Record<string, readonly string[]> = {
+  draft: ['states', 'where'],
+  paper: ['width', 'height'],
+  sheet: ['columns', 'rows', 'margin', 'gap'],
+  send: ['to', 'subject', 'text'],
+};
+
 /** What a label has no room for. */
 const NOT_ON_LABELS = ['tables', 'totals', 'footer', 'draft', 'send'] as const;
 
@@ -1248,15 +1267,29 @@ function checkPrint(
   }
   if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
   Object.assign(out, checkLabel(src, at, v));
-  const draft = v['draft'] as string[] | undefined;
+  const said = v['draft'] as string[] | { states?: string[]; where?: string } | undefined;
+  const listed = Array.isArray(said);
+  const draft = listed ? said : said?.states;
+  if (said && !listed) {
+    const p = [...at, 'draft'];
+    if (!draft && said.where === undefined)
+      src.diag('VW022', p, 'draft says neither states nor where', { key: true });
+    checkQuery(src, [...p, 'where'], said.where, 'filter', fields);
+    // Asked of the record in hand, by the page as by the server (D-336).
+    if (filterTerms(said.where ?? '').some((x) => x.key !== undefined && x.op === 'like'))
+      src.diag('VW022', [...p, 'where'], 'like does not work here', {
+        hint: 'compare whole values: status=open, code[in]=a,b',
+      });
+    if (said.where !== undefined) out.draft_where = said.where;
+  }
   if (draft) {
     out.draft = [...draft];
+    const p = [...at, 'draft', ...(listed ? [] : ['states'])];
     const states = [...fields.values()].find((f) => f.states)?.options;
-    if (!states)
-      src.diag('VW022', [...at, 'draft'], `${base.object} has no workflow`, { key: true });
+    if (!states) src.diag('VW022', p, `${base.object} has no workflow`, { key: true });
     draft.forEach((s, i) => {
       if (states && !states.includes(s))
-        src.diag('VW022', [...at, 'draft', i], `'${s}' is not a state of ${base.object}`, {
+        src.diag('VW022', [...p, i], `'${s}' is not a state of ${base.object}`, {
           hint: hintFor(s, states, 'states'),
         });
     });

@@ -282,6 +282,16 @@ export function PrintForm({
           onChange={(draft) => onOps(printOps(view, settings, { draft }))}
         />
       ) : null}
+      {page || settings.draftWhere ? (
+        <ConditionEditor
+          label={t('studio.printDraftWhere', lang)}
+          value={settings.draftWhere}
+          fields={condFields(rows, lang)}
+          like={false}
+          placeholder="total[gt]=300"
+          onChange={(draftWhere) => onOps(printOps(view, settings, { draftWhere }))}
+        />
+      ) : null}
       {page || settings.send.to.length ? (
         <SendForm view={view} settings={settings.send} rows={rows} onOps={onOps} />
       ) : null}

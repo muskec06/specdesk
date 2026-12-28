@@ -73,7 +73,9 @@ import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+import { hiddenFields } from './field-access.js';
 import { checkFieldRules } from './field-rules.js';
+import { can } from './permissions.js';
 import { checkTranslations } from './i18n.js';
 import { namesClash, namingTokens } from './form-fields.js';
 import { checkPersonalCopies } from './personal.js';
@@ -305,6 +307,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       ...(c.edits ? { edits: c.edits } : {}),
     }));
   checkWatches(model, viewFiles);
+  checkDrafts(model, viewFiles);
   checkAttention(model, appViewFiles[0]?.src);
   checkViewCodes(model, viewFiles);
   const wrong = sortDiagnostics([...viewFiles, ...appViewFiles].flatMap((v) => v.src.diagnostics));
@@ -377,6 +380,34 @@ function checkWatches(
           );
         else if (why) bad(`'${role}' may not read a field of this report`, 'name a role that may');
       }
+  }
+}
+
+/** Who may print a record has to see what makes it a draft, or its print would say nothing (D-336). */
+function checkDrafts(
+  model: SpecModel,
+  files: readonly { src: SourceFile; data: Record<string, unknown> }[],
+): void {
+  for (const v of model.views ?? []) {
+    const def = model.objects.find((o) => o.name === v.object);
+    if (v.type !== 'print' || v.draft_where === undefined || !def) continue;
+    const src = files.find(
+      (f) =>
+        f.data['object'] === v.object &&
+        Object.hasOwn((f.data['views'] as object | undefined) ?? {}, v.name),
+    )?.src;
+    for (const role of model.app.roles) {
+      if (!can(def, [role], 'read')) continue;
+      const hidden = new Set(hiddenFields(def, [role]));
+      const t = filterTerms(v.draft_where).find((x) => x.key !== undefined && hidden.has(x.field));
+      if (t?.key !== undefined)
+        src?.diag(
+          'VW022',
+          ['views', v.name, 'draft', 'where'],
+          `${role} may print this and cannot read '${t.field}'`,
+          { hint: `add ${role} to its read roles, or ask another field` },
+        );
+    }
   }
 }
 

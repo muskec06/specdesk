@@ -607,10 +607,10 @@ export const CODES = {
       '`code` on a form or print view stands for the record: `qr` opens its address with the camera of a phone, `code128` is its number, which a scanner types into the search. So the object needs a naming, and its `search`, when it has one, record_name.\nExample: label: { type: print, code: qr }',
   },
   VW022: {
-    title: 'draft names no state',
-    hint: 'draft: [<states of the workflow>]',
+    title: 'draft that cannot be used',
+    hint: "draft: [<states of the workflow>], or draft: { where: 'total[gt]=300' }",
     explain:
-      '`draft` on a print view lists the states of the workflow in which the word DRAFT stands across every page, on screen, on paper and in the PDF. So the object needs a workflow.\nExample: order_print: { type: print, draft: [draft, pending_approval] }',
+      '`draft` on a print view lists the states of the workflow in which the word DRAFT stands across every page, on screen, on paper and in the PDF. So the object needs a workflow. `where` says it by a condition on the record, with `states` or alone; everybody who may print the record has to be able to read its fields, or the print would be silent for some.\nExample: order_print: { type: print, draft: { states: [draft], where: total[gt]=300&checked=false } }',
   },
   VW023: {
     title: 'label that cannot be printed',

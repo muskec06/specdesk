@@ -86,7 +86,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW019 | limits that contradict each other | let the limits leave each other room |
 | VW020 | watch that cannot work | marks: { danger: '\<10' }, watch: { to: \<a role that reads the whole report\> } |
 | VW021 | code of a record cannot be used | naming: 'IT-{####}' in the object, or code: qr |
-| VW022 | draft names no state | draft: [\<states of the workflow\>] |
+| VW022 | draft that cannot be used | draft: [\<states of the workflow\>], or draft: { where: 'total[gt]=300' } |
 | VW023 | label that cannot be printed | paper: { width: 62, height: 29 }, or sheet: { columns: 3, rows: 8, margin: [13, 7], gap: [0, 2.5] } |
 
 ## WF — Workflows
