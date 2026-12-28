@@ -40,3 +40,12 @@
 - Run: `npx vitest run labels`; paper in Chromium: `node scripts/ui-codes.mjs`
 - Decision: D-319 (sizes in mm, lines are cut and labels clipped, all chosen records or none).
 - Open: not tried on a real label printer; no copies of one label in the screens (the API takes an id twice); the command line prints one record. 500 labels take 2.5 s.
+
+### faz-32/06a — done (5923a13)
+
+- What exists: `chart: heat` on pages (`group`/`by` × `stack`, dates as `created_at:hour`) and reports (exactly two groups; `columns: 'at:hour'` when both read one date); `model/heat.ts` (`heatOf`, `heatChart`), `app/heat-chart.tsx` (`stepOf`), `checkHeat` in spec; `weekday`/`hour` (`isDatePart`) in every chart and report, `partKeys`/`partLabel`/`groupName` in `model/cross.ts`; API `_across`
+- For the next step: `ChartModel.heat` + `stack.parts` (columns) + `points[].parts` (cells); `hasParts(b)` in picks.ts says which charts can be clicked; lazy chart files hang on `charts.tsx`
+- Run: `npx vitest run packages/ui/src/node/heat.test.ts`
+- Decision: D-320. Shades checked with the palette validator and by `tokens.test.ts`; a dark screen prints in light colours now (`@media screen` around the dark tokens)
+- Demo records are no longer made in even steps (`madeAt`), so weekdays and hours differ
+- Open: cells are not links; Monday is first in every language; start bundle 231.8 of 232 KB

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 08-history-that-shows-tampering
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 09-when-things-break
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-ara-2.md](reports/2026-12-28-faz-32-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -59,11 +59,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | done | 5923a13 |
 | [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | done | 59f85f0 |
 | [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | done | b135a13 |
-| [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | pending | |
+| [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | done | 6d65d61 |
 | [09-when-things-break](steps/faz-32/09-when-things-break.md) | pending | |
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/08 — done (6d65d61)
+
+- What exists: core `data/audit-chain.ts` (`AUDIT_CHAIN_DDL` with `sd_core.audit_append`, `sealAudit`, `auditMisfits`, `rewriteAudit`), `sd_core.audit_heads`, platform schema 34; `tampered` on the first page of a record's `_timeline`; `specdesk db verify`; `tamperedText` in the UI
+- For the next step: whoever changes rows of `sd_core.audit` in platform code goes through `rewriteAudit`; test data written by SQL needs `sealAudit(db)` afterwards
+- Run: `npx vitest run packages/core/src/data/audit-chain.test.ts`
+- Decision: D-325; erasing makes the chain of the record anew, one that did not fit before stays so
+- Cost: 0.05 ms a save, about 3% of the smallest through the API; the upgrade takes about 15 s for 500 000 entries, `db verify` 5 s
+- Open: who has all rights in the database can make every hash anew; the History panel, the `history` route and the page of people do not say it, `db verify` does; servers of the old version must be stopped before the upgrade, or their entries are reported
 
 ### faz-32/07 — done (b135a13)
 
@@ -82,15 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-321; pages only, not reports
 - The list tests now wait for the bar of chosen rows (it loads by itself; the gate of 06a fell over it once)
 - Open: a renamed state is not joined with its old name in the history; steps cannot be clicked; two dots at one place show the one drawn first; start bundle 231.8 of 232 KB
-
-### faz-32/06a — done (5923a13)
-
-- What exists: `chart: heat` on pages (`group`/`by` × `stack`, dates as `created_at:hour`) and reports (exactly two groups; `columns: 'at:hour'` when both read one date); `model/heat.ts` (`heatOf`, `heatChart`), `app/heat-chart.tsx` (`stepOf`), `checkHeat` in spec; `weekday`/`hour` (`isDatePart`) in every chart and report, `partKeys`/`partLabel`/`groupName` in `model/cross.ts`; API `_across`
-- For the next step: `ChartModel.heat` + `stack.parts` (columns) + `points[].parts` (cells); `hasParts(b)` in picks.ts says which charts can be clicked; lazy chart files hang on `charts.tsx`
-- Run: `npx vitest run packages/ui/src/node/heat.test.ts`
-- Decision: D-320. Shades checked with the palette validator and by `tokens.test.ts`; a dark screen prints in light colours now (`@media screen` around the dark tokens)
-- Demo records are no longer made in even steps (`madeAt`), so weekdays and hours differ
-- Open: cells are not links; Monday is first in every language; start bundle 231.8 of 232 KB
 
 ## Tried and dropped
 - (none)
