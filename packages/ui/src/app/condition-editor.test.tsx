@@ -14,7 +14,16 @@ const APP = resolve(import.meta.dirname, '../../../../examples/purchasing');
 const read = (f: string) => readFileSync(resolve(APP, f), 'utf8');
 let model: SpecModel;
 beforeAll(async () => {
-  await import('./studio.js');
+  // Their own chunks: load them here, not within a find's few seconds.
+  await Promise.all([
+    import('./studio.js'),
+    import('./view-editor.js'),
+    import('./report-editor.js'),
+    import('./form-editor.js'),
+    import('./page-editor.js'),
+    import('./cards-editor.js'),
+    import('./marks-editor.js'),
+  ]);
   model = (await loadSpecDir(APP)).model!;
 });
 
