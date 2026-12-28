@@ -5647,7 +5647,7 @@
           "notifications"
         ],
         "summary": "Server-Sent Events of changes you may read (faz-15/04a)",
-        "description": "Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. With `watch`, `signal` events carry the values themselves: {all?, values: [{signal, key, value, at, age, stale}], gone?: [{signal, key}]}, the first one all there are. Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.",
+        "description": "Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. With `watch`, `signal` events carry the values themselves: {all?, values: [{signal, key, value, at, age, stale}], gone?: [{signal, key}]}, the first one all there are (`all`; while it says `more`, the next one goes on with them). Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.",
         "parameters": [
           {
             "name": "ticket",
