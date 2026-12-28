@@ -17,3 +17,12 @@
 - Decision: D-329
 - Measured (real PostgreSQL, 8 savers, 2 listeners): 8,609 saves a second without and 8,699 with 1,000 values a second; spread within 2 ms of the batch
 - Open: the whole way of 1,000 values a second through the API is measured in 33/06; a server of an app with signals keeps a second connection of its pool for listening
+
+### faz-33/03 — done (b55ab67)
+
+- What exists: server `live.ts` (`liveRoute`, `parseWatch`, `eventWriter`), core `SignalHub.follow(ctx, watch, wake)` → `take`, `refresh`, `stop`; web `model/signals.ts` (`createSignalFeed`, `watchText`), loaded only by apps with signals
+- For the next step: `useApp().signals` (unset without signals or while its part loads): `watch([{signal, key?}])` → off, `get(signal, key)` (same object until there is news; `since` by the device's clock), `all(signal)`, `on(tell)`; made for `useSyncExternalStore`
+- Run: `npx vitest run packages/server/src/{live,signals}.test.ts packages/ui/src/model/signals.test.ts`
+- Decision: D-330
+- Measured: 20 clients that read nothing for a minute at 6,000 values a second: memory flat at 311 MB, 5 MB of 102 MB written to each, then the newest values
+- Open: no app shows a value yet, so no browser script has it; it comes with 33/04
