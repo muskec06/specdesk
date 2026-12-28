@@ -50,3 +50,11 @@
 - Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/core/src/data/aggregate.test.ts`
 - Decision: D-307; step 06 is split into 06a and 06b
 - Open: the start bundle has 0.3 KB left, so 06b goes into a part of its own; charts of reports have no stack.
+
+### faz-31/06b — done (54f349a)
+
+- What: `ui/src/model/picks.ts` (`openOf`, `openedPage`, `insideOf`, `around`, `chooseOpen`), `page-filters.ts` (`followFilters` takes the opened period and the chosen part and intersects their days), `Depth` in `ui/src/app/dashboard.tsx`; `ChartModel.inside`/`opened`.
+- For the next step: a new chart form gets click, keys and opening from `useParts` and `ChartModel`; draw it in a file of its own like `stack-chart.tsx`.
+- Run: `npx vitest run packages/ui/src/node/open-period.test.ts packages/ui/src/app/picks.test.tsx`
+- Decision: D-308; step 06c (lying bars, bars side by side) is new, asked for by the user; funnel, scatter chart and components that edit are Phase 32 candidates
+- Open: the start bundle has 0.2 KB left: `yearChart` in `dashboard.ts` can go into a part of its own.

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07b-open-notices
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 08-codes-on-records
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-31-ara-2.md](reports/2026-12-27-faz-31-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -58,11 +58,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
 | [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | done | 8329d87 |
 | [07a-notice-at-a-limit](steps/faz-31/07a-notice-at-a-limit.md) | done | 2b3b20a |
-| [07b-open-notices](steps/faz-31/07b-open-notices.md) | pending | |
+| [07b-open-notices](steps/faz-31/07b-open-notices.md) | done | 28678ce |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/07b — done (28678ce)
+
+- What: `core/src/data/open-watches.ts` (`createOpenWatches`: `list`, `mine`, `silence`), `spec/src/watch-access.ts` (`watchBlocked`), `GET /_watches`, `PUT|DELETE /_watches/:id/silence`, `watches` in `GET /_work`; `ui/src/model/watch-texts.ts` (`watchModels`), `app/watches.tsx` (My work, report), `app/watch-editor.tsx`. Platform schema 33.
+- For the next step: texts used only by screens loaded later belong in `i18n-more.ts`; those of comments, assignments, bulk edit and sending moved there, so the start bundle has 0.6 KB again (231.4 of 232). Studio 99.5 of 100.
+- Run: `npx vitest run packages/server/src/watches.test.ts packages/cli/src/watches.test.ts packages/ui/src/app/watches.test.tsx`
+- Decision: D-311
+- Open: the value listed is that of the last look, up to ten minutes old; a silence is for one row, not a whole report
 
 ### faz-31/07a — done (2b3b20a)
 
@@ -79,14 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/ui/src/app/charts.test.tsx`
 - Decision: D-309; the line limit of `render --text` in `render.test.ts` went from 70 to 85, as the activity page of the example has two more blocks
 - Open: the start bundle has 0.1 KB left: the next code for all screens has to take something out first.
-
-### faz-31/06b — done (54f349a)
-
-- What: `ui/src/model/picks.ts` (`openOf`, `openedPage`, `insideOf`, `around`, `chooseOpen`), `page-filters.ts` (`followFilters` takes the opened period and the chosen part and intersects their days), `Depth` in `ui/src/app/dashboard.tsx`; `ChartModel.inside`/`opened`.
-- For the next step: a new chart form gets click, keys and opening from `useParts` and `ChartModel`; draw it in a file of its own like `stack-chart.tsx`.
-- Run: `npx vitest run packages/ui/src/node/open-period.test.ts packages/ui/src/app/picks.test.tsx`
-- Decision: D-308; step 06c (lying bars, bars side by side) is new, asked for by the user; funnel, scatter chart and components that edit are Phase 32 candidates
-- Open: the start bundle has 0.2 KB left: `yearChart` in `dashboard.ts` can go into a part of its own.
 
 ## Tried and dropped
 - (none)
