@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-four-eyes
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-28-faz-31-faz-sonu.md](reports/2026-12-28-faz-31-faz-sonu.md)
+**Next step:** 05-labels-on-paper
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-28-faz-32-ara.md](reports/2026-12-28-faz-32-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
 ## Phases
@@ -53,7 +53,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-status-strip](steps/faz-32/01-status-strip.md) | done | 3338ce4 |
 | [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | done | 797b198 |
 | [03-needs-attention](steps/faz-32/03-needs-attention.md) | done | dfe2b2d |
-| [04-four-eyes](steps/faz-32/04-four-eyes.md) | pending | |
+| [04-four-eyes](steps/faz-32/04-four-eyes.md) | done | 6bda076 |
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | pending | |
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | pending | |
 | [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | pending | |
@@ -63,6 +63,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/04 — done (6bda076)
+
+- What: `not_by: [created_by, <user field>, <transition>]` on a transition (spec transitions.ts `notByRan`, `Actor.ran`, `Actor.behalf`; core audit.ts `whoRan`, DV031), `draft: [states]` on a print view (ui model/print.ts `vm.draft`, app/print.tsx `DraftMark`, node/pdf.ts `mark`), both in the studio; used by purchasing's purchase order.
+- For the next step: print views are drawn by `printPdf(vm, opts)`; what repeats on each sheet of paper in the browser must be a picture (`<img>`) that is never shown on the screen.
+- Run: `npx vitest run not-by print pdf`; paper in Chromium: `node scripts/ui-amend.mjs`
+- Decision: D-318 (who prepared a record is read from the audit entries, stand-ins count for both people).
+- Open: a user field named in `not_by` counts as it is at run time, so it protects as far as the field does; a stand-in with a role of their own is a second person. The start bundle is at its limit (232.0 of 232 KB).
 
 ### faz-32/03 — done (5077bdc)
 
@@ -80,14 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-316 (a setting of the list, not a view type; the choice is kept in the browser).
 - Fixed on the way: the demo write-limit test failed when the minute turned between two writes; its clock now stands.
 - Open: the start bundle has 0.1 KB left (231.9 of 232), so the next step that adds to it moves something out first.
-
-### faz-32/01 — done (1c8c3be)
-
-- What: `strip: <select field>` on a list, block `status: { object, field?, filter }` (default: the workflow's field); `loadStrip` (ui model/status.ts), `StatusStrip` (app/status-strip.tsx), text form, studio, both examples.
-- For the next step: `loadListView` puts `strip` into the view model; colors of parts are in `app/colors.ts`; the form that adds a filter and the page editor are parts of their own (start 231.3, studio 96.1 KB).
-- Run: `npx vitest run status-strip packages/spec/src/strip.test.ts`
-- Decision: D-315 (a filter on the field itself does not narrow the counts).
-- Open: the task names emails of pages, but the platform sends only reports by email, so there was nothing to do there; a list kept without a network has no counts.
 
 ## Tried and dropped
 - (none)
