@@ -191,6 +191,14 @@ jobs:
       - run: cat load-out/load.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
         continue-on-error: true
+      # Live values (faz-33/06): fails when one is lost, not when it is slow.
+      - run: |
+          psql "$DATABASE_URL" -c 'CREATE DATABASE plant'
+          DATABASE_URL="${DATABASE_URL%/*}/plant" SIGNAL_SECONDS=15 SIGNAL_MINUTES=2 node scripts/load-signals.mjs
+        if: always()
+      - run: cat load-out/signals.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+        continue-on-error: true
   e2e:
     runs-on: ubuntu-latest
     steps:
