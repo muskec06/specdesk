@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-needs-attention
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-four-eyes
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-31-faz-sonu.md](reports/2026-12-28-faz-31-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -52,7 +52,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-status-strip](steps/faz-32/01-status-strip.md) | done | 3338ce4 |
 | [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | done | 797b198 |
-| [03-needs-attention](steps/faz-32/03-needs-attention.md) | pending | |
+| [03-needs-attention](steps/faz-32/03-needs-attention.md) | done | dfe2b2d |
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | pending | |
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | pending | |
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | pending | |
@@ -63,6 +63,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/03 — done (5077bdc)
+
+- What: page block `attention: { from: [{ object, where, why, tone, sort, show } | { object, report } | { object, approvals: true }], limit }`; ui model/attention.ts (`loadAttention`), app/attention.tsx, app/attention-editor.tsx (studio), text form; on the start page of purchasing and the overview of inventory.
+- For the next step: `source.work().approvals` is asked once per block; `checkAttention` in spec load.ts looks at blocks with the whole model.
+- Run: `npx vitest run attention`
+- Decision: D-317 (each source is of one kind and has its turn in the limit; page filters do not narrow it).
+- Open: a record with two reasons has two rows and is counted twice; the start bundle has 0.2 KB left (231.8 of 232).
 
 ### faz-32/02 — done (3338ce4)
 
@@ -80,14 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run status-strip packages/spec/src/strip.test.ts`
 - Decision: D-315 (a filter on the field itself does not narrow the counts).
 - Open: the task names emails of pages, but the platform sends only reports by email, so there was nothing to do there; a list kept without a network has no counts.
-
-### faz-31/09 — done (01f2474)
-
-- What: eval task `strict-stock` with replay and two runs, acceptance run "moving in" (evals/results/README.md); `--help` for every command (`HELP` in cli index.ts); fixes of the review: `unseen` in records.ts (DA014, DA016), `unique` in field-access.ts, `MEASURES` in aggregate.ts, `flow` in scaffold-sheet.ts, watches in erase.ts.
-- For the next step: 32/01 needs room first: start bundle 231.7 of 232 KB, studio 99.8 of 100; schema texts 5748 of 5760 and 4436 of 4440. `table.*`, `file.*`, `filter.*` in `i18n.ts` are used by few files and can move out.
-- Run: `npx vitest run packages/server/src/hidden-names.test.ts packages/evals -t "hidden|strict"`
-- Decision: D-313 (what a refusal may name), D-314 (phase 32, steps in docs/steps/faz-32).
-- Open: no `statement_timeout` for questions of the API; `MG013` shows two record numbers of any organisation; `agent-cli score` stops with a stack when a run never applied the database.
 
 ## Tried and dropped
 - (none)
