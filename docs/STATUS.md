@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-labels-on-paper
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06a-heat-map
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-ara.md](reports/2026-12-28-faz-32-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -54,7 +54,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-records-as-cards](steps/faz-32/02-records-as-cards.md) | done | 797b198 |
 | [03-needs-attention](steps/faz-32/03-needs-attention.md) | done | dfe2b2d |
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | done | 6bda076 |
-| [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | pending | |
+| [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | done | ca2bc33 |
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | pending | |
 | [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | pending | |
 | [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | pending | |
@@ -63,6 +63,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/05 — done (ca2bc33)
+
+- What: `paper: {width, height}` or `sheet: {columns, rows, margin, gap}` on a print view (spec labels.ts `sheetPlaces`, VW023); ui model/label.ts (`labelLayout`, one layout for PDF and page), app/label.tsx, app/bulk-print.tsx (Print on chosen rows), node/pdf.ts (`printPdf` takes several records), `POST /<object>/_pdf {ids, view, lang, paper, first}`; studio size form; views `label` and `roll` of inventory.
+- For the next step: `source.printMany`; app/save.ts hands a file to the browser; keys of `i18n.ts` may be built from templates (`period.${..}`), look for those before moving one.
+- Run: `npx vitest run labels`; paper in Chromium: `node scripts/ui-codes.mjs`
+- Decision: D-319 (sizes in mm, lines are cut and labels clipped, all chosen records or none).
+- Open: not tried on a real label printer; no copies of one label in the screens (the API takes an id twice); the command line prints one record. 500 labels take 2.5 s.
 
 ### faz-32/04 — done (6bda076)
 
@@ -79,15 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run attention`
 - Decision: D-317 (each source is of one kind and has its turn in the limit; page filters do not narrow it).
 - Open: a record with two reasons has two rows and is counted twice; the start bundle has 0.2 KB left (231.8 of 232).
-
-### faz-32/02 — done (3338ce4)
-
-- What: `cards: { title, status, number, fill: { value, of }, show }` on a list; ui model/cards.ts (`withCards`, loaded when needed), app/record-tiles.tsx (`RecordTiles`), app/cards-editor.tsx, text form, `examples/training` (sessions, seats, bookings), scripts/ui-cards.mjs (nightly).
-- For the next step: a list's view model has `as: 'cards' | 'table'` and `rows[].card`; `AS` (`_as`) in the address never reaches the API.
-- Run: `npx vitest run cards.test record-tiles training.test`; `node scripts/ui-cards.mjs`
-- Decision: D-316 (a setting of the list, not a view type; the choice is kept in the browser).
-- Fixed on the way: the demo write-limit test failed when the minute turned between two writes; its clock now stands.
-- Open: the start bundle has 0.1 KB left (231.9 of 232), so the next step that adds to it moves something out first.
 
 ## Tried and dropped
 - (none)
