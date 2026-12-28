@@ -26,3 +26,12 @@
 - Decision: D-330
 - Measured: 20 clients that read nothing for a minute at 6,000 values a second: memory flat at 311 MB, 5 MB of 102 MB written to each, then the newest values
 - Open: no app shows a value yet, so no browser script has it; it comes with 33/04
+
+### faz-33/04a — done (8bb2b37)
+
+- What exists: `kpi` and `chart` with `signal` (spec views.ts `SIGNAL_BLOCKS`, model block `kind: signal`); web `model/signal-values.ts` (`loadSignalBlock`, `readings`, `signalChart`, `sampleSignals`), `app/signal-block.tsx`; `source.signals(watch)`; `feed.follows(signal, key)`; `render --text --server <url>` with `SPECDESK_TOKEN`; scripts/ui-signals.mjs (nightly)
+- For the next step: page editor and the editor of `signals` are 04b; the app in scripts/ui-signals.mjs is what must be possible there; `PLANNED` names 04b
+- Run: `npx vitest run packages/ui/src/app/signal-block.test.tsx packages/cli/src/render-signals.test.ts`; `node scripts/ui-signals.mjs` (build:app first)
+- Decision: step split into 04a and 04b; D-331
+- Fixed beside it: the test "lets others work between two records" was too short for a fast machine (1200 labels now)
+- Open: each number with `of` asks for its record by a request of its own, as each `kpi` over records does

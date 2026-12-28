@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-measure
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-phase-33-close
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-33-ara.md](reports/2026-12-28-faz-33-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
 
@@ -57,10 +57,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-values-on-pages](steps/faz-33/04a-values-on-pages.md) | done | 8bb2b37 |
 | [04b-signals-in-the-studio](steps/faz-33/04b-signals-in-the-studio.md) | done | e676b6a |
 | [05-hook-and-example](steps/faz-33/05-hook-and-example.md) | done | 1dd8cb8 |
-| [06-measure](steps/faz-33/06-measure.md) | pending | |
+| [06-measure](steps/faz-33/06-measure.md) | done | acbfaec |
 | [07-phase-33-close](steps/faz-33/07-phase-33-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-33/06 — done (acbfaec)
+
+- What exists: `scripts/load-signals.mjs` (+ `load-signals-savers.mjs`, a thread of people who save) → load-out/signals.md; a short run every night; "How much it takes" in docs/site/signals.md
+- For the next step: numbers for the phase report: 1,000 values a second to 20 clients 11.5% of a core, p95 223 ms, 419 ms across two servers, saves 6.8% slower, memory 207 → 208 MB in ten minutes; all goals met
+- Run: `DATABASE_URL=... SIGNAL_MINUTES=0 node scripts/load-signals.mjs`
+- Decision: D-333
+- Limit: at 100,000 values told a second in one process about 30% of a core, and one save in twenty waits 50 ms
 
 ### faz-33/05 — done (1dd8cb8)
 
@@ -79,15 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: a new figure of a signal with `of` starts without a filter and says so; a signal that a page shows is not removed; choices and yes/no need no `sample` for the preview
 - Fixed beside it: blocks of a page and groups of the menu were no list for a screen reader
 - Open: a signal is renamed in YAML only; the studio bundle has 2 KB left (97.8 of 100)
-
-### faz-33/04a — done (8bb2b37)
-
-- What exists: `kpi` and `chart` with `signal` (spec views.ts `SIGNAL_BLOCKS`, model block `kind: signal`); web `model/signal-values.ts` (`loadSignalBlock`, `readings`, `signalChart`, `sampleSignals`), `app/signal-block.tsx`; `source.signals(watch)`; `feed.follows(signal, key)`; `render --text --server <url>` with `SPECDESK_TOKEN`; scripts/ui-signals.mjs (nightly)
-- For the next step: page editor and the editor of `signals` are 04b; the app in scripts/ui-signals.mjs is what must be possible there; `PLANNED` names 04b
-- Run: `npx vitest run packages/ui/src/app/signal-block.test.tsx packages/cli/src/render-signals.test.ts`; `node scripts/ui-signals.mjs` (build:app first)
-- Decision: step split into 04a and 04b; D-331
-- Fixed beside it: the test "lets others work between two records" was too short for a fast machine (1200 labels now)
-- Open: each number with `of` asks for its record by a request of its own, as each `kpi` over records does
 
 ## Tried and dropped
 - (none)
