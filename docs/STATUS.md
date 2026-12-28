@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06b-funnel-and-scatter
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-components-that-edit
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-32-ara.md](reports/2026-12-28-faz-32-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
 
@@ -56,13 +56,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-four-eyes](steps/faz-32/04-four-eyes.md) | done | 6bda076 |
 | [05-labels-on-paper](steps/faz-32/05-labels-on-paper.md) | done | ca2bc33 |
 | [06a-heat-map](steps/faz-32/06a-heat-map.md) | done | 5923a13 |
-| [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | pending | |
+| [06b-funnel-and-scatter](steps/faz-32/06b-funnel-and-scatter.md) | done | 59f85f0 |
 | [07-components-that-edit](steps/faz-32/07-components-that-edit.md) | pending | |
 | [08-history-that-shows-tampering](steps/faz-32/08-history-that-shows-tampering.md) | pending | |
 | [09-when-things-break](steps/faz-32/09-when-things-break.md) | pending | |
 | [10-phase-32-close](steps/faz-32/10-phase-32-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-32/06b — done (59f85f0)
+
+- What exists: `chart: funnel` (`steps`) and `chart: scatter` (`x`, `y`) on pages; `checkOwnShape` in spec; `_reached` and `_points` in `parseAggregate` and `records.aggregate`; `model/own-charts.ts` (`funnel`, `scatter`, `axisOf`), `app/funnel-chart.tsx`, `app/scatter-chart.tsx`; `chartTakes` in `model/page-editor.ts` (the studio offers only what a chart takes)
+- For the next step: a chart block may have `group: ''` (scatter); ask `hasParts(b)` before using it
+- Run: `npx vitest run packages/ui/src/node/own-charts.test.ts`
+- Decision: D-321; pages only, not reports
+- The list tests now wait for the bar of chosen rows (it loads by itself; the gate of 06a fell over it once)
+- Open: a renamed state is not joined with its old name in the history; steps cannot be clicked; two dots at one place show the one drawn first; start bundle 231.8 of 232 KB
 
 ### faz-32/06a — done (5923a13)
 
@@ -80,14 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run labels`; paper in Chromium: `node scripts/ui-codes.mjs`
 - Decision: D-319 (sizes in mm, lines are cut and labels clipped, all chosen records or none).
 - Open: not tried on a real label printer; no copies of one label in the screens (the API takes an id twice); the command line prints one record. 500 labels take 2.5 s.
-
-### faz-32/04 — done (6bda076)
-
-- What: `not_by: [created_by, <user field>, <transition>]` on a transition (spec transitions.ts `notByRan`, `Actor.ran`, `Actor.behalf`; core audit.ts `whoRan`, DV031), `draft: [states]` on a print view (ui model/print.ts `vm.draft`, app/print.tsx `DraftMark`, node/pdf.ts `mark`), both in the studio; used by purchasing's purchase order.
-- For the next step: print views are drawn by `printPdf(vm, opts)`; what repeats on each sheet of paper in the browser must be a picture (`<img>`) that is never shown on the screen.
-- Run: `npx vitest run not-by print pdf`; paper in Chromium: `node scripts/ui-amend.mjs`
-- Decision: D-318 (who prepared a record is read from the audit entries, stand-ins count for both people).
-- Open: a user field named in `not_by` counts as it is at run time, so it protects as far as the field does; a stand-in with a role of their own is a second person. The start bundle is at its limit (232.0 of 232 KB).
 
 ## Tried and dropped
 - (none)

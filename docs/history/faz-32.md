@@ -24,3 +24,11 @@
 - Run: `npx vitest run attention`
 - Decision: D-317 (each source is of one kind and has its turn in the limit; page filters do not narrow it).
 - Open: a record with two reasons has two rows and is counted twice; the start bundle has 0.2 KB left (231.8 of 232).
+
+### faz-32/04 — done (6bda076)
+
+- What: `not_by: [created_by, <user field>, <transition>]` on a transition (spec transitions.ts `notByRan`, `Actor.ran`, `Actor.behalf`; core audit.ts `whoRan`, DV031), `draft: [states]` on a print view (ui model/print.ts `vm.draft`, app/print.tsx `DraftMark`, node/pdf.ts `mark`), both in the studio; used by purchasing's purchase order.
+- For the next step: print views are drawn by `printPdf(vm, opts)`; what repeats on each sheet of paper in the browser must be a picture (`<img>`) that is never shown on the screen.
+- Run: `npx vitest run not-by print pdf`; paper in Chromium: `node scripts/ui-amend.mjs`
+- Decision: D-318 (who prepared a record is read from the audit entries, stand-ins count for both people).
+- Open: a user field named in `not_by` counts as it is at run time, so it protects as far as the field does; a stand-in with a role of their own is a second person. The start bundle is at its limit (232.0 of 232 KB).
