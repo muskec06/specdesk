@@ -167,7 +167,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['type*', 'stale_after', 'every', 'of: <object>', 'write'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(1330); // +130 sending and pages (33/02, 33/04a)
+    expect(r.stdout.length).toBeLessThan(1480); // +130 sending and pages (33/02, 33/04a), +150 marks and samples (33/07)
   });
 
   it('describes what a hook can call', async () => {

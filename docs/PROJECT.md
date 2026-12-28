@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–32 done, Phase 33 in docs/steps/faz-33)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–33 done, Phase 34 in docs/steps/faz-34)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -157,12 +157,14 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   needs attention, heat maps, funnels; two pairs of eyes, labels on paper, components that edit, a history that shows
   tampering, tests of what breaks. Result: all of it built; a model built a repair shop with it from a customer's words. A
   lost database connection used to end the server: found by breaking it on purpose.
-- **Phase 33 — Live values (D-322, planned):** values that change often and are not kept, from machines or other programs:
-  named signals in the spec, one call that sends many, the open stream carries those a screen shows, tiles and charts that
-  say when a value is old, a hook for own components, an example, measured numbers. Steps in docs/steps/faz-33.
-- **Candidates for Phase 34:** "lower than its peers" as a mark; formats for label printers; `draft` on a print by a
-  condition and not only by the state; the picture of a linked record on cards (both from the acceptance run of phase 32);
-  what users of 0.3.0 ask for.
+- **Phase 33 — Live values (D-322):** values that change often and are not kept, from machines or other programs: named
+  signals in the spec, one call that sends many, the open stream carries those a screen shows, tiles and charts that say when
+  a value is old, a hook for own components. Result: all of it built and measured; 1,000 values a second reach 20 clients
+  within a quarter of a second for an eighth of a processor core.
+- **Phase 34 — Rounded off (planned):** what acceptance runs, reviews and evals left open: drafts by a condition, pictures of
+  linked records, marks against peers, links in components, a live value that tells somebody, labels for label printers, and a
+  server that unread answers cannot fill. Steps in docs/steps/faz-34.
+- **Candidates for Phase 35:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

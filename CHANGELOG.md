@@ -44,6 +44,9 @@ Phase 33 (live values, being built):
   `sample` move by themselves. Example: `examples/workshop`, with a source in a few lines (`send.mjs`).
 - Measured (`scripts/load-signals.mjs`): 1,000 values a second for 20 clients take 12% of a processor core and arrive
   within 0.22 s, 0.42 s across two processes; saves are 7% slower. The limits are in docs/site/signals.md.
+- Security (review of the phase): a flood of values no longer pushes a key into the future; a stream tells its beginning in
+  parts (`more`), so that readers who do not read cost little; at most 50 live streams for a person and 1000 for an
+  organisation on a server; a live ticket counts for the rate limit of its key.
 - The stream of live updates no longer queues without end for a client that does not read.
 
 Phase 32 (at a glance):

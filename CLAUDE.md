@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 33 — Canlı değerler (spec'te sinyaller, gönderme ve sunuculara yayma, ekranın izlediği değerler, sayfada gösterim, bileşen kancası ve örnek, ölçüm).
+Faz 34 — Yuvarlama (yer açma, koşula bağlı taslak, bağlı kaydın resmi, benzerlerinden ayrılan değer, bileşende bağlantı, haber veren canlı değer, etiket yazıcısı, okunmayan yanıtlar).

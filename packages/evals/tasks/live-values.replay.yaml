@@ -1,0 +1,45 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: roles.-, set: baker }
+      - { at: roles.-, set: boss }
+      - { at: roles.-, set: device }
+      - at: signals
+        set:
+          temperature:
+            {
+              type: decimal,
+              unit: °C,
+              of: oven,
+              read: [baker, boss],
+              write: [device],
+              every: 5s,
+              stale_after: 30s,
+              sample: [231.5, 248],
+            }
+          waiting: { type: int, read: [boss], write: [device], sample: [4, 7] }
+- tool: spec_write
+  args:
+    path: objects/oven.yaml
+    yaml: |
+      object: oven
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        hall: { type: select, options: [east, west] }
+        hottest: { type: int }
+      permissions: { baker: all, boss: all, device: [read] }
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        now:
+          type: dashboard
+          label: Now
+          blocks:
+            - kpi: { signal: temperature, filter: name=Stone oven }
+            - kpi: { signal: waiting, key: shop }
+            - chart: { signal: temperature, chart: hbar, marks: { warning: '>240', danger: '>260' } }
+- tool: db_apply

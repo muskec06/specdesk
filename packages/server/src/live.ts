@@ -9,6 +9,7 @@
 import type { ServerResponse } from 'node:http';
 import {
   maySee,
+  type LiveEvent,
   type LiveHub,
   type SignalFollower,
   type SignalHub,
@@ -24,6 +25,10 @@ export const WATCH_MAX = 200;
 const WAITING_MAX = 500;
 /** Heartbeats in a row a client may leave unread. */
 const SILENT_MAX = 12;
+/** Values in one event: what a client does not read waits in memory (D-334). */
+const PART = 500;
+/** Streams a person, and an organisation, may have open on one server. */
+export const STREAMS = { person: 50, organisation: 1000 };
 /** Values that come close together go out in one event. */
 const SIGNAL_MS = 200;
 
@@ -97,6 +102,8 @@ export function liveRoute(
     signals: SignalHub;
     /** Open streams, ended when the server closes. */
     streams: Set<() => void>;
+    /** Many people share the users of a demo. */
+    shared: boolean;
     /** Seconds. */
     heartbeat: number;
     /** Who the token stands for now; undefined: signed out, or not let in any more. */
@@ -104,6 +111,13 @@ export function liveRoute(
   },
 ): void {
   const { model, live, signals, streams } = o;
+  /** Of a person or an organisation, how many are open. */
+  const open = new Map<string, number>();
+  const count = (id: string, n: 1 | -1) => {
+    const now = (open.get(id) ?? 0) + n;
+    if (now) open.set(id, now);
+    else open.delete(id);
+  };
   api.get('/_live', async (req, reply) => {
     if (!live.available)
       return reply.code(404).send({
@@ -114,16 +128,38 @@ export function liveRoute(
     let ctx = req.ctx;
     const { tokenId } = req.auth;
     const raw = reply.raw;
+    const who = [
+      [
+        `${ctx.tenantId} ${ctx.userId ?? tokenId}`,
+        o.shared ? STREAMS.organisation : STREAMS.person,
+      ],
+      [ctx.tenantId, STREAMS.organisation],
+    ] as const;
+    for (const [id, most] of who)
+      if ((open.get(id) ?? 0) >= most) {
+        reply.header('retry-after', '30');
+        throw new ApiError(
+          '_live',
+          'AU007',
+          `${most} live streams are open already`,
+          'close some: a tab needs one',
+        );
+      }
+    for (const [id] of who) count(id, 1);
     let follower: SignalFollower | undefined;
     let timer: NodeJS.Timeout | undefined;
     let first = true;
+    /** All there was at the start is told. */
+    let begun = false;
     let busy = false;
     let more = false;
     let closed = false;
     let off = (): void => undefined;
 
     const close = () => {
+      if (closed) return;
       closed = true;
+      uncount();
       clearInterval(beat);
       clearTimeout(timer);
       off();
@@ -145,24 +181,29 @@ export function liveRoute(
       if (out.full()) return; // again with `drain`
       busy = true;
       more = false;
+      let left = false;
       try {
-        const news = await follower.take();
-        if (!closed && (first || news.values.length || news.gone.length)) {
+        const news = await follower.take(PART);
+        left = news.more;
+        if (!closed && (!begun || news.values.length || news.gone.length)) {
           out.signal(
             JSON.stringify({
               ...(first ? { all: true } : {}),
+              ...(!begun && news.more ? { more: true } : {}),
               values: news.values,
               ...(news.gone.length ? { gone: news.gone } : {}),
             }),
           );
           first = false;
+          begun ||= !news.more;
         }
       } catch {
         // The database cannot be asked; the next heartbeat tries again.
       } finally {
         busy = false;
       }
-      if (more) later();
+      if (left) void values();
+      else if (more) later();
     };
     const later = () => {
       if (closed || timer) return;
@@ -173,12 +214,22 @@ export function liveRoute(
       timer.unref();
     };
 
-    off = await live.subscribe((e) => {
+    const uncount = () => who.forEach(([id]) => count(id, -1));
+    const change = (e: LiveEvent) => {
       if (!maySee(model, ctx, e)) return;
       const data = { object: e.object, id: e.id, kind: e.kind, action: e.action, by: e.by };
       out.change(JSON.stringify(data));
-    });
-    if (req.raw.destroyed) return void off();
+    };
+    try {
+      off = await live.subscribe(change);
+    } catch (e) {
+      uncount();
+      throw e;
+    }
+    if (req.raw.destroyed) {
+      uncount();
+      return void off();
+    }
     reply.hijack();
     raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',

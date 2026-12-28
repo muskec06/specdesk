@@ -65,8 +65,13 @@ export interface SignalWatch {
 
 /** What one stream shows. It holds no values, only which of them it has not told yet. */
 export interface SignalFollower {
-  /** What is new since the last call, of each key the newest; the first time everything. */
-  take(): Promise<{ values: SignalReading[]; gone: Required<SignalWatch>[] }>;
+  /**
+   * What is new since the last call, of each key the newest; the first time everything. At most
+   * `most` keys at once: `more` says that some are left.
+   */
+  take(
+    most?: number,
+  ): Promise<{ values: SignalReading[]; gone: Required<SignalWatch>[]; more: boolean }>;
   /** Asks again who may read what, for the caller as they are now. */
   refresh(ctx: Ctx): Promise<void>;
   stop(): void;
@@ -94,6 +99,8 @@ export interface SignalHubOptions {
 }
 
 interface Entry {
+  /** Signal and key; one text for all who keep note of it. */
+  id: string;
   def: SignalDef;
   key: string;
   value: SignalValue;
@@ -137,7 +144,8 @@ export function createSignalHub(
   let stop: (() => Promise<void>) | undefined;
   let closed = false;
 
-  const followers = new Set<(tenant: string, e: Entry) => void>();
+  /** Organisation → who follows there: what one sends costs the others nothing. */
+  const followers = new Map<string, Set<(e: Entry) => void>>();
 
   const idOf = (signal: string, key: string) => `${signal}\n${key}`;
 
@@ -171,22 +179,23 @@ export function createSignalHub(
     if (!of) store.set(tenant, (of = new Map()));
     const id = idOf(def.name, key);
     let e = of.get(id);
-    // Without a time of its own it is newer than what is here, whatever the clocks say.
-    const when = at ?? Math.max(now(), e ? e.at + 1 : 0);
+    // Without a time of its own it is newer than what is here, whatever the clocks say; but many
+    // of them must not carry the key into the future, where a value never grows old (D-334).
+    const when = at ?? Math.min(Math.max(now(), e ? e.at + 1 : 0), now() + AHEAD);
     if (e) {
       if (e.at === when && e.value === value) return 'taken';
-      if (!wins(value, when, e)) return 'older';
+      if (!wins(value, when, e) && !(at === undefined && when === e.at)) return 'older';
       e.value = value;
       e.at = when;
     } else {
       if (!room(tenant, of)) return 'full';
-      e = { def, key, value, at: when, told: 0 };
+      e = { id, def, key, value, at: when, told: 0 };
       of.set(id, e);
     }
     if (ours) news.set(e, tenant);
     // What another process has told is not told again.
     else news.delete(e);
-    for (const tell of followers) tell(tenant, e);
+    for (const tell of followers.get(tenant) ?? []) tell(e);
     return 'taken';
   }
 
@@ -285,7 +294,7 @@ export function createSignalHub(
       // A process with another version of the app may tell what this one does not know.
       const def = defs.get(name);
       if (def && goodKey(key) && Number.isFinite(at) && !signalMisfit(def, value))
-        put(m.t, def, key, value, at, false);
+        put(m.t, def, key, value, Math.min(at, now() + AHEAD), false);
     }
   }
 
@@ -338,12 +347,11 @@ export function createSignalHub(
     };
     let ctx = caller;
     /** Not told yet. */
-    let fresh = new Set<Entry>();
+    const fresh = new Set<Entry>();
     /** Whether they may read the record of a key; asked when it is met, and with `refresh`. */
     let seen = new Map<string, boolean>();
     const told = new Map<string, Required<SignalWatch>>();
     let gone: Required<SignalWatch>[] = [];
-    const id = (e: Entry) => idOf(e.def.name, e.key);
     const mine = () => [...(store.get(ctx.tenantId)?.values() ?? [])].filter(wants);
     const look = async (entries: readonly Entry[], into: Map<string, boolean>) => {
       if (!entries.length) return;
@@ -351,11 +359,11 @@ export function createSignalHub(
         ctx,
         entries.map((e) => [e.def, e.key] as const),
       );
-      for (const e of entries) into.set(id(e), may(e.def, e.key));
+      for (const e of entries) into.set(e.id, may(e.def, e.key));
     };
-    const tell = (tenant: string, e: Entry) => {
-      if (tenant !== ctx.tenantId || !wants(e) || !mayRead(ctx, e.def)) return;
-      if (seen.get(id(e)) === false) return;
+    const tell = (e: Entry) => {
+      if (!wants(e) || !mayRead(ctx, e.def)) return;
+      if (seen.get(e.id) === false) return;
       fresh.add(e);
       wake();
     };
@@ -367,15 +375,21 @@ export function createSignalHub(
       return mineNow;
     };
     for (const e of mine()) fresh.add(e);
-    followers.add(tell);
+    const { tenantId } = caller;
+    const here = followers.get(tenantId) ?? new Set();
+    followers.set(tenantId, here.add(tell));
     return {
-      take: () =>
+      take: (most = Infinity) =>
         inTurn(async () => {
-          const batch = [...fresh].filter((e) => mayRead(ctx, e.def));
-          fresh = new Set();
+          const batch: Entry[] = [];
+          for (const e of fresh) {
+            if (batch.length >= most) break;
+            fresh.delete(e);
+            if (mayRead(ctx, e.def)) batch.push(e);
+          }
           try {
             await look(
-              batch.filter((e) => !seen.has(id(e))),
+              batch.filter((e) => !seen.has(e.id)),
               seen,
             );
           } catch (e) {
@@ -384,9 +398,9 @@ export function createSignalHub(
             throw e;
           }
           const t = now();
-          const values = batch.filter((e) => seen.get(id(e)));
-          for (const e of values) told.set(id(e), { signal: e.def.name, key: e.key });
-          const out = { values: values.map((e) => reading(e, t)), gone };
+          const values = batch.filter((e) => seen.get(e.id));
+          for (const e of values) told.set(e.id, { signal: e.def.name, key: e.key });
+          const out = { values: values.map((e) => reading(e, t)), gone, more: fresh.size > 0 };
           gone = [];
           return out;
         }),
@@ -400,7 +414,7 @@ export function createSignalHub(
             next,
           );
           seen = next;
-          for (const e of entries) if (next.get(id(e)) && !told.has(id(e))) fresh.add(e);
+          for (const e of entries) if (next.get(e.id) && !told.has(e.id)) fresh.add(e);
           for (const [key, what] of told)
             if (!next.get(key)) {
               told.delete(key);
@@ -408,7 +422,10 @@ export function createSignalHub(
             }
           if (fresh.size || gone.length) wake();
         }),
-      stop: () => void followers.delete(tell),
+      stop: () => {
+        here.delete(tell);
+        if (!here.size && followers.get(tenantId) === here) followers.delete(tenantId);
+      },
     };
   }
 

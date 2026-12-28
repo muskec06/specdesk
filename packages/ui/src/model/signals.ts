@@ -70,11 +70,19 @@ export function createSignalFeed(live: Live, now: () => number = Date.now) {
   let gap = false;
   /** What the open stream tells, once it has told all there is. */
   let covered: Keys = new Map();
+  /** What it is telling the beginning of. */
+  let telling: Keys | undefined;
 
   const news = (e: SignalNews, of: Keys) => {
     if (e.all) {
       values = new Map();
-      covered = of;
+      covered = new Map();
+      telling = of;
+    }
+    // Until all of them are here, one that is missing is not one that is not there.
+    if (!e.more && telling) {
+      covered = telling;
+      telling = undefined;
     }
     for (const { signal, key, value, at, age } of e.values)
       values.set(id(signal, key), { signal, key, value, at, since: now() - age });

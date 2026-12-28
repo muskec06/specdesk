@@ -181,10 +181,12 @@ data: {"values":[{"signal":"queue","key":"counter-1","value":5,"at":"…","age":
 
 - A signal alone means all of it that you may read, with keys only those; at most 200 entries. A key is percent-encoded in
   itself, and then again as part of the address.
-- The first event has all there is (`all`), the later ones what is new, together about every 200 ms. `gone` names keys you
+- The first event has all there is (`all`). When that is much it says `more`, and the next ones go on until one does not.
+  The later ones have what is new, together about every 200 ms. `gone` names keys you
   may not see any more.
 - A client that reads slowly gets the newest value of a key when it is ready, not the ones between.
 - Rights are looked at again with every keep-alive (25 seconds): a role taken away ends the values, signing out the stream.
+- A person may have 50 streams open on a server, an organisation 1000; one more is refused (429 `AU007`). A tab needs one.
 - To follow something else, open a second stream and close the first once the second is open.
 
 ## What is kept, and where

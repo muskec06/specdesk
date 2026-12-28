@@ -787,3 +787,20 @@ restored a backup. All of it worked; these it could only do in part:
 
 Mended after it: an attachment with `fetch` was told to write `fetch`; an unknown type of a component's prop did not name
 the known ones; an upload without a name was told to send JSON; a label as text showed an example address as if it were real.
+
+## 2026-12-28 — Live values (faz-33/07)
+
+**New task `live-values`:** ovens that report their temperature, a counter only the boss sees, and a page with a figure,
+lying bars with limits and the counter. Limit 14 calls, 8 checks. File: `2026-12-28-subagent-live-values.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Sonnet, pass | 8/8 | 12 / 3 | role of its own for each source, samples, limits, all on the first try |
+| Haiku, fail | 7/8 | 14 / 5 | everything but the lying bars: `chart: bar` instead of `hbar`; had no call left to look at the page |
+
+The checks were mended once after the runs, as they asked for more than the brief: they wanted the word `shop` on the page,
+where both had given the figure a label, and put in an oven of the same name as Haiku had. Both runs were scored anew.
+
+What it changed: `schema signals` says which chart is lying, how limits are written, and that samples are shown without a
+database only (Sonnet waited for them on the real one). Still open: a decimal has no number of places to show; `objects` says
+that a spec has errors without naming them. One run for each model is few.

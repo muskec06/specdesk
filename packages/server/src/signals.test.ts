@@ -13,7 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import { createServer } from './app.js';
-import { eventWriter, parseWatch } from './live.js';
+import { eventWriter, parseWatch, STREAMS } from './live.js';
 
 const model = loadSpec([
   {
@@ -37,12 +37,14 @@ let b: FastifyInstance;
 const token: Record<string, string> = {};
 let machine = '';
 let base = '';
+let tenantId = '';
 
 beforeAll(async () => {
   db = await testDb();
   await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
   const t = await pf.createTenant('Plant');
+  tenantId = t.id;
   for (const role of ['chief', 'guest', 'sensor']) {
     const u = await pf.createUser({ email: `${role}@x.test` });
     await pf.addMember(t.id, u.id, [role]);
@@ -154,6 +156,7 @@ describe('signals over the API (D-322)', () => {
 
 type News = {
   all?: true;
+  more?: true;
   values: { signal: string; key: string; value: unknown }[];
   gone?: { signal: string; key: string }[];
 };
@@ -249,9 +252,72 @@ describe('GET /_live?watch= (faz-33/03)', () => {
     await until(() => bad.status() === 400);
   });
 
+  it('tells much in parts, and says when it has told all (D-334)', async () => {
+    const values = Array.from({ length: 1000 }, (_, k) => ({
+      signal: 'queue',
+      key: `part ${k}`,
+      value: k,
+    }));
+    await send('sensor', ...values);
+    await send('sensor', { signal: 'queue', key: 'part x', value: 1 });
+    const f = follow('chief', 'queue');
+    await until(() => f.news().some((n) => !n.more));
+    const news = f.news();
+    expect(news.length).toBeGreaterThan(2);
+    expect(news.map((n) => n.all === true)).toEqual(news.map((_, i) => i === 0));
+    expect(news.map((n) => n.more === true)).toEqual(news.map((_, i) => i < news.length - 1));
+    expect(news.every((n) => n.values.length <= 500)).toBe(true);
+    expect([...f.now().keys()].filter((k) => k.startsWith('queue part ')).length).toBe(1001);
+    f.close();
+  });
+
+  it('opens so many streams for one person and no more, and takes them back', async () => {
+    const many = Array.from({ length: STREAMS.person }, () => follow('guest'));
+    await until(() => many.every((f) => f.status() === 200));
+    const no = await fetch(`${base}/api/v1/_live`, {
+      headers: { authorization: `Bearer ${token['guest']}` },
+    });
+    expect(no.status).toBe(429);
+    expect(await no.json()).toMatchObject({ errors: [{ code: 'AU007', target: '_live' }] });
+    // Others are not in their way.
+    const other = follow('chief');
+    await until(() => other.status() === 200);
+    for (const f of [...many, other]) f.close();
+    let again = follow('guest');
+    await until(() => {
+      if (again.status() === 429) again = follow('guest');
+      return again.status() === 200;
+    });
+    again.close();
+  });
+
+  it('counts a stream opened with a ticket as a request of its key', async () => {
+    const { token: key } = await createIntegrations(db).add(tenantId, 'slow-stream', {
+      roles: ['chief'],
+      rate: 2,
+    });
+    const { data } = (await (
+      await fetch(`${base}/api/v1/_live/ticket`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}` },
+      })
+    ).json()) as { data: { ticket: string } };
+    const open = async () => {
+      const stop = new AbortController();
+      const r = await fetch(`${base}/api/v1/_live?ticket=${encodeURIComponent(data.ticket)}`, {
+        signal: stop.signal,
+      });
+      stop.abort();
+      return r.status;
+    };
+    const got = [await open(), await open(), await open()];
+    expect(got[0]).toBe(200);
+    expect(got).toContain(429);
+  });
+
   it('a client that does not read gets the newest values later, not all of them', async () => {
     const f = follow('chief', 'queue');
-    await until(() => f.news().length === 1);
+    await until(() => f.news().some((n) => !n.more));
     f.hold();
     const before = f.bytes();
     const rounds = 100;

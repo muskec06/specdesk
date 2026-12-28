@@ -647,8 +647,9 @@ export interface SignalValue {
   stale: boolean;
 }
 export interface SignalNews {
-  /** The first one of a stream: these are all there are. */
+  /** The first one of a stream: these are all there are, and the next ones while it says `more`. */
   all?: true;
+  more?: true;
   values: SignalValue[];
   /** The reader may not see these any more, or they are not kept any more. */
   gone?: { signal: string; key: string }[];

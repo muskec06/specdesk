@@ -596,6 +596,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   // Shared by every server process on this database (faz-13/04a).
   const rates = createRateStore(db);
   const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter(Date.now, rates);
+  const keepRate = async (
+    { tokenId, rateLimit }: { tokenId: string; rateLimit?: number | undefined },
+    reply: FastifyReply,
+  ) => {
+    if (!rateLimit) return;
+    const wait = await keyLimiter.take(tokenId, rateLimit);
+    if (wait <= 0) return;
+    reply.header('retry-after', String(wait));
+    throw new ApiError('token', 'AU007', `over ${rateLimit} requests a minute`);
+  };
   const oidc = opts.oidc ? new OidcClient(opts.oidc) : undefined;
   const limiter = opts.limiter ?? new LoginLimiter(LOGIN_LIMIT, Date.now, rates);
   // With passwords only: whoever comes through a provider has its second step.
@@ -630,6 +640,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         if (typeof ticket === 'string') {
           const tctx = await platform.resolveTicket(ticket);
           if (!tctx) throw new ApiError('ticket', 'AU013', 'live ticket is invalid or expired');
+          // A ticket opens several streams: each counts as a request of its key.
+          await keepRate(tctx, reply);
           req.ctx = {
             tenantId: tctx.tenantId,
             userId: tctx.userId,
@@ -644,13 +656,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const ctx = token ? await platform.resolveToken(token) : undefined;
         if (!ctx)
           throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
-        if (ctx.rateLimit) {
-          const wait = await keyLimiter.take(ctx.tokenId, ctx.rateLimit);
-          if (wait > 0) {
-            reply.header('retry-after', String(wait));
-            throw new ApiError('token', 'AU007', `over ${ctx.rateLimit} requests a minute`);
-          }
-        }
+        await keepRate(ctx, reply);
         req.ctx = {
           tenantId: ctx.tenantId,
           userId: ctx.userId,
@@ -854,6 +860,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         live,
         signals,
         streams,
+        shared: opts.demo !== undefined,
         heartbeat: opts.liveHeartbeat ?? 25,
         contextOf: async (tokenId) => {
           const now = await platform.contextOf(tokenId);

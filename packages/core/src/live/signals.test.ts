@@ -267,6 +267,46 @@ describe('values of signals (D-322)', () => {
     expect((await values(h)).length).toBeLessThanOrEqual(SIGNAL_KEYS);
   });
 
+  it('without a time stay near now, however many come (D-334)', async () => {
+    const start = Date.parse('2027-01-01T00:00:00Z');
+    let t = start;
+    const h = hub({ now: () => t });
+    for (let i = 0; i < 70; i++)
+      await send(
+        h,
+        ...Array.from(
+          { length: 1000 },
+          (_, k) => ['queue', 'x', i * 1000 + k] as [string, string, number],
+        ),
+      );
+    const [v] = await h.read(as('chief'));
+    expect(Date.parse(v!.at)).toBeLessThanOrEqual(start + 60_000);
+    // The last one counts, also at the limit.
+    expect(v!.value).toBe(69_999);
+    await send(h, ['queue', 'x', 5]);
+    expect((await h.read(as('chief')))[0]!.value).toBe(5);
+    // A source with a clock is heard again a minute later, not hours.
+    t += 61_000;
+    const r = await h.publish(as('sensor'), [
+      { signal: 'queue', key: 'x', value: 1, at: new Date(t).toISOString() },
+    ]);
+    expect(r.taken).toBe(1);
+  });
+
+  it('are told in parts when asked to', async () => {
+    const h = hub();
+    await send(h, ['queue', 'a', 1], ['queue', 'b', 2], ['queue', 'c', 3]);
+    const f = h.follow(as('chief'), [{ signal: 'queue' }], () => undefined);
+    const take = async () => {
+      const { values: v, more } = await f.take(2);
+      return [v.map((x) => x.value), more];
+    };
+    expect(await take()).toEqual([[1, 2], true]);
+    await send(h, ['queue', 'a', 4]);
+    expect(await take()).toEqual([[3, 4], false]);
+    f.stop();
+  });
+
   it('are followed: what is new of what was asked for, by the rights of now', async () => {
     const h = hub();
     await send(h, ['temperature', m1, 1], ['temperature', m2, 2], ['queue', 'x', 3]);

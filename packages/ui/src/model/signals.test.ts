@@ -70,6 +70,12 @@ describe('following signals in the web app (D-322)', () => {
     second.h.signal!({ values: [], gone: [{ signal: 'level', key: 'y' }] });
     expect(feed.get('level', 'y')).toBeUndefined();
     expect(told).toBe(3);
+    // Told in parts: before the last one, a value that is missing may still come.
+    second.h.signal!({ all: true, more: true, values: [value('level', 'x', 4)] });
+    expect(feed.follows('level', 'y')).toBe(false);
+    second.h.signal!({ values: [value('level', 'y', 5)] });
+    expect(feed.follows('level', 'y')).toBe(true);
+    expect(feed.all('level').map((v) => v.value)).toEqual([4, 5]);
 
     // The old one breaks while the next is not there yet: something may have been missed.
     off();

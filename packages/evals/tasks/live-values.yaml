@@ -1,0 +1,40 @@
+task: live-values
+brief: |
+  A bakery wants to see its ovens on a page. The roles baker and boss do everything with ovens; the ovens themselves
+  report through a program of their own, which may change nothing else.
+  `oven`: `name` (required), `hall` (east or west) and `hottest` (whole number, the highest temperature allowed).
+  Every oven reports its temperature in °C with one decimal place every 5 seconds. Only the newest temperature matters;
+  nothing of it is kept. One that is older than 30 seconds must not look like one of now. A counter at the shop tells how
+  many people wait: one whole number, which only the boss sees.
+  A page `now`: the temperature of the oven named Stone oven as one number; the temperatures of all ovens as lying bars,
+  a warning above 240 and critical above 260; how many wait at the counter `shop`. Give both kinds of values examples,
+  so that the page can be looked at before the first oven is connected. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: oven, values: { name: Test oven, hall: east, hottest: 280 } }
+    as: baker
+  - data: { op: insert, object: oven, values: { name: Late oven, hall: west, hottest: 250 } }
+    as: boss
+  - render: /p/now
+    as: boss
+    contains: ['Test oven', 'Late oven', '°C']
+  - render: /p/now
+    as: baker
+    contains: ['Test oven', 'Late oven', '°C']
+  - file: app.yaml
+    contains:
+      [
+        'signals:',
+        'of: oven',
+        'stale_after:',
+        'every: 5s',
+        'unit: ',
+        'sample:',
+        'type: decimal',
+        'type: int',
+      ]
+  - file: views/_app.yaml
+    contains: ['chart: hbar', 'marks:', 'signal:', 'key: shop']
