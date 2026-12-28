@@ -18,6 +18,7 @@ import {
   formRules,
   kanbanOps,
   kanbanSettings,
+  cardOps,
   listOps,
   listSettings,
   moveFieldOps,
@@ -61,6 +62,7 @@ import { FormRules, RelatedLists } from './form-extras.js';
 import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useSpecModel, useStudioDraft } from './studio-draft.js';
 
+const ListCards = lazyPage(() => import('./cards-editor.js').then((m) => m.ListCards));
 const ListMarks = lazyPage(() => import('./marks-editor.js').then((m) => m.ListMarks));
 const ListTotals = lazyPage(() => import('./marks-editor.js').then((m) => m.ListTotals));
 /** Only for who opens a report. */
@@ -487,6 +489,15 @@ function ListForm({
           />
           {t('studio.editCells', lang)}
         </label>
+      ) : null}
+      {paged ? (
+        <ListCards
+          cards={settings.cards}
+          fields={filterFields}
+          shown={columns}
+          numbers={numbers}
+          onChange={(cards) => onOps(cardOps(view, settings.cards, cards))}
+        />
       ) : null}
       {paged ? (
         <ListTotals

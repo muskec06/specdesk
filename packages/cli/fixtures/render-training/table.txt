@@ -1,0 +1,10 @@
+[list session] 5 of 5 · sort starts_at
+status: Planned 5 (100%)
+| Title                     | Course            | Room     | Starts                | Seats | Booked | Seats left |   Price | Status  |
+| Working at height         | Forklift basics   | Hall     | Jan 8, 2027, 10:22 PM |     5 |      1 |          4 | €260.00 | Planned |
+| Food hygiene refresher    | Forklift basics   | Workshop | Jan 13, 2027, 6:37 AM |     6 |      0 |          6 |  €60.00 | Planned |
+| Fire safety for wardens   | Working at height | Workshop | Jan 20, 2027, 9:45 AM |     4 |      0 |          4 |  €80.00 | Planned |
+| Forklift basics           | Food hygiene      | Yard     | Jan 21, 2027, 2:03 PM |     2 |      0 |          2 | €420.00 | Planned |
+| First aid in the workshop | Fire safety       | Hall     | Jan 27, 2027, 9:19 PM |     3 |      3 |          0 |  €95.00 | Planned |
+actions: new
+selection: delete, set course|room

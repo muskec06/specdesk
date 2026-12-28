@@ -1,0 +1,34 @@
+object: session
+label: { en: Session, tr: Oturum }
+icon: calendar
+title_field: title
+naming: "S-{YYYY}-{###}"
+fields:
+  title: { type: text, label: { en: Title, tr: Başlık }, required: true, max_length: 140,
+      sample: [First aid in the workshop, Fire safety for wardens, Forklift basics, Working at height, Food hygiene refresher, First aid for schools] }
+  course: { type: link, to: course, label: { en: Course, tr: Kurs }, required: true }
+  photo: { type: attachment, label: { en: Picture, tr: Resim }, accept: [image/*] }
+  room: { type: select, label: { en: Room, tr: Salon }, required: true, options: [hall, workshop, yard] }
+  starts_at: { type: datetime, label: { en: Starts, tr: Başlangıç }, required: true }
+  seats: { type: int, label: { en: Seats, tr: Kontenjan }, required: true, min: 1, sample: [3, 4, 2, 5, 6] }
+  taken: { type: int, label: { en: Booked, tr: Dolu }, count: booking, where: cancelled=false }
+  left: { type: int, label: { en: Seats left, tr: Boş yer }, computed: seats - taken, min: 0 }
+  price: { type: money, label: { en: Price, tr: Ücret }, min: 0, sample: [95, 80, 420, 260, 60] }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    default: planned
+    readonly: true
+    options:
+      - { value: planned, label: { en: Planned, tr: Planlandı } }
+      - { value: open, label: { en: Open, tr: Kayda açık }, tone: success }
+      - { value: held, label: { en: Held, tr: Yapıldı } }
+permissions:
+  office: all
+  trainer: [read]
+workflow:
+  field: status
+  final: [held]
+  transitions:
+    open: { from: planned, to: open, roles: [office], label: { en: Open for booking, tr: Kayda aç } }
+    hold: { from: open, to: held, roles: [office, trainer], label: { en: Was held, tr: Yapıldı } }

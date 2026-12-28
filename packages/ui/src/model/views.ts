@@ -38,6 +38,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, t as tr, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
+import type { RecordCard } from './cards.js';
 import type { StripModel } from './status.js';
 import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
 import {
@@ -154,7 +155,14 @@ export interface ListViewModel {
   title: string;
   columns: Column[];
   /** `fixed`: this record cannot be changed by the person, or no longer (only with `edit`). */
-  rows: { id: string; version: number; href: string; cells: Cell[]; fixed?: true }[];
+  rows: {
+    id: string;
+    version: number;
+    href: string;
+    cells: Cell[];
+    fixed?: true;
+    card?: RecordCard;
+  }[];
   /** Columns whose cells can be written into (`edit: true`, D-304). */
   edit?: string[];
   total: number;
@@ -186,6 +194,8 @@ export interface ListViewModel {
   groups?: ListGroupModel[];
   /** Sums over all records, by column, or why there are none (D-305). */
   totals?: { cells: Record<string, string>; label: string; note?: string; problem?: string };
+  /** Each record can be a card (D-316); `table`: the address asks for the table. */
+  as?: 'cards' | 'table';
   /** The counts above it (faz-32/01). */
   strip?: StripModel;
 }
@@ -239,8 +249,7 @@ export function effectiveQuery(saved: SavedFilter[], query: string): string {
 /** A list query reduced for comparing with saved filters: no paging, keys in order. */
 export function savedKey(query: string): string {
   const p = new URLSearchParams(query.replace(/^\?/, ''));
-  p.delete('offset');
-  p.delete('limit');
+  for (const k of ['offset', 'limit', AS]) p.delete(k);
   p.sort();
   return p.toString();
 }
@@ -661,7 +670,15 @@ function listDef(
   | Partial<
       Pick<
         ListViewDef,
-        'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks' | 'totals' | 'strip'
+        | 'columns'
+        | 'sort'
+        | 'filter'
+        | 'page_size'
+        | 'group_by'
+        | 'marks'
+        | 'totals'
+        | 'strip'
+        | 'cards'
       >
     >
   | undefined {
@@ -750,13 +767,19 @@ export function listColumns(
   return listDef(model, object, view)?.columns ?? defaultColumns(def).filter((n) => n !== parent);
 }
 
+/** In the address: `table` or `cards` for a list that can be both (D-316). */
+export const AS = '_as';
+
 export function listQuery(model: SpecModel, object: string, query: string, view = 'list'): string {
   const v = listDef(model, object, view);
   const q = withDefaults(query, {
     ...(v?.sort ? { sort: v.sort } : {}),
     ...(v?.page_size ? { limit: v.page_size } : {}),
   });
-  return [v?.filter, q].filter(Boolean).join('&');
+  const p = new URLSearchParams(q);
+  if (!p.has(AS)) return [v?.filter, q].filter(Boolean).join('&');
+  p.delete(AS);
+  return [v?.filter, p.toString()].filter(Boolean).join('&');
 }
 
 /** Linked records to look up for titles: object → ids. */
@@ -877,6 +900,19 @@ const replacedCell = (lang: Lang): Omit<Cell, 'value'> => ({
   tone: 'neutral',
 });
 
+/** @internal The same in a list. */
+export const cellOf = (
+  def: ObjectDef,
+  f: Field,
+  value: unknown,
+  fmt: FormatOptions,
+  d: DocLike,
+): Cell =>
+  // Its state no longer counts: a corrected record took its place (D-250).
+  f.name === def.workflow?.field && isReplaced(d)
+    ? { ...replacedCell(fmt.lang), value }
+    : objectCell(def, f, value, fmt, d);
+
 export function cell(f: Field, v: unknown, fmt: FormatOptions, record?: object): Cell {
   const c: Cell = { text: formatValue(f, v, fmt, record), value: v };
   if (f.type === 'link' && typeof v === 'string' && f.to && f.to !== 'user') {
@@ -965,7 +1001,7 @@ export function listView(
   );
   const filters: string[] = [];
   for (const [k, v] of params)
-    if (!['sort', 'limit', 'offset', 'q'].includes(k)) filters.push(`${k}=${v}`);
+    if (!['sort', 'limit', 'offset', 'q', AS].includes(k)) filters.push(`${k}=${v}`);
   const search = params.get('q')?.trim();
   const writes = findView(model, object, view);
   const edit =
@@ -995,12 +1031,7 @@ export function listView(
     id: d.id,
     version: d.version,
     href: `/${object}/${d.id}`,
-    cells: fields.map((f): Cell =>
-      // Its state no longer counts: a corrected record took its place (D-250).
-      f.name === def.workflow?.field && isReplaced(d)
-        ? { ...replacedCell(o.lang), value: d[f.name] }
-        : objectCell(def, f, d[f.name], fmt, d),
-    ),
+    cells: fields.map((f) => cellOf(def, f, d[f.name], fmt, d)),
   }));
   const added = fields.filter((f) => v?.totals?.includes(f.name));
   const sums = (t: ListPage['totals']): Record<string, string> | undefined =>
@@ -1531,14 +1562,23 @@ export async function loadListView(
     ? await Promise.all([both(query), filters])
     : await filters.then(async (s) => [await both(effectiveQuery(s, query)), s] as const);
   const cols = listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query));
-  const { rows, titles } = await loadShown(source, model, def, page.rows, cols);
+  const own = draft.flat ? undefined : shape?.cards;
+  const cards = own && (await import('./cards.js'));
+  const { rows, titles } = await loadShown(source, model, def, page.rows, [
+    ...cols,
+    ...(own ? cards!.cardFields(own) : []),
+  ]);
   const head = by === undefined ? undefined : fieldAt(model, def, parseGroupBy(by).field, o.lang);
   if (head?.type === 'link' && head.to) {
     const ids = new Set((page.groups ?? []).flatMap((g) => g.key ?? []));
     for (const [k, v] of await loadTitles(source, model, new Map([[head.to, ids]])))
       titles.set(k, v);
   }
-  const vm = listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
+  let vm = listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
+  if (own) {
+    const as = new URLSearchParams(query).get(AS) === 'table' ? 'table' : 'cards';
+    vm = { ...cards!.withCards(vm, model, own, rows, o, titles), as };
+  }
   return strip?.parts.length ? { ...vm, strip } : vm;
 }
 

@@ -45,6 +45,17 @@ export const sortKeys = (text: string): SortKey[] =>
 export const sortText = (keys: SortKey[]): string =>
   keys.map((k) => `${k.desc ? '-' : ''}${k.field}`).join(',');
 
+/** The cards of a list as its form shows them; '' where nothing is named (D-316). */
+export interface CardSettings {
+  title: string;
+  status: string;
+  number: string;
+  /** The bar: `value` of `of`, a field or a number. */
+  value: string;
+  of: string;
+  show: string[];
+}
+
 export interface ListSettings {
   columns: string[];
   sort: SortKey[];
@@ -55,6 +66,8 @@ export interface ListSettings {
   groupBy: string;
   /** What the numbers of a column mean (D-299). */
   marks: Record<string, Marks>;
+  /** None: a table only. */
+  cards?: CardSettings;
   /** The select field counted above the list (faz-32/01); '' for none. */
   strip: string;
   /** Its cells can be written into (D-304). */
@@ -107,6 +120,46 @@ export function objectViews(
   return { object, views: rows };
 }
 
+function cardSettings(n: unknown): { cards?: CardSettings } {
+  if (!isMap(n)) return {};
+  const fill = n.get('fill', true);
+  const show = n.get('show', true);
+  const at = (k: string) => text(n.get(k, true));
+  return {
+    cards: {
+      ...{ title: at('title'), status: at('status'), number: at('number') },
+      value: isMap(fill) ? text(fill.get('value', true)) : '',
+      of: isMap(fill) ? text(fill.get('of', true)) : '',
+      show: isSeq(show) ? show.items.map((c) => text(c)).filter(Boolean) : [],
+    },
+  };
+}
+
+/** Ops that make the cards `next`; undefined leaves the table alone. */
+export function cardOps(
+  view: string,
+  cur: CardSettings | undefined,
+  next: CardSettings | undefined,
+): PatchOp[] {
+  if (JSON.stringify(cur) === JSON.stringify(next)) return [];
+  if (!next) return [{ at: at(view, 'cards'), remove: true }];
+  const number = next.of.trim() !== '' && !Number.isNaN(Number(next.of));
+  return [
+    {
+      at: at(view, 'cards'),
+      set: {
+        ...(next.title ? { title: next.title } : {}),
+        ...(next.status ? { status: next.status } : {}),
+        ...(next.number ? { number: next.number } : {}),
+        ...(next.value
+          ? { fill: { value: next.value, of: number ? Number(next.of) : next.of } }
+          : {}),
+        ...(next.show.length ? { show: next.show } : {}),
+      },
+    },
+  ];
+}
+
 /** Settings of one list view (empty when the view is missing). */
 export function listSettings(source: string, name: string): ListSettings {
   const doc = parseDocument(source);
@@ -135,6 +188,7 @@ export function listSettings(source: string, name: string): ListSettings {
     groupBy: text(v.get('group_by', true)),
     marks: isMap(marks) ? (marks.toJSON() as Record<string, Marks>) : {},
     strip: text(v.get('strip', true)),
+    ...cardSettings(v.get('cards', true)),
     edit: text(v.get('edit', true)) === 'true',
     totals: isSeq(totals) ? totals.items.map((c) => text(c)).filter(Boolean) : [],
   };
@@ -1103,6 +1157,10 @@ export function renderViews(
       if (l.pageSize) lines.push(`    page size: ${l.pageSize}`);
       if (l.totals.length) lines.push(`    totals: ${l.totals.join(', ')}`);
       if (l.strip) lines.push(`    counts above: ${l.strip}`);
+      if (l.cards)
+        lines.push(
+          `    cards: ${[l.cards.title, l.cards.status, l.cards.number, l.cards.value && `${l.cards.value} of ${l.cards.of}`, ...l.cards.show].filter(Boolean).join(', ') || 'title and status'}`,
+        );
       if (l.edit) lines.push('    cells to edit');
     }
     if (open?.form) {

@@ -25,6 +25,7 @@ apps quickly, cheaply and correctly.
 | `packages/ui` | App shell, studio and every view (list, form, kanban, calendar, Gantt, tree, reports, prints) |
 | `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `serve`, `mcp` |
 | `examples/purchasing` | Reference app |
+| `examples/training` | Small app: sessions with seats, shown as cards |
 | `examples/quotes` | Small app: records in several currencies |
 
 ## License

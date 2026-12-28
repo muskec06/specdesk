@@ -1,0 +1,11 @@
+object: course
+label: { en: Course, tr: Kurs }
+icon: book
+title_field: name
+fields:
+  name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 120,
+      sample: [First aid, Fire safety, Forklift basics, Working at height, Food hygiene] }
+  days: { type: int, label: { en: Days, tr: Gün }, required: true, min: 1, default: 1, sample: [1, 1, 3, 2, 1] }
+permissions:
+  office: all
+  trainer: [read]

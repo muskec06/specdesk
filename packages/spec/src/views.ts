@@ -32,6 +32,7 @@ import { LIMIT, limitClash, type Marks } from './marks.js';
 import { WATCH_FOR, watchMinutes, type Watch } from './watch.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
+  CardsDef,
   Block,
   FormSection,
   I18nText,
@@ -138,6 +139,17 @@ const overTime = {
   /** Beside it the same days a year before. */
   before: z.enum(['year']).optional(),
 };
+/** The most important of each record at a glance (D-316). */
+const CARD_VALUES = 6;
+const cards = z.strictObject({
+  title: z.string().optional(),
+  status: z.string().optional(),
+  number: z.string().optional(),
+  fill: z
+    .strictObject({ value: z.string(), of: z.union([z.number().min(1), z.string()]) })
+    .optional(),
+  show: z.array(z.string()).max(CARD_VALUES).optional(),
+});
 export const VIEW_SCHEMAS = {
   list: z.strictObject({
     ...common,
@@ -150,6 +162,7 @@ export const VIEW_SCHEMAS = {
     edit: z.boolean().optional(),
     totals: fieldList.optional(),
     strip: name.optional(),
+    cards: cards.optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -841,6 +854,7 @@ function checkView(
         ...listMarks(src, at, v, fields, objects),
         ...listTotals(src, at, v, fields),
         ...listStrip(src, at, v, fields),
+        ...listCards(src, at, v, fields, objects),
       } as ViewDef;
     case 'tree': {
       const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
@@ -1428,6 +1442,60 @@ function listStrip(
   if (v['type'] !== 'list' || v['strip'] === undefined) return {};
   const strip = v['strip'] as string;
   return fieldRef(src, [...at, 'strip'], strip, fields, STRIP) ? { strip } : {};
+}
+
+/** `cards` of a list (D-316): fields of the record or over links, each once. */
+function listCards(
+  src: SourceFile,
+  at: PathSeg[],
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+): { cards?: CardsDef } {
+  const c = v['cards'] as z.infer<typeof cards> | undefined;
+  if (v['type'] !== 'list' || !c) return {};
+  const ref = (
+    key: PathSeg[],
+    name: string | undefined,
+    allowed?: { types: readonly string[]; what: string },
+  ) => {
+    if (name !== undefined) farRef(src, [...at, 'cards', ...key], name, fields, objects, allowed);
+  };
+  const number = { types: [...NUMERIC], what: 'it needs a number field' };
+  ref(['title'], c.title, {
+    types: ['text', 'select', 'link', 'date', 'datetime', 'int'],
+    what: 'a card is headed by a short text',
+  });
+  ref(['status'], c.status, {
+    types: ['select'],
+    what: 'the badge is an option of a select field',
+  });
+  ref(['number'], c.number, number);
+  ref(['fill', 'value'], c.fill?.value, number);
+  if (typeof c.fill?.of === 'string') ref(['fill', 'of'], c.fill.of, number);
+  const seen = new Set<string>();
+  c.show?.forEach((name, i) => {
+    if (seen.has(name)) src.diag('VW005', [...at, 'cards', 'show', i], `'${name}' is listed twice`);
+    seen.add(name);
+    const info = farRef(src, [...at, 'cards', 'show', i], name, fields, objects);
+    if (info && (info.type === 'table' || info.type === 'attachment'))
+      src.diag('VW003', [...at, 'cards', 'show', i], `'${name}' is ${info.type}`, {
+        hint:
+          info.type === 'table'
+            ? 'a card shows single values'
+            : 'leave it out: the first picture of a record is on its card by itself',
+      });
+  });
+  const status = c.status ?? [...fields].find(([, f]) => f.states)?.[0];
+  return {
+    cards: {
+      ...(c.title ? { title: c.title } : {}),
+      ...(status ? { status } : {}),
+      ...(c.number ? { number: c.number } : {}),
+      ...(c.fill ? { fill: { value: c.fill.value, of: c.fill.of } } : {}),
+      show: [...(c.show ?? [])],
+    },
+  };
 }
 
 /** The marks as given; VW019 where two limits contradict each other. */

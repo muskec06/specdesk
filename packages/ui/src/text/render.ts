@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { CardValue } from '../model/cards.js';
 import type { StripModel } from '../model/status.js';
 import type { DraftsViewModel } from '../model/drafts.js';
 import { formatSize } from '@specdesk/spec/browser';
@@ -82,6 +83,7 @@ export function renderList(vm: ListViewModel): string {
     lines.push(`notice: view '${vm.applied.name}' lost columns ${vm.applied.dropped.join(', ')}`);
   if (vm.strip) lines.push(`${vm.strip.field}: ${stripText(vm.strip)}`);
   if (vm.rows.length === 0) lines.push('(no rows)');
+  else if (vm.as === 'cards') lines.push(...cardLines(vm), '(as a table: ?_as=table)');
   else
     lines.push(
       ...withHeadings(
@@ -109,6 +111,27 @@ export function renderList(vm: ListViewModel): string {
 const stripText = (s: StripModel): string =>
   s.parts.map((p) => `${p.chosen ? '* ' : ''}${p.label} ${p.count} (${p.percent}%)`).join(' | ') ||
   '(no rows)';
+
+/** A card in two lines: what stands out, then its values. */
+const cardLines = (vm: ListViewModel): string[] =>
+  vm.rows.flatMap((r, i) => {
+    const { card } = r;
+    if (!card) return [];
+    const g = vm.groups?.find((x) => x.from === i);
+    const named = (x: CardValue) => `${x.label}: ${signed(x.text, x.mark)}`;
+    const top = [
+      `[card] ${card.title}`,
+      card.status?.text ? `(${card.status.text})` : '',
+      card.number ? `# ${named(card.number)}` : '',
+      card.fill ? `| ${card.fill.label} ${card.fill.text}` : '',
+      card.image ? '| picture' : '',
+    ];
+    return [
+      ...(g ? [`-- ${g.label}${g.goesOn ? ' (continued)' : ''} (${g.count}) --`] : []),
+      top.filter(Boolean).join(' '),
+      ...(card.show.length ? [`  ${card.show.map(named).join(' | ')}`] : []),
+    ];
+  });
 
 /** The sums under their columns; what they are of stands in the first one. */
 const footOf = (columns: Column[], t: NonNullable<ListViewModel['totals']>): string[] =>

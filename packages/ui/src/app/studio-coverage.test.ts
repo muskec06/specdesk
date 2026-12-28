@@ -158,11 +158,14 @@ const EDITED = new Set([
     'filter',
     'page_size',
     'strip',
+    'cards',
     'group_by',
     'marks',
     'edit',
     'totals',
   ]),
+  ...under('view.list.cards', ['title', 'status', 'number', 'fill', 'show']),
+  ...under('view.list.cards.fill', ['value', 'of']),
   ...under('view.list.marks', ['danger', 'warning', 'success', 'bar']),
   ...under('view.form', ['layout', 'rules', 'related', 'code']),
   ...under('view.form.rules', ['show_if', 'require_if']),
@@ -280,6 +283,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'keep-editor.tsx': 1,
   'reminders-editor.tsx': 1,
   // The name of a rule and its message.
+  // A number as the whole of a card's bar.
+  'cards-editor.tsx': 1,
   'checks-editor.tsx': 2,
   'studio.tsx': 2,
   'report-editor.tsx': 1,

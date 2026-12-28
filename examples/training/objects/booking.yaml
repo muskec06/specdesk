@@ -1,0 +1,12 @@
+object: booking
+label: { en: Booking, tr: Kayıt }
+icon: user
+title_field: person
+fields:
+  session: { type: link, to: session, label: { en: Session, tr: Oturum }, required: true }
+  person: { type: text, label: { en: Person, tr: Kişi }, required: true, personal: true, max_length: 120,
+      sample: [Ada Brook, Noor Demir, Sam Whitfield, Lena Fischer, Omar Haddad, Ines Costa, Theo Lind, Maya Reyes] }
+  cancelled: { type: bool, label: { en: Cancelled, tr: İptal }, default: false, required: true }
+permissions:
+  office: all
+  trainer: [read]

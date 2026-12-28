@@ -65,6 +65,10 @@ const headers = () =>
     .slice(1)
     .map((h) => h.textContent);
 
+/** Without the counts above the list, asked for beside it. */
+const lists = (source: { calls: string[] }) =>
+  source.calls.filter((c) => !c.includes('_aggregate'));
+
 describe('configured views', () => {
   it('groups the navigation by the app menu', async () => {
     setup('/');
@@ -104,21 +108,14 @@ describe('configured views', () => {
       'Status',
       'Total',
     ]);
-    // The counts above the list are asked for beside it.
-    expect(source.calls.filter((c) => !c.includes('_aggregate')).at(-1)).toContain(
-      'sort=-order_date,record_name',
-    );
+    expect(lists(source).at(-1)).toContain('sort=-order_date,record_name');
     expect(screen.getByRole('columnheader', { name: /Order date/ }).getAttribute('aria-sort')).toBe(
       'descending',
     );
     await userEvent.click(screen.getByRole('button', { name: /Order date/ }));
-    await waitFor(() =>
-      expect(source.calls.filter((c) => !c.includes('_aggregate')).at(-1)).toContain(
-        'sort=order_date',
-      ),
-    );
+    await waitFor(() => expect(lists(source).at(-1)).toContain('sort=order_date'));
     await userEvent.click(screen.getByRole('button', { name: /Order date/ }));
-    await waitFor(() => expect(source.calls.at(-1)).toContain('sort=-order_date'));
+    await waitFor(() => expect(lists(source).at(-1)).toContain('sort=-order_date'));
   });
 
   it('switches between list views with tabs; the view filter is not a chip', async () => {

@@ -356,6 +356,25 @@ views:
   has. Values without records are left out.
 - On a page the block `status` shows the same, see [Pages](pages.md#data-blocks). Without a network a list has no counts.
 
+With `cards` a list opens as cards, which say the most important things of each record at a glance:
+
+```yaml
+views:
+  list:
+    type: list
+    columns: [title, room, starts_at, seats, taken, left, status]
+    cards: { number: left, fill: { value: taken, of: seats }, show: [starts_at, room] }
+```
+
+- `title` heads the card (default: the title of the record), `status` is its badge (default: the field of the workflow),
+  `number` stands large, `fill` is a bar for how full it is and `show` names up to six values. All are optional, and
+  each can be a field over a link, `course.name`.
+- `of` is a number field or a number, `of: 100`. Without a whole there is no bar; over it the text says `15 of 12 (125%)`.
+- The first picture in an attachment field of the record is on its card by itself.
+- Filters, search, groups, pages, totals and the selection are those of the list. A button turns the cards into the
+  table and back; the browser remembers it for each list. `?_as=table` or `?_as=cards` in an address asks for one.
+- A phone has the same cards, without the button. A color that a column gets from `marks` is on the card too.
+
 With `edit: true` people type in the cells of a list, without opening each record:
 
 ```yaml

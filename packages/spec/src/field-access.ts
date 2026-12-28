@@ -122,6 +122,15 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         if (out.type === 'list' && out.group_by && n.no(parseGroupBy(out.group_by).field))
           delete out.group_by;
         if (out.type === 'list' && n.no(out.strip)) delete out.strip;
+        if (out.type === 'list' && out.cards) {
+          const c = { ...out.cards, show: n.keep(out.cards.show) };
+          if (n.no(c.title)) delete c.title;
+          if (n.no(c.status)) delete c.status;
+          if (n.no(c.number)) delete c.number;
+          const of = c.fill?.of;
+          if (n.no(c.fill?.value) || (typeof of === 'string' && n.no(of))) delete c.fill;
+          out.cards = c;
+        }
         // A limit would tell something of the number behind it (D-299).
         if (out.type === 'list' && out.marks) {
           const seen = Object.entries(out.marks).filter(([f]) => !n.no(f) && reads(v.object, f));

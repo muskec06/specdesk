@@ -7,7 +7,7 @@ import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { addFilter, filterKey, parseFilters } from './filters.js';
 import type { DataSource } from './source.js';
-import { fieldOf, objectDef, type ViewOptions } from './views.js';
+import { AS, fieldOf, objectDef, type ViewOptions } from './views.js';
 import { tonesOf, type StateTone } from './workflow.js';
 
 export interface StripPart {
@@ -36,7 +36,7 @@ export interface StripModel {
   parts: StripPart[];
 }
 
-const PAGING = new Set(['sort', 'limit', 'offset']);
+const PAGING = new Set(['sort', 'limit', 'offset', AS]);
 
 /** The query with its filters on `field` and its paging taken out. */
 function without(query: string, field: string, sorted: boolean): string {

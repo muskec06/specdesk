@@ -1,0 +1,7 @@
+app: training
+label: { en: Training, tr: Eğitim }
+description: Reference app - sessions with a number of seats, shown as cards that fill up.
+roles: [office, trainer]
+languages: [en, tr]
+currency: EUR
+theme: { accent: teal, neutral: stone }

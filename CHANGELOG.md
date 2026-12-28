@@ -35,6 +35,9 @@ Phase 32 (at a glance):
 
 - `strip: status` on a list says on one line how many records have each status; a click shows only these. The block
   `status: { object: ticket }` does it on a page. The numbers are those of the filtered lists, for every role.
+- `cards` on a list opens it as cards: a badge, a large number, a bar for how full it is, some values and the record's
+  picture. A button turns it into the table and back; phones show the same cards. `examples/training` has sessions
+  with seats.
 
 Phase 31 (from what is there):
 

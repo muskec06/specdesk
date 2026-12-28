@@ -38,6 +38,7 @@ import {
 } from '../model/filters.js';
 import { type ViewColumn } from '../model/source.js';
 import {
+  AS,
   fieldOf,
   copyHref,
   findView,
@@ -75,6 +76,7 @@ const StatusStrip = lazyPage(
   () => import('./status-strip.js').then((m) => m.StatusStrip),
   'nothing',
 );
+const RecordTiles = lazyPage(() => import('./record-tiles.js').then((m) => m.RecordTiles), 'rows');
 const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
 
 type Row = ListViewModel['rows'][number];
@@ -444,6 +446,20 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     placeholderData: keepPreviousData,
   });
   const vm = q.data;
+  /** The person's last choice between the table and the cards (D-316); the address goes before it. */
+  const asKey = `specdesk.as.${object}/${view}`;
+  const [as, setAs] = useState(() => globalThis.localStorage?.getItem(asKey));
+  const asked = new URLSearchParams(query).get(AS);
+  const tiles = !!vm?.as && (phone || (asked ?? as) !== 'table');
+  const turn = () => {
+    const next = tiles ? 'table' : 'cards';
+    globalThis.localStorage?.setItem(asKey, next);
+    setAs(next);
+    if (!asked) return;
+    const p = new URLSearchParams(query);
+    p.delete(AS);
+    go(p.toString());
+  };
   /** The heading over row `i`, when a group begins there. */
   const heading = (i: number, show: (g: ListGroupModel) => ReactNode): ReactNode => {
     const g = vm?.groups?.find((x) => x.from === i);
@@ -586,6 +602,13 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     const to = vm.offset + vm.rows.length;
     /** Not from a copy without a network. */
     const edits = drafting ? undefined : vm.edit;
+    const tick = (r: Row) => (
+      <Checkbox
+        aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
+        checked={selection[r.id] === true}
+        onCheckedChange={(v) => select(r.id, v)}
+      />
+    );
     const cards = (
       <>
         {selected ? (
@@ -598,34 +621,37 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             <span aria-hidden>{t('list.selectAll', lang)}</span>
           </label>
         ) : null}
-        <RecordCards
-          label={vm.title}
-          columns={vm.columns}
-          rows={vm.rows}
-          {...(vm.groups
-            ? { heading: (i: number) => heading(i, (g) => <GroupHead group={g} sums />) }
-            : {})}
-          className={cn('sd-card px-3', q.isPlaceholderData && 'opacity-60')}
-          lead={(r) => (
-            <Checkbox
-              aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
-              checked={selection[r.id] === true}
-              onCheckedChange={(v) => select(r.id, v)}
-            />
-          )}
-          value={(r, c, cell) =>
-            cell.widget || c.type === 'attachment' ? (
-              <CellView
-                column={c}
-                cell={cell}
-                first={false}
-                href={r.href}
-                object={vm.object}
-                id={r.id}
-              />
-            ) : undefined
-          }
-        />
+        {tiles ? (
+          <RecordTiles
+            vm={vm}
+            className={q.isPlaceholderData && 'opacity-60'}
+            heading={(i) => heading(i, (g) => <GroupHead group={g} sums />)}
+            lead={tick}
+          />
+        ) : (
+          <RecordCards
+            label={vm.title}
+            columns={vm.columns}
+            rows={vm.rows}
+            {...(vm.groups
+              ? { heading: (i: number) => heading(i, (g) => <GroupHead group={g} sums />) }
+              : {})}
+            className={cn('sd-card px-3', q.isPlaceholderData && 'opacity-60')}
+            lead={tick}
+            value={(r, c, cell) =>
+              cell.widget || c.type === 'attachment' ? (
+                <CellView
+                  column={c}
+                  cell={cell}
+                  first={false}
+                  href={r.href}
+                  object={vm.object}
+                  id={r.id}
+                />
+              ) : undefined
+            }
+          />
+        )}
         {vm.totals ? (
           <div className="sd-card px-3">
             <CardFoot columns={vm.columns} totals={vm.totals} />
@@ -635,7 +661,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     );
     body = (
       <>
-        {phone ? (
+        {phone || tiles ? (
           cards
         ) : (
           <div
@@ -804,7 +830,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           </div>
         )}
         <div className="flex items-center gap-2 text-sm text-muted">
-          {selected ? null : (
+          {selected || tiles ? null : (
             <span className="hidden sm:inline">
               {t(canCreate ? 'list.keys' : 'list.keysRead', lang)}
               {edits ? `. ${t('list.keysCells', lang)}` : ''}
@@ -869,10 +895,10 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         >
           <FilterBar def={def} query={query} onChange={go} />
         </div>
-        {phone && vm ? (
+        {(phone || tiles) && vm ? (
           <NativeSelect
             aria-label={t('list.sort', lang)}
-            className="max-w-40"
+            className="max-w-40 sm:h-8"
             value={sort.some((x) => x.key === sortKey) ? sortKey : ''}
             onChange={(e) => go(setSort(query, e.target.value))}
           >
@@ -910,7 +936,12 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               {t('assign.mine', lang)}
             </Button>
           ) : null}
-          {vm ? (
+          {vm?.as && !phone ? (
+            <Button size="sm" variant="ghost" icon={tiles ? 'table' : 'dashboard'} onClick={turn}>
+              {t(tiles ? 'list.asTable' : 'list.asCards', lang)}
+            </Button>
+          ) : null}
+          {vm && !tiles ? (
             <ColumnChooser
               def={def}
               view={view}

@@ -104,7 +104,7 @@ export function viewsSummary(): string {
     ...types,
     '  columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)',
     '  list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings',
-    "  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts",
+    "  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, show: [..]}: opens as cards",
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
     '  form related: [{object, link_field, match: <link field here: same target>, columns, sort}]',
     '  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object',

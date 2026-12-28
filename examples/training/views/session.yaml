@@ -1,0 +1,18 @@
+object: session
+views:
+  list:
+    type: list
+    label: { en: Sessions, tr: Oturumlar }
+    columns: [title, course, room, starts_at, seats, taken, left, price, status]
+    sort: starts_at
+    strip: status
+    cards: { number: left, fill: { value: taken, of: seats }, show: [starts_at, room, price] }
+  calendar:
+    type: calendar
+    label: { en: Calendar, tr: Takvim }
+    date_field: starts_at
+    color_by: status
+  form:
+    type: form
+    related:
+      - { object: booking, link_field: session, columns: [person, cancelled] }

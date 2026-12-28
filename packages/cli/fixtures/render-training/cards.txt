@@ -1,0 +1,15 @@
+[list session] 5 of 5 · sort starts_at
+status: Planned 5 (100%)
+[card] Working at height (Planned) # Seats left: 4 | Booked 1 of 5 (20%)
+  Starts: Jan 8, 2027, 10:22 PM | Room: Hall | Price: €260.00
+[card] Food hygiene refresher (Planned) # Seats left: 6 | Booked 0 of 6 (0%)
+  Starts: Jan 13, 2027, 6:37 AM | Room: Workshop | Price: €60.00
+[card] Fire safety for wardens (Planned) # Seats left: 4 | Booked 0 of 4 (0%)
+  Starts: Jan 20, 2027, 9:45 AM | Room: Workshop | Price: €80.00
+[card] Forklift basics (Planned) # Seats left: 2 | Booked 0 of 2 (0%)
+  Starts: Jan 21, 2027, 2:03 PM | Room: Yard | Price: €420.00
+[card] First aid in the workshop (Planned) # Seats left: 0 | Booked 3 of 3 (100%)
+  Starts: Jan 27, 2027, 9:19 PM | Room: Hall | Price: €95.00
+(as a table: ?_as=table)
+actions: new
+selection: delete, set course|room

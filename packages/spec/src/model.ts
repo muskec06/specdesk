@@ -290,6 +290,17 @@ interface ViewBase {
   label: I18nText;
 }
 
+/** What a record's card says (D-316); the title of the record where none is named. */
+export interface CardsDef {
+  title?: string;
+  /** Its badge: a select field, the workflow's unless it says otherwise. */
+  status?: string;
+  number?: string;
+  /** A bar: `value` of `of`, a field or a number. */
+  fill?: { value: string; of: string | number };
+  show: string[];
+}
+
 export interface ListViewDef extends ViewBase {
   type: 'list';
   columns?: string[];
@@ -304,6 +315,8 @@ export interface ListViewDef extends ViewBase {
   totals?: string[];
   /** The select field whose values are counted above the list (faz-32/01). */
   strip?: string;
+  /** It opens as cards; a person can turn it into a table (D-316). */
+  cards?: CardsDef;
   /** Its cells can be written into, where the person may (D-304). */
   edit?: boolean;
   /** What the numbers of a column mean, by its field (D-299). */

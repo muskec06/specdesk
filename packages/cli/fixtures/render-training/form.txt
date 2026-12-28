@@ -1,0 +1,12 @@
+[form session new] New Session
+Title*: —
+Course*: —
+Picture: —
+Room*: —
+Starts*: —
+Seats*: —
+Booked = 0
+Seats left = —
+Price: —
+Status: Planned (read-only)
+actions: save
