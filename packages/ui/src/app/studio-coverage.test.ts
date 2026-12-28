@@ -11,6 +11,7 @@ import {
   FIELD_SCHEMAS,
   objectSchema,
   pageSchema,
+  SIGNAL_BLOCKS,
   permissionRuleSchema,
   VIEW_SCHEMAS,
 } from '@specdesk/spec';
@@ -37,6 +38,7 @@ import {
   PAGE_SETTINGS,
   type BlockKind,
 } from '../model/page-editor.js';
+import { SIGNAL_SETTINGS } from '../model/signal-editor.js';
 import { THEME_KEYS } from '../model/theme-editor.js';
 
 /** The parts of a zod schema the walk needs. */
@@ -67,6 +69,7 @@ const SPEC = new Set([
   ...Object.entries(FIELD_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `field.${k}`)),
   ...Object.entries(VIEW_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `view.${k}`)),
   ...Object.entries(BLOCK_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `block.${k}`)),
+  ...Object.entries(SIGNAL_BLOCKS).flatMap(([k, s]) => keysOf(s as unknown as Node, `block.${k}`)),
 ]);
 
 /** The columns of the field table, and the name kept when a field is renamed. */
@@ -126,6 +129,9 @@ const EDITED = new Set([
   ...under('field.select.options', ['value', 'label', 'tone']),
   ...under('field.multiselect.options', ['value', 'label', 'tone']),
   // Object and role are given when the form is made.
+  ...under('app', ['signals']),
+  ...under('app.signals', ['label', 'options', ...SIGNAL_SETTINGS]),
+  ...under('app.signals.options', ['value', 'label', 'tone']),
   ...under('app', ['forms']),
   ...under('app.forms', [
     'object',
@@ -148,6 +154,8 @@ const EDITED = new Set([
   ...(Object.keys(BLOCK_SETTINGS) as BlockKind[]).flatMap((k) =>
     under(`block.${k}`, BLOCK_SETTINGS[k]),
   ),
+  ...under('block.kpi.marks', ['danger', 'warning', 'success']),
+  ...under('block.chart.marks', ['danger', 'warning', 'success']),
   ...under('block.links', ['label', 'to']),
   ...under('block.attention.from', [
     'object',
@@ -228,7 +236,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = { 'app.signals': 'faz-33/04b' };
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -308,6 +316,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'report-editor.tsx': 1,
   // The number of a limit.
   'marks-editor.tsx': 1,
+  // The name of a live value and what is typed about it (one for unit, samples, description).
+  'signals-editor.tsx': 3,
   'view-editor.tsx': 6,
   'view-forms.tsx': 3,
 };
@@ -395,10 +405,11 @@ describe('text forms in the studio (faz-21/05)', () => {
       typed(
         [...new Set([...Object.values(BLOCK_SETTINGS).flat(), ...PAGE_SETTINGS])],
         BLOCK_TEXT_FORMS,
-        ['label', 'description', 'alt', 'limit', 'history', 'subtitle'],
+        ['label', 'description', 'alt', 'limit', 'history', 'subtitle', 'key'],
       ),
     ).toEqual([
       'object',
+      'signal',
       'measure',
       'filter',
       'date',
@@ -406,6 +417,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'running',
       'before',
       'better',
+      'marks',
       'span',
       'span_md',
       'card',

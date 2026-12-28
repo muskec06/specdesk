@@ -96,6 +96,7 @@ export {
   BLOCK_SCHEMAS,
   PAGE_TYPES,
   pageSchema,
+  SIGNAL_BLOCKS,
   VIEW_SCHEMAS,
   VIEW_TYPES,
 } from './views.js';

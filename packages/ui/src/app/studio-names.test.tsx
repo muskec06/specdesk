@@ -30,6 +30,8 @@ currency: EUR
 theme: { accent: teal, radius: small }
 forms:
   ask: { object: job, role: site, label: { en: Ask us, tr: Bize sorun }, fields: [note] }
+signals:
+  heat: { type: int, label: { en: Heat, tr: Isı }, unit: C, every: 5s, read: [boss], write: [boss] }
 `,
   'objects/job.yaml': `object: job
 label: { en: Job, tr: İş }
@@ -51,7 +53,7 @@ fields:
       - { value: s1, label: { en: Open, tr: Açık } }
       - { value: s2, label: { en: Done, tr: Bitti } }
     default: s1
-  marks: { type: multiselect, options: [m1, m2], label: { en: Marks, tr: İşaretler } }
+  grades: { type: multiselect, options: [m1, m2], label: { en: Marks, tr: İşaretler } }
   keeper: { type: link, to: user, label: { en: Keeper, tr: Sorumlu } }
   photo: { type: attachment, label: { en: Photo, tr: Foto } }
   parts:
@@ -92,6 +94,7 @@ views:
       - compare: { object: job, measure: count, date: due, period: week, label: { en: D, tr: D } }
       - image: { object: job, field: photo, fit: contain, height: small, label: { en: I, tr: I } }
       - gallery: { object: job, field: photo, label: { en: G, tr: G } }
+      - kpi: { signal: heat, key: k, label: { en: K, tr: K }, marks: { danger: '>1' } }
       - record: { object: job, mine: true, label: { en: R, tr: R } }
       - section: { label: { en: S, tr: S }, collapsible: true, blocks: [{ text: { en: In, tr: İç } }] }
       - tabs: [{ label: { en: One, tr: Bir }, blocks: [{ text: { en: In, tr: İç } }] }]
@@ -175,6 +178,7 @@ describe('names in the studio', () => {
     ['/studio/app/menu', []],
     ['/studio/app/theme', []],
     ['/studio/app/forms', []],
+    ['/studio/app/signals', []],
   ];
   it.each(['en', 'tr'] as const)('leave no raw key on a screen: %s', async (lang) => {
     localStorage.setItem('specdesk.prefs', JSON.stringify({ lang, theme: 'light' }));

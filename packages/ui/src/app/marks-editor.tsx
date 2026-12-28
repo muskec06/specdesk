@@ -10,12 +10,15 @@ export function MarksEditor({
   name,
   title,
   marks = {},
+  bar = true,
   onChange,
 }: {
   name: string;
   /** Said in the heading where several stand below each other. */
   title?: string;
   marks: Marks | undefined;
+  /** Whether it can have a bar. */
+  bar?: boolean;
   onChange: (marks: Marks | undefined) => void;
 }) {
   const { lang } = useApp();
@@ -26,10 +29,11 @@ export function MarksEditor({
     onChange(Object.keys(next).length ? next : undefined);
   };
   return (
-    <details className="w-full">
+    // A page starts over with every change: what was just picked must not fold away.
+    <details className="w-full" open={!bar && Object.keys(marks).length > 0}>
       <summary className="cursor-pointer text-xs text-muted touch:py-3.5">
         {title ? `${title} · ` : ''}
-        {t('studio.marks', lang)}
+        {t(bar ? 'studio.marks' : 'studio.signal.limits', lang)}
         {Object.keys(marks).length ? ` (${Object.keys(marks).length})` : ''}
       </summary>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
@@ -72,14 +76,16 @@ export function MarksEditor({
             </span>
           );
         })}
-        <label className="flex items-center gap-2 touch:min-h-11">
-          <Checkbox
-            aria-label={`${name}: ${t('studio.markBar', lang)}`}
-            checked={!!marks.bar}
-            onCheckedChange={(v) => set({ bar: v === true ? true : undefined })}
-          />
-          {t('studio.markBar', lang)}
-        </label>
+        {bar ? (
+          <label className="flex items-center gap-2 touch:min-h-11">
+            <Checkbox
+              aria-label={`${name}: ${t('studio.markBar', lang)}`}
+              checked={!!marks.bar}
+              onCheckedChange={(v) => set({ bar: v === true ? true : undefined })}
+            />
+            {t('studio.markBar', lang)}
+          </label>
+        ) : null}
       </div>
     </details>
   );

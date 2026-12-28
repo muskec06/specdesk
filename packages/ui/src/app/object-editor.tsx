@@ -51,6 +51,7 @@ import {
   wasSaved,
   type FieldEdit,
   type FieldRow,
+  type OptionsOwner,
   type PatchOp,
   keepOf,
   remindersOf,
@@ -481,12 +482,12 @@ const HEAD_PLACEHOLDERS = { naming: 'PO-{YYYY}-{#####}', description: '' };
  * The options of a select field: value, label, color and order (faz-19/02, faz-20/05b). The
  * value of a saved option stays: records hold it, and what people read is its label.
  */
-function OptionsTable({
+export function OptionsTable({
   row,
   saved,
   onOps,
 }: {
-  row: FieldRow;
+  row: OptionsOwner;
   /** Values in the saved file. */
   saved: readonly string[];
   onOps: (ops: PatchOp[] | string) => void;

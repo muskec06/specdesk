@@ -16,6 +16,7 @@ import {
   type Expr,
   type FilterOp,
   type ObjectDef,
+  type SignalDef,
 } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import type { FieldRow } from './object-editor.js';
@@ -303,8 +304,12 @@ export const withOffset = (base: string, n: number, unit: string): string =>
 export const blockObject = (
   settings: Record<string, string>,
   objects: ObjectDef[],
+  signals: readonly SignalDef[] = [],
 ): ObjectDef | undefined => {
-  const name = settings['object'] || (settings['view'] ?? '').split('/')[0];
+  const name =
+    signals.find((s) => s.name === settings['signal'])?.of ||
+    settings['object'] ||
+    (settings['view'] ?? '').split('/')[0];
   return objects.find((o) => o.name === name);
 };
 

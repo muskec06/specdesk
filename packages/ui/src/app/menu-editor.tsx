@@ -78,111 +78,110 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
               edit({ items: next });
             };
             return (
-              <li
-                key={g.index}
-                role="group"
-                aria-label={name}
-                className="flex flex-col gap-2 sd-card p-4"
-              >
-                <div className="flex flex-wrap items-center gap-1">
-                  <Input
-                    aria-label={`${name} ${t('studio.groupLabel', lang)}`}
-                    placeholder={t('studio.groupLabel', lang)}
-                    defaultValue={g.label}
-                    onBlur={(e) => edit({ label: e.target.value })}
-                    className="w-48"
+              <li key={g.index}>
+                <div role="group" aria-label={name} className="flex flex-col gap-2 sd-card p-4">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Input
+                      aria-label={`${name} ${t('studio.groupLabel', lang)}`}
+                      placeholder={t('studio.groupLabel', lang)}
+                      defaultValue={g.label}
+                      onBlur={(e) => edit({ label: e.target.value })}
+                      className="w-48"
+                    />
+                    <RowButton
+                      does="up"
+                      label={`${name} ${t('studio.up', lang)}`}
+                      onClick={() => d.add(moveGroupOps(g.index, -1))}
+                    />
+                    <RowButton
+                      does="down"
+                      label={`${name} ${t('studio.down', lang)}`}
+                      onClick={() => d.add(moveGroupOps(g.index, 1))}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => d.add(removeGroupOps(menu, g.index))}
+                    >
+                      {t('studio.removeGroup', lang, { name })}
+                    </Button>
+                  </div>
+                  <RolePicks
+                    legend={t('studio.shownTo', lang)}
+                    name={`${name} ${t('studio.shownTo', lang)}`}
+                    hint={t('studio.everyone', lang)}
+                    roles={roles}
+                    value={g.roles}
+                    onChange={(next) => edit({ roles: next })}
                   />
-                  <RowButton
-                    does="up"
-                    label={`${name} ${t('studio.up', lang)}`}
-                    onClick={() => d.add(moveGroupOps(g.index, -1))}
-                  />
-                  <RowButton
-                    does="down"
-                    label={`${name} ${t('studio.down', lang)}`}
-                    onClick={() => d.add(moveGroupOps(g.index, 1))}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => d.add(removeGroupOps(menu, g.index))}
-                  >
-                    {t('studio.removeGroup', lang, { name })}
-                  </Button>
-                </div>
-                <RolePicks
-                  legend={t('studio.shownTo', lang)}
-                  name={`${name} ${t('studio.shownTo', lang)}`}
-                  hint={t('studio.everyone', lang)}
-                  roles={roles}
-                  value={g.roles}
-                  onChange={(next) => edit({ roles: next })}
-                />
-                {g.problems.map((p, i) => (
-                  <p key={i} className="text-danger">
-                    <span className="font-mono">{p.code}</span> {p.message}{' '}
-                    <span className="text-muted">{p.hint}</span>
-                  </p>
-                ))}
-                <ul className="flex flex-col gap-1">
-                  {g.items.map((item, i) => (
-                    <li key={item} className="flex items-center gap-1">
-                      <span title={item} className="w-44 text-sm">
-                        {text(item)}
-                      </span>
-                      <RowButton
-                        does="up"
-                        label={`${item} ${t('studio.up', lang)}`}
-                        onClick={() => moveItem(i, -1)}
-                      />
-                      <RowButton
-                        does="down"
-                        label={`${item} ${t('studio.down', lang)}`}
-                        onClick={() => moveItem(i, 1)}
-                      />
-                      <RowButton
-                        does="remove"
-                        label={`${item} ${t('studio.remove', lang)}`}
-                        onClick={() => edit({ items: g.items.filter((x) => x !== item) })}
-                      />
-                      {menu.length > 1 ? (
-                        <NativeSelect
-                          aria-label={`${item} ${t('studio.moveTo', lang)}`}
-                          value=""
-                          onChange={(e) =>
-                            e.target.value &&
-                            d.add(moveItemOps(menu, item, g.index, Number(e.target.value)))
-                          }
-                          className="w-auto min-w-40"
-                        >
-                          <option value="">{t('studio.moveTo', lang)}</option>
-                          {menu.map((o) =>
-                            o.index === g.index ? null : (
-                              <option key={o.index} value={o.index}>
-                                {o.label || t('studio.groupN', lang, { n: o.index + 1 })}
-                              </option>
-                            ),
-                          )}
-                        </NativeSelect>
-                      ) : null}
-                    </li>
+                  {g.problems.map((p, i) => (
+                    <p key={i} className="text-danger">
+                      <span className="font-mono">{p.code}</span> {p.message}{' '}
+                      <span className="text-muted">{p.hint}</span>
+                    </p>
                   ))}
-                </ul>
-                <NativeSelect
-                  aria-label={`${name} ${t('studio.addItem', lang)}`}
-                  value=""
-                  onChange={(e) => e.target.value && edit({ items: [...g.items, e.target.value] })}
-                  className="w-auto min-w-56 self-start"
-                >
-                  <option value="">{t('studio.addItem', lang)}</option>
-                  {choices
-                    .filter((c) => !placed.has(c) && !hidden.includes(c))
-                    .map((c) => (
-                      <option key={c} value={c}>
-                        {text(c)}
-                      </option>
+                  <ul className="flex flex-col gap-1">
+                    {g.items.map((item, i) => (
+                      <li key={item} className="flex items-center gap-1">
+                        <span title={item} className="w-44 text-sm">
+                          {text(item)}
+                        </span>
+                        <RowButton
+                          does="up"
+                          label={`${item} ${t('studio.up', lang)}`}
+                          onClick={() => moveItem(i, -1)}
+                        />
+                        <RowButton
+                          does="down"
+                          label={`${item} ${t('studio.down', lang)}`}
+                          onClick={() => moveItem(i, 1)}
+                        />
+                        <RowButton
+                          does="remove"
+                          label={`${item} ${t('studio.remove', lang)}`}
+                          onClick={() => edit({ items: g.items.filter((x) => x !== item) })}
+                        />
+                        {menu.length > 1 ? (
+                          <NativeSelect
+                            aria-label={`${item} ${t('studio.moveTo', lang)}`}
+                            value=""
+                            onChange={(e) =>
+                              e.target.value &&
+                              d.add(moveItemOps(menu, item, g.index, Number(e.target.value)))
+                            }
+                            className="w-auto min-w-40"
+                          >
+                            <option value="">{t('studio.moveTo', lang)}</option>
+                            {menu.map((o) =>
+                              o.index === g.index ? null : (
+                                <option key={o.index} value={o.index}>
+                                  {o.label || t('studio.groupN', lang, { n: o.index + 1 })}
+                                </option>
+                              ),
+                            )}
+                          </NativeSelect>
+                        ) : null}
+                      </li>
                     ))}
-                </NativeSelect>
+                  </ul>
+                  <NativeSelect
+                    aria-label={`${name} ${t('studio.addItem', lang)}`}
+                    value=""
+                    onChange={(e) =>
+                      e.target.value && edit({ items: [...g.items, e.target.value] })
+                    }
+                    className="w-auto min-w-56 self-start"
+                  >
+                    <option value="">{t('studio.addItem', lang)}</option>
+                    {choices
+                      .filter((c) => !placed.has(c) && !hidden.includes(c))
+                      .map((c) => (
+                        <option key={c} value={c}>
+                          {text(c)}
+                        </option>
+                      ))}
+                  </NativeSelect>
+                </div>
               </li>
             );
           })}

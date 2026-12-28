@@ -551,7 +551,10 @@ type OptionMap = { value: string; label?: string | Record<string, string>; tone?
 const optionMap = (o: unknown): OptionMap =>
   o !== null && typeof o === 'object' ? (o as OptionMap) : { value: String(o) };
 
-export function optionRows(row: FieldRow, lang: Lang = 'en'): OptionRow[] {
+/** What the editor of options needs of a field, or of a signal (faz-33/04b). */
+export type OptionsOwner = Pick<FieldRow, 'ref' | 'path' | 'optionItems' | 'default'>;
+
+export function optionRows(row: OptionsOwner, lang: Lang = 'en'): OptionRow[] {
   return row.optionItems.map((item) => {
     const o = optionMap(item);
     const map = textMap(o.label);
@@ -566,7 +569,7 @@ export function optionRows(row: FieldRow, lang: Lang = 'en'): OptionRow[] {
 
 /** Ops that change option `i`'s label in `lang` or its tone; what is left bare is a plain value. */
 export function optionOps(
-  row: FieldRow,
+  row: OptionsOwner,
   i: number,
   edit: { label?: string; tone?: string },
   lang: Lang = 'en',
@@ -596,7 +599,7 @@ export function optionOps(
  * follows: `renamed` to its new value, or away with the option.
  */
 export function optionListOps(
-  row: FieldRow,
+  row: OptionsOwner,
   items: unknown[],
   renamed?: { from: string; to: string },
 ): PatchOp[] | string {
@@ -610,12 +613,14 @@ export function optionListOps(
     .filter((v) => values.includes(v));
   return [
     items.length ? { at, set: items } : { at, remove: true },
-    ...(was.join('|') === now.join('|') ? [] : editOps(row, { default: now.join('|') })),
+    ...(was.join('|') === now.join('|')
+      ? []
+      : editOps(row as FieldRow, { default: now.join('|') })),
   ];
 }
 
 /** Ops that call option `i` `to`; its label and color stay. */
-export function renameOptionOps(row: FieldRow, i: number, to: string): PatchOp[] | string {
+export function renameOptionOps(row: OptionsOwner, i: number, to: string): PatchOp[] | string {
   const from = optionValue(row.optionItems[i]);
   const v = to.trim();
   if (!v || v === from) return [];

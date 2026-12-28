@@ -93,8 +93,7 @@ export interface StudioViewModel {
 export function studioFile(kind: StudioKind, name: string): string {
   if (kind === 'object') return `objects/${name}.yaml`;
   if (kind === 'view') return `views/${name}.yaml`;
-  if (kind === 'app' && (name === 'theme' || name === 'settings' || name === 'forms'))
-    return 'app.yaml';
+  if (kind === 'app' && ['theme', 'settings', 'forms', 'signals'].includes(name)) return 'app.yaml';
   return 'views/_app.yaml';
 }
 
@@ -150,6 +149,7 @@ export function studioModel(
     items.push(
       item('app', 'theme', lang === 'tr' ? 'Tema' : 'Theme'),
       item('app', 'forms', lang === 'tr' ? 'Herkese açık formlar' : 'Public forms'),
+      item('app', 'signals', lang === 'tr' ? 'Canlı değerler' : 'Live values'),
     );
 
   const problemFiles = [...new Set(check.diagnostics.map((d) => d.file))].sort();

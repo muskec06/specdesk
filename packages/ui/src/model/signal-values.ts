@@ -268,8 +268,10 @@ export function sampleSignals(
     const at = now().toISOString();
     const all = watch.map(async ({ signal, key }) => {
       const s = model.app.signals?.find((x) => x.name === signal);
-      const sample = s?.sample;
-      if (!sample?.length) return [];
+      // What a choice can be is known without samples.
+      const sample =
+        s?.sample ?? s?.options?.map((o) => o.value) ?? (s?.type === 'bool' ? [true, false] : []);
+      if (!sample.length) return [];
       const one = (k: string, i: number): SignalValue => ({
         signal,
         key: k,

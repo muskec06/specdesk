@@ -38,7 +38,7 @@ export function FiltersEditor({
   const { lang } = useApp();
   const model = useSpecModel();
   const objectName = useObjectNames();
-  const offered = newFilters(info.blocks, info.filters, model.objects, lang);
+  const offered = newFilters(info.blocks, info.filters, model.objects, lang, model.app.signals);
   if (!offered.length && !info.filters.length) return null;
   const name = t('studio.filters', lang);
   const more = t('studio.filter.add', lang);
@@ -85,14 +85,14 @@ function FilterCard({
   add: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
-  const { objects } = useSpecModel();
+  const { objects, app } = useSpecModel();
   const objectName = useObjectNames();
   const field = filterField(row, objects, lang);
   const starts = startValues(field, lang);
   // Also objects the file names and no block shows, so that they can be taken out.
   const names = [
     ...new Set([
-      ...filterableObjects(info.blocks, objects).map((x) => x.def.name),
+      ...filterableObjects(info.blocks, objects, app.signals).map((x) => x.def.name),
       ...row.on.map(([o]) => o),
     ]),
   ];

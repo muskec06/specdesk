@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { humanize } from '@specdesk/spec/browser';
+import { humanize, type SignalDef } from '@specdesk/spec/browser';
 import { useObjectNames } from './new-fields.js';
 import { studioName } from '../model/studio-names.js';
 import { CARD, Fold, HEAD, Setting } from './studio-parts.js';
@@ -15,7 +15,11 @@ import { farRows, modelRows, type PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
-  chartTakes,
+  blockTakes,
+  LIVE_CHARTS,
+  marksOps,
+  sourceOf,
+  sourceSwitchOps,
   BLOCK_TEXT_FORMS,
   INNER_KINDS,
   addActionOps,
@@ -38,6 +42,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { GROUP_TYPES, NUMBER_TYPES, sortKeys, sortText } from '../model/view-editor.js';
+import { MarksEditor } from './marks-editor.js';
 import { Sources } from './attention-editor.js';
 import { Choice } from './choice.js';
 import { FieldList } from './field-list.js';
@@ -84,6 +89,26 @@ const CHOICES: Record<string, readonly string[]> = {
   collapsed: FLAG,
   band: FLAG,
 };
+
+/** The signals a new or changed block can show; charts need numbers. */
+const liveSources = (signals: readonly SignalDef[], kind: string): string[] =>
+  signals
+    .filter((s) => kind === 'kpi' || (kind === 'chart' && ['int', 'decimal'].includes(s.type)))
+    .map((s) => `signal:${s.name}`);
+
+/** What people read for an object, or for `signal:<name>`. */
+function useSourceNames(): (source: string) => string {
+  const { lang } = useApp();
+  const signals = useSpecModel().app.signals ?? [];
+  const objectName = useObjectNames();
+  return (x) => {
+    const name = x.startsWith('signal:') ? x.slice(7) : '';
+    const s = signals.find((y) => y.name === name);
+    return name
+      ? t('studio.signal.source', lang, { name: s ? labelText(s.label, lang) : name })
+      : objectName(x);
+  };
+}
 
 /** What every block card needs to turn edits into ops (faz-12/02b). */
 interface Editing {
@@ -313,7 +338,7 @@ function AddBlock({
 }) {
   const { lang } = ed;
   const model = useSpecModel();
-  const objectName = useObjectNames();
+  const objectName = useSourceNames();
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
   const add = (object: string, link?: NewLink) => {
@@ -365,13 +390,14 @@ function AddBlock({
           className="w-auto min-w-48"
         >
           <option value="">{t('studio.blockObject', lang)}</option>
-          {(kind === 'component' ? (model.components ?? []).map((c) => c.name) : ed.objects).map(
-            (o) => (
-              <option key={o} value={o}>
-                {kind === 'component' ? o : objectName(o)}
-              </option>
-            ),
-          )}
+          {(kind === 'component'
+            ? (model.components ?? []).map((c) => c.name)
+            : [...ed.objects, ...liveSources(model.app.signals ?? [], kind)]
+          ).map((o) => (
+            <option key={o} value={o}>
+              {kind === 'component' ? o : objectName(o)}
+            </option>
+          ))}
         </NativeSelect>
       )}
     </div>
@@ -380,14 +406,16 @@ function AddBlock({
 
 function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
   const { lang } = ed;
+  const signals = useSpecModel().app.signals ?? [];
   const kind = block.kind;
   const name = t('studio.blockN', lang, {
     n: number,
     kind: kind ? studioName('block', kind, lang) : '?',
   });
   // What this chart does not take is not offered; what is set all the same can be taken away.
+  const signal = signals.find((s) => s.name === block.settings['signal']);
   const keys = (kind ? BLOCK_SETTINGS[kind] : []).filter(
-    (k) => kind !== 'chart' || block.settings[k] || chartTakes(block.settings['chart'], k),
+    (k) => block.settings[k] || blockTakes(kind as BlockKind, block.settings, k, signal),
   );
   const more = keys.filter((k) => kind && MORE[kind]?.includes(k));
   const look = keys.filter((k) => LOOK.has(k));
@@ -395,52 +423,54 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
   const show = (list: readonly string[]) =>
     list.map((key) => <BlockSetting key={key} name={key} owner={name} block={block} ed={ed} />);
   return (
-    <li role="group" aria-label={name} className={cn(CARD, 'flex flex-col gap-3 text-sm')}>
-      <div className="flex items-center gap-1">
-        <span className="flex-1 font-semibold">{name}</span>
-        <ItemButtons
-          name={name}
-          lang={lang}
-          onMove={(by) => ed.add(moveRowOps(block, by))}
-          onRemove={() => ed.add(removeRowOps(block))}
-        />
-      </div>
-      {block.problems.map((p, i) => (
-        <p key={i} className="text-danger">
-          <span className="font-mono">{p.code}</span> {p.message}{' '}
-          <span className="text-muted">{p.hint}</span>
-        </p>
-      ))}
-      {what.length ? <div className="flex flex-wrap items-start gap-3">{show(what)}</div> : null}
-      {more.length ? (
-        <Fold
-          title={t('studio.more', lang)}
-          summary={summary(block.settings, more, lang)}
-          {...ed.fold(`${block.path}/more`)}
-        >
-          {show(more)}
-        </Fold>
-      ) : null}
-      {look.length ? (
-        <Fold
-          title={t('studio.look', lang)}
-          summary={summary(block.settings, look, lang)}
-          {...ed.fold(`${block.path}/look`)}
-        >
-          {show(look)}
-        </Fold>
-      ) : null}
-      {block.children ? (
-        <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
-          <BlockList
-            rows={block.children}
-            ed={ed}
-            container={`${block.path}.section.blocks`}
-            owner={{ name, number }}
+    <li>
+      <div role="group" aria-label={name} className={cn(CARD, 'flex flex-col gap-3 text-sm')}>
+        <div className="flex items-center gap-1">
+          <span className="flex-1 font-semibold">{name}</span>
+          <ItemButtons
+            name={name}
+            lang={lang}
+            onMove={(by) => ed.add(moveRowOps(block, by))}
+            onRemove={() => ed.add(removeRowOps(block))}
           />
         </div>
-      ) : null}
-      {block.tabs ? <TabsEditor block={block} ed={ed} name={name} number={number} /> : null}
+        {block.problems.map((p, i) => (
+          <p key={i} className="text-danger">
+            <span className="font-mono">{p.code}</span> {p.message}{' '}
+            <span className="text-muted">{p.hint}</span>
+          </p>
+        ))}
+        {what.length ? <div className="flex flex-wrap items-start gap-3">{show(what)}</div> : null}
+        {more.length ? (
+          <Fold
+            title={t('studio.more', lang)}
+            summary={summary(block.settings, more, lang)}
+            {...ed.fold(`${block.path}/more`)}
+          >
+            {show(more)}
+          </Fold>
+        ) : null}
+        {look.length ? (
+          <Fold
+            title={t('studio.look', lang)}
+            summary={summary(block.settings, look, lang)}
+            {...ed.fold(`${block.path}/look`)}
+          >
+            {show(look)}
+          </Fold>
+        ) : null}
+        {block.children ? (
+          <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
+            <BlockList
+              rows={block.children}
+              ed={ed}
+              container={`${block.path}.section.blocks`}
+              owner={{ name, number }}
+            />
+          </div>
+        ) : null}
+        {block.tabs ? <TabsEditor block={block} ed={ed} name={name} number={number} /> : null}
+      </div>
     </li>
   );
 }
@@ -461,7 +491,8 @@ function BlockSetting({
   const { lang, objects } = ed;
   const model = useSpecModel();
   const objectName = useObjectNames();
-  const about = blockObject(block.settings, model.objects);
+  const signals = model.app.signals ?? [];
+  const about = blockObject(block.settings, model.objects, signals);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
   const far =
     ['group', 'stack', 'beside'].includes(key) && block.kind === 'chart' && about
@@ -476,6 +507,7 @@ function BlockSetting({
         )
       : [];
   const word = key === 'field' && block.kind === 'status' ? 'counted' : key;
+  const sourceName = useSourceNames();
   const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
   const label = `${owner} ${studioName('set', word, lang)}`;
   const value = block.settings[key] ?? '';
@@ -505,6 +537,15 @@ function BlockSetting({
                 : t('studio.link.last', lang),
             )
           }
+        />
+      );
+    case 'marks':
+      return (
+        <MarksEditor
+          name={label}
+          marks={block.marks}
+          bar={false}
+          onChange={(m) => ed.add(marksOps(block, m))}
         />
       );
     case 'from':
@@ -635,65 +676,76 @@ function BlockSetting({
           (u) => `${ref}:${u}`,
         )
       : [ref];
+  const fromSource =
+    key === 'signal' || (key === 'object' && ['kpi', 'chart'].includes(block.kind));
   /** Values to choose from and what they are called; undefined for a typed setting. */
   const pick: { options: string[]; show: (v: string) => string; fixed?: true } | undefined =
-    key === 'object'
-      ? { options: objects, show: objectName, fixed: true }
-      : key === 'view'
-        ? {
-            options: views.map((v) => v.name),
-            show: (n) => {
-              const v = views.find((x) => x.name === n);
-              return v ? labelText(v.label, lang) : n;
-            },
-          }
-        : key === 'field'
+    fromSource
+      ? {
+          options: [...objects, ...liveSources(signals, block.kind)],
+          show: sourceName,
+          fixed: true,
+        }
+      : key === 'object'
+        ? { options: objects, show: objectName, fixed: true }
+        : key === 'view'
           ? {
-              options: (about?.fields ?? [])
-                .filter((f) => f.type === (block.kind === 'status' ? 'select' : 'attachment'))
-                .map((f) => f.name),
-              show: fieldName,
+              options: views.map((v) => v.name),
+              show: (n) => {
+                const v = views.find((x) => x.name === n);
+                return v ? labelText(v.label, lang) : n;
+              },
             }
-          : fieldTypes
+          : key === 'field'
             ? {
-                options: [
-                  ...filterFields
-                    .filter((f) => fieldTypes.includes(f.type))
-                    .flatMap((f) => withUnits(f.name, f.type)),
-                  // A chart also stands in groups of what is behind a link (D-285).
-                  ...far
-                    .filter((f) => fieldTypes.includes(f.field.type))
-                    .flatMap((f) => withUnits(f.ref, f.field.type)),
-                ],
-                show: (v) => {
-                  const [f = '', unit] = v.split(':');
-                  return unit
-                    ? `${fieldName(f)} · ${studioName('value', unit, lang)}`
-                    : fieldName(f);
-                },
+                options: (about?.fields ?? [])
+                  .filter((f) => f.type === (block.kind === 'status' ? 'select' : 'attachment'))
+                  .map((f) => f.name),
+                show: fieldName,
               }
-            : key === 'name' && block.kind === 'component'
+            : fieldTypes
               ? {
-                  options: (model.components ?? []).map((c) => c.name),
-                  show: (n) => n,
-                  fixed: true,
+                  options: [
+                    ...filterFields
+                      .filter((f) => fieldTypes.includes(f.type))
+                      .flatMap((f) => withUnits(f.name, f.type)),
+                    // A chart also stands in groups of what is behind a link (D-285).
+                    ...far
+                      .filter((f) => fieldTypes.includes(f.field.type))
+                      .flatMap((f) => withUnits(f.ref, f.field.type)),
+                  ],
+                  show: (v) => {
+                    const [f = '', unit] = v.split(':');
+                    return unit
+                      ? `${fieldName(f)} · ${studioName('value', unit, lang)}`
+                      : fieldName(f);
+                  },
                 }
-              : CHOICES[key]
+              : key === 'name' && block.kind === 'component'
                 ? {
-                    options: CHOICES[key].filter(Boolean),
-                    show: (v) => studioName('value', v, lang),
-                    ...(CHOICES[key].includes('') ? {} : { fixed: true as const }),
+                    options: (model.components ?? []).map((c) => c.name),
+                    show: (n) => n,
+                    fixed: true,
                   }
-                : undefined;
+                : CHOICES[key]
+                  ? {
+                      options:
+                        key === 'chart' && block.settings['signal']
+                          ? LIVE_CHARTS
+                          : CHOICES[key].filter(Boolean),
+                      show: (v) => studioName('value', v, lang),
+                      ...(CHOICES[key].includes('') ? {} : { fixed: true as const }),
+                    }
+                  : undefined;
   return setting(
     pick ? (
       <Choice
         name={label}
-        value={value}
+        value={fromSource ? sourceOf(block) : value}
         options={pick.options}
         show={pick.show}
         {...(pick.fixed ? {} : { empty: '—' })}
-        onChange={onSet}
+        onChange={fromSource ? (v) => ed.add(sourceSwitchOps(block, v, signals)) : onSet}
         className="w-auto min-w-28"
       />
     ) : (

@@ -4,7 +4,7 @@
  * read from the file text and written back as patch ops.
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
-import type { SpecModel } from '@specdesk/spec/browser';
+import type { Marks, SignalDef, SpecModel } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import { filterRows, type FilterRow } from './page-filter-editor.js';
 import { menuOf } from './menu-editor.js';
@@ -47,6 +47,8 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   kpi: [
     'label',
     'object',
+    'signal',
+    'key',
     'measure',
     'filter',
     'date',
@@ -54,6 +56,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'running',
     'before',
     'better',
+    'marks',
     'span',
     'span_md',
     'card',
@@ -61,6 +64,8 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   chart: [
     'label',
     'object',
+    'signal',
+    'key',
     'chart',
     'group',
     'by',
@@ -74,6 +79,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'limit',
     'running',
     'before',
+    'marks',
     'span',
     'span_md',
     'card',
@@ -177,6 +183,78 @@ export function chartTakes(chart: string | undefined, key: string): boolean {
     : !Object.values(ONLY).flat().includes(key);
 }
 
+/** Settings only a block of a signal has, and those it shares with a block of records (faz-33/04b). */
+const LIVE = ['signal', 'key', 'marks'];
+const SHARED = ['label', 'filter', 'span', 'span_md', 'card'];
+/** Charts that show signals. */
+export const LIVE_CHARTS = ['bar', 'hbar', 'line'];
+
+/** Whether a block with these settings has the setting `key`. */
+export function blockTakes(
+  kind: BlockKind,
+  settings: Record<string, string>,
+  key: string,
+  signal?: Pick<SignalDef, 'of' | 'type'>,
+): boolean {
+  if (kind !== 'kpi' && kind !== 'chart') return true;
+  if (!settings['signal'])
+    return !LIVE.includes(key) && (kind === 'kpi' || chartTakes(settings['chart'], key));
+  const one = kind === 'kpi' || settings['chart'] === 'line';
+  if (key === 'key') return one && !signal?.of;
+  if (key === 'limit') return !one;
+  if (key === 'filter') return !signal || signal.of !== undefined;
+  if (key === 'marks') return !signal || signal.type === 'int' || signal.type === 'decimal';
+  return key === 'signal' || SHARED.includes(key) || (kind === 'chart' && key === 'chart');
+}
+
+/** What a kpi or chart shows, in one choice: an object, or `signal:<name>`. */
+export const sourceOf = (row: BlockRow): string =>
+  row.settings['signal'] ? `signal:${row.settings['signal']}` : (row.settings['object'] ?? '');
+
+/** Ops that let a kpi or chart show `to` (an object or `signal:<name>`), with what fits both. */
+export function sourceSwitchOps(
+  row: BlockRow,
+  to: string,
+  signals: readonly SignalDef[],
+): PatchOp[] {
+  if (to === sourceOf(row) || (row.kind !== 'kpi' && row.kind !== 'chart')) return [];
+  const { kind, settings: s } = row;
+  const at = (k: string) => `${row.path}.${kind}.${k}`;
+  const of = (source: string) =>
+    source.startsWith('signal:') ? signals.find((x) => `signal:${x.name}` === source)?.of : source;
+  const signal = to.startsWith('signal:') ? to.slice(7) : '';
+  const next: Record<string, string> = signal ? { signal } : { object: to };
+  const add: Record<string, unknown> = { ...next };
+  if (kind === 'chart')
+    next['chart'] = signal && !LIVE_CHARTS.includes(s['chart'] ?? '') ? 'bar' : (s['chart'] ?? '');
+  if (next['chart'] && next['chart'] !== s['chart']) add['chart'] = next['chart'];
+  if (!signal && s['signal'])
+    Object.assign(
+      add,
+      kind === 'kpi' ? { measure: 'count' } : { group: 'created_at', by: 'month' },
+    );
+  const def = signals.find((x) => x.name === signal);
+  const lost = Object.keys(s).filter(
+    (k) =>
+      s[k] &&
+      !(k in add) &&
+      (!blockTakes(kind, next, k, def) ||
+        (k === 'filter' && of(to) !== of(sourceOf(row))) ||
+        // The words of a new block say nothing of a signal.
+        (k === 'label' && signal && ['Count', 'Sayı'].includes(s[k]))),
+  );
+  return [
+    ...lost.map((k) => ({ at: at(k), remove: true as const })),
+    ...Object.entries(add).map(([k, set]) => ({ at: at(k), set })),
+  ];
+}
+
+/** Ops for the limits of a signal's number. */
+export const marksOps = (row: BlockRow, marks: Marks | undefined): PatchOp[] => {
+  const at = `${row.path}.${row.kind}.marks`;
+  return [marks ? { at, set: marks } : { at, remove: true }];
+};
+
 export interface BlockRow {
   index: number;
   /** '' when the block has no single known kind (VW007). */
@@ -202,6 +280,8 @@ export interface BlockRow {
   sources?: SourceRow[];
   /** Links of a links block. */
   links?: LinkRow[];
+  /** Limits of a signal's number. */
+  marks?: Marks;
 }
 
 /** One source of an `attention` block (faz-32/03). */
@@ -473,6 +553,13 @@ function rowsOf(
           settings[key] = row.sources.map((s) => s.object).join(', ');
           continue;
         }
+        if (key === 'marks') {
+          row.marks = isMap(v) ? (v.toJSON() as Marks) : {};
+          settings[key] = Object.entries(row.marks)
+            .map((m) => m.join(' '))
+            .join(', ');
+          continue;
+        }
         // Gallery assets: one src per line; the rest is in `images`.
         settings[key] =
           key === 'images' && isSeq(v)
@@ -526,7 +613,9 @@ export function blockOps(
   const ops = settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
   if (row.kind !== 'chart' || key !== 'chart' || typeof ops === 'string') return ops;
   // What the new kind of chart does not take would only be refused.
-  const lost = Object.keys(row.settings).filter((k) => !chartTakes(v, k));
+  const lost = Object.keys(row.settings).filter(
+    (k) => row.settings[k] && !blockTakes('chart', { ...row.settings, chart: v }, k),
+  );
   return [...ops, ...lost.map((k) => ({ at: `${row.path}.chart.${k}`, remove: true as const }))];
 }
 
@@ -720,6 +809,9 @@ export function newBlock(
   field = kind === 'status' ? '' : 'image',
 ): unknown {
   const title = (en: string, tr: string) => (lang === 'tr' ? tr : en);
+  const signal = object.startsWith('signal:') ? object.slice(7) : '';
+  // Which one it shows is asked in the block.
+  if (signal) return { [kind]: { signal, ...(kind === 'chart' ? { chart: 'bar' } : {}) } };
   switch (kind) {
     case 'text':
       return { text: title('New text', 'Yeni metin') };

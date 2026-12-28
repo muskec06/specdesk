@@ -36,6 +36,7 @@ const FormEditor = lazyPage(() => import('./form-editor.js').then((m) => m.FormE
 const PageEditor = lazyPage(() => import('./page-editor.js').then((m) => m.PageEditor));
 /** The settings of the app: seldom, and more of them come (faz-33/01). */
 const AppEditor = lazyPage(() => import('./app-editor.js').then((m) => m.AppEditor));
+const SignalsEditor = lazyPage(() => import('./signals-editor.js').then((m) => m.SignalsEditor));
 const ThemeEditor = lazyPage(() => import('./theme-editor.js').then((m) => m.ThemeEditor));
 const FromSheet = lazyPage(() => import('./from-sheet.js').then((m) => m.FromSheet));
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
@@ -196,6 +197,13 @@ export function StudioPage() {
                 source.studioPatch ? (
                 <FormEditor
                   files={files.data?.map((f) => f.path) ?? []}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'app' &&
+                vm.selected.name === 'signals' &&
+                source.studioFile &&
+                source.studioPatch ? (
+                <SignalsEditor
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
               ) : vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (

@@ -2,7 +2,7 @@
 objects: contact [contacts@1.0.0, extend], item, stock_move, warehouse
 views: contact, item, stock_move, warehouse
 pages: overview
-app: settings, menu, theme, forms
+app: settings, menu, theme, forms, signals
 file: objects/stock_move.yaml
 check: ok inventory: 4 objects, 25 fields, 8 views, 1 page
 fields:

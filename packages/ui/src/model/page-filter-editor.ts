@@ -10,6 +10,7 @@ import {
   unlikeFilter,
   type ObjectDef,
   type PageFilter,
+  type SignalDef,
 } from '@specdesk/spec/browser';
 import { label as i18nLabel, t, type Lang, type MessageKey } from '../i18n.js';
 import { t as ts } from '../i18n-studio.js';
@@ -60,6 +61,7 @@ export function filterRows(
 export function filterableObjects(
   blocks: BlockRow[],
   objects: ObjectDef[],
+  signals: readonly SignalDef[] = [],
 ): { def: ObjectDef; dates: string[] }[] {
   const found = new Map<string, { def: ObjectDef; dates: string[] }>();
   const visit = (rows: BlockRow[]) => {
@@ -70,7 +72,9 @@ export function filterableObjects(
       const alone = b.kind === 'record' && (s['id'] || s['form'] === 'true');
       if (!b.kind || alone || ['activity', 'component', 'section', 'tabs'].includes(b.kind))
         continue;
-      const def = blockObject(s, objects);
+      // One value by its key is what it is, whatever the page is narrowed to.
+      if (s['key']) continue;
+      const def = blockObject(s, objects, signals);
       if (!def) continue;
       const at = found.get(def.name) ?? { def, dates: [] };
       found.set(def.name, at);
@@ -160,8 +164,9 @@ export function newFilters(
   rows: FilterRow[],
   objects: ObjectDef[],
   lang: Lang,
+  signals: readonly SignalDef[] = [],
 ): NewFilter[] {
-  const here = filterableObjects(blocks, objects);
+  const here = filterableObjects(blocks, objects, signals);
   const taken = new Set(rows.map((r) => r.name));
   const free = (name: string) => {
     let n = name;

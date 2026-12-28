@@ -26,6 +26,11 @@ signals:
 
 `specdesk schema signals` lists the keys.
 
+## In the studio
+
+"Live values" under App makes and changes them by choice, and says beside each what is wrong. In the page editor a figure or a
+chart takes one in "Records of", as `Live: <name>`; the preview shows the samples. One that a page still shows is not removed.
+
 ## Showing them
 
 `kpi` and `chart` on a [page](pages.md) take a `signal` instead of an object:
