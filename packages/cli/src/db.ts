@@ -4,6 +4,9 @@ import {
   MigrationError,
   PLATFORM_SCHEMA_VERSION,
   applyMigration,
+  auditMisfits,
+  sql,
+  type AuditFault,
   countBrokenChecks,
   countTaken,
   takenLine,
@@ -25,6 +28,7 @@ import type { CliResult } from './index.js';
 
 export const DB_USAGE = [
   'usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]',
+  '       specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '  database: --pglite <path> (local file database) or DATABASE_URL',
 ].join('\n');
 
@@ -66,6 +70,10 @@ export async function dbCommand(
     return usage((e as Error).message.split('\n')[0]!.replace(/^Unknown option/, 'unknown option'));
   }
   const [sub, dir, ...extra] = parsed.positionals;
+  if (sub === 'verify') {
+    if (dir !== undefined) return usage('db verify takes no app directory: it reads all of them');
+    return verifyHistory(parsed.values.pglite, env['DATABASE_URL']);
+  }
   if (sub !== 'plan' && sub !== 'apply') return usage(`unknown db command '${sub ?? ''}'`);
   if (dir === undefined || extra.length) return usage(`db ${sub} needs exactly one app directory`);
   const url = env['DATABASE_URL'];
@@ -116,6 +124,44 @@ export async function dbCommand(
     const lines = e.issues.map(formatMigrationIssue);
     lines.push('nothing applied');
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
+  } finally {
+    await db.close();
+  }
+}
+
+const FAULT: Record<AuditFault, (at: string) => string> = {
+  changed: (at) => `the entry of ${at} was changed`,
+  gone: (at) => `entries before ${at} were removed`,
+  added: (at) => `the entry of ${at} was not written by specdesk`,
+  end: (at) => `the entries after ${at} were removed`,
+};
+const SHOWN = 20;
+
+/** `specdesk db verify`: the first entry of each history that does not fit (faz-32/08). */
+async function verifyHistory(pglite: string | undefined, url: string | undefined) {
+  if (pglite === undefined && !url)
+    return usage('no database: pass --pglite <path> or set DATABASE_URL');
+  const db: Db = pglite !== undefined ? await createPgliteDb(pglite) : createPgDb(url!);
+  try {
+    const found = await platformSchemaVersion(db);
+    if (found !== PLATFORM_SCHEMA_VERSION)
+      return usage(`platform schema is ${found}, not ${PLATFORM_SCHEMA_VERSION}: db apply first`);
+    const [n] = await db.query<{ entries: number; records: number }>(
+      sql`SELECT count(*)::int AS entries, count(DISTINCT record_id)::int AS records FROM sd_core.audit`,
+    );
+    const bad = await auditMisfits(db);
+    const lines = bad
+      .slice(0, SHOWN)
+      .map(
+        (b) =>
+          `! ${b.app}/${b.object}/${b.record_id}: ${FAULT[b.fault](b.at ?? 'the beginning')}` +
+          `${b.id ? ` (entry ${b.id})` : ''}, organisation ${b.tenant_id}`,
+      );
+    if (bad.length > SHOWN) lines.push(`and ${bad.length - SHOWN} more`);
+    lines.push(
+      `${n!.entries} entries of ${n!.records} histories: ${bad.length ? `${bad.length} do not fit` : 'all fit'}`,
+    );
+    return { code: bad.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
   } finally {
     await db.close();
   }

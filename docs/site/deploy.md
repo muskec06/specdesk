@@ -225,6 +225,12 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /app --out /data/app.sdbackup
 ```
 
+### Was the history changed?
+
+`specdesk db verify` (with `--pglite <path>` or `DATABASE_URL`) tells whether somebody changed the history
+of records in the database itself; run it once a week, and after a restore. It only reads, and exits with
+1 when something does not fit. See [Activity timeline](timeline.md#when-somebody-changes-it-in-the-database).
+
 ### Taking an organisation out
 
 `specdesk admin take-out <app-dir> --out acme.zip [--tenant <id>]` writes everything of one

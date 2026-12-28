@@ -612,6 +612,8 @@ export interface ProposalItem {
 export interface TimelinePage {
   data: TimelineEvent[];
   next: string | null;
+  /** The first entry that does not fit: somebody changed the history in the database itself. */
+  tampered?: { fault: 'changed' | 'gone' | 'added' | 'end'; id: string | null; at: string | null };
 }
 
 /** A change someone made (GET /_live, faz-15/04a): ids only; refetch what shows it. */

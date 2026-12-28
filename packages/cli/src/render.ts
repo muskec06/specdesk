@@ -24,6 +24,7 @@ import {
   toPhysical,
   type Ctx,
   type Db,
+  sealAudit,
 } from '@specdesk/core';
 import {
   formatDiagnostic,
@@ -159,6 +160,7 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
       created_at = ${at} + (created_at - (SELECT min(created_at) FROM ${t})), updated_at = ${at}`);
   }
   await db.query(sql`UPDATE sd_core.audit SET at = ${SAMPLE_NOW}`);
+  await sealAudit(db);
   // Sample inbox: two notifications about the first records of the first workflow object.
   const wf = model.objects.find((o) => o.workflow);
   if (wf) {

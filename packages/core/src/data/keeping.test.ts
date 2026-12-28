@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { auditMisfits } from './audit-chain.js';
 import { loadSpec, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPgDb } from '../db/pg.js';
@@ -149,6 +150,8 @@ describe('keeping times (faz-26/04)', () => {
     await store.put(`${tenantId}/firm/${file.id}`, new Uint8Array([1]));
   }, 60_000);
   afterAll(async () => {
+    // What the platform itself takes out is no tampering (faz-32/08).
+    expect(await auditMisfits(db)).toEqual([]);
     await done?.();
   });
 

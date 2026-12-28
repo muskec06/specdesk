@@ -3,7 +3,7 @@
 import { humanize, type SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
-import type { DataSource, DocLike, TimelineEvent } from './source.js';
+import type { DataSource, DocLike, TimelineEvent, TimelinePage } from './source.js';
 import { fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
 
 /** One event: when, who, what, and the field changes as `Label: old → new`. */
@@ -273,4 +273,14 @@ export function activityLines(items: ActivityModel[], indent = '  '): string[] {
     ...a.changes.map((c) => `${indent}  ${c}`),
     ...(a.body !== undefined ? [`${indent}  "${a.body.replace(/\s+/g, ' ')}"`] : []),
   ]);
+}
+
+/** What a reader is told about a history that somebody changed in the database (faz-32/08). */
+export function tamperedText(
+  model: SpecModel,
+  bad: NonNullable<TimelinePage['tampered']>,
+  o: ViewOptions,
+): string {
+  const at = bad.at ? formatValue(AT, bad.at, fmtOf(model, o, new Map())) : '—';
+  return t('activity.tampered', o.lang, { what: t(`activity.fault.${bad.fault}`, o.lang, { at }) });
 }

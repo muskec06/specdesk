@@ -43,6 +43,7 @@ export const ORGANISATION_TABLES = [
   'organisations',
   'memberships',
   'audit',
+  'audit_heads',
   'saved_filters',
   'list_defaults',
   'notifications',

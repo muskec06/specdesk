@@ -76,6 +76,7 @@ export {
   type AuditEntry,
   type Changes,
 } from './audit.js';
+export { auditMisfits, sealAudit, type AuditFault, type AuditMisfit } from './audit-chain.js';
 export {
   SAMPLE_NOW,
   creationOrder,

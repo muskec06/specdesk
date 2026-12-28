@@ -21,6 +21,7 @@ import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import { writeAudit } from './audit.js';
+import { rewriteAudit } from './audit-chain.js';
 import {
   PERSONAL_AUDIT,
   holds,
@@ -319,10 +320,9 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
                     if (hit || !filesOf(before[f.name]).some((y) => y.id === x.id))
                       keys.push(fileKey({ tenantId }, object, x.id));
             }
-        out.history += await count(
-          tx,
-          sql`UPDATE sd_core.audit SET changes = changes - ${was}::text[]
-            WHERE id = ANY(${old.map((a) => a.id)}::uuid[]) RETURNING id`,
+        out.history += await rewriteAudit(tx, of, () =>
+          tx.query(sql`UPDATE sd_core.audit SET changes = changes - ${was}::text[]
+            WHERE id = ANY(${old.map((a) => a.id)}::uuid[]) RETURNING id`),
         );
       }
 
@@ -424,11 +424,10 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
           ]);
           const of = sql`tenant_id = ${tenantId} AND app = ${app} AND object = ${def.name}
             AND record_id = ANY(${ids}::uuid[])`;
-          out.history += await count(
-            tx,
-            sql`UPDATE sd_core.audit SET changes = changes - ${names}::text[]
+          out.history += await rewriteAudit(tx, of, () =>
+            tx.query(sql`UPDATE sd_core.audit SET changes = changes - ${names}::text[]
               WHERE ${of} AND action <> 'erase' AND jsonb_exists_any(changes, ${names}::text[])
-              RETURNING id`,
+              RETURNING id`),
           );
           const boxes = (await messages(of, patterns)).flatMap((s) => s.outbox_id ?? []);
           await tx.query(sql`DELETE FROM sd_core.outbox WHERE id = ANY(${boxes}::uuid[])`);

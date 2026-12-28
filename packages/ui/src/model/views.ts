@@ -65,7 +65,7 @@ import {
   SourceError,
 } from './source.js';
 
-import { activityModels, type ActivityModel } from './activity.js';
+import { activityModels, tamperedText, type ActivityModel } from './activity.js';
 import { sayIssue } from './say-error.js';
 import { roleLabel } from './role-label.js';
 
@@ -397,6 +397,8 @@ export interface FormViewModel {
   activity?: ActivityModel[];
   /** The record's code, as the form view asks for it (edit mode, D-312). */
   drawn?: CodeModel;
+  /** The history does not fit: it was changed in the database itself (faz-32/08). */
+  tampered?: string;
   /** Older activity exists. */
   activityMore?: boolean;
 }
@@ -1621,6 +1623,7 @@ export async function loadFormView(
     const page = await source.timeline(object, data.doc.id, { limit: ACTIVITY_PAGE });
     vm.activity = await activityModels(source, model, object, page.data, o);
     if (page.next) vm.activityMore = true;
+    if (page.tampered) vm.tampered = tamperedText(model, page.tampered, o);
   }
   return vm;
 }

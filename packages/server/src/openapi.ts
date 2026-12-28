@@ -671,6 +671,15 @@ function timelinePaths(o: ObjectDef, label: string, tag: string[]): [string, Jso
     properties: {
       data: { type: 'array', items: ref('TimelineEvent') },
       next: { type: ['string', 'null'], description: 'pass as `before` for older events' },
+      tampered: {
+        type: 'object',
+        description: 'one record, first page: the first entry of its history that does not fit',
+        properties: {
+          fault: { type: 'string', enum: ['changed', 'gone', 'added', 'end'] },
+          id: { type: ['string', 'null'] },
+          at: { type: ['string', 'null'], format: 'date-time' },
+        },
+      },
     },
   });
   const params: Json[] = [

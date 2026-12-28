@@ -257,6 +257,7 @@ export function renderForm(vm: FormViewModel): string {
         ? `activity (${vm.activity.length}${vm.activityMore ? ', older: yes' : ''}):`
         : 'activity: none',
     );
+    if (vm.tampered) lines.push(`! ${vm.tampered}`);
     lines.push(...activityLines(vm.activity));
   }
   return lines.join('\n');

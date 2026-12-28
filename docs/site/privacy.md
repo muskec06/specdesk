@@ -9,7 +9,7 @@ decides. specdesk gives no legal advice.
 | --- | --- | --- |
 | Records | whatever the app asks for; the app marks fields with `personal: true` | until erased, deleted for good or past their [keeping time](people.md#keeping-times) |
 | Deleted records | the same: deleting hides a record so that it can be restored | as above |
-| History | old and new values of each change, with who and when | as long as the record; erasing empties marked fields |
+| History | old and new values of each change, with who and when | as long as the record; erasing empties marked fields and [leaves no trace in the hashes](timeline.md#when-somebody-changes-it-in-the-database) |
 | Comments, notifications | their text and author | as above; those that name the person go |
 | Attachments | the files in `FILES_DIR` | with their record; files in marked fields go when erasing |
 | Emails | address, subject and text of what was sent | until erased or their record is deleted for good; one with a file or report that failed: a week |

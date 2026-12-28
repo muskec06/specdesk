@@ -48,7 +48,7 @@ for (const object of seeds)
   step(cli('data', 'seed', app, object, '--count', String(count), '--user', email));
 if (name === 'helpdesk') {
   // Seeding writes no history; daily use does.
-  const { createPgDb } = await import('../packages/core/dist/index.js');
+  const { createPgDb, sealAudit } = await import('../packages/core/dist/index.js');
   const sqlDb = createPgDb(pg);
   await sqlDb.exec(`INSERT INTO sd_core.audit
       (id, tenant_id, user_id, app, object, record_id, action, changes, at)
@@ -58,6 +58,7 @@ if (name === 'helpdesk') {
     UPDATE app_helpdesk.ticket SET status = 'closed', resolved_at = created_at - interval '1 year'
       * (1 + abs(hashtext(id::text)) % 3), from_name = 'Ada Lovelace ' || abs(hashtext(id::text)) % 5000;
     ANALYZE`);
+  await sealAudit(sqlDb);
   await sqlDb.close();
 }
 const seedS = ((Date.now() - t0) / 1000).toFixed(0);

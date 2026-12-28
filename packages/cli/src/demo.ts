@@ -16,6 +16,7 @@ import {
   toPhysical,
   type Db,
   type FileStore,
+  sealAudit,
 } from '@specdesk/core';
 import { createAppHost, createServer } from '@specdesk/server';
 import type { SpecModel } from '@specdesk/spec';
@@ -80,6 +81,7 @@ export async function seedDemo(
         (row_number() OVER (PARTITION BY b.record_id ORDER BY b.at) - 1) * interval '7 hours') AS at
       FROM sd_core.audit b JOIN ${tableOf(o.name)} r ON r.id = b.record_id
       WHERE b.object = ${o.name}) x WHERE x.id = a.id`);
+  await sealAudit(db);
   return { db, files: memoryStore(), tenantId: tenant.id, users };
 }
 

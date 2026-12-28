@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { auditMisfits } from './audit-chain.js';
 import { loadSpec, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPgDb } from '../db/pg.js';
@@ -190,6 +191,8 @@ describe('erasing a person (faz-26/03b)', () => {
       VALUES (${uuidv7()}, ${tenantId}, ${at.app}, 'person', 'by_name', 'count', '["Jonas Weber"]', '3', now())`);
   }, 60_000);
   afterAll(async () => {
+    // What the platform itself takes out is no tampering (faz-32/08).
+    expect(await auditMisfits(db)).toEqual([]);
     await done?.();
   });
 

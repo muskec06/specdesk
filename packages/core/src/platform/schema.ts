@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { AUDIT_CHAIN_DDL, sealAudit } from '../data/audit-chain.js';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 
@@ -471,7 +472,7 @@ CREATE TABLE IF NOT EXISTS sd_core.watches (
 CREATE UNIQUE INDEX IF NOT EXISTS watches_open_idx ON sd_core.watches
   (tenant_id, app, object, view, measure, key) WHERE closed_at IS NULL;
 ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_until timestamptz;
-ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL;`;
+ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL;${AUDIT_CHAIN_DDL}`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -484,10 +485,13 @@ ALTER TABLE sd_core.watches ADD COLUMN IF NOT EXISTS muted_by uuid REFERENCES sd
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
  * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04); 29: files with everything of an organisation (faz-26/05b);
- * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a); 33: one of them silenced for a time (faz-31/07b). Raise it with every change to
+ * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a); 33: one of them silenced for a time (faz-31/07b); 34: chained history (faz-32/08). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 33;
+export const PLATFORM_SCHEMA_VERSION = 34;
+
+/** The platform schema whose history is chained; what is older gets its chain on the way in. */
+export const CHAINED_SINCE = 34;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {
@@ -520,8 +524,10 @@ export async function checkPlatformSchema(db: Db): Promise<number> {
 
 /** Creates or upgrades the platform tables and records their version. */
 export async function ensurePlatformSchema(db: Db): Promise<void> {
-  await checkPlatformSchema(db);
+  const found = await checkPlatformSchema(db);
   await db.exec(PLATFORM_DDL);
+  // Once: later an entry without its hash is one that somebody put there.
+  if (found > 0 && found < CHAINED_SINCE) await sealAudit(db);
   await db.query(sql`
     INSERT INTO sd_core.meta (key, value) VALUES ('platform_schema', ${String(PLATFORM_SCHEMA_VERSION)})
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);

@@ -3,7 +3,13 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLATFORM_SCHEMA_VERSION, createPgliteDb } from '@specdesk/core';
+import {
+  PLATFORM_SCHEMA_VERSION,
+  createPgliteDb,
+  createPlatform,
+  createRecordService,
+} from '@specdesk/core';
+import { loadSpecDir } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
 
@@ -78,6 +84,27 @@ describe('specdesk db', () => {
     const r = await run(['db', 'plan', EXAMPLE, '--pglite', data, '--sql']);
     expect(r.stdout.split('\n')[0]).toBe('CREATE SCHEMA IF NOT EXISTS "app_purchasing";');
   }, 30_000);
+
+  it('finds a history that was changed in the database itself', async () => {
+    const pglite = join(mkdtempSync(join(tmpdir(), 'specdesk-verify-')), 'pg');
+    expect((await run(['db', 'apply', EXAMPLE, '--pglite', pglite])).code).toBe(0);
+    const db = await createPgliteDb(pglite);
+    const model = (await loadSpecDir(EXAMPLE)).model!;
+    const tenant = await createPlatform(db).createTenant('T');
+    const ctx = { tenantId: tenant.id, roles: ['buyer'] };
+    const s = await createRecordService(db, model).insert(ctx, 'supplier', { supplier_name: 'A' });
+    await db.close();
+    const verify = () => run(['db', 'verify', '--pglite', pglite]);
+    expect(await verify()).toMatchObject({ code: 0, stdout: '1 entries of 1 histories: all fit' });
+    const again = await createPgliteDb(pglite);
+    await again.exec("UPDATE sd_core.audit SET action = 'update'");
+    await again.close();
+    const r = await verify();
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain(`! purchasing/supplier/${s.id}: the entry of `);
+    expect(r.stdout).toMatch(/was changed \(entry .*\n1 entries of 1 histories: 1 do not fit$/);
+    expect((await run(['db', 'verify', EXAMPLE])).code).toBe(2);
+  });
 
   it('needs a database and a known subcommand', async () => {
     const saved = process.env['DATABASE_URL'];

@@ -109,7 +109,7 @@ describe('activity timeline in the UI (faz-15/03b)', () => {
     const vm = (await loadFormView(src, model, 'purchase_order', 'po1', o))!;
     expect(vm.activity).toHaveLength(10);
     expect(vm.activityMore).toBe(true);
-    const text = renderForm(vm);
+    const text = renderForm(vm!);
     expect(text).toContain('activity (10, older: yes):');
     expect(text).toContain('  Feb 1, 2027, 9:00 AM · Rita Requester commented\n    "Ready?"');
 
@@ -209,5 +209,30 @@ describe('live updates on screens (faz-15/04b)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     src.emitLive(change({ action: 'delete' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Ben Ortiz deleted this record/);
+  });
+});
+
+describe('a history changed in the database itself (faz-32/08)', () => {
+  it('says so above the activity, on screen and in the text form', async () => {
+    const make = () => {
+      const s = fakeSource({
+        model,
+        roles: ['buyer'],
+        signedIn: true,
+        records: { purchase_order: [order], supplier: [supplier] },
+      });
+      const page = s.timeline!.bind(s);
+      s.timeline = async (...a) => ({
+        ...(await page(...a)),
+        tampered: { fault: 'gone', id: 'a02', at: '2027-01-15T09:00:00Z' },
+      });
+      return s;
+    };
+    const vm = await loadFormView(make(), model, 'purchase_order', 'po1', o);
+    expect(renderForm(vm!)).toContain('! This history was changed in the database');
+    render(<App source={make()} initialPath="/purchase_order/po1" />);
+    const box = await screen.findByText(/This history was changed in the database/);
+    expect(box.textContent).toContain('entries before Jan 15, 2027');
+    expect(box.getAttribute('role')).toBe('alert');
   });
 });

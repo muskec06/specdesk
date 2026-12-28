@@ -7966,6 +7966,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -8047,6 +8075,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -10359,6 +10415,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -10440,6 +10524,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -13005,6 +13117,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -13086,6 +13226,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -16016,6 +16184,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -16097,6 +16293,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -18160,6 +18384,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }
@@ -18241,6 +18493,34 @@
                         "null"
                       ],
                       "description": "pass as `before` for older events"
+                    },
+                    "tampered": {
+                      "type": "object",
+                      "description": "one record, first page: the first entry of its history that does not fit",
+                      "properties": {
+                        "fault": {
+                          "type": "string",
+                          "enum": [
+                            "changed",
+                            "gone",
+                            "added",
+                            "end"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
                     }
                   }
                 }

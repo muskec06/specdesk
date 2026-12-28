@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Copies with `live: true` say what their source says, whatever happens to it (D-284). */
+import { auditMisfits } from './audit-chain.js';
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPgDb } from '../db/pg.js';
@@ -133,7 +134,10 @@ beforeAll(async () => {
   ctx = { tenantId, userId: user.id, roles: ['office'] };
   svc = createRecordService(db, model);
 });
-afterAll(() => close());
+afterAll(async () => {
+  expect(await auditMisfits(db)).toEqual([]);
+  await close();
+});
 
 const add = (o: string, v: Record<string, unknown>) => svc.insert(ctx, o, v);
 const get = async (o: string, id: string) => (await svc.get(ctx, o, id))!;

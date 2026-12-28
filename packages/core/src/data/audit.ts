@@ -83,12 +83,21 @@ export async function writeAudit(
     changes: Changes;
   },
 ): Promise<void> {
-  await tx.query(sql`INSERT INTO sd_core.audit
-    (id, tenant_id, user_id, app, object, record_id, action, transition, changes, proposal_id,
-      behalf_of, import_id)
-    VALUES (${uuidv7()}, ${e.tenantId}, ${e.userId ?? null}, ${e.app}, ${e.object},
-      ${e.recordId}, ${e.action}, ${e.transition ?? null}, ${JSON.stringify(e.changes)}::jsonb,
-      ${e.proposalId ?? null}, ${e.behalfOf ?? null}, ${e.importId ?? null})`);
+  const entry = {
+    id: uuidv7(),
+    tenant_id: e.tenantId,
+    user_id: e.userId,
+    app: e.app,
+    object: e.object,
+    record_id: e.recordId,
+    action: e.action,
+    transition: e.transition,
+    changes: e.changes,
+    proposal_id: e.proposalId,
+    behalf_of: e.behalfOf,
+    import_id: e.importId,
+  };
+  await tx.query(sql`SELECT sd_core.audit_append(${JSON.stringify(entry)}::jsonb)`);
 }
 
 /** Who ran, or approved, each of `names` on a record, at any time; with whom they stood in for. */

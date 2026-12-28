@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { auditMisfits } from '../data/audit-chain.js';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -207,6 +208,7 @@ describe('taking an organisation out (faz-26/05)', () => {
     ]);
     const next = await is.insert(ctx, 'bill', { total: '1' });
     expect(next.record_name).toBe('B-0002');
+    expect(await auditMisfits(fresh)).toEqual([]);
     await fresh.close();
   }, 60_000);
 

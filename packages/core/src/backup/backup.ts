@@ -5,6 +5,7 @@
  * moves between them. Rows go through row_to_json / json_populate_recordset, which keep
  * PostgreSQL's own text form of every value.
  */
+import { sealAudit } from '../data/audit-chain.js';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,7 +20,7 @@ import { ident, sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { FileStore } from '../files/store.js';
 import { applyMigration } from '../migrate/store.js';
-import { PLATFORM_SCHEMA_VERSION, checkPlatformSchema } from '../platform/schema.js';
+import { CHAINED_SINCE, PLATFORM_SCHEMA_VERSION, checkPlatformSchema } from '../platform/schema.js';
 import { toPhysical } from '../schema/physical.js';
 
 export const BACKUP_FORMAT = 'specdesk-backup';
@@ -379,6 +380,7 @@ async function fill(
       }
     }
     for (const t of data.keys()) if (!existing.has(t)) dropped.push(t);
+    if (header.platform_schema < CHAINED_SINCE) await sealAudit(tx);
   });
   if (!data.has(SERIES)) await countAgain(db, model);
   if (files && hasFiles)

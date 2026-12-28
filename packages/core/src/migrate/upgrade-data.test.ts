@@ -3,6 +3,7 @@
  * What an organisation had in the last release is all there after the upgrade (faz-27/01). The
  * fixtures were written by that release itself (scripts/release-fixture.mjs).
  */
+import { auditMisfits } from '../data/audit-chain.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
@@ -89,6 +90,7 @@ describe.each(RELEASES)('upgrade of what %s wrote', (release) => {
     await applyMigration(db, physical, { model });
     expect(await everything(db)).toEqual(after);
     expect(await next(db)).toBe('SUP-00002');
+    expect(await auditMisfits(db)).toEqual([]);
     await db.close();
   }, 60_000);
 
@@ -108,6 +110,7 @@ describe.each(RELEASES)('upgrade of what %s wrote', (release) => {
     for (const [t, rows] of before)
       if (!t.startsWith('sd_meta.')) expect(asBefore(after.get(t)!, rows), t).toEqual(rows);
     expect(await next(db)).toBe('SUP-00002');
+    expect(await auditMisfits(db)).toEqual([]);
     await db.close();
   }, 60_000);
 });

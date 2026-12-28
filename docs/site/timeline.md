@@ -34,6 +34,27 @@ Whoever may read the record reads its timeline. The object timeline lists recent
 the live records the caller may read (only their own with `own` read access, only matching ones with a `where` rule), e.g. for a
 dashboard.
 
+## When somebody changes it in the database
+
+The platform never changes what the history says, except when it takes personal data out. Whoever
+may write to the database could. That shows: each entry has a hash over what it says and over the hash
+of the entry before it, and the number of entries of each record is kept as well. A changed, removed,
+added or exchanged entry does not fit any more.
+
+- The record says so above its activity, and which entry is the first that does not fit.
+- `specdesk db verify` reads the histories of the whole database, those of people and settings too, names
+  the first entry of each that does not fit, and ends with exit code 1. Half a million entries take about
+  5 seconds.
+- Erasing, keeping times and emptying the trash take values out of the history as before. The hashes of
+  that record are then made anew, so that nothing of the values stays, not even in a hash. A history
+  that did not fit before is still reported afterwards.
+- A database from before 0.3.0 gets its hashes once, with the upgrade: what was changed before that cannot
+  be seen.
+
+What it does not do: how the hashes are made is no secret. Somebody who may write to every table and takes
+the trouble can make all of them anew. Against that helps a backup that this person cannot reach, and
+giving nobody but the server the password of the database.
+
 ## API
 
 ```http

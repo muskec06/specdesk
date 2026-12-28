@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { auditMisfits } from '../data/audit-chain.js';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -102,6 +103,7 @@ describe('backup and restore (D-120)', () => {
     });
     expect(again.record_name).toBe(more.record_name);
     await old.close();
+    expect(await auditMisfits(fresh)).toEqual([]);
     // A second restore into the same database is refused.
     await expect(restoreDb(fresh, model, file)).rejects.toThrow(/^BK004 the database has tenants/);
     await fresh.close();

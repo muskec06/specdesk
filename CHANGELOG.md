@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 33 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 34 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -33,6 +33,9 @@
 
 Phase 32 (at a glance):
 
+- A history that was changed in the database itself shows it: entries are chained by hashes, the record says so above its
+  activity, and `specdesk db verify` names the first entry of each history that does not fit. Erasing personal data is not
+  reported. Platform schema 34; the upgrade gives old entries their hashes (about 15 seconds for 500 000).
 - A field widget can also edit: `export const edits = ['text']` in `components/<name>.ts` and it gets `onChange`, `error`,
   `readonly`, `id` and `label` on forms (`scaffold component --edits`). The plain field stands there when its code is
   missing or breaks, and a view that throws no longer takes a page down. `examples/inventory` has a plan of the shelves.
@@ -681,6 +684,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 31 | 0.3.0 (Phase 28) | emails that go by themselves |
 | 32 | 0.3.0 (Phase 31) | numbers past their limit |
 | 33 | 0.3.0 (Phase 31) | silencing one of them |
+| 34 | 0.3.0 (Phase 32) | chained history |
 
 ## 0.1.0 — 2026-12-15
 

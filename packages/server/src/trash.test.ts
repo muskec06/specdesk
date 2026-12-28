@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { auditMisfits } from '@specdesk/core';
 import {
   applyMigration,
   createJobRunner,
@@ -316,6 +317,10 @@ describe('restoring what was deleted (faz-21/02a)', () => {
     );
     expect((await restore('order', order)).status).toBe(404);
     expect((await call('boss', 'GET', `/order/${live}`)).status).toBe(200);
+  });
+
+  it('emptying what the history said of them is no tampering (faz-32/08)', async () => {
+    expect(await auditMisfits(db)).toEqual([]);
   });
 
   it('keeps everything without the setting; an older audit table takes restores', async () => {
