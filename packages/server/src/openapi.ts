@@ -2776,6 +2776,100 @@ const FORM_PATHS: Json = {
   },
 };
 
+/** Values that come from outside (D-322). */
+const SIGNAL_KEYS: Json = {
+  signal: { type: 'string' },
+  key: { type: 'string', description: 'The id of a record, or a text of at most 200 characters' },
+  value: { type: ['string', 'number', 'boolean'] },
+};
+const SIGNAL_PATHS: Json = {
+  '/_signals': {
+    post: {
+      operationId: 'send_signals',
+      tags: ['signals'],
+      summary: 'Send values of signals, up to 1000 at once',
+      description:
+        'Every value is checked by itself: `errors` names those that were refused (DA023, target `values[3].key`), the others count. 422 when none was good. `at` (default: now) is when it was so; an older one never replaces a newer one. Nothing is written to a table.',
+      requestBody: {
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['values'],
+              properties: {
+                values: {
+                  type: 'array',
+                  maxItems: 1000,
+                  items: {
+                    type: 'object',
+                    required: ['signal', 'key', 'value'],
+                    properties: { ...SIGNAL_KEYS, at: { type: 'string', format: 'date-time' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                taken: { type: 'integer' },
+                older: { type: 'integer', description: 'Left out: a newer one is there' },
+              },
+            },
+            errors: { type: 'array', items: ref('Error') },
+          },
+        }),
+        ...ERRORS,
+      },
+    },
+    get: {
+      operationId: 'read_signals',
+      tags: ['signals'],
+      summary: 'The newest value of each key you may read',
+      parameters: [
+        {
+          name: 'signal',
+          in: 'query',
+          schema: { type: 'string' },
+          description: 'Only these, with commas between',
+        },
+        {
+          name: 'key',
+          in: 'query',
+          schema: { type: 'array', items: { type: 'string' } },
+          description: 'Only these keys: key=a&key=b',
+        },
+      ],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  ...SIGNAL_KEYS,
+                  at: { type: 'string', format: 'date-time' },
+                  age: { type: 'integer', description: 'Milliseconds, by the clock of the server' },
+                  stale: { type: 'boolean', description: "Older than the signal's stale_after" },
+                },
+              },
+            },
+          },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+};
+
 export function toOpenApi(model: SpecModel): Json {
   const objects = [...model.objects].sort((a, b) => a.name.localeCompare(b.name));
   const schemas: Json = {
@@ -3114,6 +3208,7 @@ export function toOpenApi(model: SpecModel): Json {
   };
   Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
   if (model.app.forms) Object.assign(paths, FORM_PATHS);
+  if (model.app.signals) Object.assign(paths, SIGNAL_PATHS);
   const named = (type: string, object?: string) =>
     (model.views ?? [])
       .filter((v) => v.type === type && (object === undefined || v.object === object))

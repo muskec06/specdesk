@@ -65,6 +65,7 @@ import {
   type Doc,
   type TokenKind,
   createLiveHub,
+  createSignalHub,
   maySee,
   rowTexts,
   type LiveHub,
@@ -88,6 +89,7 @@ import {
   labelOf,
   toIcs,
 } from './calendar-feeds.js';
+import { signalRoutes } from './signals.js';
 import { addressKey, formRoutes, type FormLimits } from './forms.js';
 import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie, signedIn } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
@@ -422,7 +424,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   app.addHook('onClose', async () => {
     for (const end of streams) end();
     if (!opts.live) await live.close();
+    await signals.close();
   });
+  // From the start, not with the first who looks: a value sent now is not sent again.
+  const signals = createSignalHub(opts.db, model, records);
+  signals.start();
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
@@ -888,6 +894,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         streams.add(end);
         req.raw.on('close', close);
       });
+      if (model.app.signals?.length) signalRoutes(api, signals);
       api.get('/_notifications/count', async (req) => ({
         data: { unread: await inbox.unread(req.ctx) },
       }));

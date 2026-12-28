@@ -38,6 +38,10 @@ export const DATA_CODES = {
     title: 'too many rows for one file',
     hint: 'filter the list, or export it as CSV',
   },
+  DA023: {
+    title: 'signal value not taken',
+    hint: 'the message says what is wrong with it; specdesk schema signals',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

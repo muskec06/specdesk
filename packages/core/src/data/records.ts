@@ -201,6 +201,8 @@ export interface RecordService {
   restore(ctx: Ctx, object: string, id: string): Promise<Doc>;
   /** Parent rows only (no child tables), newest first unless sorted. */
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
+  /** Of these ids, those of records the caller may read. */
+  readable(ctx: Ctx, object: string, ids: readonly string[]): Promise<Set<string>>;
   /** Counts and sums over the rows the caller may read (D-059). */
   aggregate(ctx: Ctx, object: string, query: AggregateQuery): Promise<AggregateRow[]>;
   /**
@@ -2066,6 +2068,18 @@ export function createRecordService(
           .filter((e, i) => Object.keys(e.changes).length || !Object.keys(all[i]!.changes).length);
       }
       return all.filter((e) => e.action !== 'update').map((e) => ({ ...e, changes: {} }));
+    },
+
+    async readable(ctx, object, ids) {
+      const o = info(object);
+      const a = readOf(ctx, o.def);
+      const real = ids.filter(isUuid);
+      if (a === 'none' || !real.length) return new Set();
+      const rows = await db.query<{ id: string }>(
+        sql`SELECT id FROM ${ref(o.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+          AND id = ANY(${real}::uuid[])${rowScope(ctx, o, a)}`,
+      );
+      return new Set(rows.map((r) => r.id));
     },
 
     async list(ctx, object, query = {}) {

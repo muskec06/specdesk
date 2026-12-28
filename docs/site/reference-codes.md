@@ -203,6 +203,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA020 | key used before | the record it made was deleted or is not yours; send a new Idempotency-Key |
 | DA021 | import cannot be taken back | its records must be as the import left them; correct the ones that changed by hand |
 | DA022 | too many rows for one file | filter the list, or export it as CSV |
+| DA023 | signal value not taken | the message says what is wrong with it; specdesk schema signals |
 
 ## IM — Import
 

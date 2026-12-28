@@ -7,3 +7,14 @@ export {
   type LiveEvent,
   type LiveHub,
 } from './live.js';
+export {
+  createSignalHub,
+  SIGNAL_KEYS,
+  SIGNALS_AT_ONCE,
+  SIGNALS_CHANNEL,
+  type Published,
+  type SignalHub,
+  type SignalHubOptions,
+  type SignalIssue,
+  type SignalReading,
+} from './signals.js';

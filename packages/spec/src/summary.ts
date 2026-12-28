@@ -136,6 +136,7 @@ export function signalsSummary(): string {
     '  read, write*: [roles]; read: default with of: every role that may read the object, else needed; a source gets a role of its own that may read the object',
     '  every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h, 1d',
     '  sample: [values] for sample data',
+    'send: POST /api/v1/_signals {values: [{signal, key, value, at?}]} (up to 1000); newest: GET /api/v1/_signals?signal=a,b',
     'example: signals: {temperature: {type: decimal, unit: °C, of: machine, write: [sensor], every: 5s, sample: [21.5, 22]}}',
   ].join('\n');
 }

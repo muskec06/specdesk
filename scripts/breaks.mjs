@@ -63,7 +63,10 @@ const check = (name, ok, detail = '') => {
 // The app.
 const app = join(root, 'app');
 mkdirSync(join(app, 'objects'), { recursive: true });
-writeFileSync(join(app, 'app.yaml'), 'app: breaks\nroles: [clerk]\n');
+writeFileSync(
+  join(app, 'app.yaml'),
+  'app: breaks\nroles: [clerk]\nsignals: { level: { type: int, read: [clerk], write: [clerk] } }\n',
+);
 const PAPER = `object: paper
 title_field: title
 fields:
@@ -111,10 +114,11 @@ async function fresh(db, tablespace) {
   if (i.code) throw new Error(i.out);
 }
 const servers = new Set();
-async function serve(db, more = {}) {
+async function serve(db, more = {}, port = PORT) {
+  const api = `http://127.0.0.1:${port}/api/v1`;
   const files = join(root, `files-${db}`);
   const log = [];
-  const child = spawn('node', [CLI, 'serve', app, '--api-only', '--port', `${PORT}`], {
+  const child = spawn('node', [CLI, 'serve', app, '--api-only', '--port', `${port}`], {
     env: env(db, { FILES_DIR: files, ...more }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -198,6 +202,51 @@ const papers = async (db) =>
   (await rows(db, sql`SELECT count(*)::int AS n FROM app_breaks.paper`))[0].n;
 
 const CASES = {
+  async signals() {
+    await fresh('sig');
+    const a = await serve('sig');
+    const b = await serve('sig', {}, PORT + 1);
+    const send = (s, key, value) =>
+      s.call('POST', '/_signals', { values: [{ signal: 'level', key, value }] });
+    const seen = async (s) =>
+      ((await s.call('GET', '/_signals')).data ?? []).map((r) => `${r.key}=${r.value}`).join();
+    const show = async (what, want, ...of) => {
+      const right = async () => (await Promise.all(of.map(seen))).every((x) => x === want);
+      const ok = await until(want, right).catch(() => false);
+      check(what, ok, (await Promise.all(of.map(seen))).join(' | '));
+    };
+    await send(a, 'x', 1);
+    await send(b, 'y', 2);
+    await show('two servers show the same values', 'x=1,y=2', a, b);
+    // The connections that listen; what is sent before they are back must not be lost.
+    const cut = await rows(
+      'sig',
+      sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE datname = 'sig' AND query = 'LISTEN specdesk_signals'`,
+    );
+    check('both were listening', cut.length === 2, cut.length);
+    await send(a, 'x', 3);
+    await send(b, 'z', 4);
+    await show('they find each other again', 'x=3,y=2,z=4', a, b);
+    pg('pg_ctl', '-D', data, '-m', 'immediate', '-w', 'stop');
+    const no = await send(a, 'x', 5);
+    check('without a database sending says so', no.status === 503 && no.code === 'AP503', no.code);
+    pgStart();
+    await show('the values are there when it is back', 'x=3,y=2,z=4', a, b);
+    await until('sending', async () => (await send(b, 'x', 6)).status === 200);
+    await show('and go on', 'x=6,y=2,z=4', a, b);
+    await a.stop();
+    const c = await serve('sig');
+    await show('a server that starts later has them too', 'x=6,y=2,z=4', c);
+    const [t] = await rows(
+      'sig',
+      sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name LIKE '%signal%'`,
+    );
+    check('no table holds them', t.n === 0, t.n);
+    await b.stop();
+    await c.stop();
+  },
+
   async connection() {
     await fresh('conn');
     const s = await serve('conn');

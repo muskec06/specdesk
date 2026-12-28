@@ -103,7 +103,7 @@ export function createPgDb(source: string | PgPoolLike): Db {
 
   return {
     ...runner(pool, 0, false),
-    listen: (channel, on) => listenOn(pool, checkChannel(channel), on),
+    listen: (channel, on, back) => listenOn(pool, checkChannel(channel), on, back),
     stats: () => ({
       total: pool.totalCount ?? 0,
       idle: pool.idleCount ?? 0,
@@ -121,6 +121,7 @@ async function listenOn(
   pool: PgPoolLike,
   channel: string,
   on: (payload: string) => void,
+  back: () => void = nothing,
 ): Promise<() => Promise<void>> {
   let client: PgPooledClient | undefined;
   let letGo = nothing;
@@ -169,10 +170,13 @@ async function listenOn(
   const retry = (): void => {
     if (stopped) return;
     timer = setTimeout(() => {
-      connect().catch(() => {
-        delay = Math.min(delay * 2, 30_000);
-        retry();
-      });
+      connect().then(
+        () => stopped || back(),
+        () => {
+          delay = Math.min(delay * 2, 30_000);
+          retry();
+        },
+      );
     }, delay);
     timer.unref?.();
   };

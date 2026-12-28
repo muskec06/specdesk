@@ -22,7 +22,12 @@ export interface Db {
    * Calls `on` with the payload of each NOTIFY on `channel` (sent on commit); resolves to a
    * function that stops listening (faz-15/04a). Unset where notifications are not available.
    */
-  listen?(channel: string, on: (payload: string) => void): Promise<() => Promise<void>>;
+  listen?(
+    channel: string,
+    on: (payload: string) => void,
+    /** Called when it listens again after a gap: what was sent meanwhile is lost. */
+    back?: () => void,
+  ): Promise<() => Promise<void>>;
 }
 
 /** Channel names LISTEN accepts without quoting. */

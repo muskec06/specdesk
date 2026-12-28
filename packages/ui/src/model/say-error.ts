@@ -368,6 +368,7 @@ const RULES: Record<string, Rule[]> = {
     [/^/, say('say.takenBack')],
   ],
   DA022: always('say.tooManyRows'),
+  DA023: always('say.notAllowed'),
   IM001: [[/^no field '([^]*)' in /, say('say.column', 'v')], ...always('say.columnSkip')],
   IM002: always('say.columnSkip'),
   IM003: [
