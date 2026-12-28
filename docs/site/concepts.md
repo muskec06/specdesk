@@ -681,6 +681,35 @@ and days are numbers and dates, times stand on the app's clock, and an import re
 - Programs ask when they like (Google every few hours); an address answers 60 times an hour. It needs a
   server the program can reach, and a demo gives out none. A person has 20 addresses at most.
 
+## Signals: values that change often
+
+A temperature, a position or the length of a queue changes every few seconds. As a field each change would be a save with
+its history. A signal has no table: only the newest value of each key is kept, while the server runs.
+
+```yaml
+# app.yaml
+roles: [chief, fitter, sensor]
+signals:
+  temperature:
+    type: decimal # int, decimal, bool, select (with options) or text
+    unit: °C
+    of: machine # each key is a machine
+    write: [sensor]
+    every: 5s
+    stale_after: 1m
+  queue: { type: int, read: [chief], write: [sensor] } # keys are short texts: counter-1
+```
+
+- With `of` a value is seen by those who may read that record, and by the roles in `read` only, if it is given. Without
+  `of`, `read` says it alone. A role that may not read a signal does not find it in what `_spec` tells it.
+- `write` is for the source: give it a role of its own that may read the object and nothing more.
+- `every` (default 1s) is the least time between two values of one key. A value older than `stale_after` (default 1m, or
+  three times `every`) counts as stale: a source that fell silent must not look alive.
+- What has to be kept, counted or reported is a field or an object, not a signal.
+
+Sending values and showing them on pages are being built; this version checks what the spec says of them.
+`specdesk schema signals` lists the keys.
+
 ## Hooks
 
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event

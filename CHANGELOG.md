@@ -31,6 +31,12 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 33 (live values, being built):
+
+- `signals` in app.yaml name values that come from outside and change often, without a table: type, unit, the object each
+  belongs to, who reads and writes them, how often and how long they are fresh. They are checked (SG001–SG005) and
+  described (`specdesk schema signals`); sending and showing them follows.
+
 Phase 32 (at a glance):
 
 - A lost database connection no longer ends the server: until now one that broke, or a restart of PostgreSQL, took the

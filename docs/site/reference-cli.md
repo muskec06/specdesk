@@ -11,7 +11,8 @@ usage: specdesk <command>
   check <dir> [--json] [--all]   validate the app spec in <dir>
   explain [<code>]               explain a diagnostic code (no code: list all)
   guide                          the agent guide (llms.txt): layout, loop, tools, codes
-  schema [views|workflow|hooks]  print the spec (views, workflow, hook) language summary
+  schema [views|workflow|hooks|signals]
+                                 print the spec language, or one part of it, in short
   scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"
                                  start an app or an object (run for the field syntax)
   package new|check <dir>        start or check a package (objects, views, hooks to reuse)

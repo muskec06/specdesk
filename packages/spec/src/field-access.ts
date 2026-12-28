@@ -51,6 +51,7 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
     model.objects.some((o) => o.fields.some((f) => f.read || f.write)) ||
     model.pages?.some((p) => p.roles) ||
     model.menu?.some((g) => g.roles) ||
+    model.app.signals?.length ||
     model.views?.some((v) =>
       v.type === 'list' ? v.marks : v.type === 'report' && v.measures.some((m) => m.marks),
     );
@@ -321,6 +322,12 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
             return n.noFilter(x.where) || x.show.some(n.no);
           }),
       ),
+    };
+  // One they may only write is not there either: the server asks the whole model for that.
+  if (model.app.signals)
+    out.app = {
+      ...out.app,
+      signals: model.app.signals.filter((s) => s.read.some((r) => roles.includes(r))),
     };
   if (views) out.views = views;
   if (model.menu)

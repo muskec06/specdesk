@@ -18,6 +18,7 @@ const NAME_MAPS = new Set([
   'permissions',
   'hooks',
   'forms',
+  'signals',
   'set',
 ]);
 const LANG = /^[a-z]{2}$/;

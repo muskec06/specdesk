@@ -134,6 +134,16 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | FL001 | bad file type in accept | use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf') |
 | FL002 | bad max_size | write a size like '5MB', '200KB' or a number of bytes |
 
+## SG — Signals
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| SG001 | unknown name in a signal | use a role and an object of the app |
+| SG002 | signal named like an object | give the signal another name |
+| SG003 | a signal nobody may read or write | write: [\<role\>], and read: [\<role\>] unless `of` says who reads |
+| SG004 | bad time in a signal | a number and ms, s, m, h or d: '500ms', '2s', '5m' |
+| SG005 | signal key does not fit its type | unit: int and decimal; options: select; sample: values of the type |
+
 ## DV — Validation
 
 | Code | Meaning | Hint |

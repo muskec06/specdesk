@@ -10,6 +10,7 @@ import type { IconName } from './icons.js';
 import type { ThemeDef } from './theme.js';
 import type { Marks } from './marks.js';
 import type { Watch } from './watch.js';
+import type { SignalType, SignalValue } from './signals.js';
 import type { OptionTone } from './tone.js';
 
 /** Canonical (normalized) spec model: what the rest of the platform consumes. */
@@ -226,6 +227,26 @@ export interface AppDef {
   webhooks?: WebhookDef[];
   /** Forms for people without an account, in spec order (faz-21/04a). */
   forms?: PublicFormDef[];
+  /** Values from outside, in spec order (D-322). */
+  signals?: SignalDef[];
+}
+
+/** The newest value of each key is kept in memory; there is no table. */
+export interface SignalDef {
+  name: string;
+  type: SignalType;
+  label: I18nText;
+  description?: string;
+  unit?: string;
+  options?: NonNullable<Field['options']>;
+  /** Each key is a record of this object, for those who may read it; unset = a free text. */
+  of?: string;
+  read: string[];
+  write: string[];
+  /** Milliseconds. */
+  stale_after: number;
+  every: number;
+  sample?: SignalValue[];
 }
 
 /** `/f/<name>`: anybody makes a record of `object` as `role`, from `fields` and `set`. */

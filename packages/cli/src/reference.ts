@@ -10,7 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { toOpenApi } from '@specdesk/server';
-import { loadSpecDir, schemaSummary, viewsSummary, workflowSummary } from '@specdesk/spec';
+import {
+  loadSpecDir,
+  schemaSummary,
+  signalsSummary,
+  viewsSummary,
+  workflowSummary,
+} from '@specdesk/spec';
 import { ADMIN_USAGE } from './admin.js';
 import { DATA_USAGE } from './data.js';
 import { DB_USAGE, UPGRADE_USAGE } from './db.js';
@@ -67,6 +73,7 @@ const FAMILIES: Record<string, string> = {
   JB: 'Jobs',
   SC: 'Scaffold',
   FL: 'Files',
+  SG: 'Signals',
   DV: 'Validation',
   DA: 'Data',
   IM: 'Import',
@@ -88,14 +95,16 @@ function specPage(): string {
   return [
     '# Reference: spec language',
     GENERATED('specdesk schema'),
-    'The whole spec language on one page, as `specdesk schema`, `specdesk schema views` and ' +
-      '`specdesk schema workflow` print it. See [concepts](concepts.md) for an introduction.',
+    'The whole spec language on one page, as `specdesk schema` and `specdesk schema ' +
+      'views|workflow|signals` print it. See [concepts](concepts.md) for an introduction.',
     '## Objects and fields',
     block(schemaSummary()),
     '## Views',
     block(viewsSummary()),
     '## Workflows',
     block(workflowSummary()),
+    '## Signals',
+    block(signalsSummary()),
   ].join('\n\n');
 }
 

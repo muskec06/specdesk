@@ -20,7 +20,6 @@ import {
 } from '../model/object-editor.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
-import { AppEditor } from './app-editor.js';
 import { useSpecModel, useSpecRoles } from './studio-draft.js';
 import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
@@ -29,13 +28,15 @@ import { lazyPage } from './lazy-page.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { SourceEditor } from './source-editor.js';
-import { ThemeEditor } from './theme-editor.js';
 import { FirstViews, ViewEditor } from './view-editor.js';
 
 /** Only for people who bring sheets along. */
 const FormEditor = lazyPage(() => import('./form-editor.js').then((m) => m.FormEditor));
 /** Objects and lists are changed far more often than pages (faz-32/01). */
 const PageEditor = lazyPage(() => import('./page-editor.js').then((m) => m.PageEditor));
+/** The settings of the app: seldom, and more of them come (faz-33/01). */
+const AppEditor = lazyPage(() => import('./app-editor.js').then((m) => m.AppEditor));
+const ThemeEditor = lazyPage(() => import('./theme-editor.js').then((m) => m.ThemeEditor));
 const FromSheet = lazyPage(() => import('./from-sheet.js').then((m) => m.FromSheet));
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 

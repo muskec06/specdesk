@@ -2,17 +2,17 @@
 
 <!-- Generated from specdesk schema by packages/cli/src/reference.ts; do not edit. -->
 
-The whole spec language on one page, as `specdesk schema`, `specdesk schema views` and `specdesk schema workflow` print it. See [concepts](concepts.md) for an introduction.
+The whole spec language on one page, as `specdesk schema` and `specdesk schema views|workflow|signals` print it. See [concepts](concepts.md) for an introduction.
 
 ## Objects and fields
 
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, use, currency, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms
+app.yaml: app*, label, description, roles, use, currency, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
-app.yaml keep_deleted: <days until deleted records go; default never>
+app.yaml keep_deleted: <days; default never>
 object repeat: true: people set a rhythm (days to years) on a record and copies come by themselves
 object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook
 text pattern: '[A-Z]{2}-\d{4}' (the whole text), pattern_message*: 'Like AB-1234'; no hook
@@ -44,12 +44,12 @@ table: fields = map of child fields (no nested table, unique or index); (multi)s
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
 text format: email|phone|url; code: qr|code128 (drawn on forms, prints); title_field: a record's name in links; search: [fields] for q=
-label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong one lists all); sample: [values] for demo data; personal: true = about a person
+label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... ; sample: [values] for demo data; personal: true = about a person
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; where also over links: trainer.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save and stays (a price); with live: true nobody types it and it follows the source at once (a name): no hook
 count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook
-views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
+views (views/*.yaml) and workflow (state machine on a select): schema views|workflow; signals (live values, no table): schema signals
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
@@ -86,7 +86,7 @@ views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<vie
   component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name> (edits it too with `export const edits`)
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
+query: f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema
 ```
 
 ## Workflows
@@ -111,4 +111,17 @@ object key workflow: field*, initial, final, locked, transitions*, amend
 run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}
 app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant
 example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}
+```
+
+## Signals
+
+```text
+app.yaml signals: {<name>: {...}}: values that come from outside and change often (sensors, positions, queues); no table: only the newest value of each key, while the server runs. What must be kept is a field or an object
+  keys: type*, label, description, unit, options, of, read, write, stale_after, every, sample
+  type: int|decimal|bool|select|text (text: at most 200 characters); unit: for int, decimal; options: for select, as on a field
+  of: <object>: each key is a record of it, seen by those who may read that record; without it the key is a short text of your choice
+  read, write*: [roles]; read: default with of: every role that may read the object, else needed; a source gets a role of its own that may read the object
+  every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h, 1d
+  sample: [values] for sample data
+example: signals: {temperature: {type: decimal, unit: °C, of: machine, write: [sensor], every: 5s, sample: [21.5, 22]}}
 ```

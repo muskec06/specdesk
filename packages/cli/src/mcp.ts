@@ -149,7 +149,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
     'schema',
     {
       description: 'Spec language, by topic.',
-      inputSchema: { topic: z.enum(['views', 'workflow', 'hooks']).optional() },
+      inputSchema: { topic: z.enum(['views', 'workflow', 'hooks', 'signals']).optional() },
       annotations: { readOnlyHint: true },
     },
     async ({ topic }) => text(await run(['schema', ...(topic ? [topic] : [])])),
@@ -215,7 +215,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'explain',
     {
-      description: 'Explain a code (none: all).',
+      description: 'Explain a code.',
       inputSchema: { code: z.string().optional() },
       annotations: { readOnlyHint: true },
     },

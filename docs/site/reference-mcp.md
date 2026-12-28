@@ -6,11 +6,11 @@
 
 | Tool | What it does | Arguments |
 | --- | --- | --- |
-| `schema` | Spec language, by topic. | `topic?`: views\|workflow\|hooks |
+| `schema` | Spec language, by topic. | `topic?`: views\|workflow\|hooks\|signals |
 | `check` | Check the spec: `file:line code message` lines. | `all?`: boolean |
 | `objects` | Objects; with `object`: fields, permissions, hooks, transitions. | `object?`: string |
 | `render` | A screen as text: /order/@1, /order/new. | `route`: string, `as?`: string, `lang?`: en\|tr |
-| `explain` | Explain a code (none: all). | `code?`: string |
+| `explain` | Explain a code. | `code?`: string |
 | `scaffold` | Add an object (fields "a:text!,b:link\>x,c:select=p\|q", or from=file.csv), hook, workflow. | `kind`: object\|hook\|workflow, `object`: string, `fields?`: string, `from?`: string, `event?`: before_save\|after_save\|before_delete\|after_delete\|after_restore, `name?`: string, `states?`: string |
 | `add_package` | Use a package (name[@range] or ./path). | `package`: string |
 | `spec_write` | Write app.yaml, objects/*.yaml, views/*.yaml (empty deletes); returns check. | `path`: string, `yaml`: string, `dry_run?`: boolean, `replace?`: boolean |

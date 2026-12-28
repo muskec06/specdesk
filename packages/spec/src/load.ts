@@ -27,6 +27,7 @@ import type {
   I18nText,
   ObjectDef,
   Permission,
+  SignalDef,
   SpecModel,
 } from './model.js';
 import {
@@ -43,14 +44,17 @@ import {
   objectSchema,
   permissionOps,
   permissionRuleSchema,
+  signalSchema,
   type AppInput,
   type ExtendInput,
   type FieldInput,
   type FieldType,
   type ObjectInput,
+  type SignalInput,
 } from './schema.js';
 import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
+import { checkSignals, signalReaders, signalTimes } from './signals.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
 import {
@@ -221,7 +225,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     } else {
       const keys = Object.keys(appSchema.shape);
       appSeen = true;
-      const def = parseWith(src, appSchema, data, [], () => keys);
+      const def = parseWith(src, appSchema, data, [], (rel) =>
+        rel[0] === 'signals' && rel.length === 2 ? Object.keys(signalSchema.shape) : keys,
+      );
       if (def) apps.push({ src, def });
     }
   }
@@ -241,6 +247,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     checkForms(app, objects, (path, where, object) =>
       checkRowRule(app.src, path, where, objectFields(objects.map(fieldsOf)).get(object)!),
     );
+  if (app) checkSignals(app, objects);
   if (app) checkTheme(app);
   if (app) {
     checkDbNames(app, objects);
@@ -1603,6 +1610,29 @@ function rollupIn(f: ParsedField, self: string, objects: ParsedObject[]): Rollup
   };
 }
 
+const canonicalOptions = (
+  options: NonNullable<SignalInput['options']>,
+): NonNullable<Field['options']> =>
+  options.map((o) =>
+    typeof o === 'string'
+      ? { value: o, label: { en: humanize(o) } }
+      : { value: o.value, label: i18n(o.label, o.value), ...(o.tone ? { tone: o.tone } : {}) },
+  );
+
+const canonicalSignal = (name: string, s: SignalInput, objects: ParsedObject[]): SignalDef => ({
+  name,
+  type: s.type,
+  label: i18n(s.label, name),
+  ...(s.description !== undefined ? { description: s.description } : {}),
+  ...(s.unit !== undefined ? { unit: s.unit } : {}),
+  ...(s.options ? { options: canonicalOptions(s.options) } : {}),
+  ...(s.of !== undefined ? { of: s.of } : {}),
+  read: [...signalReaders(s, objects)],
+  write: [...(s.write ?? [])],
+  ...signalTimes(s),
+  ...(s.sample ? { sample: [...s.sample] } : {}),
+});
+
 function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Field {
   const d = f.def as Record<string, unknown> & FieldInput;
   const out: Field = {
@@ -1625,15 +1655,7 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
     out.currency_field = currency;
   if (d.type === 'select' || d.type === 'multiselect') {
-    out.options = d.options.map((o) =>
-      typeof o === 'string'
-        ? { value: o, label: { en: humanize(o) } }
-        : {
-            value: o.value,
-            label: i18n(o.label, o.value),
-            ...(o.tone ? { tone: o.tone } : {}),
-          },
-    );
+    out.options = canonicalOptions(d.options);
     const list = out.default;
     if (Array.isArray(list))
       out.default = out.options.map((o) => o.value).filter((v) => list.includes(v));
@@ -1791,6 +1813,8 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         : {}),
       set: { ...f.set },
     }));
+  if (app.signals)
+    appDef.signals = Object.entries(app.signals).map(([n, s]) => canonicalSignal(n, s, objects));
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

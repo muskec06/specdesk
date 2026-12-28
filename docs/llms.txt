@@ -9,20 +9,20 @@ the database, REST API and UI: never hand-write tables, routes or screens.
   optional `hooks`, `workflow`, `naming`, `title_field`
 - views/<object>.yaml: `object`, `views: {list: {type: list, columns: [..]}, ..}` (also form, kanban,
   calendar, master_detail, report, print); optional: defaults exist
-- views/_app.yaml: `menu: [{items: [<object>]}]`, pages; other objects are listed anyway
+- views/_app.yaml: `menu: [{items: [<object>]}]`, pages; others are listed anyway
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop
 1. read schema (what needs no hook), objects
 2. edit: spec_patch for small changes, spec_write for whole files (empty yaml deletes one),
    hook_write for hooks. A new app has a sample `note` object: change it, or delete
-   objects/note.yaml first (view and menu entry go too; it names the roles)
+   objects/note.yaml first (view, menu entry too; it names the roles)
 3. every write answers with check; fix `file:line CODE message` lines first
 4. db_plan / db_apply, then data and render to see the result
-5. explain <CODE> if unclear
+5. explain <CODE>
 
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
-- read: schema [views|workflow|hooks], check, objects [object], render <route>, explain [code]
+- read: schema [views|workflow|hooks|signals], check, objects [object], render <route>, explain [code]
 - write: scaffold, add_package, spec_write, spec_patch, hook_write (last three: dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
   search: list with query q=words (object *: all; user: emails for links)
@@ -60,7 +60,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, IM import, PE permissions, QL queries, MG migrations, PL platform, AU/AP API,
 ST studio, UI browser, IN i18n, BK backups, DC docs,
-PK packages, WH webhooks, FM forms, TH theme, CM components.
+PK packages, WH webhooks, FM forms, SG signals, TH theme, CM components.
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (the first), /<object>/views/<view>,

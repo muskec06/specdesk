@@ -79,6 +79,13 @@ export * from './zone.js';
 export * from './over-time.js';
 export * from './marks.js';
 export * from './watch.js';
+export {
+  signalMisfit,
+  SIGNAL_TEXT_MAX,
+  SIGNAL_TYPES,
+  type SignalType,
+  type SignalValue,
+} from './signals.js';
 export { watchBlocked } from './watch-access.js';
 export * from './expr.js';
 export * from './compute.js';
@@ -96,6 +103,7 @@ export {
   hooksSummary,
   QUERY_SYNTAX,
   schemaSummary,
+  signalsSummary,
   viewsSummary,
   workflowSummary,
 } from './summary.js';

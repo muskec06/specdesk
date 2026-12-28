@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import { emailSchema } from './emails.js';
 import { keepSchema } from './keep.js';
+import { SIGNAL_TYPES } from './signals.js';
 import { NAME_MAX, NAME_RE } from './util.js';
 
 export const FIELD_TYPES = [
@@ -410,6 +411,30 @@ export const extendSchema = z.strictObject({
 });
 export type ExtendInput = z.infer<typeof extendSchema>;
 
+/** Values from outside that change often, kept without a table (D-322); SG001–SG005. */
+export const signalSchema = z.strictObject({
+  type: z.enum(SIGNAL_TYPES),
+  label: label.optional(),
+  description: z.string().optional(),
+  /** Shown after a number: °C, km/h. */
+  unit: z.string().min(1).max(20).optional(),
+  options: z.array(option).min(1).optional(),
+  /** Each key is a record of this object; without it a short free text. */
+  of: name.optional(),
+  /** Roles; with `of` by default everybody who may read the object. */
+  read: z.array(name).optional(),
+  write: z.array(name).optional(),
+  /** Older ones are shown as stale; default 1m, or three times `every`. */
+  stale_after: z.union([z.string(), z.number()]).optional(),
+  /** At most one value per key in that time; default 1s. */
+  every: z.union([z.string(), z.number()]).optional(),
+  sample: z
+    .array(z.union([z.string(), z.number(), z.boolean()]))
+    .min(1)
+    .optional(),
+});
+export type SignalInput = z.infer<typeof signalSchema>;
+
 export const appSchema = z.strictObject({
   app: name,
   label: label.optional(),
@@ -555,6 +580,7 @@ export const appSchema = z.strictObject({
       }),
     )
     .optional(),
+  signals: z.record(name, signalSchema).optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

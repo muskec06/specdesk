@@ -390,6 +390,36 @@ export const CODES = {
     explain:
       "Anybody on the internet writes with the role of a form, so it may create the form's object and read, change or delete nothing anywhere in the app. It has no `where` either: the form could not say why a record is refused.\nExample: roles: [..., website]; ticket permissions: { website: [create] }",
   },
+  SG001: {
+    title: 'unknown name in a signal',
+    hint: 'use a role and an object of the app',
+    explain:
+      'app.yaml `signals` are values that come from outside and change often, kept without a table. Each names the roles that `read` and `write` it; with `of: <object>` each key is a record of that object, seen by those who may read the record.\nExample: signals: { temperature: { type: decimal, unit: °C, of: machine, write: [sensor] } }',
+  },
+  SG002: {
+    title: 'signal named like an object',
+    hint: 'give the signal another name',
+    explain:
+      'Signals and objects are named in the same places, so a name means one of them only.\nExample: object machine and signals: { machine: {...} } -> signals: { machine_state: {...} }',
+  },
+  SG003: {
+    title: 'a signal nobody may read or write',
+    hint: 'write: [<role>], and read: [<role>] unless `of` says who reads',
+    explain:
+      'A signal needs a role that sends its values and one that sees them. Without `read`, a signal with `of` is seen by every role that may read the object; one without `of` has to say it. A role that may not read the object can neither read nor write a value of one of its records.\nExample: signals: { queue: { type: int, read: [clerk], write: [counter] } }',
+  },
+  SG004: {
+    title: 'bad time in a signal',
+    hint: "a number and ms, s, m, h or d: '500ms', '2s', '5m'",
+    explain:
+      '`every` is the least time between two values of one key (default 1s, from 250ms to 1h); those that come faster are left out, the last one is kept. `stale_after` is how long a value counts as fresh (default 1m, or three times `every`; at most 7d); it must be longer than `every`.\nExample: temperature: { type: decimal, every: 5s, stale_after: 1m, ... }',
+  },
+  SG005: {
+    title: 'signal key does not fit its type',
+    hint: 'unit: int and decimal; options: select; sample: values of the type',
+    explain:
+      'A signal is an int, a decimal, a bool, a select with `options` or a text of at most 200 characters. `unit` is for numbers. `sample` gives the values shown with sample data.\nExample: state: { type: select, options: [running, stopped], sample: [running], ... }',
+  },
   TH001: {
     title: 'invalid theme color',
     hint: 'use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink',
