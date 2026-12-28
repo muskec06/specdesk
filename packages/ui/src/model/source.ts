@@ -1085,7 +1085,17 @@ export interface AppSource extends DataSource {
   /** URL of a record's PDF (GET /<object>/<id>/pdf[/<view>], D-114). */
   /** Emails the print of a record with its PDF; only where the server sends email. */
   sendRecord?(object: string, id: string, m: MessageInput): Promise<void>;
-  pdfUrl?(object: string, id: string, o: { view?: string; lang: string; paper: string }): string;
+  pdfUrl?(
+    object: string,
+    id: string,
+    o: { view?: string; lang: string; paper: string; first?: number },
+  ): string;
+  /** One PDF of several records (POST /<object>/_pdf, D-319). */
+  printMany?(
+    object: string,
+    ids: string[],
+    o: { view?: string; lang: string; paper: string; first?: number },
+  ): Promise<Blob>;
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
   /** URL of the organisation's own logo; `tag` changes with it. */
@@ -1204,6 +1214,14 @@ export interface HttpSourceOptions {
 /** DataSource over the REST API. */
 export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const base = (opts.baseUrl ?? '/api/v1').replace(/\/$/, '');
+  /** What the server said, else its status alone. */
+  const refused = (res: Response, json: unknown, target: string) => {
+    const { errors } = json as { errors?: ApiIssue[] };
+    return new SourceError(
+      res.status,
+      errors?.length ? errors : [{ target, code: 'HTTP', message: `status ${res.status}` }],
+    );
+  };
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   let reads = new AbortController();
 
@@ -1244,6 +1262,8 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       ...(method === 'GET' ? { signal: reads.signal } : {}),
     }).catch(lost);
     if (res.status === 204) return undefined as T;
+    if (res.ok && res.headers.get('content-type') === 'application/pdf')
+      return (await res.blob()) as T;
     const text = await res.text().catch(lost);
     let json: unknown;
     try {
@@ -1253,13 +1273,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         { target: path, code: 'HTTP', message: `invalid response (${res.status})` },
       ]);
     }
-    if (!res.ok) {
-      const issues = (json as { errors?: ApiIssue[] }).errors;
-      throw new SourceError(
-        res.status,
-        issues?.length ? issues : [{ target: path, code: 'HTTP', message: `status ${res.status}` }],
-      );
-    }
+    if (!res.ok) throw refused(res, json, path);
     return json as T;
   }
   const enc = encodeURIComponent;
@@ -1276,23 +1290,18 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const sendFile = async <T>(
     method: 'POST' | 'PUT',
     url: string,
-    file: Blob,
+    file: Blob | string,
     target: string,
+    type = (file as Blob).type,
   ): Promise<T> => {
     const headers: Record<string, string> = {
       accept: 'application/json',
-      'content-type': file.type || 'application/octet-stream',
+      'content-type': type || 'application/octet-stream',
     };
     if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     const res = await doFetch(url, { method, headers, credentials: 'same-origin', body: file });
     const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: ApiIssue[] };
-    if (!res.ok || !json.data)
-      throw new SourceError(
-        res.status,
-        json.errors?.length
-          ? json.errors
-          : [{ target, code: 'HTTP', message: `status ${res.status}` }],
-      );
+    if (!res.ok || !json.data) throw refused(res, json, target);
     return json.data;
   };
   return {
@@ -1345,41 +1354,24 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.upsert) q.set('upsert', o.upsert);
       if (o.file) q.set('file', o.file);
       if (o.sheet) q.set('sheet', o.sheet);
-      const headers: Record<string, string> = {
-        accept: 'application/json',
-        'content-type':
-          o.columns || o.values
-            ? 'application/json'
-            : typeof file === 'string'
-              ? 'text/csv; charset=utf-8'
-              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      };
-      if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
-      const res = await doFetch(`${base}/${enc(object)}/_import?${q.toString()}`, {
-        method: 'POST',
-        headers,
-        credentials: 'same-origin',
-        body:
-          o.columns || o.values
-            ? JSON.stringify({
-                ...(typeof file === 'string' ? { csv: file } : { xlsx: await base64(file) }),
-                columns: o.columns,
-                values: o.values,
-              })
-            : file,
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        data?: ImportResult;
-        errors?: ApiIssue[];
-      };
-      if (!res.ok || !json.data)
-        throw new SourceError(
-          res.status,
-          json.errors?.length
-            ? json.errors
-            : [{ target: object, code: 'HTTP', message: `status ${res.status}` }],
-        );
-      return json.data;
+      const mapped = o.columns || o.values;
+      return sendFile<ImportResult>(
+        'POST',
+        `${base}/${enc(object)}/_import?${q.toString()}`,
+        mapped
+          ? JSON.stringify({
+              ...(typeof file === 'string' ? { csv: file } : { xlsx: await base64(file) }),
+              columns: o.columns,
+              values: o.values,
+            })
+          : file,
+        object,
+        mapped
+          ? 'application/json'
+          : typeof file === 'string'
+            ? 'text/csv; charset=utf-8'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
     },
     async removeFile(object, id, field, fileId) {
       const path = `/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;
@@ -1402,8 +1394,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     pdfUrl(object, id, o) {
       const q = new URLSearchParams({ lang: o.lang, paper: o.paper });
+      if (o.first) q.set('first', String(o.first));
       return `${base}/${enc(object)}/${enc(id)}/pdf${o.view ? `/${enc(o.view)}` : ''}?${q.toString()}`;
     },
+    printMany: (object, ids, o) => call('POST', `/${enc(object)}/_pdf`, { ids, ...o }),
     organisation: async () => (await call<{ data: Organisation }>('GET', '/_organisation')).data,
     saveOrganisation: async (texts) =>
       (await call<{ data: Organisation }>('PATCH', '/_organisation', texts)).data,

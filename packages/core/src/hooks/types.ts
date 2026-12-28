@@ -59,16 +59,20 @@ export interface AttachPdfOptions {
 }
 
 /**
- * Renders a record as PDF with a print format (D-113, D-114); undefined when the record is not
+ * Renders a record as PDF with a print format (D-113, D-114); undefined when a record is not
  * there for `ctx`. Injected by the host (`specdesk serve`), so core and server need no UI code.
  */
 export type PdfRenderer = (
   db: Db,
   ctx: Ctx,
   object: string,
-  id: string,
-  /** `origin`: the address the app was asked at, for the code of a record (D-312). */
-  opts: { view?: string; lang: string; paper: 'A4' | 'Letter'; origin?: string },
+  /** Several: one document, labels side by side on a sheet (D-319). */
+  id: string | readonly string[],
+  /**
+   * `origin`: the address the app was asked at, for the code of a record (D-312). `first`: the
+   * first free place of a sheet of labels, from 1.
+   */
+  opts: { view?: string; lang: string; paper: 'A4' | 'Letter'; origin?: string; first?: number },
 ) => Promise<Uint8Array | undefined>;
 
 /**

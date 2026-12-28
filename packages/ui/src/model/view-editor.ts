@@ -798,6 +798,58 @@ export interface PrintSection {
   label: LabelText;
   fields: string[];
 }
+export type PrintSize =
+  | { kind: 'page' }
+  | { kind: 'paper'; width: number; height: number }
+  | {
+      kind: 'sheet';
+      columns: number;
+      rows: number;
+      margin: [number, number];
+      gap: [number, number];
+    };
+/** A common size of each, to begin with. */
+export const NEW_SIZE: Record<PrintSize['kind'], PrintSize> = {
+  page: { kind: 'page' },
+  paper: { kind: 'paper', width: 62, height: 29 },
+  sheet: { kind: 'sheet', columns: 3, rows: 8, margin: [12.9, 7.2], gap: [0, 2.5] },
+};
+
+function printSize(v: unknown): PrintSize {
+  const get = (path: string[]) => (isMap(v) ? v.getIn(path) : undefined);
+  const num = (path: string[]) => Number(get(path) ?? 0);
+  const two = (key: string): [number, number] => {
+    const x = get(['sheet', key]);
+    if (isSeq(x)) return [Number(x.get(0) ?? 0), Number(x.get(1) ?? 0)];
+    return [Number(x ?? 0), Number(x ?? 0)];
+  };
+  if (get(['sheet']))
+    return {
+      kind: 'sheet',
+      columns: num(['sheet', 'columns']),
+      rows: num(['sheet', 'rows']),
+      margin: two('margin'),
+      gap: two('gap'),
+    };
+  if (get(['paper']))
+    return { kind: 'paper', width: num(['paper', 'width']), height: num(['paper', 'height']) };
+  return { kind: 'page' };
+}
+
+export function printSizeOps(view: string, cur: PrintSize, next: PrintSize): PatchOp[] {
+  if (JSON.stringify(cur) === JSON.stringify(next)) return [];
+  const { kind, ...rest } = next;
+  const short = Object.fromEntries(
+    Object.entries(rest).flatMap(([k, x]): [string, unknown][] =>
+      !Array.isArray(x) ? [[k, x]] : x[0] === x[1] ? (x[0] ? [[k, x[0]]] : []) : [[k, x]],
+    ),
+  );
+  return [
+    ...(cur.kind !== 'page' && cur.kind !== kind ? [{ at: at(view, cur.kind), remove: true }] : []),
+    ...(kind === 'page' ? [] : [{ at: at(view, kind), set: short }]),
+  ] as PatchOp[];
+}
+
 export interface PrintSettings {
   title: LabelText;
   header: string[];
@@ -808,6 +860,8 @@ export interface PrintSettings {
   footer: LabelText;
   /** States with DRAFT across the page (D-318). */
   draft: string[];
+  /** Labels instead of pages (D-319), in millimetres. */
+  size: PrintSize;
   /** Emailing it (faz-25/05b); no address: it is not sent. */
   send: { to: string[]; subject: LabelText; text: LabelText };
 }
@@ -835,6 +889,7 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
     totals: names(get('totals')),
     footer: labelText(get('footer'), lang),
     draft: names(get('draft')),
+    size: printSize(v),
     send: {
       to: isSeq(to) ? names(to) : text(to) ? [text(to)] : [],
       subject: labelText(of('subject'), lang),
@@ -1213,6 +1268,11 @@ export function renderViews(
         lines.push(`    table ${x}: ${cols.join(', ')}`);
       if (p.totals.length) lines.push(`    totals: ${p.totals.join(', ')}`);
       if (p.footer.labelFallback) lines.push(`    footer: ${p.footer.labelFallback}`);
+      if (p.size.kind === 'paper') lines.push(`    label: ${p.size.width} x ${p.size.height} mm`);
+      if (p.size.kind === 'sheet')
+        lines.push(
+          `    labels: ${p.size.columns} x ${p.size.rows} on a sheet, margin ${p.size.margin.join(' / ')}, gap ${p.size.gap.join(' / ')} mm`,
+        );
       if (p.draft.length) lines.push(`    draft in: ${p.draft.join(', ')}`);
     }
     if (open?.report) {

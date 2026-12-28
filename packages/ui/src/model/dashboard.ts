@@ -458,7 +458,7 @@ const errorLines = (e: unknown): string[] =>
   e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
 
 const periodName = (unit: DateUnit, n: number, lang: Lang): string =>
-  t(n > 1 ? 'dash.period.days' : (`dash.period.${unit}` as MessageKey), lang);
+  more(n > 1 ? 'dash.period.days' : (`dash.period.${unit}` as MessageKey), lang);
 
 async function kpi(
   source: DataSource,

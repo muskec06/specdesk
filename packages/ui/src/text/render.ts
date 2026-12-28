@@ -2,6 +2,7 @@
 import { countText } from '../model/attention.js';
 import type { CardValue } from '../model/cards.js';
 import type { StripModel } from '../model/status.js';
+import { labelLayout, labelPaper } from '../model/label.js';
 import type { DraftsViewModel } from '../model/drafts.js';
 import { formatSize, MARK_SIGNS } from '@specdesk/spec/browser';
 import { t } from '../i18n-more.js';
@@ -885,6 +886,22 @@ export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): s
   return lines.join('\n');
 }
 
+/** What stands on a label (D-319), and what found no room there. */
+function labelLines(vm: PrintViewModel): string[] {
+  const label = vm.label!;
+  const { places } = labelPaper(label, 'A4');
+  // An address as long as most are, for the size of its code.
+  const l = labelLayout(vm, places[0]!, 'https://app.example.com');
+  const mm = (n: number) => Math.round(n * 10) / 10;
+  return [
+    `label ${mm(places[0]!.width)} x ${mm(places[0]!.height)} mm${'sheet' in label ? `, ${places.length} on a sheet of A4` : ''} · ${mm(l.font)} pt`,
+    ...l.lines.map((x) => (x.bold ? `# ${x.text}` : x.text)),
+    ...(l.code ? [`code ${mm(l.code.width)} x ${mm(l.code.height)} mm: ${l.code.shape.text}`] : []),
+    ...(l.codeCut ? ['(no code: the label is too small for one a reader can read)'] : []),
+    ...(l.cut.length ? [`(no room for: ${l.cut.join(' · ')})`] : []),
+  ];
+}
+
 /** Text form of a print document (D-111): header, sections, child tables, totals, footer. */
 export function renderPrint(vm: PrintViewModel): string {
   const pair = (i: PrintItem) =>
@@ -892,6 +909,7 @@ export function renderPrint(vm: PrintViewModel): string {
   const lines = [
     `[print ${vm.object} ${vm.recordName}] ${vm.view ? `view ${vm.view}` : 'default format'} · ${vm.lang}`,
   ];
+  if (vm.label) return [...lines, ...labelLines(vm)].join('\n');
   if (vm.draft) lines.push(`across every page: ${t('print.draft', vm.lang)}`);
   if (vm.company)
     lines.push(

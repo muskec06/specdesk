@@ -23,6 +23,7 @@ import {
   measureLabel,
   objectViews,
   reportOps,
+  printSettings,
   reportSettings,
   measureText,
   removeViewOps,
@@ -712,6 +713,47 @@ describe('view editor screen', () => {
     expect(files['views/item.yaml']).toMatch(
       /header:\s*(\[|- )item_name,?\s*(- )?default_supplier\.supplier_name/,
     );
+  });
+
+  it('makes a label of a print, and a sheet of labels (faz-32/05)', async () => {
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n  tag: { type: print, header: [item_name] }\n`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Tag/ }));
+    const save = async () => {
+      const button = within(views).getByRole('button', { name: 'Save' });
+      await waitFor(() => expect(button).toHaveProperty('disabled', false));
+      await userEvent.click(button);
+      expect(await within(views).findByText('Saved.')).toBeTruthy();
+    };
+    const size = await within(views).findByLabelText('Printed on');
+    await userEvent.selectOptions(size, 'A label printer');
+    const width = await within(views).findByLabelText('Width (mm)');
+    await userEvent.clear(width);
+    await userEvent.type(width, '50');
+    await userEvent.tab();
+    await save();
+    expect(files['views/item.yaml']).toMatch(/paper: ?\{ ?width: 50, height: 29 ?\}/);
+    await userEvent.selectOptions(
+      await within(views).findByLabelText('Printed on'),
+      'Sheets of labels',
+    );
+    const across = await within(views).findByLabelText('Labels across');
+    await userEvent.clear(across);
+    await userEvent.type(across, '2');
+    await userEvent.tab();
+    await save();
+    expect(files['views/item.yaml']).not.toContain('paper:');
+    expect(printSettings(files['views/item.yaml'], 'tag').size).toEqual({
+      kind: 'sheet',
+      columns: 2,
+      rows: 8,
+      margin: [12.9, 7.2],
+      gap: [0, 2.5],
+    });
   });
 
   it('takes them as columns, on cards and on entries of a calendar (faz-29/03b)', async () => {

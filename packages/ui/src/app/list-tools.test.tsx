@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpecDir, type SpecModel, type ViewDef } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SourceError, type DocLike } from '../model/source.js';
 import { loadListView } from '../model/views.js';
 import { fakeSource, withoutViews, type FakeSource } from '../testing/fake-source.js';
@@ -127,6 +127,51 @@ describe('saved filters', () => {
     await screen.findByText(/No rows match/);
     await userEvent.click(screen.getByRole('button', { name: 'Save filter' }));
     expect(screen.queryByRole('checkbox', { name: 'Share with everyone' })).toBeNull();
+  });
+});
+
+describe('printing the chosen records (faz-32/05)', () => {
+  it('asks for the sheet and its first free place, and saves one PDF', async () => {
+    const sheet = { columns: 2, rows: 3, margin: [0, 0], gap: [0, 0] };
+    const label = { object: 'item', name: 'shelf', type: 'print', label: { en: 'Shelf' } };
+    const empty = { header: [], sections: [], tables: [], totals: [] };
+    const source = fakeSource({
+      model: { ...model, views: [{ ...label, ...empty, sheet } as unknown as ViewDef] },
+      roles: ['buyer'],
+      signedIn: true,
+      records: { item: items() },
+    });
+    const asked: unknown[] = [];
+    source.printMany = (...a) => {
+      asked.push(a);
+      return asked.length > 1
+        ? Promise.resolve(new Blob(['%PDF-']))
+        : Promise.reject(
+            new SourceError(404, [{ target: 'item', code: 'DA003', message: 'record not found' }]),
+          );
+    };
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    render(<App source={source} initialPath="/item" />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await select('Bolt');
+    await select('Washer');
+    await userEvent.click(screen.getByRole('button', { name: 'Print' }));
+    const box = await screen.findByRole('dialog', { name: 'Print 2 records' });
+    expect(within(box).getAllByRole('button', { name: /^Place/ })).toHaveLength(6);
+    await userEvent.click(within(box).getByRole('button', { name: 'Place 4' }));
+    expect(within(box).getByText('First free place: 4')).toBeTruthy();
+    const go = within(box).getByRole('button', { name: 'Download PDF' });
+    await userEvent.click(go);
+    expect(await within(box).findByRole('alert')).toBeTruthy();
+    await userEvent.click(go);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(asked[1]).toEqual([
+      'item',
+      ['i1', 'i3'],
+      { view: 'shelf', lang: 'en', paper: 'A4', first: 4 },
+    ]);
+    expect(URL.createObjectURL).toHaveBeenCalledOnce();
   });
 });
 

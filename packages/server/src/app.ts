@@ -68,7 +68,7 @@ import {
   rowTexts,
   type LiveHub,
 } from '@specdesk/core';
-import { localDate, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { localDate, modelFor, PRINT_MAX, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -1182,49 +1182,99 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       // A record's print format as PDF (D-114): read permission of the record.
       const pdf = opts.pdf;
       if (pdf) {
-        const printPdf = async (
-          req: FastifyRequest<{
-            Params: { object: string; id: string; view?: string };
-            Querystring: { lang?: string; paper?: string };
-          }>,
-          reply: FastifyReply,
+        /** What to print, checked: the object, its view, language and paper. */
+        const printing = (
+          name: string,
+          o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown },
         ) => {
-          const def = object(req.params.object);
-          const name = req.params.view;
-          if (
-            name !== undefined &&
-            !model.views?.some(
-              (v) => v.object === def.name && v.name === name && v.type === 'print',
-            )
-          )
+          const def = object(name);
+          const { view, lang = 'en', paper = 'A4', first } = o;
+          const spec = model.views?.find(
+            (v) => v.type === 'print' && v.object === def.name && (!view || v.name === view),
+          );
+          if (view !== undefined && !spec)
             throw new ApiError(
-              `${def.name}.${name}`,
+              `${def.name}.${String(view)}`,
               'AP003',
-              `no print view '${name}' on ${def.name}`,
+              `no print view '${String(view)}' on ${def.name}`,
             );
-          const lang = req.query.lang ?? 'en';
-          const paper = req.query.paper ?? 'A4';
           if (lang !== 'en' && lang !== 'tr')
-            throw new ApiError('lang', 'AP001', `unknown language '${lang}'; en or tr`);
+            throw new ApiError('lang', 'AP001', `unknown language '${String(lang)}'; en or tr`);
           if (paper !== 'A4' && paper !== 'Letter')
-            throw new ApiError('paper', 'AP001', `unknown paper '${paper}'; A4 or Letter`);
-          const doc = await records.get(req.ctx, def.name, req.params.id);
-          if (!doc) throw notFound(def.name, req.params.id);
-          const bytes = await pdf(db, req.ctx, def.name, doc.id, {
-            ...(name === undefined ? {} : { view: name }),
-            lang,
-            paper,
-            origin: `${req.protocol}://${req.host}`,
-          });
-          if (!bytes) throw notFound(def.name, req.params.id);
-          const file = `${String(doc.record_name ?? doc.id)}.pdf`;
-          return reply
+            throw new ApiError('paper', 'AP001', `unknown paper '${String(paper)}'; A4 or Letter`);
+          if (first !== undefined) {
+            const sheet = spec?.type === 'print' ? spec.sheet : undefined;
+            const places = sheet ? sheet.columns * sheet.rows : 1;
+            if (!Number.isInteger(first) || Number(first) < 1 || Number(first) > places)
+              throw new ApiError(
+                'first',
+                'AP001',
+                sheet ? `a place from 1 to ${places}` : 'this print is no sheet of labels',
+              );
+          }
+          return {
+            def,
+            opts: {
+              ...(view === undefined ? {} : { view: String(view) }),
+              lang,
+              paper: paper as 'A4' | 'Letter',
+              ...(first === undefined ? {} : { first: Number(first) }),
+            },
+          };
+        };
+        const sendPdf = (reply: FastifyReply, bytes: Uint8Array, name: string) =>
+          reply
             .type('application/pdf')
-            .header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(file)}`)
+            .header(
+              'content-disposition',
+              `inline; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}`,
+            )
             .header('x-content-type-options', 'nosniff')
             .header('cache-control', 'private, no-store')
             .send(Buffer.from(bytes));
+        const origin = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
+        const printPdf = async (
+          req: FastifyRequest<{
+            Params: { object: string; id: string; view?: string };
+            Querystring: { lang?: string; paper?: string; first?: string };
+          }>,
+          reply: FastifyReply,
+        ) => {
+          const { lang, paper, first } = req.query;
+          const { def, opts: o } = printing(req.params.object, {
+            view: req.params.view,
+            lang,
+            paper,
+            ...(first === undefined ? {} : { first: Number(first) }),
+          });
+          const doc = await records.get(req.ctx, def.name, req.params.id);
+          if (!doc) throw notFound(def.name, req.params.id);
+          const bytes = await pdf(db, req.ctx, def.name, doc.id, { ...o, origin: origin(req) });
+          if (!bytes) throw notFound(def.name, req.params.id);
+          return sendPdf(reply, bytes, String(doc.record_name ?? doc.id));
         };
+        // The chosen records of a list as one PDF (D-319). A POST for the length of the list only.
+        api.post<{ Params: { object: string } }>('/:object/_pdf', async (req, reply) => {
+          const body = (req.body ?? {}) as Record<string, unknown>;
+          const { def, opts: o } = printing(req.params.object, body);
+          const ids = body['ids'];
+          if (
+            !Array.isArray(ids) ||
+            !ids.length ||
+            ids.length > PRINT_MAX ||
+            !ids.every((x) => typeof x === 'string')
+          )
+            throw new ApiError('ids', 'AP001', `1 to ${PRINT_MAX} record ids`);
+          // Each one with the caller's rights, before anything is drawn: all of them or none.
+          for (const id of new Set(ids as string[]))
+            if (!(await records.get(req.ctx, def.name, id))) throw notFound(def.name, id);
+          const bytes = await pdf(db, req.ctx, def.name, ids as string[], {
+            ...o,
+            origin: origin(req),
+          });
+          if (!bytes) throw notFound(def.name, String(ids[0]));
+          return sendPdf(reply, bytes, def.name);
+        });
         api.get('/:object/:id/pdf', printPdf);
         api.get('/:object/:id/pdf/:view', printPdf);
         if (opts.emailOutbox) sendingRoutes(api, createSendings(db, model, pdf));

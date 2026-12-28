@@ -112,6 +112,29 @@ describe('PDF over the API', () => {
     expect((await call('requester', 'GET', `/purchase_order/${id}/pdf`)).statusCode).toBe(404);
   });
 
+  it('prints several records as one PDF, all of them or none (D-319)', async () => {
+    const [a, b] = [await newRequest('Pens'), await newRequest('Paper')];
+    const many = (as: string, body: unknown) => call(as, 'POST', '/purchase_request/_pdf', body);
+    const r = await many('buyer', { ids: [a, b], lang: 'tr', paper: 'Letter' });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toBe('application/pdf');
+    expect(pdfPageCount(r.rawPayload)).toBe(2);
+    // `only: own` holds for each of them.
+    const other = await many('requester2', { ids: [a, b] });
+    expect(other.statusCode).toBe(404);
+    for (const [body, target] of [
+      [{}, 'ids'],
+      [{ ids: [] }, 'ids'],
+      [{ ids: Array.from({ length: 501 }, () => a) }, 'ids'],
+      [{ ids: [a], first: 2 }, 'first'],
+      [{ ids: [a], view: 'nope' }, 'purchase_request.nope'],
+    ] as const) {
+      const bad = await many('buyer', body);
+      expect(bad.statusCode).toBeLessThan(500);
+      expect((bad.json() as { errors: { target: string }[] }).errors[0]!.target).toBe(target);
+    }
+  });
+
   it('lets a hook attach the PDF to the record', async () => {
     const id = await newRequest('Paper');
     const r = await call('requester', 'GET', `/purchase_request/${id}`);

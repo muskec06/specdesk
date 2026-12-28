@@ -7295,6 +7295,85 @@
         }
       }
     },
+    "/contact/_pdf": {
+      "post": {
+        "operationId": "pdf_many_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Several Contact records as one PDF",
+        "description": "Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "lang": {
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "paper": {
+                    "enum": [
+                      "A4",
+                      "Letter"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/contact/{id}/pdf": {
       "get": {
         "operationId": "pdf_contact",
@@ -7333,6 +7412,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -9587,6 +9676,85 @@
         }
       }
     },
+    "/item/_pdf": {
+      "post": {
+        "operationId": "pdf_many_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Several Item records as one PDF",
+        "description": "Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "lang": {
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "paper": {
+                    "enum": [
+                      "A4",
+                      "Letter"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/item/{id}/pdf": {
       "get": {
         "operationId": "pdf_item",
@@ -9625,6 +9793,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -11750,6 +11928,90 @@
         }
       }
     },
+    "/purchase_order/_pdf": {
+      "post": {
+        "operationId": "pdf_many_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Several Purchase Order records as one PDF",
+        "description": "Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "view": {
+                    "enum": [
+                      "order_print"
+                    ]
+                  },
+                  "lang": {
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "paper": {
+                    "enum": [
+                      "A4",
+                      "Letter"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_order/{id}/pdf": {
       "get": {
         "operationId": "pdf_purchase_order",
@@ -11788,6 +12050,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -11869,6 +12141,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -14848,6 +15130,85 @@
         }
       }
     },
+    "/purchase_request/_pdf": {
+      "post": {
+        "operationId": "pdf_many_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Several Purchase Request records as one PDF",
+        "description": "Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "lang": {
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "paper": {
+                    "enum": [
+                      "A4",
+                      "Letter"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_request/{id}/pdf": {
       "get": {
         "operationId": "pdf_purchase_request",
@@ -14886,6 +15247,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -17070,6 +17441,85 @@
         }
       }
     },
+    "/supplier/_pdf": {
+      "post": {
+        "operationId": "pdf_many_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Several Supplier records as one PDF",
+        "description": "Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "lang": {
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "paper": {
+                    "enum": [
+                      "A4",
+                      "Letter"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/supplier/{id}/pdf": {
       "get": {
         "operationId": "pdf_supplier",
@@ -17108,6 +17558,16 @@
                 "A4",
                 "Letter"
               ]
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "First free place on a sheet of labels",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],

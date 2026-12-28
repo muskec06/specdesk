@@ -196,8 +196,12 @@ const EDITED = new Set([
     'footer',
     'code',
     'draft',
+    'paper',
+    'sheet',
     'send',
   ]),
+  ...under('view.print.paper', ['width', 'height']),
+  ...under('view.print.sheet', ['columns', 'rows', 'margin', 'gap']),
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
@@ -305,7 +309,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   // The number of a limit.
   'marks-editor.tsx': 1,
   'view-editor.tsx': 6,
-  'view-forms.tsx': 2,
+  'view-forms.tsx': 3,
 };
 
 describe('text forms in the studio (faz-21/05)', () => {

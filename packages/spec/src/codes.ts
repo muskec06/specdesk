@@ -582,6 +582,12 @@ export const CODES = {
     explain:
       '`draft` on a print view lists the states of the workflow in which the word DRAFT stands across every page, on screen, on paper and in the PDF. So the object needs a workflow.\nExample: order_print: { type: print, draft: [draft, pending_approval] }',
   },
+  VW023: {
+    title: 'label that cannot be printed',
+    hint: 'paper: { width: 62, height: 29 }, or sheet: { columns: 3, rows: 8, margin: [13, 7], gap: [0, 2.5] }',
+    explain:
+      'A print view with `paper` is one label of that size, for a label printer; with `sheet` its labels lie on A4 or Letter. All sizes are in millimetres; `margin` and `gap` take one number, or two: top and bottom, then left and right. A label has a title, `header`, `sections` and `code`, no tables, totals, footer, draft or send.\nExample: shelf: { type: print, header: [sku], code: qr, sheet: { columns: 3, rows: 8 } }',
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

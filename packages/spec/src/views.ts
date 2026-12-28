@@ -47,6 +47,7 @@ import type {
   ViewDef,
   ViewType,
 } from './model.js';
+import { LABEL_MM, sheetPlaces, type PaperSize } from './labels.js';
 import { CODES_DRAWN, type CodeKind, type FieldType } from './schema.js';
 import type { SourceFile, PathSeg } from './source.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
@@ -143,6 +144,12 @@ const overTime = {
 };
 /** The most important of each record at a glance (D-316). */
 const CARD_VALUES = 6;
+/** Millimetres (D-319). */
+const side = z.number().min(LABEL_MM.min).max(LABEL_MM.max);
+const gap = z.number().min(0).max(100);
+/** Both ways, or [top and bottom, left and right]. */
+const room = z.union([gap, z.array(gap).length(2)]);
+
 const cards = z.strictObject({
   title: z.string().optional(),
   status: z.string().optional(),
@@ -254,6 +261,15 @@ export const VIEW_SCHEMAS = {
     footer: label.optional(),
     code: z.enum(CODES_DRAWN).optional(),
     draft: z.array(z.string()).min(1).optional(),
+    paper: z.strictObject({ width: side, height: side }).optional(),
+    sheet: z
+      .strictObject({
+        columns: z.number().int().min(1).max(10),
+        rows: z.number().int().min(1).max(40),
+        margin: room.optional(),
+        gap: room.optional(),
+      })
+      .optional(),
     send: z
       .strictObject({
         to: z.union([z.string(), z.array(z.string()).min(1).max(SEND_TO_MAX)]),
@@ -1040,6 +1056,46 @@ function checkView(
   }
 }
 
+/** What a label has no room for. */
+const NOT_ON_LABELS = ['tables', 'totals', 'footer', 'draft', 'send'] as const;
+
+/** The size of a label (D-319), and what cannot stand on one. */
+function checkLabel(src: SourceFile, at: PathSeg[], v: Record<string, unknown>): Partial<ViewDef> {
+  const paper = v['paper'] as PaperSize | undefined;
+  const raw = v['sheet'] as
+    | { columns: number; rows: number; margin?: number | number[]; gap?: number | number[] }
+    | undefined;
+  if (!paper && !raw) return {};
+  if (paper && raw)
+    src.diag('VW023', [...at, 'sheet'], 'paper is one label, sheet is many: keep one', {
+      key: true,
+    });
+  for (const k of NOT_ON_LABELS)
+    if (v[k] !== undefined)
+      src.diag('VW023', [...at, k], `a label has no room for ${k}`, {
+        key: true,
+        hint: 'use header, sections and code; or a print of its own',
+      });
+  if (!raw) return { paper: { ...paper! } } as Partial<ViewDef>;
+  const two = (x: number | number[] | undefined): [number, number] =>
+    Array.isArray(x) ? [x[0]!, x[1]!] : [x ?? 0, x ?? 0];
+  const sheet = {
+    columns: raw.columns,
+    rows: raw.rows,
+    margin: two(raw.margin),
+    gap: two(raw.gap),
+  };
+  const [first] = sheetPlaces(sheet, 'A4');
+  if (first!.width < LABEL_MM.min || first!.height < LABEL_MM.min)
+    src.diag(
+      'VW023',
+      [...at, 'sheet'],
+      `labels of ${Math.floor(first!.width)} x ${Math.floor(first!.height)} mm on A4; at least ${LABEL_MM.min} x ${LABEL_MM.min}`,
+      { key: true },
+    );
+  return { sheet } as Partial<ViewDef>;
+}
+
 export function companyRef(src: SourceFile, path: PathSeg[], key: string): void {
   if (!(COMPANY_KEYS as readonly string[]).includes(key))
     src.diag('VW002', path, `unknown detail '{company.${key}}'`, {
@@ -1177,6 +1233,7 @@ function checkPrint(
       for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
   }
   if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
+  Object.assign(out, checkLabel(src, at, v));
   const draft = v['draft'] as string[] | undefined;
   if (draft) {
     out.draft = [...draft];

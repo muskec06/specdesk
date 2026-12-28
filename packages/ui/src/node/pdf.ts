@@ -12,6 +12,7 @@ import { createOrganisations, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
 import { codeShape, codeSize, type CodeModel } from '../model/codes.js';
 import { t } from '../i18n-more.js';
+import { labelLayout, labelPaper, type Box } from '../model/label.js';
 import type { Lang } from '../i18n.js';
 import {
   loadPrintView,
@@ -31,6 +32,8 @@ export interface PdfOptions {
   logo?: PdfLogo;
   /** Address of the app, for the code of a record; without one it is left out. */
   origin?: string;
+  /** The first free place on a sheet of labels, from 1. */
+  first?: number;
   /** Creation date written into the file (tests pin it). */
   now?: Date;
 }
@@ -80,14 +83,22 @@ function svgSize(svg: string): [number, number] {
   return vb ? [Number(vb[1]), Number(vb[2])] : [100, 30];
 }
 
-/** The print document of `vm` as PDF bytes. */
-export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<Buffer> {
+const MM = 72 / 25.4;
+
+/** The print document of one record or of several, each on a page or label of its own, as PDF bytes. */
+export async function printPdf(
+  vms: PrintViewModel | readonly PrintViewModel[],
+  o: PdfOptions = {},
+): Promise<Buffer> {
+  const all = 'kind' in vms ? [vms] : vms;
+  const head = all[0]!;
+  const label = head.label && labelPaper(head.label, o.paper ?? 'A4');
   const doc = new PDFDocument({
-    size: o.paper ?? 'A4',
-    margin: MARGIN,
+    size: label ? [label.page.width * MM, label.page.height * MM] : (o.paper ?? 'A4'),
+    margin: label ? 0 : MARGIN,
     bufferPages: true,
     info: {
-      Title: `${vm.title} ${vm.recordName}`,
+      Title: all.length > 1 ? head.title : `${head.title} ${head.recordName}`,
       Producer: 'specdesk',
       Creator: 'specdesk',
       CreationDate: o.now ?? new Date(),
@@ -102,6 +113,61 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
 
   doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
   doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
+  if (label) drawLabels(doc, all, label.places, o);
+  else
+    all.forEach((vm, i) => {
+      if (i) doc.addPage();
+      drawPages(doc, vm, o);
+    });
+  doc.end();
+  return done;
+}
+
+/** A label on each place, from the first free one; a sheet that is full is followed by another. */
+function drawLabels(
+  doc: PDFKit.PDFDocument,
+  vms: readonly PrintViewModel[],
+  places: readonly Box[],
+  o: PdfOptions,
+): void {
+  const cut = (text: string, width: number) => {
+    if (doc.widthOfString(text) <= width) return text;
+    const letters = [...text];
+    while (letters.length && doc.widthOfString(`${letters.join('')}…`) > width) letters.pop();
+    return `${letters.join('').trimEnd()}…`;
+  };
+  vms.forEach((vm, i) => {
+    const n = i + (o.first ?? 1) - 1;
+    if (i && n % places.length === 0) doc.addPage();
+    const at = places[n % places.length]!;
+    const l = labelLayout(vm, at, o.origin);
+    doc.save().scale(MM).translate(at.x, at.y).rect(0, 0, at.width, at.height).clip();
+    if (l.code) {
+      const { x, y, width, height, shape } = l.code;
+      doc
+        .save()
+        .translate(x, y)
+        .scale(width / shape.width, height / shape.height)
+        .path(shape.path)
+        .fill('#000000')
+        .restore();
+    }
+    l.lines.forEach((t, k) => {
+      doc
+        .font(t.bold ? 'bold' : 'body')
+        .fontSize(l.font / MM)
+        .fillColor(INK)
+        .text(cut(t.text, l.text.width), l.text.x, l.text.y + k * l.line, { lineBreak: false });
+    });
+    doc.restore();
+  });
+}
+
+/** One record on as many pages as it takes. */
+function drawPages(doc: PDFKit.PDFDocument, vm: PrintViewModel, o: PdfOptions): void {
+  const start = doc.bufferedPageRange().count - 1;
+  doc.x = MARGIN;
+  doc.y = MARGIN;
   const left = MARGIN;
   const right = doc.page.width - MARGIN;
   const width = right - left;
@@ -153,7 +219,6 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
   const code = (c: CodeModel, x: (w: number) => number, y: number, room: number) => {
     const shape = codeShape(c, o.origin);
     if (!shape) return undefined;
-    const MM = 72 / 25.4;
     const size = codeSize(c, shape);
     const scale = Math.min(1, room / (size.width * MM)) * MM;
     const [w, h] = [size.width * scale, size.height * scale];
@@ -346,7 +411,7 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
 
   // Page numbers and the record name in the bottom margin of every page.
   const range = doc.bufferedPageRange();
-  for (let p = range.start; p < range.start + range.count; p++) {
+  for (let p = start; p < range.count; p++) {
     doc.switchToPage(p);
     doc.page.margins.bottom = 0;
     if (vm.draft) mark(t('print.draft', vm.lang));
@@ -360,14 +425,12 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
       });
     font('body', 8, MUTED).text(vm.recordName, left, y, { width: width / 2, lineBreak: false });
     font('body', 8, MUTED).text(
-      t('print.page', vm.lang, { n: p - range.start + 1, total: range.count }),
+      t('print.page', vm.lang, { n: p - start + 1, total: range.count - start }),
       left + width / 2,
       y,
       { width: width / 2, align: 'right', lineBreak: false },
     );
   }
-  doc.end();
-  return done;
 }
 
 /** Number of pages in a PDF made by printPdf (tests, CLI summary). */
@@ -388,19 +451,27 @@ export function createPdfRenderer(
   return async (db, ctx, object, id, o) => {
     const source = createRecordSource(db, model, ctx);
     const lang: Lang = o.lang === 'tr' ? 'tr' : 'en';
-    const vm = await loadPrintView(source, modelFor(model, ctx.roles), object, id, o.view, {
-      lang,
-      roles: ctx.roles ?? model.app.roles,
-      userId: ctx.userId ?? '',
-    });
+    const seen = modelFor(model, ctx.roles);
+    const vms: PrintViewModel[] = [];
+    for (const one of typeof id === 'string' ? [id] : id) {
+      const vm = await loadPrintView(source, seen, object, one, o.view, {
+        lang,
+        roles: ctx.roles ?? model.app.roles,
+        userId: ctx.userId ?? '',
+      });
+      if (!vm) return undefined;
+      vms.push(vm);
+    }
+    const vm = vms[0];
     if (!vm) return undefined;
     const own = vm.company?.ownLogo ? await createOrganisations(db).logo(ctx.tenantId) : undefined;
     const logo: PdfLogo | undefined = own
       ? { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' }
       : await readLogo(dir, vm.company?.logo);
     const origin = publicUrl ?? o.origin;
-    return printPdf(vm, {
+    return printPdf(vms, {
       paper: o.paper,
+      ...(o.first ? { first: o.first } : {}),
       ...(logo ? { logo } : {}),
       ...(origin ? { origin } : {}),
     });

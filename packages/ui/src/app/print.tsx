@@ -11,21 +11,27 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { LANG_NAMES, label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { loadPrintView, printViews, type PrintItem, type PrintViewModel } from '../model/print.js';
+import type { PaperSize } from '@specdesk/spec/browser';
+import { cn } from '../cn.js';
+import { labelPaper, type Paper } from '../model/label.js';
 import { CodePicture } from './code-picture.js';
+import { LabelPage } from './label.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 
-export type Paper = 'A4' | 'Letter';
-
 /** Print rules: paper size and margins, repeated table headers, rows kept whole. */
-export function printCss(paper: Paper): string {
+export function printCss(paper: Paper | PaperSize): string {
   return [
-    `@page { size: ${paper}; margin: 15mm; }`,
+    typeof paper === 'string'
+      ? `@page { size: ${paper}; margin: 15mm; }`
+      : `@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`,
     '@media print {',
     '  .no-print { display: none !important; }',
     '  .print-sheet { box-shadow: none !important; border: 0 !important; padding: 0 !important; max-width: none !important; }',
     '  body { background: #fff !important; }',
     '}',
+    '.print-label { outline: 1px dashed #bbb; }',
+    '@media print { .print-label { outline: 0; } }',
     // A fixed box is drawn again on each page of the paper. It is one of its own: one that is
     // on the screen as well, Chromium draws on the first page only.
     '.print-draft { display: none; position: fixed; inset: 0; margin: auto; width: 100%; height: 100%; }',
@@ -44,6 +50,7 @@ export function PrintPage() {
   const navigate = useNavigate();
   const [lang, setLang] = useState<Lang>(appLang);
   const [paper, setPaper] = useState<Paper>('A4');
+  const [first, setFirst] = useState(1);
   const def = model.objects.find((o) => o.name === object);
 
   // Paper is white: the print page ignores the dark theme while it is open.
@@ -75,6 +82,8 @@ export function PrintPage() {
   const formats = printViews(model, object);
   const back = `/${object}/${encodeURIComponent(id)}`;
 
+  const labels = q.data?.label;
+  const page = labels && labelPaper(labels, paper);
   let body;
   if (q.isError)
     body = (
@@ -86,11 +95,12 @@ export function PrintPage() {
     );
   else if (q.isPending) body = <Spinner label={t('state.loading', lang)} />;
   else if (!q.data) body = <ErrorState lang={lang} lines={[t('form.notFound', lang)]} />;
+  else if (labels) body = <LabelPage vm={q.data} paper={paper} first={first} />;
   else body = <PrintSheet vm={q.data} />;
 
   return (
     <main className="min-h-screen bg-surface-2 py-6 text-text print:bg-white print:py-0">
-      <style>{printCss(paper)}</style>
+      <style>{printCss(page?.page ?? paper)}</style>
       <div
         role="toolbar"
         aria-label={t('action.print', lang)}
@@ -115,17 +125,35 @@ export function PrintPage() {
             </select>
           </label>
         ) : null}
-        <label className="flex items-center gap-1 text-sm">
-          {t('print.paper', lang)}
-          <select
-            className={SELECT}
-            value={paper}
-            onChange={(e) => setPaper(e.target.value as Paper)}
-          >
-            <option value="A4">A4</option>
-            <option value="Letter">Letter</option>
-          </select>
-        </label>
+        {labels && 'paper' in labels ? null : (
+          <label className="flex items-center gap-1 text-sm">
+            {t('print.paper', lang)}
+            <select
+              className={SELECT}
+              value={paper}
+              onChange={(e) => setPaper(e.target.value as Paper)}
+            >
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+            </select>
+          </label>
+        )}
+        {page && page.places.length > 1 ? (
+          <label className="flex items-center gap-1 text-sm">
+            {t('label.first', lang)}
+            <select
+              className={SELECT}
+              value={first}
+              onChange={(e) => setFirst(Number(e.target.value))}
+            >
+              {page.places.map((_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="flex items-center gap-1 text-sm">
           {t('print.language', lang)}
           <select className={SELECT} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
@@ -143,6 +171,7 @@ export function PrintPage() {
                 ...(q.data.view ? { view: q.data.view } : {}),
                 lang,
                 paper,
+                ...(first > 1 && page?.places[first - 1] ? { first } : {}),
               })}
               download={`${q.data.recordName}.pdf`}
             >
@@ -162,7 +191,12 @@ export function PrintPage() {
       </div>
       <article
         lang={lang}
-        className="print-sheet relative mx-auto max-w-[210mm] rounded-sd border border-border bg-white p-[15mm] text-sm text-black shadow-sm"
+        className={cn(
+          'print-sheet relative mx-auto rounded-sd border border-border bg-white text-black shadow-sm',
+          !labels && 'max-w-[210mm] p-[15mm] text-sm',
+        )}
+        // As wide as the paper, the border around it.
+        style={labels && { width: 'max-content', boxSizing: 'content-box' }}
       >
         {body}
       </article>

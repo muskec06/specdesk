@@ -14,6 +14,7 @@ import {
   type Field,
   type ObjectDef,
   type SpecModel,
+  PRINT_MAX,
 } from '@specdesk/spec';
 import { API_PREFIX, SESSION_COOKIE, XLSX_TYPE } from './constants.js';
 
@@ -345,6 +346,13 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
       ID_PARAM,
       { name: 'lang', in: 'query', required: false, schema: { enum: ['en', 'tr'] } },
       { name: 'paper', in: 'query', required: false, schema: { enum: ['A4', 'Letter'] } },
+      {
+        name: 'first',
+        in: 'query',
+        required: false,
+        description: 'First free place on a sheet of labels',
+        schema: { type: 'integer', minimum: 1 },
+      },
     ],
     responses: {
       '200': {
@@ -583,6 +591,43 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
             }),
             ...ERRORS,
           },
+        },
+      },
+    ],
+    [
+      `/${o.name}/_pdf`,
+      {
+        post: {
+          operationId: `pdf_many_${o.name}`,
+          tags: tag,
+          summary: `Several ${label} records as one PDF`,
+          description:
+            'Changes nothing. A page or a label for each id, in this order; one that the caller may not read refuses all.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['ids'],
+                  additionalProperties: false,
+                  properties: {
+                    ids: {
+                      type: 'array',
+                      minItems: 1,
+                      maxItems: PRINT_MAX,
+                      items: { type: 'string', format: 'uuid' },
+                    },
+                    ...(prints.length ? { view: { enum: prints } } : {}),
+                    lang: { enum: ['en', 'tr'] },
+                    paper: { enum: ['A4', 'Letter'] },
+                    first: { type: 'integer', minimum: 1 },
+                  },
+                },
+              },
+            },
+          },
+          responses: pdf['responses'] as Json,
         },
       },
     ],

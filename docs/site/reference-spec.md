@@ -68,14 +68,14 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   tree: label, parent*, columns, sort, filter
   gantt: label, start*, end*, group_by, color_by, filter
   report: label, filter, group_by, columns, measures, sort, totals, chart
-  print: label, title, header, sections, tables, totals, footer, code, draft, send
+  print: label, title, header, sections, tables, totals, footer, code, draft, paper, sheet, send
   columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)
   list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
   list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, show: [..]}: opens as cards
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field, match: <link field here: same target>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
-  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF; print, form code: qr (its address)|code128 (its number); draft: [states]: DRAFT across every page
+  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF; print, form code: qr (its address)|code128 (its number); draft: [states]: DRAFT across every page; labels (mm): paper: {width, height}, or sheet: {columns, rows, margin: 13|[13, 7], gap}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger|warning|success: '>1000', bar: true}, watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record

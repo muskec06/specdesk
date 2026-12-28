@@ -10,6 +10,7 @@ import { label } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { copyHref, runBulk, type BulkResult, type ListViewModel } from '../model/views.js';
 import { keepText } from '../model/trash.js';
+import { BulkPrint } from './bulk-print.js';
 import { useApp } from './context.js';
 import { useUndo } from './undo.js';
 import { Widget, toApi } from './widgets.js';
@@ -95,6 +96,7 @@ export function BulkBar({
             {t('action.copy', lang)}
           </Button>
         ) : null}
+        {source.printMany ? <BulkPrint object={def.name} ids={rows.map((r) => r.id)} /> : null}
         {vm.bulk.length ? (
           <>
             <NativeSelect

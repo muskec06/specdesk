@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { PaperSize, SheetDef } from './labels.js';
 import type { Rollup } from './rollup.js';
 import type { LinkedField } from './linked.js';
 import type { CheckRule } from './checks.js';
@@ -476,6 +477,9 @@ export interface PrintViewDef extends ViewBase {
   code?: CodeKind;
   /** States in which every page says DRAFT (D-318). */
   draft?: string[];
+  /** A label of this size, or a sheet of labels (D-319); neither: pages of A4 or Letter. */
+  paper?: PaperSize;
+  sheet?: SheetDef;
   /** Sending it to somebody outside by email, from the record (faz-25/05). */
   send?: SendDef;
 }

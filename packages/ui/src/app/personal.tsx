@@ -12,6 +12,7 @@ import { label, t as uiText } from '../i18n.js';
 import { stepError } from '../model/account.js';
 import type { Erased, PersonalFound, PersonalHit, PersonalRef } from '../model/source.js';
 import { useApp } from './context.js';
+import { save } from './save.js';
 import { KeepingTimes } from './keeping.js';
 
 const refOf = (r: PersonalHit): PersonalRef => ({
@@ -73,14 +74,10 @@ export function PersonalPage() {
   const takeOut = () =>
     run(async () => {
       const data = await api.takeOut(found!.q, chosen());
-      const url = URL.createObjectURL(
+      save(
         new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+        'personal-data.json',
       );
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'personal-data.json';
-      a.click();
-      URL.revokeObjectURL(url);
       setDone('taken');
     });
   const chosen = () => rows.filter((r) => picked.has(keyOf(r))).map(refOf);

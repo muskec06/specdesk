@@ -141,6 +141,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PATCH | `/api/v1/contact/{id}` | Update a Contact record (needs its version) |
 | DELETE | `/api/v1/contact/{id}` | Delete a Contact record (it can be restored) |
 | GET | `/api/v1/contact/{id}/history` | Change history of a Contact record, newest first |
+| POST | `/api/v1/contact/_pdf` | Several Contact records as one PDF |
 | GET | `/api/v1/contact/{id}/pdf` | A Contact record as PDF |
 | GET | `/api/v1/contact/{id}/_comments` | Comments on a Contact record, oldest first |
 | POST | `/api/v1/contact/{id}/_comments` | Comment on a Contact record (read permission) |
@@ -169,6 +170,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PATCH | `/api/v1/item/{id}` | Update a Item record (needs its version) |
 | DELETE | `/api/v1/item/{id}` | Delete a Item record (it can be restored) |
 | GET | `/api/v1/item/{id}/history` | Change history of a Item record, newest first |
+| POST | `/api/v1/item/_pdf` | Several Item records as one PDF |
 | GET | `/api/v1/item/{id}/pdf` | A Item record as PDF |
 | GET | `/api/v1/item/{id}/_comments` | Comments on a Item record, oldest first |
 | POST | `/api/v1/item/{id}/_comments` | Comment on a Item record (read permission) |
@@ -192,6 +194,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PATCH | `/api/v1/purchase_order/{id}` | Update a Purchase Order record (needs its version) |
 | DELETE | `/api/v1/purchase_order/{id}` | Delete a Purchase Order record (it can be restored) |
 | GET | `/api/v1/purchase_order/{id}/history` | Change history of a Purchase Order record, newest first |
+| POST | `/api/v1/purchase_order/_pdf` | Several Purchase Order records as one PDF |
 | GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
 | GET | `/api/v1/purchase_order/{id}/pdf/{view}` | A Purchase Order record as PDF in a print view |
 | GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
@@ -228,6 +231,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PATCH | `/api/v1/purchase_request/{id}` | Update a Purchase Request record (needs its version) |
 | DELETE | `/api/v1/purchase_request/{id}` | Delete a Purchase Request record (it can be restored) |
 | GET | `/api/v1/purchase_request/{id}/history` | Change history of a Purchase Request record, newest first |
+| POST | `/api/v1/purchase_request/_pdf` | Several Purchase Request records as one PDF |
 | GET | `/api/v1/purchase_request/{id}/pdf` | A Purchase Request record as PDF |
 | GET | `/api/v1/purchase_request/{id}/_transitions` | Transitions of a Purchase Request record from its current status, with blockers |
 | POST | `/api/v1/purchase_request/{id}/_transition/{name}` | Run a workflow transition on a Purchase Request record (needs its version) |
@@ -253,6 +257,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | PATCH | `/api/v1/supplier/{id}` | Update a Supplier record (needs its version) |
 | DELETE | `/api/v1/supplier/{id}` | Delete a Supplier record (it can be restored) |
 | GET | `/api/v1/supplier/{id}/history` | Change history of a Supplier record, newest first |
+| POST | `/api/v1/supplier/_pdf` | Several Supplier records as one PDF |
 | GET | `/api/v1/supplier/{id}/pdf` | A Supplier record as PDF |
 | GET | `/api/v1/supplier/{id}/_comments` | Comments on a Supplier record, oldest first |
 | POST | `/api/v1/supplier/{id}/_comments` | Comment on a Supplier record (read permission) |

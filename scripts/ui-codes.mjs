@@ -6,7 +6,7 @@
  * Usage: node scripts/ui-codes.mjs (after `pnpm build` and the UI build)
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -104,7 +104,21 @@ try {
   await page.screenshot({ path: `${OUT}/label.png` });
   let got = await read(qr, 'label-qr');
   check('the QR code of a printed label is the address', got === `QR_CODE ${address}`, got);
-  got = await read(page.getByRole('img', { name: item.sku, exact: true }), 'label-128');
+  // On paper: the sheet is one page, and the label printer gets pages of the label's size.
+  const paper = async () => {
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+    const [, w, h] = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf).map(Number);
+    const mm = (n) => Math.round((n / 72) * 25.4);
+    return `${pdf.match(/\/Type \/Page\b/g).length} of ${mm(w)} x ${mm(h)}`;
+  };
+  let sheets = await paper();
+  check('a sheet of labels is one page of A4', sheets === '1 of 210 x 297', sheets);
+  await page.goto(`${URL_}/item/${item.id}/print/roll`);
+  const bars = page.getByRole('img', { name: item.sku, exact: true });
+  await bars.waitFor();
+  sheets = await paper();
+  check('a label of a label printer is one page', sheets === '1 of 62 x 29', sheets);
+  got = await read(page.locator('[data-label]'), 'label-128');
   check('its barcode is the number', got === `CODE_128 ${item.sku}`, got);
 
   await page.emulateMedia({ media: 'screen' });
@@ -114,6 +128,24 @@ try {
   got = await read(qr, 'form-qr');
   check('the form shows it too, in the dark', got === `QR_CODE ${address}`, got);
   await page.screenshot({ path: `${OUT}/form.png`, fullPage: true });
+
+  // The chosen records of a list, from the first free place of a started sheet.
+  await page.evaluate(() => (globalThis.document.documentElement.dataset.theme = 'light'));
+  await page.goto(`${URL_}/item`);
+  await page.getByRole('checkbox', { name: 'Select all rows' }).check();
+  await page
+    .getByRole('toolbar', { name: 'Selected rows' })
+    .getByRole('button', { name: 'Print' })
+    .click();
+  await page.getByRole('button', { name: 'Place 5', exact: true }).click();
+  await page.screenshot({ path: `${OUT}/print-many.png` });
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download PDF' }).click(),
+  ]);
+  await file.saveAs(`${OUT}/labels.pdf`);
+  const head = readFileSync(`${OUT}/labels.pdf`).subarray(0, 5).toString();
+  check('the chosen records come as one PDF', head === '%PDF-', head);
 
   // Another device, not signed in: after the sign-in it is on the record.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });

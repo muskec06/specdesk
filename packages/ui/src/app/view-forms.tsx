@@ -14,7 +14,10 @@ import {
   movePrintSectionOps,
   printOps,
   printSectionOps,
+  NEW_SIZE,
   printSendOps,
+  printSizeOps,
+  type PrintSize,
   printTableOps,
   removePrintSectionOps,
   type CalendarSettings,
@@ -160,6 +163,8 @@ export function PrintForm({
   const placed = settings.sections.flatMap((s) => s.fields);
   const free = fields.filter((f) => !placed.includes(f));
   const away = far.map((f) => f.ref);
+  // A label has no room for these: they are shown there only to take them out.
+  const page = settings.size.kind === 'page';
   const line = (k: 'title' | 'footer') => (
     <label className={STACK}>
       {t(k === 'title' ? 'studio.printTitle' : 'studio.printFooter', lang)}
@@ -173,6 +178,7 @@ export function PrintForm({
   );
   return (
     <div className="flex flex-col gap-4 text-sm">
+      <SizeForm view={view} size={settings.size} onOps={onOps} />
       {line('title')}
       <FieldList
         label={t('studio.printHeader', lang)}
@@ -244,7 +250,7 @@ export function PrintForm({
           ))}
         </NativeSelect>
       ) : null}
-      {tables.map((x) => (
+      {(page ? tables : tables.filter((x) => settings.tables[x.name]?.length)).map((x) => (
         <FieldList
           key={x.name}
           label={t('studio.tableFields', lang, { name: text(x.name) })}
@@ -256,15 +262,17 @@ export function PrintForm({
           onChange={(cols) => onOps(printTableOps(view, settings, x.name, cols))}
         />
       ))}
-      <FieldList
-        label={t('studio.printTotals', lang)}
-        addLabel={t('studio.addPrintTotal', lang)}
-        items={settings.totals}
-        fields={numbers}
-        onChange={(totals) => onOps(printOps(view, settings, { totals }))}
-      />
-      {line('footer')}
-      {states.length ? (
+      {page || settings.totals.length ? (
+        <FieldList
+          label={t('studio.printTotals', lang)}
+          addLabel={t('studio.addPrintTotal', lang)}
+          items={settings.totals}
+          fields={numbers}
+          onChange={(totals) => onOps(printOps(view, settings, { totals }))}
+        />
+      ) : null}
+      {page || settings.footer.label ? line('footer') : null}
+      {states.length && (page || settings.draft.length) ? (
         <FieldList
           label={t('studio.printDraft', lang)}
           addLabel={t('studio.addState', lang)}
@@ -274,7 +282,73 @@ export function PrintForm({
           onChange={(draft) => onOps(printOps(view, settings, { draft }))}
         />
       ) : null}
-      <SendForm view={view} settings={settings.send} rows={rows} onOps={onOps} />
+      {page || settings.send.to.length ? (
+        <SendForm view={view} settings={settings.send} rows={rows} onOps={onOps} />
+      ) : null}
+    </div>
+  );
+}
+
+/** Pages, one label, or a sheet of labels (faz-32/05). */
+function SizeForm({ view, size, onOps }: { view: string; size: PrintSize; onOps: OnOps }) {
+  const { lang } = useApp();
+  const set = (next: PrintSize) => onOps(printSizeOps(view, size, next));
+  const number = (key: string, value: number, put: (n: number) => PrintSize) => {
+    const name = t(key as 'studio.width', lang);
+    return (
+      <label key={key} className={STACK}>
+        {name}
+        <Input
+          key={value}
+          type="number"
+          min={0}
+          step="any"
+          defaultValue={value}
+          onBlur={(e) => {
+            const n = Number(e.target.value);
+            if (e.target.value && Number.isFinite(n)) set(put(n));
+          }}
+          className="w-28"
+        />
+      </label>
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className={STACK}>
+        {t('studio.printSize', lang)}
+        <NativeSelect
+          value={size.kind}
+          onChange={(e) => set(NEW_SIZE[e.target.value as PrintSize['kind']])}
+          className="w-auto min-w-48"
+        >
+          <option value="page">{t('studio.sizePage', lang)}</option>
+          <option value="paper">{t('studio.sizeLabel', lang)}</option>
+          <option value="sheet">{t('studio.sizeSheet', lang)}</option>
+        </NativeSelect>
+      </label>
+      {size.kind === 'paper'
+        ? [
+            number('studio.width', size.width, (width) => ({ ...size, width })),
+            number('studio.height', size.height, (height) => ({ ...size, height })),
+          ]
+        : null}
+      {size.kind === 'sheet'
+        ? [
+            number('studio.sheetColumns', size.columns, (columns) => ({ ...size, columns })),
+            number('studio.sheetRows', size.rows, (rows) => ({ ...size, rows })),
+            number('studio.marginY', size.margin[0], (n) => ({
+              ...size,
+              margin: [n, size.margin[1]],
+            })),
+            number('studio.marginX', size.margin[1], (n) => ({
+              ...size,
+              margin: [size.margin[0], n],
+            })),
+            number('studio.gapY', size.gap[0], (n) => ({ ...size, gap: [n, size.gap[1]] })),
+            number('studio.gapX', size.gap[1], (n) => ({ ...size, gap: [size.gap[0], n] })),
+          ]
+        : null}
     </div>
   );
 }

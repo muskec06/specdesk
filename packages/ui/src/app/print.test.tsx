@@ -161,6 +161,35 @@ describe('print page', () => {
     await screen.findByRole('columnheader', { name: 'Amount' });
   });
 
+  it('a label is its own small page, a sheet has a first free place (D-319)', async () => {
+    const of = { object: 'purchase_order', type: 'print' };
+    const base = { ...of, header: ['order_date'], sections: [], totals: [], tables: [] };
+    const sheet = { columns: 2, rows: 4, margin: [0, 0], gap: [0, 0] };
+    const small = {
+      ...model,
+      views: [
+        { ...base, name: 'roll', label: { en: 'Roll' }, paper: { width: 62, height: 29 } },
+        { ...base, name: 'shelf', label: { en: 'Shelf' }, sheet },
+      ],
+    } as unknown as SpecModel;
+    setup('/purchase_order/p1/print/roll', small);
+    const label = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-label]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(label.style.width).toBe('62mm');
+    expect(document.querySelector('main style')!.textContent).toContain('size: 62mm 29mm');
+    expect(screen.queryByRole('combobox', { name: 'Paper' })).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Format' }), 'shelf');
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'First free place' }),
+      '4',
+    );
+    const moved = document.querySelector<HTMLElement>('[data-label]')!;
+    expect([moved.style.left, moved.style.top]).toEqual(['105mm', '74.25mm']);
+  });
+
   it('has no print action while creating', async () => {
     setup('/purchase_order/new');
     await screen.findByRole('button', { name: 'Save' });

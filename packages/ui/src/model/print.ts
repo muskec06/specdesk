@@ -9,7 +9,9 @@ import {
   farField,
   type Field,
   type ObjectDef,
+  type PaperSize,
   type PrintViewDef,
+  type SheetDef,
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
@@ -72,6 +74,8 @@ export interface PrintViewModel {
   drawn?: CodeModel;
   /** Its state is one of `draft`: every page says so (D-318). */
   draft?: true;
+  /** Not pages but labels (D-319). */
+  label?: { paper: PaperSize } | { sheet: SheetDef };
 }
 
 /** Print views of an object, in spec order. */
@@ -184,6 +188,10 @@ export async function loadPrintView(
   if (spec.code) vm.drawn = recordCode(spec.code, object, doc);
   if (def.workflow && spec.draft?.includes(String(doc[def.workflow.field]))) vm.draft = true;
   if (title && title !== recordName) vm.subtitle = title;
+  if (spec.sheet) vm.label = { sheet: spec.sheet };
+  else if (spec.paper) vm.label = { paper: spec.paper };
+  // No room for the company on a label.
+  if (vm.label) return vm;
   const org = await source.organisation?.();
   // What the organisation filled in stands in for the app's `company` as a whole: an address of
   // somebody else beside its name would be worse than none.

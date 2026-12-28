@@ -135,6 +135,25 @@ sku: { type: text, code: code128 }       label: { type: print, header: [sku], co
 - PDFs take the address from `PUBLIC_URL`, else the one they were asked at. PDFs in emails that go by themselves and of
   `specdesk print` have no code of the address without `PUBLIC_URL`.
 
+`paper` or `sheet` makes a print view a label instead of a page. All sizes are in millimetres.
+
+```yaml
+# views/item.yaml
+roll:  { type: print, header: [sku], code: qr, paper: { width: 62, height: 29 } }                 # a label printer
+shelf: { type: print, header: [sku], code: qr, sheet: { columns: 3, rows: 8, margin: [13, 7], gap: [0, 2.5] } }
+```
+
+- `margin` and `gap` take one number, or two: top and bottom, then left and right. The size of a label is what they
+  leave of A4 or Letter.
+- A label says its title and number, the `header` and the filled fields of `sections`, a line each, as large as they
+  fit. What finds no room is left out, long lines end in `…`, and nothing crosses the edge;
+  `specdesk render --text <app> /item/@1/print/shelf` says what was left out. A code too small for a reader is not
+  drawn.
+- Choose records in a list and press **Print**: one PDF of up to 500 records, on labels or a page for each. On a sheet
+  that is partly used, choose the first free place. In the API it is `POST /<object>/_pdf` with
+  `{ids, view, lang, paper, first}`.
+- In the printer's window choose the size of the label and 100 %: "fit to page" moves the labels.
+
 `draft: [draft, pending]` on a `print` view names states of the workflow in which DRAFT (TASLAK) stands across every
 page: on the print page, on paper and in the PDF, so in every email that carries it.
 

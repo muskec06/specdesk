@@ -3,8 +3,16 @@ views:
   form: { type: form, code: qr }
   label:
     type: print
-    label: { en: Label, tr: Etiket }
+    label: { en: Labels on a sheet, tr: Tabakada etiket }
     title: { en: Item, tr: Kalem }
     header: [sku]
-    sections: [{ fields: [name, unit] }]
+    sections: [{ fields: [unit] }]
     code: qr
+    # Three by eight on A4, as sold under many names: 63.5 x 33.9 mm.
+    sheet: { columns: 3, rows: 8, margin: [12.9, 7.2], gap: [0, 2.5] }
+  roll:
+    type: print
+    label: { en: Label printer, tr: Etiket yazıcısı }
+    title: { en: Item, tr: Kalem }
+    header: [sku]
+    paper: { width: 62, height: 29 }
