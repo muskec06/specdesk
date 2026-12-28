@@ -57,3 +57,12 @@
 - Decision: a new figure of a signal with `of` starts without a filter and says so; a signal that a page shows is not removed; choices and yes/no need no `sample` for the preview
 - Fixed beside it: blocks of a page and groups of the menu were no list for a screen reader
 - Open: a signal is renamed in YAML only; the studio bundle has 2 KB left (97.8 of 100)
+
+### faz-33/05 — done (1dd8cb8)
+
+- What exists: web `app/follow-signals.ts` (`useKept` for blocks and components, `useSignal(name, key?)`), `ComponentModule.signals` → `data.signals` (`SignalNow`), `checkAsked` in spec components.ts (SG001 in component files); server `demo-signals.ts` (`moveSignals`); `scaffold component --signal`; examples/workshop with `send.mjs`; scripts/ui-workshop.mjs (nightly)
+- For the next step: `GET /_live?watch=<signal>` and `POST /_signals` are the way to measure; a demo limits writes, so measure without `--demo`
+- Run: `pnpm specdesk serve examples/workshop --demo`; `npx vitest run packages/cli/src/workshop.test.ts packages/ui/src/app/signal-component.test.tsx`
+- Decision: D-332
+- Checked: 2242 tests, 20 browser scripts
+- Open: a component cannot link to a record without loading the page anew; `check` sees only signals that are written out, not those from props
