@@ -8,3 +8,12 @@
 - Decision: D-335
 - Measured: longest browser scripts offline 97 s, second-step 86 s, access 82 s, visual 71 s, studio-fit 70 s. Looked at twice: axe on six screens in `ui-visual` and `ui-access`, with other records; left, as it is about 12 s
 - Room is still short in the text of `hooks` (18 characters), `workflow` (16) and the general one (11)
+
+### faz-34/02 — done (837c6ac)
+
+- What exists: `draft: { states, where }` on a print view (`draft`, `draft_where` in the model), `checkDrafts` in spec load.ts (VW022 names a role that cannot read a field of the condition), evaluated in `loadPrintView`; studio: "DRAFT also where" (`printOps` with `draftWhere`)
+- For the next step: `matches` in model/filters.ts compares numbers as numbers now; `PRINT_PARTS` in spec views.ts gives nested keys of a print their own hints
+- Run: `npx vitest run packages/spec/src/not-by.test.ts packages/ui/src/app/print.test.tsx`
+- Decision: D-336
+- Labels: still no draft on them (D-319), in both forms; the task's "labels follow it" was read as that
+- Checked: the condition of the repair shop passes `check` and draws in a small app (its sample records are all open); state and amount together in the tests with purchase orders
