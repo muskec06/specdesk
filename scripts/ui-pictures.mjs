@@ -6,6 +6,7 @@
  * at once. Needs `pnpm -s build` and build:app first.
  * Usage: node scripts/ui-pictures.mjs [port]
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
