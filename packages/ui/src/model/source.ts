@@ -825,6 +825,9 @@ export interface DataSource {
   /** The alerts of a record's live values (D-345); null: none the user could know of. */
   silence?(object: string, id: string): Promise<SilenceItem | null>;
   setSilence?(object: string, id: string, hours: number | null): Promise<SilenceItem>;
+  /** The alerts of signals without a record, key by key (D-357). */
+  keySilences?(): Promise<KeySilenceItem[]>;
+  setKeySilence?(signal: string, keys: string[], hours: number | null): Promise<KeySilenceItem>;
   /** Who stands in for the user and for whom they do; absent: no such setting. */
   standIn?(): Promise<StandInItems>;
   setStandIn?(input: { user: string; from: string; to: string }): Promise<StandInItems>;
@@ -954,6 +957,12 @@ export interface SilenceItem {
   muted_by: NamedUser | null;
   /** The user is told of them, and so may silence them. */
   told: boolean;
+}
+
+export interface KeySilenceItem {
+  signal: string;
+  told: boolean;
+  silenced: { key: string; muted_until: string; muted_by: NamedUser | null }[];
 }
 
 export interface RepeatInput {
@@ -1629,6 +1638,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
           : call<{ data: SilenceItem }>('PUT', path, { hours }))
       ).data;
     },
+    keySilences: async () => (await call<{ data: KeySilenceItem[] }>('GET', '/_silences')).data,
+    setKeySilence: async (signal, keys, hours) =>
+      (await call<{ data: KeySilenceItem }>('PUT', `/_silences/${enc(signal)}`, { keys, hours }))
+        .data,
     async work() {
       return (await call<{ data: WorkItems }>('GET', '/_work')).data;
     },

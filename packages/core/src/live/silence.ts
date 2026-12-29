@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Silencing the alerts of one record's live values for some hours (D-345). */
+/** Silencing the alerts of a record's live values (D-345), or of keys without a record (D-357). */
 import type { SignalAlert, SpecModel } from '@specdesk/spec';
 import { SILENCE_HOURS } from '../data/open-watches.js';
 import { DataError } from '../data/errors.js';
 import { createRecordService, type Ctx } from '../data/records.js';
+import { goodKey } from './signals.js';
 import type { Named } from '../data/stand-ins.js';
 import { isUuid } from '../data/uuid.js';
 import { sql } from '../db/sql.js';
@@ -23,7 +24,28 @@ export interface SignalSilence {
   get(ctx: Ctx, object: string, id: string): Promise<RecordSilence | undefined>;
   /** For some hours from now; null: be told again. */
   set(ctx: Ctx, object: string, id: string, hours: number | null): Promise<RecordSilence>;
+  /** Signals without `of` that have alerts and that the caller may read. */
+  keys(ctx: Ctx): Promise<KeySilence[]>;
+  /** The alerts of these keys of one such signal; null: be told again. */
+  setKeys(
+    ctx: Ctx,
+    signal: string,
+    keys: readonly string[],
+    hours: number | null,
+  ): Promise<KeySilence>;
 }
+
+/** A signal without a record: whoever sends it names its keys. */
+export interface KeySilence {
+  signal: string;
+  /** The caller is told of it, and so may silence it. */
+  told: boolean;
+  silenced: { key: string; muted_until: string; muted_by: Named | null }[];
+}
+/** So many keys are silenced at once: more than a page shows. */
+const KEYS_AT_ONCE = 200;
+/** What stands in the table of an organisation, whoever asks for more. */
+const KEYS_MAX = 5000;
 
 export function createSignalSilence(
   db: Db,
@@ -68,11 +90,77 @@ export function createSignalSilence(
     };
   }
 
+  function checked(hours: number | null): void {
+    if (hours !== null && !(Number.isInteger(hours) && hours >= 1 && hours <= SILENCE_HOURS))
+      throw new PlatformError('hours', 'PL051', `hours must be 1 to ${SILENCE_HOURS}`);
+  }
+
+  async function keys(ctx: Ctx, only?: string): Promise<KeySilence[]> {
+    const signals = (model.app.signals ?? []).filter(
+      (s) =>
+        !s.of &&
+        s.alerts &&
+        (only === undefined || s.name === only) &&
+        (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))),
+    );
+    if (!signals.length) return [];
+    const rows = await db.query<{
+      signal: string;
+      key: string;
+      muted_until: Date | string;
+      id: string | null;
+      email: string;
+      full_name: string | null;
+    }>(sql`SELECT s.signal, s.key, s.muted_until, u.id, u.email, u.full_name
+      FROM sd_core.signal_key_silence s LEFT JOIN sd_core.users u ON u.id = s.muted_by
+      WHERE s.tenant_id = ${ctx.tenantId} AND s.app = ${app}
+        AND s.signal = ANY(${signals.map((s) => s.name)}::text[])
+        AND s.muted_until > ${clock().toISOString()} ORDER BY s.key`);
+    return signals.map((s) => ({
+      signal: s.name,
+      told: !ctx.roles || s.alerts!.some((a) => a.to.some((r) => ctx.roles!.includes(r))),
+      silenced: rows
+        .filter((r) => r.signal === s.name)
+        .map((r) => ({
+          key: r.key,
+          muted_until: new Date(r.muted_until).toISOString(),
+          muted_by: r.id ? { id: r.id, email: r.email, name: r.full_name } : null,
+        })),
+    }));
+  }
+
   return {
     get,
+    keys: (ctx) => keys(ctx),
+    async setKeys(ctx, signal, list, hours) {
+      checked(hours);
+      if (!(await keys(ctx, signal))[0]?.told)
+        throw new PlatformError('signal', 'PL052', 'only who is told of its alerts silences them');
+      const names = [...new Set(list)];
+      if (!names.length || names.length > KEYS_AT_ONCE || !names.every(goodKey))
+        throw new PlatformError('keys', 'PL051', `keys must be 1 to ${KEYS_AT_ONCE} names`);
+      const of = sql`tenant_id = ${ctx.tenantId} AND app = ${app}`;
+      if (hours === null)
+        await db.query(sql`DELETE FROM sd_core.signal_key_silence
+          WHERE ${of} AND signal = ${signal} AND key = ANY(${names}::text[])`);
+      else {
+        const until = new Date(clock().getTime() + hours * 3_600_000).toISOString();
+        const [n] = await db.query<{ n: number }>(
+          sql`SELECT count(*)::int AS n FROM sd_core.signal_key_silence WHERE ${of}`,
+        );
+        if (n!.n + names.length > KEYS_MAX)
+          throw new PlatformError('keys', 'PL051', `${n!.n} keys are silenced already`);
+        await db.query(sql`INSERT INTO sd_core.signal_key_silence
+          (tenant_id, app, signal, key, muted_until, muted_by)
+          SELECT ${ctx.tenantId}, ${app}, ${signal}, k, ${until}::timestamptz, ${ctx.userId ?? null}::uuid
+          FROM unnest(${names}::text[]) k ORDER BY k
+          ON CONFLICT (tenant_id, app, signal, key) DO UPDATE
+            SET muted_until = excluded.muted_until, muted_by = excluded.muted_by`);
+      }
+      return (await keys(ctx, signal))[0]!;
+    },
     async set(ctx, object, id, hours) {
-      if (hours !== null && !(Number.isInteger(hours) && hours >= 1 && hours <= SILENCE_HOURS))
-        throw new PlatformError('hours', 'PL051', `hours must be 1 to ${SILENCE_HOURS}`);
+      checked(hours);
       if (!(await get(ctx, object, id))?.told)
         throw new PlatformError(
           'record',

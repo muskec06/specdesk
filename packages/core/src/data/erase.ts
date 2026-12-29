@@ -222,6 +222,8 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         WHERE tenant_id = ${tenantId} AND app = ${app} AND ${holds(sql`key`, patterns)}`);
       await tx.query(sql`DELETE FROM sd_core.signal_alerts
         WHERE tenant_id = ${tenantId} AND app = ${app} AND ${holds(sql`key`, patterns)}`);
+      await tx.query(sql`DELETE FROM sd_core.signal_key_silence
+        WHERE tenant_id = ${tenantId} AND app = ${app} AND ${holds(sql`key`, patterns)}`);
       return sent;
     };
 

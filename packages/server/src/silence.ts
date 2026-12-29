@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Silencing the alerts of a record's live values (D-345): who did, until when, and to change it. */
+/** Silencing the alerts of live values, of a record or a key: who did, until when, and to change it. */
 import { createSignalSilence, type Db } from '@specdesk/core';
 import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -14,6 +14,17 @@ export function silenceRoutes(
   object: (name: string) => ObjectDef,
 ): void {
   const silence = createSignalSilence(db, model);
+  // Signals without a record: by the names their source gave (D-357).
+  if (model.app.signals?.some((s) => !s.of)) {
+    api.get('/_silences', async (req) => ({ data: await silence.keys(req.ctx) }));
+    api.put<{ Params: { signal: string } }>('/_silences/:signal', async (req) => {
+      signedIn(req, 'signal', 'who is told of live values');
+      const { keys, hours } = body(req);
+      const names = Array.isArray(keys) ? (keys as string[]) : [];
+      const until = hours === undefined ? 0 : (hours as number | null);
+      return { data: await silence.setKeys(req.ctx, req.params.signal, names, until) };
+    });
+  }
   api.get<One>('/:object/:id/_silence', async (req) => ({
     data: (await silence.get(req.ctx, object(req.params.object).name, req.params.id)) ?? null,
   }));

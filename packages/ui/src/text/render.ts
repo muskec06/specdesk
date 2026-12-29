@@ -572,6 +572,11 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
         now,
         lang,
       );
+      const quiet = () => {
+        if (b.silence) lines.push(...b.silence.lines);
+        if (b.silence?.told)
+          lines.push(`(alerts: silence${b.silence.lines.length ? ', tell again' : ''})`);
+      };
       const say = (r: Reading) =>
         `${signed(r.text, r.tone ? { tone: r.tone } : undefined)}${r.old ? ` (${r.old})` : ''}`;
       if (b.show === 'number' || b.show === 'line') {
@@ -579,6 +584,7 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
         if (b.show === 'number') lines.push(`# ${b.label}: ${text}`);
         else
           lines.push(`## ${b.label} (line)`, `now: ${text}`, '(points since the page was opened)');
+        quiet();
         break;
       }
       const c = signalChart(b, rows, lang);
@@ -596,6 +602,7 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
           ...(c.note ? [`(${c.note})`] : []),
         );
       if (b.left) lines.push(`(${b.left} more not shown)`);
+      quiet();
       break;
     }
     case 'list':

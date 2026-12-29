@@ -150,6 +150,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     silenceWatch: (id, hours) => wrap(() => watched.silence(ctx, id, hours)),
     silence: (object, id) => wrap(async () => (await quiet.get(ctx, object, id)) ?? null),
     setSilence: (object, id, hours) => wrap(() => quiet.set(ctx, object, id, hours)),
+    keySilences: () => wrap(() => quiet.keys(ctx)),
+    setKeySilence: (signal, keys, hours) => wrap(() => quiet.setKeys(ctx, signal, keys, hours)),
     work: () =>
       wrap(() =>
         myWork(ctx, {

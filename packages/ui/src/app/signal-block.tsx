@@ -23,6 +23,7 @@ import { Chart, H, ONE_SERIES, PAD, useWidth } from './charts.js';
 import { useApp } from './context.js';
 import { useKept } from './follow-signals.js';
 import { Marked } from './marked.js';
+import { useKeySilence } from './silence.js';
 import { useZone } from './zone.js';
 
 /** Points of a line. */
@@ -46,9 +47,17 @@ function useReadings(b: SignalModel): Reading[] {
 function NumberTile({ b, card }: { b: SignalModel; card: string }) {
   const { lang } = useApp();
   const [r] = useReadings(b);
+  const silence = useKeySilence(b, b.keys?.map((k) => k.key) ?? []);
   const body = (
     <>
-      <span className="text-sm text-muted">{b.label}</span>
+      {silence.menu ? (
+        <span className="flex items-start gap-2 text-sm text-muted">
+          <span className="min-w-0 flex-1">{b.label}</span>
+          {silence.menu}
+        </span>
+      ) : (
+        <span className="text-sm text-muted">{b.label}</span>
+      )}
       <span className={cn('text-2xl font-semibold tabular-nums', r?.old && 'text-muted')}>
         {r ? (
           <Marked mark={r.tone && !r.old ? { tone: r.tone } : undefined} start>
@@ -60,6 +69,7 @@ function NumberTile({ b, card }: { b: SignalModel; card: string }) {
       </span>
       {/* Its line is there from the start: nothing moves when a value grows old. */}
       <span className="min-h-4 text-xs text-muted">{r ? r.old : t('dash.empty', lang)}</span>
+      {silence.words}
     </>
   );
   const look = cn(card, 'flex flex-col gap-1');
@@ -77,9 +87,16 @@ function SignalBars({ b, card }: { b: SignalModel; card: string }) {
   const rows = useReadings(b);
   const old = oldLine(rows, lang);
   const c = signalChart(b, rows, lang);
+  const silence = useKeySilence(
+    b,
+    rows.map((r) => r.key),
+  );
   return (
     <section className={card} aria-label={b.label}>
-      <h2 className="mb-2 text-sm font-semibold">{b.label}</h2>
+      <header className="mb-2 flex items-start gap-2">
+        <h2 className="min-w-0 flex-1 text-sm font-semibold">{b.label}</h2>
+        {silence.menu}
+      </header>
       <Chart c={c} lang={lang} />
       <p className="min-h-4 truncate text-xs text-muted" title={old}>
         {old}
@@ -88,6 +105,7 @@ function SignalBars({ b, card }: { b: SignalModel; card: string }) {
       {b.left ? (
         <p className="text-xs text-muted">{more('signal.left', lang, { n: b.left })}</p>
       ) : null}
+      {silence.words}
     </section>
   );
 }
@@ -103,6 +121,7 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
   const timeZone = useZone() ?? 'UTC';
   const [r] = useReadings(b);
   const [ref, w] = useWidth();
+  const silence = useKeySilence(b, b.keys?.map((k) => k.key) ?? []);
   const [points, setPoints] = useState<Point[]>([]);
   const at = r?.at === undefined ? undefined : Date.parse(r.at);
   const value = typeof r?.value === 'number' ? r.value : undefined;
@@ -132,6 +151,7 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
     <section className={card} aria-label={b.label}>
       <header className="mb-1 flex items-baseline gap-3">
         <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+        {silence.menu}
         <span className="text-right">
           <span className={cn('font-semibold tabular-nums', r?.old && 'text-muted')}>
             {r?.tone && !r.old ? `${MARK_SIGNS[r.tone]} ` : null}
@@ -195,6 +215,7 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
         </svg>
       </div>
       <p className="text-xs text-muted">{more('signal.since', lang)}</p>
+      {silence.words}
     </section>
   );
 }

@@ -54,13 +54,16 @@ temperature:
   record they may not read.
 - What begins together is one notice: a gateway that fails tells of its machines once. It opens the record, or the list.
   After twelve notices of an alert within an hour the next ones are gathered and come every five minutes at most.
-- Several servers on a database tell it once, and a restart does not tell it again. They look every 5 seconds.
+- Several servers on a database tell it once and count together, and a restart does not tell it again. They look every 5 seconds.
 - An old value (`stale_after`) neither begins nor ends an alert about a limit. A source nobody has heard since the servers
   started is not known, so its silence is not told; an alert that was told before stays open.
 - Who is told of a record, and sees all its values that have `alerts`, can silence it for 4 hours to 30 days, on the page of the record, for example while it is repaired.
   The page says who did and until when. Nobody is told then of any of its signals, not even that it is well again. What still
   lasts when the silence is over is told then, unless it was told before. Over the API it is `PUT /<object>/<id>/_silence
   {"hours": 4}`, for a signed-in person only.
+- A signal without `of` is silenced on the page that shows it, for as long: a figure or a line its key, bars all keys that
+  they show then. Who is told of the signal by role may do it; who reads it sees beside the value who did and until when.
+  Over the API: `GET /_silences` and `PUT /_silences/<signal> {"keys": ["counter-1"], "hours": 4}`, `null` to be told again.
 - It is a notice and no more: no record is made and nothing is switched off. What is kept is for a person to decide.
 
 ## In the studio

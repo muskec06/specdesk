@@ -23,6 +23,7 @@ import { cell, type Cell, type ChartModel } from './dashboard.js';
 import { fixedPlaces, formatValue, recordTitle } from './format.js';
 import { markBars } from './peers.js';
 import type { KeptValue, Watched } from './signals.js';
+import type { KeySilenceModel } from './silence.js';
 import type { DataSource, SignalValue } from './source.js';
 import { objectDef, type ViewOptions } from './views.js';
 
@@ -48,6 +49,8 @@ export interface SignalModel extends Cell {
   marks?: Marks;
   /** What was known when the page was loaded. */
   first: KeptValue[];
+  /** Filled for the text form; the screen asks by itself, and again after a change. */
+  silence?: KeySilenceModel;
 }
 
 export type AskSignals = (watch: Watched[]) => Promise<SignalValue[]>;

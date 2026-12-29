@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Silencing what one is told of for a time; on a record the alerts of its live values (D-345). */
+/** Silencing what one is told of for a time; alerts of live values on a record (D-345) or a key (D-357). */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../components/button.js';
@@ -7,7 +7,8 @@ import { ErrorState } from '../components/feedback.js';
 import { DropdownMenu } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { sayProblems } from '../model/say-error.js';
-import { loadSilence } from '../model/silence.js';
+import type { SignalModel } from '../model/signal-values.js';
+import { hasKeySilence, keySilence, loadSilence } from '../model/silence.js';
 import { useApp } from './context.js';
 
 const TIMES = [
@@ -21,10 +22,13 @@ export function SilenceMenu({
   name,
   busy,
   silenced,
+  light = false,
   onPick,
 }: {
   /** Of what, read aloud. */
   name: string;
+  /** Beside a value: it is not what the eye should go to. */
+  light?: boolean;
   busy: boolean;
   silenced: boolean;
   /** Hours from now; null: tell again. */
@@ -36,7 +40,8 @@ export function SilenceMenu({
       trigger={
         <Button
           size="sm"
-          variant="secondary"
+          variant={light ? 'ghost' : 'secondary'}
+          className={light ? '-my-1.5 -mr-2.5 shrink-0 text-muted! touch:-my-3' : ''}
           // Not `loading`: a disabled button would lose the focus of the menu.
           aria-busy={busy}
           aria-label={`${t('watch.silence', lang)}: ${name}`}
@@ -50,6 +55,60 @@ export function SilenceMenu({
       ]}
     />
   );
+}
+
+/** Beside a block about keys without a record: the words that belong to it, and the menu. */
+export function useKeySilence(b: SignalModel, shown: readonly string[]) {
+  const { source, model, lang } = useApp();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string[]>();
+  const queryKey = ['key-silences'];
+  const q = useQuery({
+    // One question for all blocks of the page.
+    queryKey,
+    queryFn: () => source.keySilences!(),
+    enabled: hasKeySilence(source, b),
+    // It ends by itself: a page that stays open does not go on saying it.
+    refetchInterval: (x) => (x.state.data?.some((s) => s.silenced.length) ? 60_000 : false),
+  });
+  const s = q.data && keySilence(q.data, b, model, { lang });
+  const pick = async (keys: string[], hours: number | null) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await source.setKeySilence!(b.def.name, keys, hours);
+    } catch (e) {
+      setError(sayProblems(e, lang, model.objects));
+    } finally {
+      setBusy(false);
+      void client.invalidateQueries({ queryKey });
+    }
+  };
+  const quiet = !!s?.lines.length;
+  const known = [...new Set([...shown, ...(s?.keys ?? [])])];
+  return {
+    menu:
+      s?.told && source.setKeySilence && known.length ? (
+        <SilenceMenu
+          light
+          name={b.label}
+          busy={busy}
+          silenced={quiet}
+          onPick={(hours) => void pick(hours === null ? s.keys : known, hours)}
+        />
+      ) : null,
+    words: (
+      <>
+        {error ? <ErrorState lang={lang} lines={error} /> : null}
+        {s?.lines.map((line) => (
+          <p key={line} className="text-xs text-muted">
+            {line}
+          </p>
+        ))}
+      </>
+    ),
+  };
 }
 
 /** For who is told of the record; for others only while it is silenced. */

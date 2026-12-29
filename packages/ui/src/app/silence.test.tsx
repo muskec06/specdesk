@@ -3,18 +3,30 @@ import { loadSpec } from '@specdesk/spec';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { SilenceItem } from '../model/source.js';
+import type { KeySilenceItem, SignalValue, SilenceItem } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
 const { model } = loadSpec([
   {
     path: 'app.yaml',
-    text: 'app: plant\nroles: [chief]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] } }\n',
+    text: 'app: plant\nroles: [chief]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] }, queue: { type: int, read: [chief], write: [chief], alerts: [{ when: ">8", to: chief }] } }\n',
   },
   {
     path: 'objects/machine.yaml',
     text: 'object: machine\ntitle_field: name\nfields: { name: text }\npermissions: { chief: all }\n',
+  },
+  {
+    path: 'views/_app.yaml',
+    text: `pages:
+  home:
+    type: dashboard
+    blocks:
+      - kpi: { signal: queue, key: desk }
+      - chart: { signal: queue, chart: hbar }
+      - chart: { signal: queue, chart: line, key: gate }
+      - kpi: { signal: heat, filter: name=Press }
+`,
   },
 ]);
 beforeEach(() => localStorage.clear());
@@ -65,4 +77,59 @@ it('is quiet for who is not told, until it is silenced', async () => {
   open({ muted_until: '2099-05-20T09:00:00.000Z', muted_by: null, told: false });
   await screen.findByText(/^Alerts of live values: Silenced until/);
   expect(screen.queryByRole('button', { name: /^Silence/ })).toBeNull();
+});
+
+it('is done on a page for keys without a record, beside their value (D-357)', async () => {
+  const src = fakeSource({
+    model: model!,
+    roles: ['chief'],
+    signedIn: true,
+    records: { machine: [{ id: 'm1', record_name: 'M-1', version: 1, name: 'Press' }] },
+  });
+  src.signals = () =>
+    Promise.resolve(
+      ['desk', 'gate'].map((key): SignalValue => ({
+        signal: 'queue',
+        key,
+        value: 9,
+        at: new Date().toISOString(),
+        age: 0,
+        stale: false,
+      })),
+    );
+  let now: KeySilenceItem = { signal: 'queue', told: true, silenced: [] };
+  const asked: [string, string[], number | null][] = [];
+  src.keySilences = () => Promise.resolve([now]);
+  src.setKeySilence = (signal, keys, hours) => {
+    asked.push([signal, keys, hours]);
+    const rest = now.silenced.filter((x) => !keys.includes(x.key));
+    const more = keys.map((key) => ({
+      key,
+      muted_until: '2099-05-20T09:00:00.000Z',
+      muted_by: { id: 'u2', email: 'ann@x.test', name: 'Ann' },
+    }));
+    now = { ...now, silenced: hours === null ? rest : [...rest, ...more] };
+    return Promise.resolve(now);
+  };
+  render(<App source={src} initialPath="/p/home" />);
+  const user = userEvent.setup();
+  const button = (name: string) => screen.findByRole('button', { name: `Silence: ${name}` });
+  await user.click(await button('Queue · desk'));
+  await user.click(await screen.findByRole('menuitem', { name: '1 day' }));
+  // The tile says it, and the bars name the key; the line of the other key does not.
+  await screen.findByText(/^Silenced by Ann until May 20, 2099/);
+  await screen.findByText(/^desk: Silenced by Ann until May 20, 2099/);
+  await user.click(await button('Queue'));
+  await user.click(await screen.findByRole('menuitem', { name: '1 week' }));
+  await screen.findByText(/^desk, gate: Silenced by Ann/);
+  await user.click(await button('Queue · gate'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Tell again' }));
+  await screen.findByText(/^desk: Silenced by Ann/);
+  expect(asked).toEqual([
+    ['queue', ['desk'], 24],
+    ['queue', ['desk', 'gate'], 168],
+    ['queue', ['gate'], null],
+  ]);
+  // A machine has a page for it.
+  expect(screen.queryByRole('button', { name: /Heat/ })).toBeNull();
 });

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Who silenced something and until when, in words; the alerts of a record's live values (D-345). */
+/** Who silenced something and until when, in words; the alerts of live values (D-345, D-357). */
 import type { SpecModel } from '@specdesk/spec/browser';
 import { t } from '../i18n-more.js';
 import { formatValue } from './format.js';
+import type { SignalModel } from './signal-values.js';
 import { AT } from './proposals.js';
-import type { DataSource, SilenceItem } from './source.js';
+import type { DataSource, KeySilenceItem, SilenceItem } from './source.js';
 import { inZone, type ViewOptions } from './views.js';
 
 /** "Silenced by Ann until May 20, 2027, 1:00 PM"; undefined: people are told. */
@@ -42,3 +43,45 @@ export async function loadSilence(
   const silenced = silencedText(s, model, o);
   return { told: s.told, ...(silenced ? { silenced } : {}) };
 }
+
+export interface KeySilenceModel {
+  /** The user may silence what the block shows. */
+  told: boolean;
+  /** Who silenced which keys and until when; empty: people are told of all of them. */
+  lines: string[];
+  /** Those keys, of the ones the block is about. */
+  keys: string[];
+}
+
+/** Of a block about a signal without `of`; undefined: no alerts the user could know of. */
+export function keySilence(
+  list: readonly KeySilenceItem[],
+  b: Pick<SignalModel, 'def' | 'keys'>,
+  model: SpecModel,
+  o: ViewOptions,
+): KeySilenceModel | undefined {
+  const s = list.find((x) => x.signal === b.def.name);
+  if (!s) return undefined;
+  const mine = s.silenced.filter((x) => !b.keys || b.keys.some((k) => k.key === x.key));
+  /** What was silenced together is said together. */
+  const said = new Map<string, string[]>();
+  for (const x of mine) {
+    const text = silencedText(x, model, o)!;
+    said.set(text, [...(said.get(text) ?? []), x.key]);
+  }
+  return {
+    told: s.told,
+    keys: mine.map((x) => x.key),
+    lines: [...said].map(([text, keys]) => {
+      // A block about one key has its name already.
+      if (b.keys) return text;
+      const some = keys.slice(0, 5);
+      if (keys.length > 5) some.push(t('signal.more', o.lang, { n: keys.length - 5 }));
+      return `${some.join(', ')}: ${text}`;
+    }),
+  };
+}
+
+/** Whether a block is about keys that have no record. */
+export const hasKeySilence = (source: DataSource, b: Pick<SignalModel, 'def'>): boolean =>
+  !!source.keySilences && !b.def.of;

@@ -32,7 +32,8 @@ const HOUR = 3_600_000;
 const KEPT = { open: 90 * 24 * HOUR, over: HOUR };
 /**
  * Notices of one alert in an organisation: so many an hour as they come, then what begins or ends
- * is gathered and told every five minutes. A source that went mad fills nobody's mailbox.
+ * is gathered and told every five minutes. A source that went mad fills nobody's mailbox. They are
+ * counted in `sd_core.signal_notices`, for all servers together (D-357).
  */
 const NOTICES = { many: 12, every: 300_000 };
 
@@ -130,8 +131,6 @@ export function createSignalAlerts(
   const asked = new Map<string, number>();
   let loaded = false;
   let cleared = 0;
-  /** When notices of an alert went out in the last hour. */
-  const notices = new Map<string, number[]>();
 
   const idOf = (r: Rule, tenant: string, key: string) =>
     `${tenant}\n${r.signal.name}\n${r.name}\n${key}`;
@@ -225,17 +224,27 @@ export function createSignalAlerts(
       setOpen([r.tenant_id, r.signal, r.alert, r.key].join('\n'), r.tenant_id, false);
     await db.query(sql`DELETE FROM sd_core.signal_silence
       WHERE app = ${app} AND muted_until < ${new Date(now()).toISOString()}`);
+    await db.query(sql`DELETE FROM sd_core.signal_key_silence
+      WHERE app = ${app} AND muted_until < ${new Date(now()).toISOString()}`);
+    await db.query(sql`DELETE FROM sd_core.signal_notices
+      WHERE app = ${app} AND last_at < ${before(HOUR)}`);
     cleared = now();
   }
 
-  /** Records whose alerts somebody silenced for now, as `idOf` begins and ends. */
+  /** What somebody silenced for now: records with all their signals, or keys of one without `of`. */
   async function silenced(): Promise<(s: State) => boolean> {
-    const rows = await db.query<{ tenant_id: string; object: string; record_id: string }>(
-      sql`SELECT tenant_id, object, record_id FROM sd_core.signal_silence
-        WHERE app = ${app} AND muted_until > ${new Date(now()).toISOString()}`,
+    const at = new Date(now()).toISOString();
+    const rows = await db.query<{ tenant_id: string; kind: string; name: string; key: string }>(
+      sql`SELECT tenant_id, 'of' AS kind, object AS name, record_id::text AS key
+          FROM sd_core.signal_silence WHERE app = ${app} AND muted_until > ${at}
+        UNION ALL SELECT tenant_id, 'signal', signal, key
+          FROM sd_core.signal_key_silence WHERE app = ${app} AND muted_until > ${at}`,
     );
-    const all = new Set(rows.map((r) => `${r.tenant_id}\n${r.object}\n${r.record_id}`));
-    return ({ tenant, rule, key }) => all.has(`${tenant}\n${rule.signal.of}\n${key}`);
+    const all = new Set(rows.map((r) => [r.tenant_id, r.kind, r.name, r.key].join('\n')));
+    return ({ tenant, rule: { signal }, key }) =>
+      all.has(
+        [tenant, ...(signal.of ? ['of', signal.of] : ['signal', signal.name]), key].join('\n'),
+      );
   }
 
   async function load(): Promise<void> {
@@ -312,14 +321,9 @@ export function createSignalAlerts(
         const at = idOf(d.s.rule, d.s.tenant, '');
         groups.set(at, [...(groups.get(at) ?? []), d]);
       }
-      for (const [rule, group] of groups)
+      for (const group of groups.values())
         try {
-          const sent = (notices.get(rule) ?? []).filter((at) => now() - at < HOUR);
-          // Too many: these stay due and are told together with what comes until then.
-          if (sent.length >= NOTICES.many && now() - sent.at(-1)! < NOTICES.every) continue;
-          const n = await turn(group, over, quiet);
-          if (n) notices.set(rule, [...sent, now()]);
-          changed += n;
+          changed += await turn(group, over, quiet);
         } catch (e) {
           failed ??= e;
         }
@@ -337,19 +341,34 @@ export function createSignalAlerts(
     const times = group.map((d) => new Date(d.at).toISOString());
     const what = sql`tenant_id = ${tenant} AND app = ${app} AND signal = ${rule.signal.name}
       AND alert = ${rule.name}`;
-    const { mine, still } = await db.transaction(async (tx) => {
-      const rows = await tx.query<{ key: string }>(
-        over
-          ? sql`UPDATE sd_core.signal_alerts a SET over_at = x.at
+    const { mine, still, full } = await db.transaction(async (tx) => {
+      // The row is held until the notice is written: the servers count one after the other.
+      const hour = new Date(now() - HOUR).toISOString();
+      const [sent] = await tx.query<{ many: number; last: number | null }>(
+        sql`INSERT INTO sd_core.signal_notices AS n (tenant_id, app, signal, alert, told, last_at)
+          VALUES (${tenant}, ${app}, ${rule.signal.name}, ${rule.name}, '{}',
+            ${new Date(now()).toISOString()})
+          ON CONFLICT (tenant_id, app, signal, alert) DO UPDATE
+            SET told = ARRAY(SELECT x FROM unnest(n.told) x WHERE x > ${hour} ORDER BY x)
+          RETURNING cardinality(told) AS many,
+            (extract(epoch FROM told[cardinality(told)]) * 1000)::float8 AS last`,
+      );
+      // Too many: these stay due and are told together with what comes until then.
+      const full = sent!.many >= NOTICES.many && now() - sent!.last! < NOTICES.every;
+      const rows = full
+        ? []
+        : await tx.query<{ key: string }>(
+            over
+              ? sql`UPDATE sd_core.signal_alerts a SET over_at = x.at
               FROM unnest(${keys}::text[], ${times}::timestamptz[]) x (key, at)
               WHERE ${what} AND a.key = x.key AND over_at IS NULL AND since <= x.at RETURNING a.key`
-          : sql`INSERT INTO sd_core.signal_alerts AS a (tenant_id, app, signal, alert, key, since)
+              : sql`INSERT INTO sd_core.signal_alerts AS a (tenant_id, app, signal, alert, key, since)
               SELECT ${tenant}, ${app}, ${rule.signal.name}, ${rule.name}, x.key, x.at
               FROM unnest(${keys}::text[], ${times}::timestamptz[]) x (key, at)
               ON CONFLICT (tenant_id, app, signal, alert, key) DO UPDATE
                 SET since = excluded.since, over_at = NULL WHERE a.over_at < excluded.since
               RETURNING a.key`,
-      );
+          );
       const mine = new Set(rows.map((r) => r.key));
       const hits = group
         // One that ends in the silence ends without a word.
@@ -359,16 +378,21 @@ export function createSignalAlerts(
           value: s.value,
           ...(typeof s.limit === 'number' ? { limit: s.limit } : {}),
         }));
-      if (hits.length) await tell(tx, tenant, rule, hits, over);
+      if (hits.length) {
+        await tell(tx, tenant, rule, hits, over);
+        const at = new Date(now()).toISOString();
+        await tx.query(sql`UPDATE sd_core.signal_notices
+          SET told = told || ${at}::timestamptz, last_at = ${at} WHERE ${what}`);
+      }
       const left = await tx.query<{ key: string }>(sql`SELECT key FROM sd_core.signal_alerts
         WHERE ${what} AND over_at IS NULL AND key = ANY(${keys}::text[])`);
-      return { mine, still: new Set(left.map((r) => r.key)) };
+      return { mine, still: new Set(left.map((r) => r.key)), full };
     });
     for (const { id, s } of group) {
       const on = still.has(s.key);
       opened(id, tenant, on);
       // Another process knows that it was over since: what we count from here is a new one.
-      if (!on && !over && s.since !== undefined) s.since = now();
+      if (!on && !over && !full && s.since !== undefined) s.since = now();
     }
     return mine.size;
   }

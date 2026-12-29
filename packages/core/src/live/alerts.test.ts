@@ -107,6 +107,7 @@ beforeEach(async () => {
     await s.alerts.close();
   }
   await db.query(sql`DELETE FROM sd_core.signal_alerts`);
+  await db.query(sql`DELETE FROM sd_core.signal_notices`);
   await db.query(sql`DELETE FROM sd_core.notifications`);
   t += 86_400_000;
 });
@@ -362,6 +363,76 @@ it('gathers what a source gone mad begins and ends', async () => {
   expect(notices.some((x) => x.split('=12').length > 4)).toBe(true);
   expect(n).toBeGreaterThan(30);
 }, 60_000);
+
+it('counts the notices of three servers together (D-357)', async () => {
+  const queue = model.app.signals!.find((x) => x.name === 'queue')!;
+  /** Every twenty seconds all of them hear of another key past its limit: who was told when. */
+  const mad = async (on: SignalAlerts[], minutes: number) => {
+    const at: number[] = [];
+    const start = t;
+    for (let i = 0; i < minutes * 3; i++) {
+      for (const a of on) a.heard(tenant, queue, `k${i}`, 12, t);
+      t += 20_000;
+      await Promise.all(on.map((a) => a.look({ sure: () => Promise.resolve(true) })));
+      at.push(...(await told()).map(() => t - start));
+    }
+    return at;
+  };
+  const process = () => createSignalAlerts(db, model, { now });
+  const three = await mad([process(), process(), process()], 90);
+  // Twelve as they come, then one in five minutes, which is twelve an hour.
+  expect(three.filter((x) => x <= 300_000)).toHaveLength(12);
+  const gaps = three.slice(12).map((x, i) => x - three[11 + i]!);
+  expect(gaps.every((g) => g >= 300_000)).toBe(true);
+  expect(three.filter((x) => x > 1_800_000).length).toBeLessThanOrEqual(12);
+  const rows = await db.query(sql`SELECT cardinality(told) AS n FROM sd_core.signal_notices`);
+  expect(rows).toEqual([{ n: 12 }]);
+  // As many as with one server.
+  await db.query(sql`DELETE FROM sd_core.signal_alerts`);
+  await db.query(sql`DELETE FROM sd_core.signal_notices`);
+  t += 86_400_000;
+  expect(await mad([process()], 90)).toHaveLength(three.length);
+}, 60_000);
+
+it('is silenced for a key that has no record (D-357)', async () => {
+  const s = server();
+  const queue = async (...keys: string[]) => {
+    for (let i = 0; i < 4; i++) {
+      await send(s, 'queue', ...keys.map((k): [string, number] => [k, 12]));
+      t += 5000;
+      await s.alerts.look(s.hub);
+    }
+    return told();
+  };
+  const silence = createSignalSilence(db, model, () => new Date(t));
+  const [ann] = await db.query<{ id: string }>(
+    sql`SELECT id FROM sd_core.users WHERE email = 'ann@x.test'`,
+  );
+  const as = (role: string) => ({ tenantId: tenant, userId: ann!.id, roles: [role] });
+  expect(await silence.keys(as('chief'))).toEqual([{ signal: 'queue', told: true, silenced: [] }]);
+  // Who may not read it learns nothing of it.
+  expect(await silence.keys(as('fitter'))).toEqual([]);
+  const set = (role: string, signal: string, keys: unknown[], hours: number | null) =>
+    silence.setKeys(as(role), signal, keys as string[], hours);
+  await expect(set('fitter', 'queue', ['desk'], 1)).rejects.toThrow('PL052');
+  // One with a record is silenced on its page.
+  await expect(set('chief', 'heat', ['desk'], 1)).rejects.toThrow('PL052');
+  await expect(set('chief', 'queue', [], 1)).rejects.toThrow('PL051');
+  await expect(set('chief', 'queue', [7], 1)).rejects.toThrow('PL051');
+  await expect(set('chief', 'queue', ['desk'], 0)).rejects.toThrow('PL051');
+  expect(await set('chief', 'queue', ['desk', 'desk'], 1)).toMatchObject({
+    silenced: [{ key: 'desk', muted_by: { email: 'ann@x.test' } }],
+  });
+  expect(await queue('desk', 'gate')).toEqual(['ann: queue >= 9: gate=12']);
+  expect((await set('chief', 'queue', ['desk'], null)).silenced).toEqual([]);
+  expect(await queue('desk', 'gate')).toEqual(['ann: queue >= 9: desk=12']);
+  // It ends by itself, and its row goes.
+  await set('chief', 'queue', ['desk'], 1);
+  t += 2 * 3_600_000;
+  expect((await silence.keys(as('chief')))[0]!.silenced).toEqual([]);
+  await s.alerts.look(s.hub);
+  expect(await db.query(sql`SELECT key FROM sd_core.signal_key_silence`)).toEqual([]);
+});
 
 it('clears away what is over, while the server runs', async () => {
   const s = server();

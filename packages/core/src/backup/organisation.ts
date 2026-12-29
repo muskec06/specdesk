@@ -74,6 +74,8 @@ export const ORGANISATION_LEFT_OUT = [
   'report_mails',
   'second_steps',
   'signal_alerts',
+  'signal_key_silence',
+  'signal_notices',
   'signal_silence',
   'sign_ins',
   'take_outs',

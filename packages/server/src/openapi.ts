@@ -2912,6 +2912,65 @@ const SIGNAL_KEYS: Json = {
   key: { type: 'string', description: 'The id of a record, or a text of at most 200 characters' },
   value: { type: ['string', 'number', 'boolean'] },
 };
+const KEY_SILENCE: Json = {
+  type: 'object',
+  properties: {
+    signal: { type: 'string' },
+    told: { type: 'boolean', description: 'you are told of it and may silence it' },
+    silenced: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          muted_until: { type: 'string', format: 'date-time' },
+          muted_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+        },
+      },
+    },
+  },
+};
+/** Of an app that has signals without `of` (D-357). */
+const KEY_SILENCE_PATHS: Json = {
+  '/_silences': {
+    get: {
+      operationId: 'list_silences',
+      tags: ['signals'],
+      summary: 'Signals without a record that have alerts, and the keys nobody is told of now',
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: KEY_SILENCE } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_silences/{signal}': {
+    parameters: [{ name: 'signal', in: 'path', required: true, schema: { type: 'string' } }],
+    put: {
+      operationId: 'set_silences',
+      tags: ['signals'],
+      summary: 'Nobody is told of these keys for some hours (a signed-in person who is told)',
+      requestBody: bodyOf(
+        {
+          keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 200 },
+          hours: {
+            type: ['integer', 'null'],
+            minimum: 1,
+            maximum: 720,
+            description: 'null: be told again; what still lasts is told then',
+          },
+        },
+        ['keys', 'hours'],
+      ),
+      responses: {
+        '200': json({ type: 'object', properties: { data: KEY_SILENCE } }),
+        ...ERRORS,
+      },
+    },
+  },
+};
 const SIGNAL_PATHS: Json = {
   '/_signals': {
     post: {
@@ -3339,6 +3398,7 @@ export function toOpenApi(model: SpecModel): Json {
   Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
   if (model.app.forms) Object.assign(paths, FORM_PATHS);
   if (model.app.signals) Object.assign(paths, SIGNAL_PATHS);
+  if (model.app.signals?.some((s) => !s.of)) Object.assign(paths, KEY_SILENCE_PATHS);
   const named = (type: string, object?: string) =>
     (model.views ?? [])
       .filter((v) => v.type === type && (object === undefined || v.object === object))

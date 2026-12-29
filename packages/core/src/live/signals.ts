@@ -121,7 +121,7 @@ type Wire = [signal: string, key: string, value: SignalValue, at: number];
 type Message = { a: string; ask: string } | { a: string; t: string; v: Wire[] };
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,9})?)?(Z|[+-]\d\d:\d\d)$/;
-const goodKey = (key: unknown): key is string =>
+export const goodKey = (key: unknown): key is string =>
   typeof key === 'string' &&
   key.trim() === key &&
   key !== '' &&

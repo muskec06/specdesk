@@ -16,7 +16,7 @@ import { createServer } from './app.js';
 const model = loadSpec([
   {
     path: 'app.yaml',
-    text: 'app: pl\nroles: [chief, clerk]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] } }\n',
+    text: 'app: pl\nroles: [chief, clerk]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] }, queue: { type: int, read: [clerk, chief], write: [chief], alerts: [{ when: ">8", to: chief }] } }\n',
   },
   {
     path: 'objects/machine.yaml',
@@ -81,4 +81,33 @@ it('is done by who is told, and seen by who reads the record', async () => {
   expect(await call('eve', 'PUT', { hours: 4 })).toEqual([404, 'DA003']);
   expect(await call('ann', 'GET', undefined, 'nope')).toEqual([404, 'DA003']);
   expect(await call('ann', 'DELETE')).toEqual([200, { ...off, told: true }]);
+});
+
+it('is done for a key without a record too (D-357)', async () => {
+  const ask = async (who: string, body?: object, signal = 'queue') => {
+    const r = await app.inject({
+      method: body ? 'PUT' : 'GET',
+      url: `/api/v1/_silences${body ? `/${signal}` : ''}`,
+      headers: token[who] ? { authorization: `Bearer ${token[who]}` } : {},
+      ...(body ? { payload: body } : {}),
+    });
+    const json = r.json<{ data?: unknown; errors?: { code: string }[] }>();
+    return [r.statusCode, json.errors?.[0]?.code ?? json.data];
+  };
+  const body = { keys: ['desk'], hours: 4 };
+  expect((await ask('nobody'))[0]).toBe(401);
+  expect((await ask('nobody', body))[0]).toBe(401);
+  expect((await ask('key', body))[0]).toBe(403);
+  expect(await ask('dee', body)).toEqual([404, 'PL052']);
+  expect(await ask('ann', body, 'heat')).toEqual([404, 'PL052']);
+  expect(await ask('ann', { keys: ['desk'] })).toEqual([422, 'PL051']);
+  expect(await ask('ann', { hours: 4 })).toEqual([422, 'PL051']);
+  const silenced = [{ key: 'desk', muted_by: { email: 'ann@x.test' } }];
+  expect(await ask('ann', body)).toMatchObject([200, { told: true, silenced }]);
+  expect(await ask('dee')).toMatchObject([200, [{ signal: 'queue', told: false, silenced }]]);
+  // Another organisation has a queue of its own.
+  expect(await ask('eve')).toEqual([200, [{ signal: 'queue', told: true, silenced: [] }]]);
+  expect(await ask('eve', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
+  expect(await ask('dee')).toMatchObject([200, [{ silenced }]]);
+  expect(await ask('ann', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
 });

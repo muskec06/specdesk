@@ -172,7 +172,10 @@ export const PLATFORM_CODES = {
     title: 'email rule not as expected',
     hint: 'look at GET /_admin/emails again; sending needs SMTP_URL',
   },
-  PL051: { title: 'silence refused', hint: 'hours: 1 to 720, or DELETE to be told again' },
+  PL051: {
+    title: 'silence refused',
+    hint: 'hours: 1 to 720; to be told again DELETE, or null for keys of a signal',
+  },
   PL052: {
     title: 'nothing to silence',
     hint: 'look at GET /_watches again; who is told (`to` of the watch or alert) may silence it',
