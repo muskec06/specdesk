@@ -25,7 +25,7 @@ const state = (over: Partial<HistoryCheckState> = {}): HistoryCheckState => ({
 
 describe('what the nightly look at the history found', () => {
   it('says when it was looked at, and that all fits', async () => {
-    expect((await historyCheckView(source, model, null, 'en')).text).toMatch(/not happened yet/);
+    expect((await historyCheckView(source, model, null, 'en')).text).toMatch(/^Not checked yet/);
     const vm = await historyCheckView(source, model, state(), 'en');
     expect(vm).toEqual({
       title: 'History of the records',

@@ -142,8 +142,9 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
-  record: its number or id; in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
+  record: its number, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
   for a server that runs (a --pglite folder is open in one program at a time)
+  --tenant <id> with every data command: which organisation, for a user of several
 ```
 
 ## i18n

@@ -68,7 +68,15 @@ export {
 } from './validate.js';
 export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';
 export { readableNotices } from './notices.js';
-export { access, allows, can, demand, type Access, type RowRule } from './permissions.js';
+export {
+  access,
+  allows,
+  can,
+  demand,
+  withinLimits,
+  type Access,
+  type RowRule,
+} from './permissions.js';
 export {
   diffRecords,
   HISTORY_LIMIT,

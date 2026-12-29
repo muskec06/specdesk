@@ -32,7 +32,12 @@ export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lan
       id: n.id,
       // Without a title: the record is gone or out of the reader's reach.
       title: n.title ? sayNotice(n.title, lang, model.objects) : t('inbox.gone', lang),
-      object: from ? label(from.label, lang) : n.object,
+      // What the platform itself tells (`_history`) is of the app as a whole.
+      object: from
+        ? label(from.label, lang)
+        : n.object.startsWith('_')
+          ? label(model.app.label, lang)
+          : n.object,
       at: n.created_at,
       unread: n.read_at === null,
     };

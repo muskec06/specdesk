@@ -25,6 +25,8 @@ export interface HistoryOf {
   tenantId: string;
   app: string;
   object: string;
+  /** The records whose history the caller sees (D-195); absent: all. */
+  seen?: Sql | undefined;
 }
 
 /** SQL for one condition; `type` is the column type for array casts. */
@@ -41,7 +43,7 @@ export function condition(
       if (!of) return sql`false`;
       // The state of now counts too: a record may be older than its history. Each line of the
       // history names the state before and the one after, as the funnel counts them.
-      const was = sql`(${col} = ANY(${c.value}::text[]) OR ${colOf('id')} IN (
+      const was = sql`(${col} = ANY(${c.value}::text[]) OR ${of.seen ? sql`(${of.seen}) AND ` : sql``}${colOf('id')} IN (
         SELECT a.record_id FROM sd_core.audit a
         WHERE a.tenant_id = ${of.tenantId} AND a.app = ${of.app} AND a.object = ${of.object}
           AND (a.changes -> ${c.field} ->> 0 = ANY(${c.value}::text[])

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  ADMIN_ROLE,
   applyMigration,
   createPgDb,
   createPgliteDb,
@@ -473,6 +474,13 @@ export async function renderCommand(
       const theme = model.app.theme ? themeSummary(model.app.theme) : undefined;
       return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o), theme), stderr: '' };
     }
+    // As the API refuses it; samples have no admin and show the screen to everybody.
+    if (real && object === 'admin' && !ctx.roles!.includes(ADMIN_ROLE))
+      return {
+        code: 1,
+        stdout: `/admin AU006 needs the ${ADMIN_ROLE} role; the user has ${ctx.roles!.join(', ')}`,
+        stderr: '',
+      };
     if (object === 'admin' && id === 'integrations' && !more.length) {
       const items = await createIntegrations(db).list(ctx.tenantId!);
       return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };

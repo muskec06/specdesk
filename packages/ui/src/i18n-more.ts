@@ -136,7 +136,7 @@ const en = {
   'organisation.removeLogo': 'Remove logo',
   'historyCheck.title': 'History of the records',
   'historyCheck.never':
-    'Every night it is checked whether somebody changed the history in the database, outside of the app. This has not happened yet.',
+    'Not checked yet. It is done every night: did somebody change the history in the database, outside of the app?',
   'historyCheck.fits':
     'Checked on {when}: nobody changed the history in the database. {n} records.',
   'historyCheck.bad':
@@ -607,7 +607,7 @@ const tr: Record<MoreKey, string> = {
   'organisation.removeLogo': 'Logoyu kaldır',
   'historyCheck.title': 'Kayıtların geçmişi',
   'historyCheck.never':
-    'Geçmişin uygulamanın dışından, veritabanında değiştirilip değiştirilmediğine her gece bakılır. Henüz bakılmadı.',
+    'Henüz bakılmadı. Geçmişin uygulamanın dışından, veritabanında değiştirilip değiştirilmediğine her gece bakılır.',
   'historyCheck.fits':
     '{when} tarihinde bakıldı: geçmişi veritabanında değiştiren olmamış. {n} kayıt.',
   'historyCheck.bad':

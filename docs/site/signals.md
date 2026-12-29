@@ -57,7 +57,7 @@ temperature:
 - Several servers on a database tell it once, and a restart does not tell it again. They look every 5 seconds.
 - An old value (`stale_after`) neither begins nor ends an alert about a limit. A source nobody has heard since the servers
   started is not known, so its silence is not told; an alert that was told before stays open.
-- Who is told of a record can silence it for 4 hours to 30 days, on the page of the record, for example while it is repaired.
+- Who is told of a record, and sees all its values that have `alerts`, can silence it for 4 hours to 30 days, on the page of the record, for example while it is repaired.
   The page says who did and until when. Nobody is told then of any of its signals, not even that it is well again. What still
   lasts when the silence is over is told then, unless it was told before. Over the API it is `PUT /<object>/<id>/_silence
   {"hours": 4}`, for a signed-in person only.

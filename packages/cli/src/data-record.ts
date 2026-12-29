@@ -18,19 +18,20 @@ import {
   loadHooks,
   parseQuery,
   ValidationError,
-  type Ctx,
   type Doc,
   type ListQuery,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import type { CliResult } from './index.js';
+import { actingUser } from './acting-user.js';
 import { fileStoreFor } from './serve.js';
 
 export const RECORD_USAGE = [
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
-  '  record: its number or id; in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
+  '  record: its number, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
   '  for a server that runs (a --pglite folder is open in one program at a time)',
+  '  --tenant <id> with every data command: which organisation, for a user of several',
 ];
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -59,6 +60,14 @@ const usage = (message: string): CliResult => ({
   stderr: `data: ${message}\nusage:\n${RECORD_USAGE.join('\n')}`,
 });
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
+
+/** The list query for a record: `@n`, the n-th of the list as `render` counts them, or its number. */
+const asked = (ref: string): string => {
+  const n = /^@([1-9]\d*)$/.exec(ref);
+  return n
+    ? `limit=1&offset=${Number(n[1]) - 1}`
+    : `limit=1&record_name=${encodeURIComponent(ref)}`;
+};
 
 /** What a command does, on a database or at a server. */
 interface Where {
@@ -96,9 +105,7 @@ function atServer(server: string, token: string, object: string): Where {
   };
   return {
     find: async (ref) =>
-      ID.test(ref)
-        ? call<Doc>('GET', `/${ref}`)
-        : (await call<Doc[]>('GET', `?limit=1&record_name=${encodeURIComponent(ref)}`))[0],
+      ID.test(ref) ? call<Doc>('GET', `/${ref}`) : (await call<Doc[]>('GET', `?${asked(ref)}`))[0],
     transition: (doc, name, values) =>
       call(
         'POST',
@@ -138,6 +145,7 @@ export async function recordCommand(
       options: {
         pglite: { type: 'string' },
         user: { type: 'string' },
+        tenant: { type: 'string' },
         values: { type: 'string' },
         files: { type: 'string' },
         server: { type: 'string' },
@@ -173,7 +181,7 @@ export async function recordCommand(
   if (v.server !== undefined) {
     if (!/^https?:\/\/[^/]/.test(v.server)) return usage(`'${v.server}' is not an address`);
     if (!token) return usage('--server needs an API key in SPECDESK_TOKEN');
-    if (v.user ?? v.pglite ?? v.files)
+    if (v.user ?? v.tenant ?? v.pglite ?? v.files)
       return usage('the server knows the user by the key, and has the database and the files');
   } else if (!v.user) return usage(`pass --user <email>: data ${sub} acts as that user`);
   else if (v.pglite === undefined && !url)
@@ -193,6 +201,15 @@ export async function recordCommand(
   const act = async (at: Where): Promise<CliResult> => {
     const doc = await at.find(ref);
     if (!doc) return fail(`${object} DA003 record ${ref} not found`);
+    const flow = sub === 'transition' ? def.workflow : undefined;
+    const state = flow && String(doc[flow.field]);
+    const step = flow?.transitions.find((t) => t.name === what);
+    if (flow && step && !step.from.includes(state!)) {
+      const now = flow.transitions.filter((t) => t.from.includes(state!)).map((t) => t.name);
+      return fail(
+        `${object}.${flow.field} DV015 '${what}' runs from ${step.from.join(', ')}, not ${state!}\n  hint: from ${state!}: ${now.join(', ') || 'none'}`,
+      );
+    }
     const now =
       sub === 'attach' ? await at.attach(doc, what, file!) : await at.transition(doc, what, values);
     const line = said(def, now);
@@ -217,27 +234,26 @@ async function onDatabase(
   dir: string,
   model: SpecModel,
   def: ObjectDef,
-  v: { pglite?: string | undefined; user?: string | undefined; files?: string | undefined },
+  v: {
+    pglite?: string | undefined;
+    user?: string | undefined;
+    tenant?: string | undefined;
+    files?: string | undefined;
+  },
   url: string | undefined,
   act: (at: Where) => Promise<CliResult>,
 ): Promise<CliResult> {
   const object = def.name;
   const byNumber = (ref: string): ListQuery => {
-    const q = parseQuery(def, new URLSearchParams({ record_name: ref, limit: '1' }));
+    const q = parseQuery(def, new URLSearchParams(asked(ref)));
     if (Array.isArray(q)) throw new Refused(q.map(formatQueryIssue).join('\n'));
     return q;
   };
   const db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
   try {
     await ensurePlatformSchema(db);
-    const pf = createPlatform(db);
-    const user = await pf.findUserByEmail(v.user!);
-    const tenant = user ? (await pf.tenantsOf(user.id))[0] : undefined;
-    if (!user || !tenant)
-      return fail(
-        `user PL004 no user '${v.user!}' with a tenant\n  hint: create it with specdesk admin`,
-      );
-    const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    const ctx = await actingUser(createPlatform(db), v.user!, v.tenant);
+    if (typeof ctx === 'string') return fail(ctx);
     const records = createRecordService(db, model, { hooks: await loadHooks(dir, model) });
     return await act({
       find: async (ref) =>

@@ -22,11 +22,11 @@ import {
   moveRows,
   parseQuery,
   seedBulk,
-  type Ctx,
   type Db,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
+import { actingUser } from './acting-user.js';
 import { RECORD_USAGE, recordCommand } from './data-record.js';
 import { withSource } from './scaffold-db.js';
 
@@ -68,6 +68,7 @@ export async function dataCommand(
       options: {
         pglite: { type: 'string' },
         user: { type: 'string' },
+        tenant: { type: 'string' },
         filter: { type: 'string' },
         format: { type: 'string' },
         columns: { type: 'string' },
@@ -86,7 +87,12 @@ export async function dataCommand(
       },
     });
   } catch (e) {
-    return usage((e as Error).message.split('\n')[0]!);
+    const text = (e as Error).message.split('\n')[0]!;
+    return usage(
+      text.startsWith("Unknown option '--server'")
+        ? "--server goes with data transition and data attach; export and import read the server's database"
+        : text,
+    );
   }
   const [sub, dir, object, ...extra] = parsed.positionals;
   if (sub !== 'export' && sub !== 'import' && sub !== 'seed')
@@ -147,14 +153,8 @@ export async function dataCommand(
   const db: Db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
   try {
     await ensurePlatformSchema(db);
-    const pf = createPlatform(db);
-    const user = await pf.findUserByEmail(v.user);
-    const tenant = user ? (await pf.tenantsOf(user.id))[0] : undefined;
-    if (!user || !tenant)
-      return fail(
-        `user PL004 no user '${v.user}' with a tenant\n  hint: create it with specdesk admin`,
-      );
-    const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    const ctx = await actingUser(createPlatform(db), v.user, v.tenant);
+    if (typeof ctx === 'string') return fail(ctx);
     if (moves) {
       const hooks = await loadHooks(dir, model);
       const list = v.tables?.split(',').map((t) => t.trim());

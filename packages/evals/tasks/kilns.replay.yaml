@@ -1,0 +1,74 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+      - { at: roles.-, set: seller }
+      - { at: roles.-, set: boss }
+      - { at: roles.-, set: sensor }
+      - at: signals
+        set:
+          temperature:
+            type: decimal
+            decimals: 1
+            unit: °C
+            of: kiln
+            read: [seller, boss]
+            write: [sensor]
+            alerts: [{ when: '>max_heat', for: 2m, to: boss }]
+- tool: spec_write
+  args:
+    path: objects/kiln.yaml
+    yaml: |
+      object: kiln
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        max_heat: { type: decimal }
+      permissions: { seller: all, boss: all, sensor: [read] }
+- tool: spec_write
+  args:
+    path: objects/order.yaml
+    yaml: |
+      object: order
+      title_field: title
+      fields:
+        title: { type: text, required: true }
+        buyer: { type: text }
+        amount: { type: money }
+        status: { type: select, options: [open, sent, won, lost], default: open, readonly: true }
+      permissions: { seller: all, boss: all }
+      workflow:
+        field: status
+        final: [won, lost]
+        transitions:
+          send: { from: open, to: sent, roles: [seller, boss] }
+          win: { from: sent, to: won, roles: [seller, boss] }
+          lose: { from: sent, to: lost, roles: [seller, boss] }
+- tool: spec_write
+  args:
+    path: views/order.yaml
+    yaml: |
+      object: order
+      views:
+        outcome:
+          type: report
+          group_by: [status]
+          measures: [count]
+          chart: funnel
+          steps: [open, sent, won]
+        buyers:
+          type: report
+          roles: [boss]
+          group_by: [buyer]
+          measures: [{ measure: 'sum:amount', marks: { below_peers: 30% }, watch: { to: boss } }]
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        home:
+          type: dashboard
+          blocks:
+            - chart: { object: order, chart: bar, group: buyer, measure: 'sum:amount', marks: { below_peers: 30% } }
+- tool: db_apply

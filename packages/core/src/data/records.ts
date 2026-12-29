@@ -44,7 +44,7 @@ import {
 } from '../hooks/types.js';
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
-import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import {
   createNotifier,
   fillTitle,
@@ -89,6 +89,7 @@ import {
   access,
   checkLimits,
   demand,
+  historyAccess,
   seesHistory,
   withinLimits,
   type Access,
@@ -302,6 +303,14 @@ interface ObjectInfo {
   fields: Set<string>;
   /** Table field name → child table. */
   children: Map<string, Table>;
+}
+
+/** The records whose history the caller sees (D-195), as a condition; undefined: all. */
+function historyOf(ctx: Ctx, o: ObjectInfo, col?: (field: string) => Sql | Identifier) {
+  const conds = historyAccess(o.def, ctx.roles).map((a) =>
+    rowCondition(o.def, o.table, a, { userId: ctx.userId }, col),
+  );
+  return conds.includes(undefined) ? undefined : join(conds as Sql[], ' OR ');
 }
 
 /** A filter as people read it: `customer=Acme Ltd`, not `customer=Acme%20Ltd`. */
@@ -2152,7 +2161,12 @@ export function createRecordService(
             o.table.columns.find((x) => x.name === c.field)?.type ?? 'text',
             undefined,
             undefined,
-            { tenantId: ctx.tenantId, app, object },
+            {
+              tenantId: ctx.tenantId,
+              app,
+              object,
+              seen: c.op === 'was' ? historyOf(ctx, o) : undefined,
+            },
           ),
         );
       }
@@ -2352,7 +2366,8 @@ export function createRecordService(
       if (amends(o) && !named.includes('replaced_by'))
         where.push(sql`${col('replaced_by')} IS NULL`);
       if (query.assignedToMe) where.push(assignedTo(ctx, object, col('id')));
-      const history = { tenantId: ctx.tenantId, app, object };
+      const seen = historyOf(ctx, o, col);
+      const history = { tenantId: ctx.tenantId, app, object, seen };
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
           const own = searchable(def, c);
@@ -2524,10 +2539,11 @@ export function createRecordService(
         // of the history names the state before and the one after.
         const rows = await guard(o.table, object, () =>
           db.query<{ state: string; n: string; open?: string; ended?: string }>(sql`WITH r AS (
-              SELECT ${col('id')} AS id, ${col(f)}::text AS state FROM ${from}
+              SELECT ${col('id')} AS id, ${col(f)}::text AS state,
+                ${seen ? sql`(${seen})` : sql`true`} AS seen FROM ${from}
               WHERE ${join(where, ' AND ')}),
             s AS (SELECT id, state FROM r UNION
-              SELECT r.id, was.state FROM r JOIN sd_core.audit a ON a.record_id = r.id
+              SELECT r.id, was.state FROM r JOIN sd_core.audit a ON a.record_id = r.id AND r.seen
               CROSS JOIN LATERAL (VALUES (a.changes -> ${f} ->> 0), (a.changes -> ${f} ->> 1)) AS was(state)
               WHERE a.tenant_id = ${ctx.tenantId} AND a.app = ${app} AND a.object = ${object}
                 AND a.changes -> ${f} IS NOT NULL)

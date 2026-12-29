@@ -2,6 +2,7 @@
 import { access, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
 import type { Notification } from '../notify/inbox.js';
+import { HISTORY_NOTICE } from './history-check.js';
 import { withinLimits } from './permissions.js';
 import { createRecordService, type Ctx } from './records.js';
 
@@ -18,7 +19,8 @@ export async function readableNotices(
 ): Promise<Notification[]> {
   const records = createRecordService(db, model);
   const own = rows.filter((n) => n.app === model.app.name);
-  const open = new Set<Notification>();
+  // Of the platform itself, to its admins: no record's.
+  const open = new Set(own.filter((n) => n.object === HISTORY_NOTICE));
   for (const name of new Set(own.map((n) => n.object))) {
     const def = model.objects.find((o) => o.name === name);
     if (!def || !withinLimits(ctx, name, 'read') || access(def, ctx.roles, 'read') === 'none')

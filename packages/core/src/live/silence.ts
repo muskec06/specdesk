@@ -36,9 +36,9 @@ export function createSignalSilence(
   async function get(ctx: Ctx, object: string, id: string): Promise<RecordSilence | undefined> {
     if (!isUuid(id) || !(await records.readable(ctx, object, [id])).has(id))
       throw new DataError(object, 'DA003', `record ${id} not found`);
-    const signals = (model.app.signals ?? []).filter(
-      (s) =>
-        s.of === object && s.alerts && (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))),
+    const alerting = (model.app.signals ?? []).filter((s) => s.of === object && s.alerts);
+    const signals = alerting.filter(
+      (s) => !ctx.roles || s.read.some((r) => ctx.roles!.includes(r)),
     );
     if (!signals.length) return undefined;
     const fields = model.objects.find((o) => o.name === object)!.fields.map((f) => f.name);
@@ -50,6 +50,8 @@ export function createSignalSilence(
       const doc = await records.get({ tenantId: ctx.tenantId }, object, id);
       told = people.some((f) => doc?.[f] === ctx.userId);
     }
+    // It silences them all: nobody silences a value that they do not see.
+    if (signals.length < alerting.length) told = false;
     const [row] = await db.query<{
       muted_until: Date | string;
       id: string | null;
@@ -72,7 +74,11 @@ export function createSignalSilence(
       if (hours !== null && !(Number.isInteger(hours) && hours >= 1 && hours <= SILENCE_HOURS))
         throw new PlatformError('hours', 'PL051', `hours must be 1 to ${SILENCE_HOURS}`);
       if (!(await get(ctx, object, id))?.told)
-        throw new PlatformError('record', 'PL052', 'no alerts of it are told to you');
+        throw new PlatformError(
+          'record',
+          'PL052',
+          'only who is told of its alerts and sees all these values silences them',
+        );
       const of = sql`${ctx.tenantId}, ${app}, ${object}, ${id}`;
       if (hours === null)
         await db.query(sql`DELETE FROM sd_core.signal_silence

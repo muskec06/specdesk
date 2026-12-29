@@ -832,3 +832,28 @@ server and saw the notices arrive, and checked the history. All wishes work; the
 
 Mended after it: a second program on the same local database broke it without a word (D-343); a `list` block took a report
 and drew a plain list; the hint for `watch` with peers; `scaffold component --signal` for a component a page names already.
+
+## 2026-12-29 — In real hands (faz-35/08)
+
+**New task `kilns`:** a live value with the limit of its own record, a funnel as the chart of a report, a report that only one
+role finds and that tells who falls behind the others, and a bar chart that marks them. Limit 14 calls, 11 checks. File:
+`2026-12-29-subagent-kilns.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Sonnet, pass | 11/11 | 13 / 2 | one error for the order of its writes, one was its own check that a seller does not find the report |
+| Haiku, fail | 2/11 | 14 / 8 | never read `schema views`: guessed `title`, `x`, `y`, `of` and `by` for a chart, `marks` beside the measures; no database, no funnel, no `watch` |
+
+What it changed: `marks` beside `measures` and `by: <field>` of a chart are told where they belong, and a run that leaves no
+database is scored, not broken off. One run for each model is few.
+
+**Acceptance run: a bakery.** Sonnet got the words of a customer, the command line and the docs: ovens with their own highest
+temperature, orders of shops with a funnel, shops that stand out, a report for the manager alone, rows from CSV, steps and a photo
+from the command line with and without a server. It took 14 minutes, no curl and no look at the examples. All wishes work. It left open:
+
+- `scaffold workflow` made a chain out of states that branch.
+- Records without `naming` have only a UUID, and with a server running no command tells it.
+- Live values are sent by a script of one's own; the text of a record page does not show them.
+
+Mended after it: `render --text` of a database showed the admin screens to users who are no admins; `data transition` takes `@n`,
+as `render` does, and names the steps that a state allows; "this has not happened yet" about the history could be read both ways.

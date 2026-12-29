@@ -7,5 +7,5 @@ Email: —
 Website: —
 logo: none
 [history] History of the records
-Every night it is checked whether somebody changed the history in the database, outside of the app. This has not happened yet.
+Not checked yet. It is done every night: did somebody change the history in the database, outside of the app?
 actions: save, choose logo

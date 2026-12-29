@@ -260,7 +260,15 @@ export async function runChecks(
   };
   const out: CheckResult[] = [];
   try {
-    for (const c of checks) out.push(await runCheck(c, raw, dir, ctx));
+    for (const c of checks)
+      out.push(
+        // An app without a database has no users to act as: that check fails, the next one runs.
+        await runCheck(c, raw, dir, ctx).catch((e: unknown) => ({
+          check: JSON.stringify(c).slice(0, 80),
+          passed: false,
+          detail: problemLine(e instanceof Error ? e.message : String(e)),
+        })),
+      );
   } finally {
     for (const u of users.values()) await u.close();
   }

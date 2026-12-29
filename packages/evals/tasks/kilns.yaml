@@ -1,0 +1,40 @@
+task: kilns
+brief: |
+  A tile factory has kilns and takes orders. The roles seller and boss do everything with kilns and orders.
+  `kiln`: `name` (required), `max_heat` (a number with decimals: the temperature it may have at most).
+  `order`: `title` (required), `buyer` (text), `amount` (money, in euros) and a workflow on `status`:
+  open -> sent (send), sent -> won (win), sent -> lost (lose); won and lost are the end. Both roles take every step.
+  Every kiln reports its temperature in °C, always shown with one decimal place, through a program of its own that may
+  change nothing else. Both roles see it. The boss is told when a kiln is above its own `max_heat` for two minutes.
+  A report `outcome` shows how the orders went: a funnel over open, sent and won.
+  A report `buyers` sums the amount for each buyer. Only the boss finds it; for sellers it does not exist. The boss is told
+  when a buyer falls 30 percent below the others.
+  The start page `home` has a bar chart of the amount for each buyer that marks who is 30 percent below the others.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: kiln, values: { name: North, max_heat: 1180 } }
+    as: seller
+  - data: { op: insert, object: order, values: { title: Tiles, buyer: Acme, amount: '300' } }
+    as: seller
+    save: order
+  - data: { op: transition, object: order, id: $order, from: open, to: sent }
+    as: seller
+  - render: /order/views/outcome
+    as: seller
+    contains: ['Sent']
+  - render: /order/views/buyers
+    as: boss
+    contains: ['Acme', '300']
+  - render: /p/home
+    as: seller
+    contains: ['Acme']
+  - file: app.yaml
+    contains: ['of: kiln', 'decimals: 1', '>max_heat', 'for: 2m', 'to: boss']
+  - file: views/order.yaml
+    contains: ['chart: funnel', 'roles: [boss]', 'below_peers: 30%', 'watch:']
+  - file: views/_app.yaml
+    contains: ['below_peers: 30%']

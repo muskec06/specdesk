@@ -60,7 +60,11 @@ describe('specdesk data transition and attach', () => {
     expect(no.stderr).toMatch(/PE001/);
     const ok = await step('start', ...chief);
     expect(ok).toEqual({ code: 0, stdout: `fault ${fault} is repair`, stderr: '' });
-    expect((await step('start', ...chief)).code).toBe(1);
+    expect((await step('start', ...chief)).stderr).toBe(
+      "fault.status DV015 'start' runs from reported, not repair\n  hint: from repair: finish",
+    );
+    const none = await dataCommand(['transition', APP, 'fault', '@2', 'finish', ...chief], {});
+    expect(none.stderr).toBe('fault DA003 record @2 not found');
     expect((await step('begin', ...chief)).stderr).toMatch(/transitions: /);
   }, 60_000);
 
@@ -79,6 +83,11 @@ describe('specdesk data transition and attach', () => {
   }, 60_000);
 
   it('says what is missing', async () => {
+    const admin = await renderCommand(
+      ['--text', APP, '/admin/people', '--user', 'cy@x.test', ...db],
+      {},
+    );
+    expect(admin.stdout).toBe('/admin AU006 needs the admin role; the user has chief');
     const said = async (...a: string[]) => (await dataCommand(a, {})).stderr.split('\n')[0];
     expect(await said('transition', APP, 'fault', 'F-1')).toMatch(/needs <dir> <object> <record>/);
     expect(await said('transition', APP, 'fault', 'F-1', 'start')).toMatch(/pass --user/);
@@ -92,6 +101,14 @@ describe('specdesk data transition and attach', () => {
       /object in JSON/,
     );
     expect((await step('start', ...db, '--user', 'no@x.test')).stderr).toMatch(/PL004/);
+    // In two organisations the same number can stand on two records.
+    const two = (await run(['admin', 'create-tenant', 'Other', ...db])).stdout.split(' ')[1]!;
+    await run(['admin', 'add-member', two, 'cy@x.test', 'chief', ...db]);
+    expect((await step('start', ...chief)).stderr).toMatch(
+      /several organisations\n {2}hint: pass --tenant/,
+    );
+    expect((await step('start', ...chief, '--tenant', two)).stderr).toMatch(/DA003/);
+    expect((await step('start', ...chief, '--tenant', tenantId)).stderr).toMatch(/DV015/);
   }, 60_000);
 });
 
@@ -107,7 +124,7 @@ it('does the same at a running server, and shows its screens', async () => {
     const url = await app.listen({ port: 0, host: '127.0.0.1' });
     const at = ['--server', url];
     const env = { SPECDESK_TOKEN: await key('cy@x.test') };
-    const args = ['transition', APP, 'fault', fault, 'finish', ...at];
+    const args = ['transition', APP, 'fault', '@1', 'finish', ...at];
     expect((await dataCommand(args, { SPECDESK_TOKEN: await key('wil@x.test') })).stderr).toMatch(
       /PE001/,
     );

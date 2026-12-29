@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 35 (in real hands, being built):
+Phase 35 (in real hands):
 
 - The limit of a live value may be a number field of its record: `alerts: [{ when: '>max_temperature', to: chief }]` and
   `marks: { danger: '>max_temperature' }`. Each machine is judged by its own; one without a limit has none. The notice says
@@ -59,6 +59,9 @@ Phase 35 (in real hands, being built):
 - Every night the server looks whether somebody changed the history of records in the database itself. Admins get a notice
   when something new does not fit, and see on the organisation screen when it was looked at last and which records it is.
   `GET /_admin/history`. Platform schema 37.
+- From the review of the phase: who sees a record only by a rule on its values (`where: status=published`) cannot ask for the
+  states it was in before; nobody silences live values that they do not see; `render --text --user` shows the admin screens to
+  admins only; `--tenant` for `specdesk data`, needed when the user is in several organisations.
 
 Phase 34 (rounded off):
 

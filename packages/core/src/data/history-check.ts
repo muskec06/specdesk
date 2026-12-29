@@ -11,6 +11,8 @@ import { ADMIN_ROLE } from '../platform/service.js';
 import { auditMisfits, type AuditFault } from './audit-chain.js';
 
 export const HISTORY_JOB = 'sd:history';
+/** What the notice is about: no record, so that every admin may read it. */
+export const HISTORY_NOTICE = '_history';
 /** Records named in the result; of more the number is told. */
 export const HISTORY_FOUND = 200;
 
@@ -93,11 +95,12 @@ export async function checkHistories(
           ${JSON.stringify(found)}::jsonb)
         ON CONFLICT (tenant_id, app) DO UPDATE SET checked_at = excluded.checked_at,
           records = excluded.records, misfits = excluded.misfits, found = excluded.found`);
-      const known = new Set(before?.found.map((f) => `${f.object}/${f.record_id}`));
+      // Changed again at an earlier entry, or in another way: that is news too.
+      const key = (f: HistoryMisfit) => `${f.object}/${f.record_id}/${f.fault}/${f.at ?? ''}`;
+      const known = new Set(before?.found.map(key));
+      const fresh = found.filter((f) => !known.has(key(f)));
       // Beyond those that are named only their number tells that there are more.
-      const fresh = found.filter((f) => !known.has(`${f.object}/${f.record_id}`));
-      const many = bad.length > HISTORY_FOUND;
-      const n = many ? bad.length - (before?.misfits ?? 0) : fresh.length;
+      const n = Math.max(fresh.length, bad.length - (before?.misfits ?? 0));
       if (n <= 0) return 0;
       const people = await membersWithRole(tx, tenantId, ADMIN_ROLE);
       const langs = await tx.query<{ id: string; lang: string | null }>(
@@ -108,7 +111,7 @@ export async function checkHistories(
           tenantId,
           userIds: langs.filter((u) => u.lang === lang).map((u) => u.id),
           app,
-          object: (fresh[0] ?? found[0]!).object,
+          object: HISTORY_NOTICE,
           title: (o.say ?? plain)(fresh, n, lang ?? undefined),
           link: '/admin/organisation',
         });

@@ -113,4 +113,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 35 — Gerçek ellerde (kaydın kendi sınırları, küçük resimler, kayda götüren grafikler, sayfada ayrılan değer, bazı rollere görünüm, komut satırı, haber veren geçmiş).
+Faz 36 — İlk saat (çizildiği gibi iş akışı, adı olan kayıtlar, çalışan sunucunun yanında komut satırı, bağlantı üzerinden filtre, kâğıtta rapor, çok sunucuda tek ses).

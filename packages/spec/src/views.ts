@@ -2648,7 +2648,12 @@ function checkOwnShape(
   }
   if (chart !== 'funnel') {
     if (o['group'] !== undefined) return undefined;
-    return bad(`chart: ${chart} needs group`, 'group: <field>, dates with by: month');
+    return bad(
+      `chart: ${chart} needs group`,
+      typeof o['by'] === 'string' && fields.has(o['by'])
+        ? `group: ${o['by']}; by is the unit of a date, as month`
+        : 'group: <field>, dates with by: month',
+    );
   }
   const [flow, info] = [...fields].find(([, f]) => f.states) ?? [];
   if (!flow || !info)

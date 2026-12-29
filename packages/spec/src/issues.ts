@@ -151,6 +151,9 @@ function report(
             key: true,
             hint:
               ORGANISATION_KEYS.get(`${rel.join('.')}.${k}`) ??
+              (k === 'marks' && keysAt(rel).includes('measures')
+                ? "it stands on a number: measures: [{ measure: 'sum:total', marks: {..} }]"
+                : undefined) ??
               synonym(k, keysAt(rel)) ??
               didYouMean(k, keysAt(rel)) ??
               `allowed: ${keysAt(rel).join(', ')}`,
