@@ -84,3 +84,12 @@
 - Decision: D-342
 - Checked: 150 connections, answers of 8 MB, nobody reads: +4187 MB without the limits (once the server died of it), +6 MB with them after a garbage collection; while eight are in work the memory rises by up to 530 MB for a moment
 - Open: limits hold for each server process; a download paused for a minute is ended; a statement on PGlite is not stopped; what is waiting in the kernel (up to 4 MB a connection) is not counted
+
+### faz-34/09 — done (3a3190e)
+
+- What: core db/pglite-lock.ts (`lockFolder`, `FolderInUse`), alerts.ts (gathers past twelve notices an hour, `clear` every hour), server answers.ts (gone clients, bodies that do not come, what counts for an organisation), exports counted by size, SG007; eval `cold-rooms`; docs/steps/faz-35
+- For the next step: `signalAlerts` and `signalMisfit` in spec signals.ts, `bad` in core live/alerts.ts are where a limit of the record goes in; the schema text of signals is at 1608 of 1610 characters, make room first
+- Run: `npx vitest run packages/core/src/db/pglite-lock.test.ts packages/server/src/answers.test.ts`
+- Decision: D-343
+- Checked: gate and all cases of scripts/breaks.mjs; `serve` and `db verify` on one folder: the second is refused
+- Open: notices are counted for each server process; a demo is one person for the limits; the crew of an app can open a report by its address (35/05)

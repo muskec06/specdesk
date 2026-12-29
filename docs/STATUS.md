@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-small-pictures
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-charts-lead-on
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-34-faz-sonu.md](reports/2026-12-29-faz-34-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
 
@@ -55,7 +55,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-limits-of-the-record](steps/faz-35/01a-limits-of-the-record.md) | done | f8e356a |
 | [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | done | 75c768e |
-| [02-small-pictures](steps/faz-35/02-small-pictures.md) | pending | |
+| [02-small-pictures](steps/faz-35/02-small-pictures.md) | done | 093798d |
 | [03-charts-lead-on](steps/faz-35/03-charts-lead-on.md) | pending | |
 | [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
 | [05-views-for-some](steps/faz-35/05-views-for-some.md) | pending | |
@@ -64,6 +64,16 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-phase-35-close](steps/faz-35/08-phase-35-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-35/02 — done (bb7b9cf)
+
+- What: `packages/ui/src/app/small-picture.tsx` (`SmallPicture`, `offerSmall`) makes and shows the small version; core `files/service.ts` (`putSmall`, `download` with `small`), `smallKey` in `store.ts`, `records.changeable`; `PUT …/files/<field>/<file id>/small`, `GET …?small=1`.
+- Next step uses: `<SmallPicture object id field file multiple alt className>` for any picture of a record.
+- Run: `node scripts/ui-pictures.mjs` (24 cards with photos of 4 MB on a phone: 100 MB before, 0.51 MB now).
+- Decision: D-346 (the browser makes it, no library; first one stays; not in the take-out of an organisation).
+- Files are sent with an ETag now: a picture is loaded again only when it changed.
+- Open: pictures that only readers see stay large until somebody who may change the record looks; dashboards' image and gallery blocks show the picture itself.
+- The `unread` case of `scripts/breaks.mjs` failed by chance: it now measures what the process holds (96 MB; 5168 without the limits), not its RSS.
 
 ### faz-35/01b — done (75c768e)
 
@@ -80,15 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/live packages/cli/src/workshop.test.ts`
 - Decision: 01 is split into 01a and 01b (alerts for choices and yes/no, muting); D-344
 - Open: a changed limit counts within 30 s for alerts; SG007 (`back` looks like a value) does not look at limits from a field
-
-### faz-34/09 — done (3a3190e)
-
-- What: core db/pglite-lock.ts (`lockFolder`, `FolderInUse`), alerts.ts (gathers past twelve notices an hour, `clear` every hour), server answers.ts (gone clients, bodies that do not come, what counts for an organisation), exports counted by size, SG007; eval `cold-rooms`; docs/steps/faz-35
-- For the next step: `signalAlerts` and `signalMisfit` in spec signals.ts, `bad` in core live/alerts.ts are where a limit of the record goes in; the schema text of signals is at 1608 of 1610 characters, make room first
-- Run: `npx vitest run packages/core/src/db/pglite-lock.test.ts packages/server/src/answers.test.ts`
-- Decision: D-343
-- Checked: gate and all cases of scripts/breaks.mjs; `serve` and `db verify` on one folder: the second is refused
-- Open: notices are counted for each server process; a demo is one person for the limits; the crew of an app can open a report by its address (35/05)
 
 ## Tried and dropped
 - (none)
