@@ -34,3 +34,11 @@
 - Run: `npx vitest run packages/spec/src/marks.test.ts packages/ui/src/node/marks.test.ts`
 - Decision: D-338
 - Open: a watch (`watch`) still needs a fixed limit; lists and signals have no peers
+
+### faz-34/05 — done (bbae9cb)
+
+- What exists: `ctx.href(to, id?)` (`hrefFor` in ui model/views.ts, handed on through `fmtOf`), `Link` of @specdesk/ui (app/screen-link.tsx); tiles of examples/workshop open their machine; `scaffold component --signal` writes links to its records
+- For the next step: a notice of a signal can use the same addresses (`/machine/<id>`); watches (core data/watches.ts) already have the pieces of 34/06: `watchStep`, one notice for many, the lease of the jobs
+- Run: `node scripts/ui-workshop.mjs` (click, keyboard, way back)
+- Decision: D-339
+- Text of `schema views`: 5181 of 5195 characters, so 34/06 has to put its words into the topic `signals` (37 left there) or make room first

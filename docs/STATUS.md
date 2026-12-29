@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 08-answers-nobody-reads
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-34-ara.md](reports/2026-12-29-faz-34-ara.md)
+**Next step:** 09-phase-34-close
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-29-faz-34-ara-2.md](reports/2026-12-29-faz-34-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33
 
 ## Phases
@@ -59,10 +59,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-components-go-places](steps/faz-34/05-components-go-places.md) | done | bbae9cb |
 | [06-a-value-tells-somebody](steps/faz-34/06-a-value-tells-somebody.md) | done | 895ca7c |
 | [07-label-printers](steps/faz-34/07-label-printers.md) | done | eb4852f |
-| [08-answers-nobody-reads](steps/faz-34/08-answers-nobody-reads.md) | pending | |
+| [08-answers-nobody-reads](steps/faz-34/08-answers-nobody-reads.md) | done | 563cdf6 |
 | [09-phase-34-close](steps/faz-34/09-phase-34-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-34/08 — done (6a49fc5)
+
+- What: packages/server/src/answers.ts (`Answers`: `turn`, `send`, `watch`; `holding` gives an answer in parts its weight), packages/core/src/db/time-limit.ts (`withTimeLimit`, `limitedRows`), `TimeLimitFault`; AP009, AP504; setting `QUERY_TIMEOUT`; server options `answers`, `queryTimeout`
+- For the next step: nothing is missing for the close; `scripts/breaks.mjs unread slow` are the two new cases
+- Run: `node scripts/breaks.mjs unread slow`
+- Decision: D-342
+- Checked: 150 connections, answers of 8 MB, nobody reads: +4187 MB without the limits (once the server died of it), +6 MB with them after a garbage collection; while eight are in work the memory rises by up to 530 MB for a moment
+- Open: limits hold for each server process; a download paused for a minute is ended; a statement on PGlite is not stopped; what is waiting in the kernel (up to 4 MB a connection) is not counted
 
 ### faz-34/07 — done (eb4852f)
 
@@ -82,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Tried by hand: two servers on PostgreSQL, values sent to both in turn: one notice after 66 s, one when it was over
 - `ui-signals` counted the two drawings of a page that opens; it starts to count after them now
 - Open: a limit is a fixed number (not `max_temperature` of the machine); no alert for a choice or yes/no; no muting; silence of a source nobody heard since all servers started is not told
-
-### faz-34/05 — done (bbae9cb)
-
-- What exists: `ctx.href(to, id?)` (`hrefFor` in ui model/views.ts, handed on through `fmtOf`), `Link` of @specdesk/ui (app/screen-link.tsx); tiles of examples/workshop open their machine; `scaffold component --signal` writes links to its records
-- For the next step: a notice of a signal can use the same addresses (`/machine/<id>`); watches (core data/watches.ts) already have the pieces of 34/06: `watchStep`, one notice for many, the lease of the jobs
-- Run: `node scripts/ui-workshop.mjs` (click, keyboard, way back)
-- Decision: D-339
-- Text of `schema views`: 5181 of 5195 characters, so 34/06 has to put its words into the topic `signals` (37 left there) or make room first
 
 ## Tried and dropped
 - (none)
