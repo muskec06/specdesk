@@ -158,10 +158,10 @@ try {
     must(r.ok(), `values: ${r.status()} ${await r.text()}`);
   };
   let sending;
-  const start = () =>
+  const start = (every = 1000) =>
     (sending = globalThis.setInterval(
       () => void send().catch((e) => problems.push(String(e))),
-      1000,
+      every,
     ));
   const silent = () => globalThis.clearInterval(sending);
   const main = page.locator('main');
@@ -194,14 +194,22 @@ try {
   );
   // The value the page came with and the first of the stream may stand close together.
   await page.waitForTimeout(1500);
+  // Four values a second, one drawing.
+  silent();
+  start(250);
+  const from = Date.now();
   const seen = new Set();
   // By the clock: looking takes time too, more of it on a busy machine.
   for (const end = Date.now() + 4000; Date.now() < end;) {
     seen.add(await tile(`Temperature · ${name(1)}`));
     await page.waitForTimeout(100);
   }
+  // What stood there, and one for each second that began.
+  const most = 2 + Math.floor((Date.now() - from) / 1000);
+  silent();
+  start();
   must(
-    seen.size >= 2 && seen.size <= 5,
+    seen.size >= 2 && seen.size <= most,
     `${seen.size} drawings in 4 seconds, not one for each value`,
   );
   must((await tile('Silent queue')).includes('no value yet'), 'a value that never came');
