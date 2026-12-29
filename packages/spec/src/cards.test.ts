@@ -9,13 +9,14 @@ const load = (cards: string, type = 'list') =>
     { path: 'app.yaml', text: 'app: desk\nroles: [boss, clerk]\n' },
     {
       path: 'objects/room.yaml',
-      text: 'object: room\nfields: { name: text, kind: { type: select, options: [a, b] } }\npermissions: { boss: all, clerk: [read] }\n',
+      text: 'object: room\nfields: { name: text, photo: { type: attachment }, plans: { type: attachment, read: [boss] }, kind: { type: select, options: [a, b] } }\npermissions: { boss: all, clerk: [read] }\n',
     },
     {
       path: 'objects/job.yaml',
       text: `object: job
 fields:
   what: text
+  back: { type: link, to: job }
   room: { type: link, to: room }
   plan: { type: attachment }
   size: { type: int, read: [boss] }
@@ -78,6 +79,29 @@ it('names what a card cannot show', () => {
     ]
   `);
   expect(lines(load('{}', 'tree, parent: room'))).not.toEqual([]);
+});
+
+it('takes a picture of the record or over one link (D-337)', () => {
+  const picture = (name: string) => load(`{ picture: ${name} }`);
+  for (const name of ['plan', 'room.photo']) {
+    expect(lines(picture(name))).toEqual([]);
+    expect(cardsOf(picture(name).model)).toEqual({ status: 'state', picture: name, show: [] });
+  }
+  expect(['what', 'room.name', 'back.room.photo', 'room.none'].map((n) => lines(picture(n))[0]))
+    .toMatchInlineSnapshot(`
+    [
+      "5 VW003 'what' is text; a picture is in an attachment field",
+      "5 VW003 'name' is text; a picture is in an attachment field",
+      "5 VW003 'back.room.photo' goes over more than one link",
+      "5 VW002 unknown field 'none'",
+    ]
+  `);
+  // Elsewhere a file still does not go over a link.
+  expect(lines(load('{ show: [room.photo] }'))).toHaveLength(1);
+  expect(cardsOf(modelFor(picture('room.plans').model!, ['clerk']))).toEqual({
+    status: 'state',
+    show: [],
+  });
 });
 
 it('leaves out what a role does not read', () => {

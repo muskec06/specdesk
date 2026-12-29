@@ -35,6 +35,9 @@ Phase 34 (rounded off, being built):
 
 - `draft` of a print view takes a condition too: `draft: { states: [open], where: 'total[gt]=300&checked=false' }`. One of
   the two is enough; `check` names who could print the record without seeing why it is a draft (VW022). The studio has it.
+- `cards: { picture: machine.photo }` puts the picture of a linked record on a card (over one link), or that of another field
+  of the record. Who may not read the linked record sees a card without a picture. The studio has it; `examples/workshop`
+  shows the machine on its faults.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

@@ -53,6 +53,7 @@ export interface CardSettings {
   /** The bar: `value` of `of`, a field or a number. */
   value: string;
   of: string;
+  picture: string;
   show: string[];
 }
 
@@ -130,6 +131,7 @@ function cardSettings(n: unknown): { cards?: CardSettings } {
       ...{ title: at('title'), status: at('status'), number: at('number') },
       value: isMap(fill) ? text(fill.get('value', true)) : '',
       of: isMap(fill) ? text(fill.get('of', true)) : '',
+      picture: at('picture'),
       show: isSeq(show) ? show.items.map((c) => text(c)).filter(Boolean) : [],
     },
   };
@@ -154,6 +156,7 @@ export function cardOps(
         ...(next.value
           ? { fill: { value: next.value, of: number ? Number(next.of) : next.of } }
           : {}),
+        ...(next.picture ? { picture: next.picture } : {}),
         ...(next.show.length ? { show: next.show } : {}),
       },
     },
@@ -1243,7 +1246,7 @@ export function renderViews(
       if (l.strip) lines.push(`    counts above: ${l.strip}`);
       if (l.cards)
         lines.push(
-          `    cards: ${[l.cards.title, l.cards.status, l.cards.number, l.cards.value && `${l.cards.value} of ${l.cards.of}`, ...l.cards.show].filter(Boolean).join(', ') || 'title and status'}`,
+          `    cards: ${[l.cards.title, l.cards.status, l.cards.number, l.cards.value && `${l.cards.value} of ${l.cards.of}`, l.cards.picture, ...l.cards.show].filter(Boolean).join(', ') || 'title and status'}`,
         );
       if (l.edit) lines.push('    cells to edit');
     }

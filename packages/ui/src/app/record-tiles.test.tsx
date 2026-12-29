@@ -133,6 +133,79 @@ it('asks the server only for records', async () => {
   expect(list.mock.calls[0]![1]).toBe('state=open');
 });
 
+it('shows the picture of a linked record, as far as it may be read (D-337)', async () => {
+  const { model: shop, diagnostics: said } = loadSpec([
+    { path: 'app.yaml', text: 'app: shop\nroles: [boss]\n' },
+    {
+      path: 'objects/bike.yaml',
+      text: 'object: bike\nfields: { name: text, photo: { type: attachment }, more: { type: attachment, multiple: true } }\npermissions: { boss: all }\n',
+    },
+    {
+      path: 'objects/repair.yaml',
+      text: 'object: repair\ntitle_field: what\nfields: { what: text, bike: { type: link, to: bike }, slip: { type: attachment } }\npermissions: { boss: all }\n',
+    },
+    {
+      path: 'views/repair.yaml',
+      text: 'object: repair\nviews:\n  list: { type: list, cards: { picture: bike.photo } }\n  more: { type: list, cards: { picture: bike.more } }\n',
+    },
+  ]);
+  expect(said).toEqual([]);
+  const s = {
+    ...fakeSource({
+      model: shop!,
+      roles: ['boss'],
+      signedIn: true,
+      records: {
+        bike: [
+          {
+            id: 'b1',
+            record_name: 'Red',
+            version: 1,
+            name: 'Red',
+            photo: file('p', 'image/png'),
+            more: [file('x', 'application/pdf'), file('y', 'image/webp')],
+          },
+          {
+            id: 'b2',
+            record_name: 'Blue',
+            version: 1,
+            name: 'Blue',
+            photo: file('q', 'application/pdf'),
+          },
+        ],
+        // `gone` is a bike that the server does not give to this reader.
+        repair: ['b1', 'b2', 'gone', null, 'b1'].map((bike, i) => ({
+          id: `r${i}`,
+          record_name: `r${i}`,
+          version: 1,
+          what: `Job ${i}`,
+          bike,
+          slip: file('s', 'image/png'),
+        })),
+      },
+    }),
+    fileUrl: (o: string, id: string, f: string, one?: string) => `/files/${o}/${id}/${f}/${one}`,
+  };
+  const lookup = vi.spyOn(s, 'lookup');
+  const o = { lang: 'en' as const, roles: ['boss'] };
+  const more = await loadListView(s, shop!, 'repair', '', o, 'more');
+  expect(more.rows[0]!.card!.image).toEqual({ object: 'bike', id: 'b1', field: 'more', file: 'y' });
+  // For the whole page one request of the pictures and one of the names, not one for each card.
+  expect(lookup.mock.calls.map((c) => c[0])).toEqual(['bike', 'bike']);
+  const text = renderList(await loadListView(s, shop!, 'repair', '', o));
+  expect(text.match(/\| picture/g)).toHaveLength(2);
+  expect(text).not.toContain('gone');
+  render(<App source={s} initialPath="/repair" />);
+  const all = within(await screen.findByRole('list', { name: 'Repair' })).getAllByRole('listitem');
+  expect(all.map((x) => x.querySelector('img')?.getAttribute('src'))).toEqual([
+    '/files/bike/b1/photo/undefined',
+    undefined,
+    undefined,
+    undefined,
+    '/files/bike/b1/photo/undefined',
+  ]);
+});
+
 it('is written by the studio', () => {
   const { cards: cur } = listSettings(VIEWS, 'list');
   expect(cur).toMatchObject({ status: 'state', number: 'left', value: 'used', of: 'size' });
@@ -140,5 +213,8 @@ it('is written by the studio', () => {
   expect(cardOps('list', cur, { ...cur!, status: '', of: '100', show: [] })).toEqual([
     { at: 'views.list.cards', set: { number: 'left', fill: { value: 'used', of: 100 } } },
   ]);
+  expect(
+    cardOps('list', cur, { ...cur!, value: '', number: '', show: [], picture: 'plan' }),
+  ).toEqual([{ at: 'views.list.cards', set: { status: 'state', picture: 'plan' } }]);
   expect(cardOps('list', cur, undefined)).toEqual([{ at: 'views.list.cards', remove: true }]);
 });

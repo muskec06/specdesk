@@ -14,6 +14,7 @@ export function ListCards({
   fields,
   shown,
   numbers,
+  pictures,
   onChange,
 }: {
   /** None: the list is a table only. */
@@ -22,6 +23,8 @@ export function ListCards({
   /** What a card can show, also over links. */
   shown: string[];
   numbers: string[];
+  /** Attachment fields, also over one link. */
+  pictures: string[];
   onChange: (cards: CardSettings | undefined) => void;
 }) {
   const { lang } = useApp();
@@ -38,7 +41,7 @@ export function ListCards({
           onCheckedChange={(v) =>
             onChange(
               v === true
-                ? { title: '', status: '', number: '', value: '', of: '', show: [] }
+                ? { title: '', status: '', number: '', value: '', of: '', picture: '', show: [] }
                 : undefined,
             )
           }
@@ -101,6 +104,13 @@ export function ListCards({
               </>
             ) : null}
           </div>
+          <FieldSelect
+            label={t('studio.cardPicture', lang)}
+            value={cards.picture}
+            fields={pictures}
+            optional
+            onChange={(picture) => set({ picture })}
+          />
           <FieldList
             label={t('studio.cardShow', lang)}
             addLabel={t('studio.cardAdd', lang)}

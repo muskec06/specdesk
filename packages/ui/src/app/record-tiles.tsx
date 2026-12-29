@@ -39,7 +39,7 @@ export function RecordTiles({
         if (!card) return [];
         const head = heading(i);
         const { image, fill } = card;
-        const src = image && source.fileUrl?.(vm.object, r.id, image.field, image.file);
+        const src = image && source.fileUrl?.(image.object, image.id, image.field, image.file);
         return [
           ...(head
             ? [

@@ -395,7 +395,8 @@ views:
   `number` stands large, `fill` is a bar for how full it is and `show` names up to six values. All are optional, and
   each can be a field over a link, `course.name`.
 - `of` is a number field or a number, `of: 100`. Without a whole there is no bar; over it the text says `15 of 12 (125%)`.
-- The first picture in an attachment field of the record is on its card by itself.
+- The first picture in an attachment field of the record is on its card by itself. `picture` names another field, also one
+  of a linked record: `picture: machine.photo`. Who may not read that record sees a card without a picture.
 - Filters, search, groups, pages, totals and the selection are those of the list. A button turns the cards into the
   table and back; the browser remembers it for each list. `?_as=table` or `?_as=cards` in an address asks for one.
 - A phone has the same cards, without the button. A color that a column gets from `marks` is on the card too.

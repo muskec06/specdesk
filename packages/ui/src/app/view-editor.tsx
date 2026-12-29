@@ -10,6 +10,7 @@ import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
+import { label as i18nLabel } from '../i18n.js';
 import { allRows, farRows, modelRows, objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
@@ -164,6 +165,16 @@ export function ViewEditor({
     lang,
   );
   for (const f of far) texts.set(f.ref, f.text);
+  // A picture on a card comes from the record or over one link (D-337).
+  const pictures = rows.flatMap((r) => {
+    if (r.type === 'attachment') return r.name;
+    const to = r.type === 'link' && model.objects.find((o) => o.name === r.settings['to']);
+    return (to ? to.fields : []).flatMap((f) => {
+      if (f.type !== 'attachment') return [];
+      texts.set(`${r.name}.${f.name}`, `${nameOf(r)} › ${i18nLabel(f.label, lang)}`);
+      return `${r.name}.${f.name}`;
+    });
+  });
   const shown = ['record_name', ...fields, 'created_at', ...far.map((f) => f.ref)];
   const names = (f: string) => texts.get(f) ?? studioName('field', f, lang);
   const selects = rows.filter((r) => r.type === 'select');
@@ -270,6 +281,7 @@ export function ViewEditor({
                         .filter((f) => NUMBER_TYPES.includes(f.type))
                         .map((f) => f.name)}
                       filterFields={condFields(rows, lang)}
+                      pictures={pictures}
                       onOps={d.add}
                     />
                   ) : current.type === 'form' ? (
@@ -382,10 +394,12 @@ function ListForm({
   groups,
   numbers,
   filterFields,
+  pictures,
   onOps,
 }: {
   view: string;
   settings: ListSettings;
+  pictures: string[];
   /** What a column can show. */
   columns: string[];
   /** Whether the view has a page size. */
@@ -500,6 +514,7 @@ function ListForm({
           fields={filterFields}
           shown={columns}
           numbers={numbers}
+          pictures={pictures}
           onChange={(cards) => onOps(cardOps(view, settings.cards, cards))}
         />
       ) : null}

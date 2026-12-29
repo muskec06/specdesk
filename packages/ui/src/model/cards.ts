@@ -27,13 +27,13 @@ export interface RecordCard {
   fill?: { label: string; text: string; percent: number };
   /** The values below, without the empty ones. */
   show: CardValue[];
-  /** The first picture of the object's attachment field. */
-  image?: { field: string; file?: string };
+  /** The first picture of the object's attachment field, or of the field named for it. */
+  image?: { object: string; id: string; field: string; file?: string };
 }
 
 /** The fields a card reads besides the columns. */
 export const cardFields = (c: CardsDef): string[] => [
-  ...[c.title, c.status, c.number, c.fill?.value].flatMap((f) => f ?? []),
+  ...[c.title, c.status, c.number, c.fill?.value, c.picture].flatMap((f) => f ?? []),
   ...(typeof c.fill?.of === 'string' ? [c.fill.of] : []),
   ...c.show,
 ];
@@ -115,14 +115,23 @@ function recordCard(
       };
     }
   }
-  const files = def.fields.find((f) => f.type === 'attachment' && !f.hidden);
-  if (files) {
-    const v = doc[files.name];
+  const own = def.fields.find((f) => f.type === 'attachment' && !f.hidden)?.name;
+  const at = c.picture ?? own;
+  if (at) {
+    // Of a linked record the reader may not see there is no value, so no picture and no word of it.
+    const v = doc[at];
+    const [link, far] = at.split('.') as [string, string?];
+    const object = far ? def.fields.find((f) => f.name === link)!.to! : def.name;
     const picture = (Array.isArray(v) ? v : [v]).find((x: { type?: string } | null | undefined) =>
       TILE_TYPES.test(x?.type ?? ''),
     ) as { id: string } | undefined;
     if (picture)
-      out.image = { field: files.name, ...(Array.isArray(v) ? { file: picture.id } : {}) };
+      out.image = {
+        object,
+        id: String(far ? doc[link] : doc['id']),
+        field: far ?? at,
+        ...(Array.isArray(v) ? { file: picture.id } : {}),
+      };
   }
   return out;
 }

@@ -329,6 +329,8 @@ export interface CardsDef {
   number?: string;
   /** A bar: `value` of `of`, a field or a number. */
   fill?: { value: string; of: string | number };
+  /** Whose picture stands on it, `bike.photo` too; the first one of the record otherwise (D-337). */
+  picture?: string;
   show: string[];
 }
 

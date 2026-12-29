@@ -121,6 +121,38 @@ try {
   // Aborted streams are written to the console by the browser.
   const real = problems.filter((p) => !p.includes('ERR_FAILED'));
   must(!real.length, real.join('; '));
+  step('a fault shows the picture of its machine');
+  await context.unroute('**/_live*');
+  const machines = await (await context.request.get(`${base}/api/v1/machine?limit=100`)).json();
+  const lathe = machines.data.find((m) => m.name === 'Lathe 1');
+  const drawing = await context.newPage();
+  await drawing.setContent(
+    '<body style="margin:0;height:300px;background:linear-gradient(120deg,#334155,#38bdf8)">',
+  );
+  const photo = await drawing.screenshot({ clip: { x: 0, y: 0, width: 600, height: 300 } });
+  await drawing.close();
+  const sent = await context.request.post(
+    `${base}/api/v1/machine/${lathe.id}/files/photo?name=lathe.png`,
+    { headers: { 'content-type': 'image/png' }, data: photo },
+  );
+  must(sent.ok(), `the picture: ${sent.status()}`);
+  const made = await context.request.post(`${base}/api/v1/fault`, {
+    data: { title: 'Chuck is loose', machine: lathe.id, weight: 'slow' },
+  });
+  must(made.ok(), `the fault: ${made.status()}`);
+  const card = page.locator('[data-cards] > li').filter({ hasText: 'Chuck is loose' });
+  for (const [name, width] of [
+    ['faults', 1280],
+    ['faults-phone', 390],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${base}/fault?q=Chuck`);
+    await card.waitFor();
+    await until('the picture', () =>
+      card.locator('img').evaluate((x) => x.complete && x.naturalWidth > 0),
+    );
+    await look(name, width);
+  }
   step('done');
 } finally {
   await browser?.close();

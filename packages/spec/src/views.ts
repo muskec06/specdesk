@@ -164,6 +164,7 @@ const cards = z.strictObject({
   fill: z
     .strictObject({ value: z.string(), of: z.union([z.number().min(1), z.string()]) })
     .optional(),
+  picture: z.string().optional(),
   show: z.array(z.string()).max(CARD_VALUES).optional(),
 });
 export const VIEW_SCHEMAS = {
@@ -1173,7 +1174,8 @@ export function farRef(
     at = next;
   }
   const info = fieldRef(src, path, last, at, allowed);
-  if (info && names.length && (info.type === 'table' || info.type === 'attachment')) {
+  const file = info?.type === 'attachment' && !allowed?.types.includes('attachment');
+  if (info && names.length && (info.type === 'table' || file)) {
     src.diag('VW003', path, `'${ref}' is ${info.type}: only single values show over a link`);
     return undefined;
   }
@@ -1627,6 +1629,15 @@ function listCards(
   ref(['number'], c.number, number);
   ref(['fill', 'value'], c.fill?.value, number);
   if (typeof c.fill?.of === 'string') ref(['fill', 'of'], c.fill.of, number);
+  if (c.picture !== undefined && c.picture.split('.').length > 2)
+    src.diag('VW003', [...at, 'cards', 'picture'], `'${c.picture}' goes over more than one link`, {
+      hint: 'a picture comes from the record or over one link: machine.photo',
+    });
+  else
+    ref(['picture'], c.picture, {
+      types: ['attachment'],
+      what: 'a picture is in an attachment field',
+    });
   const seen = new Set<string>();
   c.show?.forEach((name, i) => {
     if (seen.has(name)) src.diag('VW005', [...at, 'cards', 'show', i], `'${name}' is listed twice`);
@@ -1637,7 +1648,7 @@ function listCards(
         hint:
           info.type === 'table'
             ? 'a card shows single values'
-            : 'leave it out: the first picture of a record is on its card by itself',
+            : `the first picture of a record is on its card by itself; another: picture: ${name}`,
       });
   });
   const status = c.status ?? [...fields].find(([, f]) => f.states)?.[0];
@@ -1647,6 +1658,7 @@ function listCards(
       ...(status ? { status } : {}),
       ...(c.number ? { number: c.number } : {}),
       ...(c.fill ? { fill: { value: c.fill.value, of: c.fill.of } } : {}),
+      ...(c.picture ? { picture: c.picture } : {}),
       show: [...(c.show ?? [])],
     },
   };

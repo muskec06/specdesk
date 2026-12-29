@@ -5,6 +5,7 @@ views:
     label: { en: Faults, tr: Arızalar }
     columns: [title, machine, weight, fitter, status]
     strip: status
+    cards: { picture: machine.photo, show: [machine, weight, fitter] }
   short:
     type: list
     label: { en: In short, tr: Kısa }

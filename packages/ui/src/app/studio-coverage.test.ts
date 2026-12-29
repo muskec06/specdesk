@@ -183,7 +183,7 @@ const EDITED = new Set([
     'edit',
     'totals',
   ]),
-  ...under('view.list.cards', ['title', 'status', 'number', 'fill', 'show']),
+  ...under('view.list.cards', ['title', 'status', 'number', 'fill', 'picture', 'show']),
   ...under('view.list.cards.fill', ['value', 'of']),
   ...under('view.list.marks', ['danger', 'warning', 'success', 'bar']),
   ...under('view.form', ['layout', 'rules', 'related', 'code']),

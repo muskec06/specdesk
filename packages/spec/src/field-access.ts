@@ -136,6 +136,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
           if (n.no(c.title)) delete c.title;
           if (n.no(c.status)) delete c.status;
           if (n.no(c.number)) delete c.number;
+          if (n.no(c.picture)) delete c.picture;
           const of = c.fill?.of;
           if (n.no(c.fill?.value) || (typeof of === 'string' && n.no(of))) delete c.fill;
           out.cards = c;
