@@ -17,3 +17,12 @@
 - Decision: D-336
 - Labels: still no draft on them (D-319), in both forms; the task's "labels follow it" was read as that
 - Checked: the condition of the repair shop passes `check` and draws in a small app (its sample records are all open); state and amount together in the tests with purchase orders
+
+### faz-34/03 — done (5164254)
+
+- What exists: `cards.picture` (views.ts `listCards`, `farRef` with files allowed), `RecordCard.image` with `object` and `id` of the record it comes from (model/cards.ts), "Picture from" in cards-editor.tsx; faults of examples/workshop show their machine, wide and on a phone (`ui-workshop`)
+- For the next step: a component of the workshop can show the same photo; the lookup of linked records reads pictures and names in one request each for a page of cards
+- Run: `npx vitest run packages/spec/src/cards.test.ts packages/ui/src/app/record-tiles.test.tsx`
+- Decision: D-337
+- Fixed on the way: `ui-studio-signals` waited for a fold that a late drawing had closed; it opens it again
+- Open: pictures are the full files, loaded when they come into view, as before
