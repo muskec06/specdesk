@@ -244,7 +244,8 @@ describe('export', () => {
       lines += c.split('\r\n').length - 1;
     }
     expect(lines).toBe(1 + 10002);
-    expect(chunks).toBe(1 + 21);
+    // The head goes with the first rows (D-343).
+    expect(chunks).toBe(21);
     expect(reads).toBe(21);
     expect(biggest).toBeLessThan(500 * 40);
     const r = await get('buyer', '/item?format=csv&columns=item_code');
