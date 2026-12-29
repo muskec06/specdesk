@@ -31,6 +31,9 @@ const spec = loadSpec([
     text: `object: bill
 views:
   late: { type: report, group_by: [customer], totals: true, measures: [count, { measure: 'sum:amount', label: Late, marks: ${MARKS} }] }
+  shops: { type: report, group_by: [customer], measures: [{ measure: 'sum:amount where due[gte]=2028-01-01', label: Takings, marks: { danger: '<10', below_peers: 20%, above_peers: 100% } }], sort: customer, filter: 'due[gte]=2027-12-01' }
+  by_month: { type: report, group_by: ['due:month', customer], measures: [{ measure: 'sum:amount', marks: { below_peers: 20% } }], filter: 'due[gte]=2028-01-01' }
+  across: { type: report, group_by: [customer, 'due:month'], columns: due, measures: [{ measure: 'sum:amount', marks: { below_peers: 20% } }], filter: 'due[gte]=2028-01-01' }
   wide: { type: report, group_by: [customer, 'due:month'], columns: due, totals: true, measures: [count, { measure: 'sum:amount', marks: ${MARKS} }] }
 `,
   },
@@ -104,5 +107,61 @@ it('keeps numbers in Excel, with the sign in their format', async () => {
     ['Bo', '1', '1000'],
     ['Cy', '1', '-50'],
     ['Total', '4', '2950'],
+  ]);
+});
+
+it('marks what stands out from its peers, and says from what (D-338)', async () => {
+  const svc = createRecordService(db, model);
+  const shops = { A: 100, B: 110, C: 80, D: 90, E: 9, F: 200 };
+  for (const [customer, amount] of Object.entries(shops))
+    await svc.insert(ctx(), 'bill', { customer, due: '2028-01-05', amount: `${amount}.00` });
+  // Four in the next month: too few to say what is usual.
+  for (const customer of ['A', 'B', 'C', 'D'])
+    await svc.insert(ctx(), 'bill', {
+      ...{ customer, due: '2028-02-05' },
+      amount: customer === 'D' ? '1.00' : '100.00',
+    });
+  // A new shop: a bill of before the year, so no takings yet.
+  await svc.insert(ctx(), 'bill', { customer: 'New', due: '2027-12-30', amount: '5.00' });
+
+  const month = await load('by_month');
+  expect(month.note).toBe('Sum of Amount: ! is 20% or more below the median of its group');
+  expect(month.rows.flatMap((r) => (r.marks?.[0] ? [[r.cells, r.marks[0]]] : []))).toEqual([
+    [['Jan 2028', 'E', '€9.00'], { tone: 'warning', median: '€95.00' }],
+  ]);
+  const across = await load('across');
+  expect(across.note).toContain('the median of its column');
+  expect(across.rows.map((r) => r.marks?.map((m) => m?.tone))).toEqual([
+    ...[undefined, undefined, undefined, undefined, ['warning', undefined], undefined],
+  ]);
+
+  const vm = await load('shops');
+  expect(renderReport(vm)).toMatchInlineSnapshot(`
+    "[report bill.shops] Shops · 7 group(s) · filter due[gte]=2027-12-01
+    | Customer |  Takings |
+    | A        |  €200.00 |
+    | B        |  €210.00 |
+    | C        |  €180.00 |
+    | D        | ! €91.00 |
+    | E        | !! €9.00 |
+    | F        |  €200.00 |
+    | New      |        — |
+    (Takings: ! is 20% or more below or 100% or more above the median of €190.00)"
+  `);
+  expect(vm.rows.at(-1)!.marks).toBeUndefined();
+  expect(readXlsx(await reportSheet(vm, 'en')).rows[1]!.cells[0]).toBe(vm.note);
+  expect(reportMail(vm, { lang: 'en', app: 'Bills' }).text).toContain(vm.note);
+  // Of a report cut short the others are not known.
+  const source = createRecordSource(db, model, ctx());
+  const cut = await loadReportView(
+    { ...source, report: async (...a) => ({ ...(await source.report!(...a)), truncated: true }) },
+    model,
+    'bill',
+    'shops',
+    '',
+    { lang: 'en', roles: ['office'] },
+  );
+  expect(cut.rows.map((r) => r.marks?.[0]?.tone)).toEqual([
+    ...[undefined, undefined, undefined, undefined, 'danger', undefined, undefined],
   ]);
 });

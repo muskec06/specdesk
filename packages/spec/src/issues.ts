@@ -20,6 +20,8 @@ const SHAPE_HINTS: Record<string, string> = {
 };
 
 const FORMAT_HINTS: Record<string, string> = {
+  below_peers: 'how far from the median of the others, in percent: 20%',
+  above_peers: 'how far from the median of the others, in percent: 20%',
   danger: LIMIT_HINT,
   warning: LIMIT_HINT,
   success: LIMIT_HINT,

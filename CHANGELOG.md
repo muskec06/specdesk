@@ -38,6 +38,8 @@ Phase 34 (rounded off, being built):
 - `cards: { picture: machine.photo }` puts the picture of a linked record on a card (over one link), or that of another field
   of the record. Who may not read the linked record sees a card without a picture. The studio has it; `examples/workshop`
   shows the machine on its faults.
+- `marks` of a report take `below_peers: 20%` and `above_peers: 20%`: a number that far from the median of its column (or of
+  its group) is marked without a fixed limit, and the report says what it was compared with, in Excel, PDF and emails too.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

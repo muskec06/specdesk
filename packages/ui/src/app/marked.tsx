@@ -25,11 +25,13 @@ export function Marked({
 }) {
   const { lang } = useApp();
   if (!mark) return children;
-  const { tone, bar } = mark;
+  const { tone, bar, median } = mark;
+  const beside = median === undefined ? '' : t('mark.median', lang, { median });
   return (
     <>
       {tone ? (
         <span
+          title={beside || undefined}
           className={cn(
             'rounded-sd-sm px-1.5 py-0.5 font-medium [print-color-adjust:exact]',
             !start && '-mr-1.5',
@@ -37,7 +39,9 @@ export function Marked({
           )}
         >
           <span aria-hidden="true">{MARK_SIGNS[tone]} </span>
-          <span className="sr-only">{t(`mark.${tone}`, lang)}: </span>
+          <span className="sr-only">
+            {[t(`mark.${tone}`, lang), beside].filter(Boolean).join(', ')}:{' '}
+          </span>
           {children}
         </span>
       ) : (

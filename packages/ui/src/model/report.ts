@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
-import { marksFor, signed, type Mark } from './marks.js';
+import { markPeers, marksFor, signed, type Mark } from './marks.js';
 import { measureText } from './measure-label.js';
 import {
   addPeriods,
@@ -508,10 +508,41 @@ export async function loadReportView(
   for (const p of places) {
     if (p.marks.bar) for (const j of p.at) vm.columns[vm.groups + j]!.bar = p.m;
     const cells = vm.rows.flatMap((r) => p.at.map((j) => ({ r, j })));
-    marksFor(
+    const marks = marksFor(
       p.marks,
       cells.map(({ r, j }) => r.values[j] ?? null),
-    ).forEach((mark, k) => {
+    );
+    // Of a report that was cut short the others are not known.
+    if ((p.marks.below_peers || p.marks.above_peers) && !vm.truncated) {
+      const inGroups = !vm.cross && vm.groups > 1;
+      const medians = markPeers(
+        p.marks,
+        cells.map(({ r, j }) => ({
+          value: r.values[j] ?? null,
+          pool: inGroups ? JSON.stringify(r.keys[0]) : String(j),
+        })),
+        marks,
+        (x) => numberText(p.m, x),
+      );
+      if (medians.size) {
+        const far = (['below_peers', 'above_peers'] as const).flatMap((k) =>
+          p.marks[k] ? t(`report.${k}`, o.lang, { by: p.marks[k] }) : [],
+        );
+        const [only] = medians.values();
+        const of = inGroups ? 'ofGroup' : vm.cross ? 'ofColumn' : 'ofAll';
+        vm.note = [
+          vm.note,
+          t(`report.${of}`, o.lang, {
+            what: measures[p.m]!.label,
+            far: far.join(t('report.or', o.lang)),
+            median: numberText(p.m, only!),
+          }),
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      }
+    }
+    marks.forEach((mark, k) => {
       if (!mark) return;
       const { r, j } = cells[k]!;
       r.marks ??= r.values.map(() => undefined);

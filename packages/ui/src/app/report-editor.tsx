@@ -214,6 +214,7 @@ export function ReportEditor({
               <MarksEditor
                 name={t('studio.measureFn', lang, { n })}
                 marks={x.marks}
+                peers={!x.running}
                 onChange={(marks) => {
                   const next = { ...x };
                   delete next.marks;

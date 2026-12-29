@@ -604,10 +604,13 @@ describe('view editor screen', () => {
     await userEvent.click(
       within(views).getByRole('checkbox', { name: 'Measure 1: Bar under the number' }),
     );
+    const below = await within(views).findByLabelText('Measure 1: Below the median by (%)');
+    await userEvent.type(below, '20');
+    await userEvent.tab();
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(reportSettings(files['views/item.yaml'], 'live').measures).toEqual([
-      { measure: 'count', marks: { danger: '>=12.5', bar: true } },
+      { measure: 'count', marks: { danger: '>=12.5', bar: true, below_peers: '20%' } },
     ]);
   });
 

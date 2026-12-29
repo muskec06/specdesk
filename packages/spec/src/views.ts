@@ -29,7 +29,7 @@ import {
   parsePagePeriod,
 } from './page-filter.js';
 import { parseWith } from './issues.js';
-import { LIMIT, limitClash, type Marks } from './marks.js';
+import { LIMIT, limitClash, PEERS, type Marks } from './marks.js';
 import { WATCH_FOR, watchMinutes, type Watch } from './watch.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -136,6 +136,9 @@ const marks = z.strictObject({
   success: limit.optional(),
   bar: z.boolean().optional(),
 });
+/** In a report a number has others beside it to be compared with (D-338). */
+const peers = z.string().regex(PEERS).optional();
+const reportMarks = marks.extend({ below_peers: peers, above_peers: peers });
 /** Who is told when a number passes its limit (D-310). */
 const watch = z.strictObject({
   to: z.union([z.string(), z.array(z.string()).min(1)]),
@@ -245,7 +248,7 @@ export const VIEW_SCHEMAS = {
             measure: z.string(),
             label: label.optional(),
             ...overTime,
-            marks: marks.optional(),
+            marks: reportMarks.optional(),
             watch: watch.optional(),
           }),
         ]),
@@ -1469,6 +1472,14 @@ function checkReport(
       if (running && ok && ok.fn !== 'count' && ok.fn !== 'sum')
         bad('running', `running adds up: '${one.measure}' does not`, 'use count or sum:<field>');
     }
+    const own = typeof m === 'string' ? undefined : m.marks;
+    if (running && (own?.below_peers ?? own?.above_peers))
+      src.diag(
+        'VW019',
+        [...at, 'measures', i, 'marks', own?.below_peers ? 'below_peers' : 'above_peers'],
+        'a running total grows by itself: its first and last numbers are no peers',
+        { hint: 'compare the measure without running' },
+      );
     return {
       measure: one.measure,
       ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),

@@ -216,7 +216,14 @@ const EDITED = new Set([
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
   ...under('view.report.measures', ['measure', 'label', 'running', 'before', 'marks', 'watch']),
   ...under('view.report.measures.watch', ['to', 'for', 'back']),
-  ...under('view.report.measures.marks', ['danger', 'warning', 'success', 'bar']),
+  ...under('view.report.measures.marks', [
+    'danger',
+    'warning',
+    'success',
+    'bar',
+    'below_peers',
+    'above_peers',
+  ]),
 ]);
 
 /** Decided to stay in YAML. A key covers the keys below it. */
@@ -316,7 +323,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   'studio.tsx': 2,
   'report-editor.tsx': 1,
   // The number of a limit.
-  'marks-editor.tsx': 1,
+  'marks-editor.tsx': 2,
   // The name of a live value and what is typed about it (one for unit, samples, description).
   'signals-editor.tsx': 3,
   'view-editor.tsx': 6,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { MARK_TONES, parseLimit, type Marks } from '@specdesk/spec/browser';
+import { MARK_TONES, parseLimit, PEERS, type Marks } from '@specdesk/spec/browser';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { useApp } from './context.js';
@@ -11,6 +11,7 @@ export function MarksEditor({
   title,
   marks = {},
   bar = true,
+  peers = false,
   onChange,
 }: {
   name: string;
@@ -19,6 +20,8 @@ export function MarksEditor({
   marks: Marks | undefined;
   /** Whether it can have a bar. */
   bar?: boolean;
+  /** Whether others stand beside it that it can be compared with (D-338). */
+  peers?: boolean;
   onChange: (marks: Marks | undefined) => void;
 }) {
   const { lang } = useApp();
@@ -74,6 +77,30 @@ export function MarksEditor({
                 />
               ) : null}
             </span>
+          );
+        })}
+        {(peers ? (['below_peers', 'above_peers'] as const) : []).map((key) => {
+          const word = t(`studio.mark.${key}`, lang);
+          const now = marks[key]?.replace(/ ?%$/, '') ?? '';
+          return (
+            <label key={key} className="flex items-center gap-2">
+              {word}
+              <Input
+                key={now}
+                aria-label={`${name}: ${word}`}
+                type="number"
+                min={0}
+                max={999}
+                step="any"
+                defaultValue={now}
+                className="w-20"
+                onBlur={(e) => {
+                  const next = e.target.value && `${Number(e.target.value)}%`;
+                  if (next === (marks[key] ?? '') || (next && !PEERS.test(next))) return;
+                  set({ [key]: next || undefined });
+                }}
+              />
+            </label>
           );
         })}
         {bar ? (

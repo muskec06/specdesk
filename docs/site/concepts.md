@@ -480,6 +480,12 @@ measures:
 - They look at each row, in a cross table at each cell. Totals, subtotals and what is put together under “Others” have
   none. With `before` they look at the value, not at the change.
 - The bar shows how much of the largest number of its measure a cell is.
+- `below_peers: 20%` and `above_peers: 20%` need no fixed limit: they warn (`!`) about a number that far or farther from
+  the median of its peers, for example the weakest of the shops. Peers are the numbers of the same column; with two groups
+  those under the same first group; in a cross table those of the same column of it. Fewer than five say nothing, and a
+  group without a value is neither marked nor counted. The report says what it compared with, on the screen, in Excel, in
+  the PDF and in emails; each marked number has its median as a tip. A report that was cut short compares nothing.
+  Reports only, and not beside `running`.
 - `check` refuses limits that contradict each other (VW019): a warning inside a danger, or a number good and bad at once.
 
 A list marks its number columns in the same way, by the name of the column:

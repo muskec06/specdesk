@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { modelFor } from './field-access.js';
 import { loadSpec } from './load.js';
-import { limitClash, markOf, type Marks } from './marks.js';
+import { limitClash, markOf, medianOf, unlikePeers, type Marks } from './marks.js';
 
 describe('marks on a number (D-298)', () => {
   it('takes the worst limit that holds, the number itself only with =', () => {
@@ -11,6 +11,19 @@ describe('marks on a number (D-298)', () => {
       ...['danger', 'warning', 'warning', undefined, undefined, 'success', undefined],
     ]);
     expect(markOf({ bar: true }, 5)).toBeUndefined();
+  });
+
+  it('tells what stands out from the median (D-338)', () => {
+    expect(medianOf([9, 1, 10])).toBe(9);
+    expect(medianOf([4, 1, 3, 2])).toBe(2.5);
+    const m: Marks = { below_peers: '20%', above_peers: '12.5%' };
+    const off = (value: number, median: number) => unlikePeers(m, value, median)?.slice(0, 5);
+    expect([80, 80.1, 100, 112.4, 112.5].map((x) => off(x, 100))).toEqual([
+      ...['below', undefined, undefined, undefined, 'above'],
+    ]);
+    // Below zero less is still below, and nothing is a share of zero.
+    expect([off(-130, -100), off(-80, -100), off(5, 0)]).toEqual(['below', 'above', undefined]);
+    expect(unlikePeers({ below_peers: '0%' }, 100, 100)).toBeUndefined();
   });
 
   it.each<[Marks, string | undefined]>([
@@ -59,6 +72,14 @@ views:
     expect(said("{ danger: '>100', success: '>50' }")).toEqual([
       "8 VW019 danger '>100' and success '>50' hold for the same numbers",
     ]);
+    expect(said('{ below_peers: 20%, above_peers: 50% }')).toEqual([]);
+    expect(found('{ below_peers: 20 }')).toMatchObject([{ line: 8, code: 'SD012' }]);
+    expect(found('{ below_peers: a fifth }')).toMatchObject([
+      { line: 8, code: 'SD012', hint: 'how far from the median of the others, in percent: 20%' },
+    ]);
+    expect(found('{ below_peers: 20% }\n        running: true')).toContainEqual(
+      expect.objectContaining({ line: 8, code: 'VW019' }),
+    );
     expect(found("{ danger: 'about 5' }")).toMatchObject([
       { line: 8, code: 'SD012', hint: "a limit is >, >=, < or <= and a number: '>1000'" },
     ]);

@@ -7,7 +7,12 @@ export const MARK_TONES = ['danger', 'warning', 'success'] as const;
 export type MarkTone = (typeof MARK_TONES)[number];
 
 /** `danger: '>1000'`; `bar`: how much of the largest number in its column. */
-export type Marks = Partial<Record<MarkTone, string>> & { bar?: true };
+export type Marks = Partial<Record<MarkTone, string>> & {
+  bar?: true;
+  /** `20%`: a warning that far from the median of the numbers beside it; reports only (D-338). */
+  below_peers?: string;
+  above_peers?: string;
+};
 
 /** Before a marked number, so that color never says it alone. */
 export const MARK_SIGNS: Record<MarkTone, string> = { danger: '!!', warning: '!', success: '✓' };
@@ -37,6 +42,36 @@ export function markOf(marks: Marks | undefined, value: number | null): MarkTone
     const l = marks[tone] === undefined ? undefined : parseLimit(marks[tone]);
     return l && withinLimit(l, value);
   });
+}
+
+export const PEERS = /^(\d{1,3}(?:\.\d)?) ?%$/;
+/** Fewer numbers than this say nothing of what is usual. */
+export const PEERS_LEAST = 5;
+
+export const medianOf = (values: readonly number[]): number => {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid]! : (v[mid - 1]! + v[mid]!) / 2;
+};
+
+/** On which side a number stands out from the median of its peers; undefined: on none. */
+export function unlikePeers(
+  marks: Marks,
+  value: number,
+  median: number,
+): 'below_peers' | 'above_peers' | undefined {
+  // Nothing is a share of zero.
+  if (!median) return undefined;
+  const off = (value - median) / Math.abs(median);
+  const far = (key: 'below_peers' | 'above_peers', by: number) => {
+    const m = PEERS.exec(marks[key] ?? '');
+    return m !== null && by > 0 && by * 100 >= Number(m[1]) - 1e-9;
+  };
+  return far('below_peers', -off)
+    ? 'below_peers'
+    : far('above_peers', off)
+      ? 'above_peers'
+      : undefined;
 }
 
 /** Two limits that contradict each other, worse one first, and why; undefined: none do. */
