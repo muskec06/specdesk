@@ -242,7 +242,7 @@ const CASES = {
     };
     const held0 = await held();
     const before = memory();
-    let most = 0;
+    let [most, mostHeld] = [0, 0];
     const ask = (what) => {
       const c = connect(PORT, '127.0.0.1');
       c.on('error', () => undefined);
@@ -257,15 +257,19 @@ const CASES = {
     while (Date.now() - from < 12_000) {
       await new Promise((r) => setTimeout(r, 200));
       most = Math.max(most, memory());
+      mostHeld = Math.max(mostHeld, await held());
     }
-    const [waits, peak] = [(await held()) - held0, most - before].map(Math.round);
+    const [waits, peak, seen] = [(await held()) - held0, mostHeld - held0, most - before].map(
+      Math.round,
+    );
     console.log(
-      `   ${waits} MB more than ${Math.round(held0)} MB held while they wait, ${peak} at most`,
+      `   ${waits} MB more than ${Math.round(held0)} MB held while they wait, ${peak} at most; the system saw ${seen}`,
     );
     // Without limits: 4200 MB, for as long as they stay.
     check('150 that read nothing leave the memory', waits < 200, `${waits} MB`);
-    // The work of eight at once comes and goes, garbage included: 500 MB, by when it is collected.
-    check('nor does their work fill it', peak < 800, `${peak} MB`);
+    // The work of eight at once comes and goes. What the system sees has garbage in it, and depends
+    // on when it is collected.
+    check('nor does their work fill it', peak < 400, `${peak} MB`);
     const next = await Promise.all(
       Array.from({ length: 20 }, () => s.call('GET', '/paper?limit=500')),
     );
