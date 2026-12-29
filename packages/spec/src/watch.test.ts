@@ -94,6 +94,10 @@ describe('the check of a watch', () => {
       ['VW020', 7, message],
     ]);
   });
+  it('says that peers cannot be watched', () => {
+    const [d] = check(at('{ to: boss }', '{ above_peers: 20% }')).diagnostics;
+    expect(d!.hint).toMatch(/what stands out from the others cannot be watched/);
+  });
   it('lets a role that reads only some items be told by day', () => {
     expect(check(at('{ to: clerk }'), 'day').diagnostics).toEqual([]);
     expect(check(at('{ to: boss, for: 2w }')).diagnostics).toHaveLength(1);

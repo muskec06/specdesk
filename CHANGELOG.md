@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 34 (rounded off, being built):
+Phase 34 (rounded off):
 
 - `draft` of a print view takes a condition too: `draft: { states: [open], where: 'total[gt]=300&checked=false' }`. One of
   the two is enough; `check` names who could print the record without seeing why it is a draft (VW022). The studio has it.
@@ -52,6 +52,13 @@ Phase 34 (rounded off, being built):
   organisation, then 429 `AP009`; a connection that takes nothing for a minute is ended; eight requests of a person are
   answered at once, the others wait for their turn. A query of a request may take 30 s on PostgreSQL (`QUERY_TIMEOUT`),
   ten times that for reports, exports, prints and imports; then 504 `AP504`.
+- A local database folder (`--pglite`) is open in one program at a time; a second one is refused with a sentence. Before,
+  two at once (a server and `render` beside it) could break the database.
+- Security (review of the phase): uploads that break off no longer use up the places of a person; a body that does not come
+  is ended; one very large answer no longer refuses the whole organisation; exports of long texts are counted by their size
+  and read fewer rows at a time; past twelve notices an hour an alert gathers them; a ZPL file ends at 32 MB.
+- `check` warns where `back` of an alert looks like a value and not a distance (SG007), and says that a `list` block cannot
+  show a report. `scaffold component --signal` works when a page names the component already.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

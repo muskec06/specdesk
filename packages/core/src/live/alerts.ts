@@ -21,8 +21,14 @@ import { createNotifier, type Notifier } from '../notify/notify.js';
 import { SIGNAL_KEYS, type SignalHub } from './signals.js';
 
 const EVERY_MS = 5000;
-/** Days a row is kept that nobody touched. */
-const KEPT = 90;
+const HOUR = 3_600_000;
+/** How long a row is kept: one that is open and that nobody touched, and one that is over. */
+const KEPT = { open: 90 * 24 * HOUR, over: HOUR };
+/**
+ * Notices of one alert in an organisation: so many an hour as they come, then what begins or ends
+ * is gathered and told every five minutes. A source that went mad fills nobody's mailbox.
+ */
+const NOTICES = { many: 12, every: 300_000 };
 
 export interface AlertHit {
   key: string;
@@ -107,6 +113,9 @@ export function createSignalAlerts(
   /** Told and not over, by organisation; from the table, also of processes before this one. */
   const open = new Map<string, Set<string>>();
   let loaded = false;
+  let cleared = 0;
+  /** When notices of an alert went out in the last hour. */
+  const notices = new Map<string, number[]>();
 
   const idOf = (r: Rule, tenant: string, key: string) =>
     `${tenant}\n${r.signal.name}\n${r.name}\n${key}`;
@@ -155,9 +164,21 @@ export function createSignalAlerts(
     }
   }
 
+  /** A source may make up keys without end: rows go while the server runs, not at its start only. */
+  async function clear(): Promise<void> {
+    if (now() - cleared < HOUR) return;
+    const before = (ms: number) => new Date(now() - ms).toISOString();
+    const gone = await db.query<{ tenant_id: string; signal: string; alert: string; key: string }>(
+      sql`DELETE FROM sd_core.signal_alerts WHERE app = ${app}
+        AND (over_at < ${before(KEPT.over)} OR over_at IS NULL AND since < ${before(KEPT.open)})
+        RETURNING tenant_id, signal, alert, key`,
+    );
+    for (const r of gone)
+      setOpen([r.tenant_id, r.signal, r.alert, r.key].join('\n'), r.tenant_id, false);
+    cleared = now();
+  }
+
   async function load(): Promise<void> {
-    await db.query(sql`DELETE FROM sd_core.signal_alerts WHERE app = ${app}
-      AND coalesce(over_at, since) < ${new Date(now() - KEPT * 86_400_000).toISOString()}`);
     const rows = await db.query<{ tenant_id: string; signal: string; alert: string; key: string }>(
       sql`SELECT tenant_id, signal, alert, key FROM sd_core.signal_alerts
         WHERE app = ${app} AND over_at IS NULL`,
@@ -182,6 +203,8 @@ export function createSignalAlerts(
     /** When it began, or when it was well again. */
     at: number;
   }
+  /** Keys may be made up without end; the hub has a limit, and so has this. */
+  const room = (tenant: string) => (open.get(tenant)?.size ?? 0) < SIGNAL_KEYS;
   function due(): { begins: Due[]; ends: Due[] } {
     const t = now();
     const begins: Due[] = [];
@@ -196,11 +219,10 @@ export function createSignalAlerts(
         else if (s.well !== undefined && t - s.well >= alert.for) ends.push({ id, s, at: s.well });
       } else if (alert.when === undefined) {
         if (!old) continue;
-        // Keys may be made up without end; the hub has a limit, and so has this.
-        if ((open.get(s.tenant)?.size ?? 0) < SIGNAL_KEYS) begins.push({ id, s, at: s.last });
+        if (room(s.tenant)) begins.push({ id, s, at: s.last });
         else states.delete(id);
       } else if (old) states.delete(id);
-      else if (s.since !== undefined && t - s.since >= alert.for)
+      else if (s.since !== undefined && t - s.since >= alert.for && room(s.tenant))
         begins.push({ id, s, at: s.since });
     }
     return { begins, ends };
@@ -208,6 +230,7 @@ export function createSignalAlerts(
 
   async function look(hub: Pick<SignalHub, 'sure'>): Promise<number> {
     if (!any) return 0;
+    await clear();
     if (!loaded) await load();
     const first = due();
     if (!first.begins.length && !first.ends.length) return 0;
@@ -225,9 +248,14 @@ export function createSignalAlerts(
         const at = idOf(d.s.rule, d.s.tenant, '');
         groups.set(at, [...(groups.get(at) ?? []), d]);
       }
-      for (const group of groups.values())
+      for (const [rule, group] of groups)
         try {
-          changed += await turn(group, over);
+          const sent = (notices.get(rule) ?? []).filter((at) => now() - at < HOUR);
+          // Too many: these stay due and are told together with what comes until then.
+          if (sent.length >= NOTICES.many && now() - sent.at(-1)! < NOTICES.every) continue;
+          const n = await turn(group, over);
+          if (n) notices.set(rule, [...sent, now()]);
+          changed += n;
         } catch (e) {
           failed ??= e;
         }

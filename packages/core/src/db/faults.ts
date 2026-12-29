@@ -31,6 +31,16 @@ export class TimeLimitFault extends Error {
   }
 }
 
+/** A PGlite folder that another process has open (D-343): two at once would break it. */
+export class FolderInUse extends Error {
+  constructor(folder: string, pid: number, file: string) {
+    super(
+      `the database in ${folder} is open in another program (process ${pid})\n  hint: stop that one first; for several at once use PostgreSQL. If nothing runs there, delete ${file}`,
+    );
+    this.name = 'FolderInUse';
+  }
+}
+
 // Class 08, the database going down or coming up, and no connection left for us.
 const GONE = /^(08...|57P0[1-5]|25P03|53300)$/;
 /** Of node-postgres, which gives its own errors no code. */

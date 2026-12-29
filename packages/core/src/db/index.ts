@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { createPgDb, pgTypes, type PgClientLike, type PgPoolLike } from './pg.js';
 export {
+  FolderInUse,
   ConnectionFault,
   databaseFull,
   faultOf,

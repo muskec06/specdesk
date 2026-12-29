@@ -61,3 +61,24 @@ it('wants a report that watches and steps with approvals', () => {
     ]
   `);
 });
+
+it('says that a report is no list (faz-34/09)', () => {
+  const { diagnostics } = loadSpec([
+    { path: 'app.yaml', text: 'app: desk\nroles: [boss]\n' },
+    {
+      path: 'objects/job.yaml',
+      text: 'object: job\nfields: { what: text, n: int }\npermissions: { boss: all }\n',
+    },
+    {
+      path: 'views/job.yaml',
+      text: "object: job\nviews:\n  sums: { type: report, group_by: [what], measures: ['sum:n'] }\n",
+    },
+    {
+      path: 'views/_app.yaml',
+      text: 'pages:\n  home:\n    type: page\n    blocks:\n      - list: { object: job, view: sums }\n',
+    },
+  ]);
+  expect(diagnostics.map((d) => `${d.code} ${d.message}`)).toEqual([
+    "VW006 view 'sums' of job is a report",
+  ]);
+});

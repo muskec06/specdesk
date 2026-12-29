@@ -13,7 +13,8 @@ afterEach(async () => {
   for (const end of ends.splice(0).reverse()) await end();
 });
 
-async function server(answers: Partial<AnswerLimits>) {
+type Limits = Partial<AnswerLimits & { sending: { bytes: number; ms: number } }>;
+async function server(answers: Limits, lookupMs = 0) {
   const model = loadSpec([
     { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
     {
@@ -21,8 +22,16 @@ async function server(answers: Partial<AnswerLimits>) {
       text: 'object: note\nfields:\n  text: { type: longtext }\npermissions: { r: all }\n',
     },
   ]).model!;
-  const db: Db = await testDb();
-  ends.push(() => db.close());
+  const real: Db = await testDb();
+  ends.push(() => real.close());
+  const slow = { ms: 0 };
+  const db: Db = {
+    ...real,
+    query: async (q) => {
+      if (slow.ms) await new Promise((r) => setTimeout(r, slow.ms));
+      return real.query(q);
+    },
+  };
   await applyMigration(db, toPhysical(model));
   const pf = createPlatform(db);
   const t = await pf.createTenant('Acme');
@@ -61,7 +70,18 @@ async function server(answers: Partial<AnswerLimits>) {
     });
     expect(r.statusCode).toBe(201);
   }
-  return { ann, bob, call, ignore, port };
+  slow.ms = lookupMs;
+  /** Begins to send a record and stops in the middle of it. */
+  const half = (key: string): Socket => {
+    const c = connect(port, '127.0.0.1');
+    c.on('error', () => undefined);
+    c.write(
+      `POST /api/v1/note HTTP/1.1\r\nhost: x\r\nauthorization: Bearer ${key}\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n{"text"`,
+    );
+    ends.push(() => c.destroy());
+    return c;
+  };
+  return { ann, bob, call, ignore, half, port };
 }
 const until = async (what: () => Promise<boolean>) => {
   for (let i = 0; i < 100; i++) {
@@ -109,5 +129,42 @@ describe('answers nobody reads', () => {
     const wrong = await Promise.all(Array.from({ length: 40 }, () => s.call(s.ann, '/nothing')));
     expect(wrong.every((r) => r.status === 404)).toBe(true);
     expect((await s.call(s.ann, SMALL)).status).toBe(200);
+  }, 60_000);
+
+  it('keeps no turn for who left while the key was looked up', async () => {
+    const s = await server({}, 20);
+    for (let i = 0; i < 10; i++) {
+      const c = s.half(s.ann);
+      await new Promise((r) => setTimeout(r, 10));
+      c.destroy();
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    const answer = await Promise.race([
+      s.call(s.ann, SMALL).then((r) => r.status),
+      new Promise((r) => setTimeout(() => r('none'), 5000)),
+    ]);
+    expect(answer).toBe(200);
+  }, 60_000);
+
+  it('ends a request whose body does not come', async () => {
+    const s = await server({ sending: { bytes: 1024, ms: 300 } });
+    const stuck = Array.from({ length: 8 }, () => s.half(s.ann));
+    await new Promise((r) => setTimeout(r, 100));
+    // It waits in the line until they are ended.
+    expect((await s.call(s.ann, SMALL)).status).toBe(200);
+    expect(await until(async () => stuck.filter((c) => c.destroyed).length === 8)).toBe(true);
+  }, 60_000);
+
+  it('does not refuse the organisation for one very large answer', async () => {
+    const s = await server({ person: 2 * MB, organisation: 6 * MB });
+    s.ignore(s.ann, LARGE);
+    expect(await until(async () => (await s.call(s.ann, SMALL)).status === 429)).toBe(true);
+    expect((await s.call(s.bob, SMALL)).status).toBe(200);
+  }, 60_000);
+
+  it('counts an export by what a part of it holds', async () => {
+    const s = await server({ person: 6 * MB });
+    s.ignore(s.ann, '/note?format=json');
+    expect(await until(async () => (await s.call(s.ann, SMALL)).status === 429)).toBe(true);
   }, 60_000);
 });

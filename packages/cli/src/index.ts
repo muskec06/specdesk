@@ -32,6 +32,7 @@ import {
   PLATFORM_CODES,
   QUERY_CODES,
   VALIDATION_CODES,
+  FolderInUse,
   NewerDatabaseError,
   faultOf,
 } from '@specdesk/core';
@@ -139,7 +140,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     return await dispatch(argv);
   } catch (e) {
     // Any command may meet a database of a newer release: a message, not a stack.
-    if (e instanceof NewerDatabaseError) return { code: 1, stdout: '', stderr: e.message };
+    if (e instanceof NewerDatabaseError || e instanceof FolderInUse)
+      return { code: 1, stdout: '', stderr: e.message };
     // Nor for what the machines do: a database that is not there, a full disk.
     const fault = faultOf(e);
     if (fault === 'connection' || fault === 'time')

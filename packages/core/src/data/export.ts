@@ -106,19 +106,23 @@ export async function* exportRows(
   opts: ExportOptions,
 ): AsyncGenerator<string> {
   const { def, fields, far } = chosen(model, ctx, object, opts.columns);
-  const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
+  const most = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
+  let batch = most;
   const csv = opts.format !== 'json';
 
+  // Goes out with the first rows, whose size says how much this export holds.
+  let lead = '[';
   if (csv) {
     const head = ['record_name', ...fields.map((f) => heading(f, opts))];
-    yield '\ufeff' + head.map((h) => csvCell(h, true)).join(',') + '\r\n';
-  } else yield '[';
+    lead = '\ufeff' + head.map((h) => csvCell(h, true)).join(',') + '\r\n';
+  }
 
   let first = true;
-  for (let offset = 0; ; offset += batch) {
+  for (let offset = 0; ;) {
     const page = await records.list(ctx, object, { ...query, limit: batch, offset });
     if (!page.rows.length) break;
     const rows = await readFar(records, model, ctx, def, page.rows, far);
+    let size: number;
     if (csv) {
       const titles = await linkTitles(records, model, ctx, fields, rows);
       let out = '';
@@ -128,7 +132,9 @@ export async function* exportRows(
           cells.push(csvCell(csvText(f, r[f.name], titles, def.timezone), TEXT_TYPES.has(f.type)));
         out += cells.join(',') + '\r\n';
       }
-      yield out;
+      size = out.length;
+      yield lead + out;
+      lead = '';
     } else {
       let out = '';
       for (const r of rows) {
@@ -137,11 +143,17 @@ export async function* exportRows(
         out += (first ? '\n' : ',\n') + JSON.stringify(o);
         first = false;
       }
-      yield out;
+      size = out.length;
+      yield lead + out;
+      lead = '';
     }
     if (rows.length < batch) break;
+    offset += batch;
+    // Long texts: fewer rows at a time, so that a part of the file stays small.
+    batch = Math.min(most, Math.max(1, Math.floor((rows.length * PART) / size)));
   }
-  if (!csv) yield first ? ']\n' : '\n]\n';
+  const end = csv ? '' : first ? ']\n' : '\n]\n';
+  if (lead || end) yield lead + end;
 }
 
 export function csvText(
@@ -252,6 +264,9 @@ export async function linkTitles(
 }
 
 /** The file type of a column for Excel, and its decimals. */
+/** Characters of an export that are made at once, about. */
+const PART = 2 * 1024 * 1024;
+
 const sheetColumn = (f: Field, label: string): SheetColumn => ({
   label,
   type:

@@ -116,12 +116,13 @@ describe('component bundle (faz-12/04c)', () => {
     const wall = await add('wall', '--signal', 'heat');
     expect(wall.stdout).toContain('- component: { name: wall } in a page');
     expect(wall.code).toBe(0);
-    expect((await add('line', '--signal', 'queue')).code).toBe(0);
     mkdirSync(join(app, 'views'), { recursive: true });
     writeFileSync(
       join(app, 'views/_app.yaml'),
       'pages:\n  now:\n    type: dashboard\n    blocks:\n      - component: { name: wall, props: { limit: 2 } }\n      - component: { name: line }\n',
     );
+    // The page names it before it is there (faz-34/09).
+    expect((await add('line', '--signal', 'queue')).code).toBe(0);
     const text = (await run(['render', '--text', app, '/p/now'])).stdout;
     expect(text).toMatch(/(\w+ \d: (20\.5|30) °C\n){2}queue 1: 4\nqueue 2: 7/);
     const notes: string[] = [];

@@ -44,10 +44,12 @@ temperature:
 - `when` is a limit of a number that it has to be past for as long as `for` says (default 1m, from 1s to 7d). `silent` is how
   long no value came. An alert has one of the two; there may be several, such as one for the boss after an hour.
 - It is told once when it begins and once when it is over: when it has been well again for just as long. With `back: 5` well
-  means 75 or less here. A value that swings around its limit faster than that tells nobody twice.
+  means 75 or less here: it is a distance, not a value (SG007 warns). A value that swings around its limit faster than that
+  tells nobody twice.
 - `to` names roles that may read the signal, and with `of` fields of the record that link to a user. Nobody is told of a
   record they may not read.
 - What begins together is one notice: a gateway that fails tells of its machines once. It opens the record, or the list.
+  After twelve notices of an alert within an hour the next ones are gathered and come every five minutes at most.
 - Several servers on a database tell it once, and a restart does not tell it again. They look every 5 seconds.
 - An old value (`stale_after`) neither begins nor ends an alert about a limit. A source nobody has heard since the servers
   started is not known, so its silence is not told; an alert that was told before stays open.

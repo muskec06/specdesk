@@ -210,6 +210,20 @@ describe('signals in the spec (D-322)', () => {
     expect(modelFor(model!, ['chief']).app.signals![0]).not.toHaveProperty('alerts');
   });
 
+  it('warns where back looks like a value and not a distance', () => {
+    const over = (alert: string) =>
+      (
+        load(`  t: { type: decimal, of: machine, write: [sensor], alerts: [${alert}] }\n`)
+          .warnings ?? []
+      ).map((w) => `${w.code} ${w.message} | ${w.hint}`);
+    expect(over(`{ when: '>8', back: 7, to: chief }`)).toEqual([
+      "SG007 'back' is a distance: this alert is over at 1 | for over at 7 write back: 1",
+    ]);
+    expect(over(`{ when: '<2.5', back: 3, to: chief }`)[0]).toContain('over at 5.5');
+    for (const fine of [`'>8', back: 1`, `'>0', back: 3`, `'>8'`])
+      expect(over(`{ when: ${fine}, to: chief }`)).toEqual([]);
+  });
+
   it('says what is wrong with an alert', () => {
     const alert = (a: string, type = 'decimal') =>
       says(`{ type: ${type}, of: machine, write: [sensor], read: [chief], alerts: [${a}] }`).map(

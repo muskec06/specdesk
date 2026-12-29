@@ -188,7 +188,7 @@ function report(
           {
             hint:
               key === 'currency'
-                ? 'leave it out: money is in the currency of app.yaml; several currencies: schema'
+                ? `leave it out here${/^[A-Z]{3}$/.test(String(input)) ? ` and write currency: ${String(input)} in app.yaml` : ': money is in the currency of app.yaml'}; several currencies: schema`
                 : didYouMean(String(input), allowed),
           },
         );

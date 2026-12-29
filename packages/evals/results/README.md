@@ -804,3 +804,31 @@ where both had given the figure a label, and put in an oven of the same name as 
 What it changed: `schema signals` says which chart is lying, how limits are written, and that samples are shown without a
 database only (Sonnet waited for them on the real one). Still open: a decimal has no number of places to show; `objects` says
 that a spec has errors without naming them. One run for each model is few.
+
+## 2026-12-29 — Rounded off (faz-34/09)
+
+**New task `cold-rooms`:** rooms that report their temperature, a notice above a limit and one for silence, deliveries as
+cards with the photo of their room, a print that is a draft by a condition, and a report that marks who stands out.
+Limit 14 calls, 10 checks. File: `2026-12-29-subagent-cold-rooms.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Sonnet, pass | 10/10 | 14 / 5 | wrote the objects before their roles, and `currency: EUR` on the field; ended with a decimal instead of money |
+| Haiku, fail | 9/10 | 14 / 5 | all of it but `back: 7` instead of `back: 1`: the alert would have been over at 1 degree only |
+
+Picture over a link, draft by a condition and the peers were right in both, on the first try. What it changed: `back` far
+from its limit is a warning that says where the alert is over (SG007), `schema signals` says it too, and a currency on a
+money field is told where to go. Both missed a number of places for a decimal signal again. One run for each model is few.
+
+**Acceptance run: a cheese dairy.** Sonnet got the words of a customer, the command line and the docs: cellars that report
+temperature and humidity, batches as cards with the photo of their cellar, a report that marks the cellar that stands out, a
+plan of the cellars as an own component that opens them, a delivery note that is a draft by a condition, and a label of
+70 x 40 mm for a Zebra printer of 300 dpi. About 35 shell calls in 12 minutes. It tried the refusals, sent values to a running
+server and saw the notices arrive, and checked the history. All wishes work; the label was not tried on a printer. It left open:
+
+- The crew can open the weight report by its address: a view has no roles, only a page does.
+- The chart of its page does not mark what stands out; the report and the component do.
+- `render --server` wants `DATABASE_URL`, so live values of a server on a local database cannot be shown as text.
+
+Mended after it: a second program on the same local database broke it without a word (D-343); a `list` block took a report
+and drew a plain list; the hint for `watch` with peers; `scaffold component --signal` for a component a page names already.

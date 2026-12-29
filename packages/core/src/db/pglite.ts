@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PGlite, type Extensions, type Transaction } from '@electric-sql/pglite';
+import { lockFolder } from './pglite-lock.js';
 import type { Sql } from './sql.js';
 import {
   TYPE_PARSERS,
@@ -21,17 +22,32 @@ type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
  */
 export async function createPgliteDb(dataDir?: string, extensions?: Extensions): Promise<Db> {
   // PGlite creates the data dir but not its parents (`--pglite .data/app`, first-app tutorial).
-  if (dataDir !== undefined && !dataDir.includes('://'))
-    mkdirSync(dirname(dataDir), { recursive: true });
+  const folder = dataDir?.replace(/^file:\/\//, '');
+  let release = (): void => undefined;
+  if (folder !== undefined && !folder.includes('://')) {
+    mkdirSync(dirname(folder), { recursive: true });
+    release = lockFolder(folder);
+  }
   const pg = new PGlite({
     ...(dataDir === undefined ? {} : { dataDir }),
     ...(extensions ? { extensions } : {}),
     parsers: TYPE_PARSERS,
   });
-  await pg.exec("SET TIME ZONE 'UTC'");
+  try {
+    await pg.exec("SET TIME ZONE 'UTC'");
+  } catch (e) {
+    release();
+    throw e;
+  }
   return wrap(pg, {
     transaction: (fn) => pg.transaction((tx) => fn(wrapTx(tx, 0))),
-    close: () => pg.close(),
+    async close() {
+      try {
+        await pg.close();
+      } finally {
+        release();
+      }
+    },
     async listen(channel, on) {
       const stop = await pg.listen(checkChannel(channel), on);
       return async () => {

@@ -1169,7 +1169,9 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             yield* limitedRows(limitOf(req), rows);
           })(),
         );
-        holding(stream, PARTS.rows);
+        // Some hundred rows of long texts are more than a part should be: what is held is counted.
+        const first = head.done ? 0 : head.value.length;
+        holding(stream, Math.max(PARTS.rows, 2 * first));
         const stamp = localDate(new Date(), def.timezone);
         return reply
           .header('content-type', EXPORT_TYPES[format as ExportFormat])

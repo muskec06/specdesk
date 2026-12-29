@@ -28,26 +28,32 @@ export const PARTS = { file: 256 * 1024, rows: 4 * MB };
 /** Requests in work at once: of ten connections to the database one person leaves some to others. */
 const AT_ONCE = { person: 8, organisation: 64 };
 
+/** A body has to come: this many bytes in as many milliseconds, or its end (2 KB a second). */
+const SENDING = { bytes: 32 * 1024, ms: 15_000 };
+
 /** Headers of an answer that is not sent after all. */
 const OF_THE_ANSWER = ['content-type', 'content-length', 'content-disposition', 'etag'];
 
 export class Answers {
   readonly #limits: AnswerLimits;
+  readonly #sending: typeof SENDING;
   readonly #waiting = new Map<string, number>();
   readonly #working = new Map<string, { now: number; line: (() => void)[] }>();
   readonly #turns = new WeakMap<FastifyRequest, () => void>();
   readonly #connections = new WeakMap<Socket, Set<() => void>>();
 
-  constructor(limits: Partial<AnswerLimits> = {}) {
-    this.#limits = { ...ANSWERS, ...limits };
+  constructor(limits: Partial<AnswerLimits & { sending: typeof SENDING }> = {}) {
+    const { sending = SENDING, ...rest } = limits;
+    this.#limits = { ...ANSWERS, ...rest };
+    this.#sending = sending;
   }
 
   /** Refuses the request of someone whose answers wait to be read. `more`: bytes of this one. */
   admit(req: FastifyRequest, reply: FastifyReply, shared: boolean, more = 0): void {
-    for (const [who, most] of this.#who(req, shared)) {
+    for (const [who, most, counts] of this.#who(req, shared, more)) {
       const now = this.#waiting.get(who) ?? 0;
       // One answer alone may be larger than the limit.
-      if (now === 0 || now + more <= most) continue;
+      if (now === 0 || now + counts <= most) continue;
       reply.header('retry-after', '5');
       throw new ApiError('server', 'AP009', `${Math.ceil(now / MB)} MB of answers wait to be read`);
     }
@@ -58,6 +64,8 @@ export class Answers {
     this.admit(req, reply, shared);
     const [who] = this.#who(req, shared)[0] ?? [];
     if (!who) return;
+    // Gone while the token was looked up: nobody will say that this one ended.
+    if (reply.raw.destroyed || req.raw.destroyed || req.raw.socket?.destroyed) throw left();
     const most = shared ? AT_ONCE.organisation : AT_ONCE.person;
     const all = this.#working.get(who) ?? { now: 0, line: [] };
     this.#working.set(who, all);
@@ -78,7 +86,10 @@ export class Answers {
     };
     this.#turns.set(req, end);
     reply.raw.once('close', end);
-    if (state === 'works') return void all.now++;
+    if (state === 'works') {
+      all.now++;
+      return this.#receive(req, reply);
+    }
     await new Promise<void>((ok) => {
       wake = () => {
         if (state === 'waits') state = 'works';
@@ -86,10 +97,28 @@ export class Answers {
       };
       all.line.push(wake);
     });
-    if ((state as string) === 'over')
-      throw new ApiError('server', 'AP009', 'nobody waits for this');
+    if ((state as string) === 'over') throw left();
     // Meanwhile answers of the same person may have piled up.
     this.admit(req, reply, shared);
+    this.#receive(req, reply);
+  }
+
+  /** Sending a body slowly must not keep the turn. */
+  #receive(req: FastifyRequest, reply: FastifyReply): void {
+    const { raw } = req;
+    if (
+      raw.complete ||
+      !(Number(raw.headers['content-length']) || raw.headers['transfer-encoding'])
+    )
+      return;
+    let last = raw.socket.bytesRead;
+    const timer = setInterval(() => {
+      const now = raw.socket.bytesRead;
+      if (raw.complete) clearInterval(timer);
+      else if (now - last < this.#sending.bytes) raw.socket.destroy();
+      last = now;
+    }, this.#sending.ms).unref();
+    reply.raw.once('close', () => clearInterval(timer));
   }
 
   /** Called with every answer of the API before it goes out: counts it until it is sent. */
@@ -107,16 +136,16 @@ export class Answers {
     const { socket } = req.raw;
     const gone = reply.raw.destroyed || socket?.destroyed;
     if (!bytes || gone) return;
-    const who = this.#who(req, shared).map(([id]) => id);
-    for (const id of who) this.#waiting.set(id, (this.#waiting.get(id) ?? 0) + bytes);
+    const who = this.#who(req, shared, bytes);
+    for (const [id, , counts] of who) this.#waiting.set(id, (this.#waiting.get(id) ?? 0) + counts);
     let counted = true;
     const sent = () => {
       if (!counted) return;
       counted = false;
       this.#connections.get(socket)?.delete(sent);
-      for (const id of who) {
-        const left = this.#waiting.get(id)! - bytes;
-        if (left > 0) this.#waiting.set(id, left);
+      for (const [id, , counts] of who) {
+        const rest = this.#waiting.get(id)! - counts;
+        if (rest > 0) this.#waiting.set(id, rest);
         else this.#waiting.delete(id);
       }
     };
@@ -138,16 +167,16 @@ export class Answers {
     });
   }
 
-  #who(req: FastifyRequest, shared: boolean): [string, number][] {
+  /** Who it is counted for, how much they may have, and how much of `bytes` counts. */
+  #who(req: FastifyRequest, shared: boolean, bytes = 0): [string, number, number][] {
     const { ctx, auth } = req;
     if (!ctx) return [];
     const { person, organisation } = this.#limits;
+    // One very large answer of one person does not refuse the whole organisation.
+    const all: [string, number, number] = [ctx.tenantId!, organisation, Math.min(bytes, person)];
     // Everybody in a demo is the same person.
-    if (shared) return [[ctx.tenantId!, organisation]];
-    return [
-      [`${ctx.tenantId} ${ctx.userId ?? auth.tokenId}`, person],
-      [ctx.tenantId!, organisation],
-    ];
+    if (shared) return [all];
+    return [[`${ctx.tenantId} ${ctx.userId ?? auth.tokenId}`, person, bytes], all];
   }
 
   #withConnection(socket: Socket, sent: () => void): void {
@@ -161,6 +190,8 @@ export class Answers {
     all.add(sent);
   }
 }
+
+const left = () => new ApiError('server', 'AP009', 'nobody waits for this');
 
 /** An answer in parts that says how much of it is held at once. */
 const weights = new WeakMap<Readable, number>();

@@ -420,6 +420,12 @@ export const CODES = {
     explain:
       'A signal is an int, a decimal, a bool, a select with `options` or a text of at most 200 characters. `unit` is for numbers. `sample` gives the values shown with sample data.\nExample: state: { type: select, options: [running, stopped], sample: [running], ... }',
   },
+  SG007: {
+    title: '`back` of an alert is far from its limit (warning)',
+    hint: "back says how far below '>80' it has to be: back: 5 is over at 75",
+    explain:
+      '`back` is a distance from the limit, not a value: `>8` with `back: 1` is over at 7, with `back: 7` at 1. This one is more than half of the limit. This is a warning: the app still runs.\nExample: alerts: [{ when: ">8", back: 7, to: chief }] -> alerts: [{ when: ">8", back: 1, to: chief }]',
+  },
   SG006: {
     title: 'bad alert of a signal',
     hint: "alerts: [{ when: '>80', for: 1m, to: chief }, { silent: 5m, to: chief }]",

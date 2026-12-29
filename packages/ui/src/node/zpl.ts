@@ -55,6 +55,9 @@ function barsField(text: string): string {
     .join('');
 }
 
+/** Characters of one file. */
+const MOST = 32 * 1024 * 1024;
+
 /** One label for each record. */
 export async function printZpl(
   vms: readonly PrintViewModel[],
@@ -66,13 +69,21 @@ export async function printZpl(
   doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
   doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
   const out: string[] = [];
+  let size = 0;
   let last = performance.now();
   for (const vm of vms) {
     if (performance.now() - last > 20) {
       await new Promise((r) => setImmediate(r));
       last = performance.now();
     }
-    out.push(one(doc, vm, dpi, origin));
+    const label = one(doc, vm, dpi, origin);
+    size += label.length;
+    // Letters the printer lacks are pictures: on large labels a file for many is too much.
+    if (size > MOST)
+      throw new DataError(vm.object, 'DA022', `more than ${MOST / 1024 / 1024} MB for one file`, {
+        hint: 'choose fewer records',
+      });
+    out.push(label);
   }
   return Buffer.from(out.join(''), 'ascii');
 }

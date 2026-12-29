@@ -1,0 +1,61 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+      - { at: roles.-, set: clerk }
+      - { at: roles.-, set: boss }
+      - { at: roles.-, set: sensor }
+      - at: signals
+        set:
+          temperature:
+            type: decimal
+            unit: °C
+            of: room
+            read: [clerk, boss]
+            write: [sensor]
+            alerts:
+              - { when: '>8', for: 5m, back: 1, to: boss }
+              - { silent: 15m, to: boss }
+- tool: spec_write
+  args:
+    path: objects/room.yaml
+    yaml: |
+      object: room
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        photo: { type: attachment, accept: [image/png, image/jpeg] }
+      permissions: { clerk: all, boss: all, sensor: [read] }
+- tool: spec_write
+  args:
+    path: objects/delivery.yaml
+    yaml: |
+      object: delivery
+      title_field: title
+      fields:
+        title: { type: text, required: true }
+        supplier: { type: text }
+        room: { type: link, to: room }
+        amount: { type: money }
+        checked: { type: bool }
+      permissions: { clerk: all, boss: all }
+- tool: spec_write
+  args:
+    path: views/delivery.yaml
+    yaml: |
+      object: delivery
+      views:
+        list:
+          type: list
+          columns: [title, supplier, room, amount, checked]
+          cards: { title: title, picture: room.photo }
+        note:
+          type: print
+          header: [supplier, amount]
+          draft: { where: 'amount[gt]=300&checked=false' }
+        suppliers:
+          type: report
+          group_by: [supplier]
+          measures: [{ measure: 'avg:amount', marks: { above_peers: 20% } }]
+- tool: db_apply

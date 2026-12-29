@@ -54,7 +54,13 @@ import {
 } from './schema.js';
 import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
-import { checkSignals, signalAlerts, signalReaders, signalTimes } from './signals.js';
+import {
+  checkSignals,
+  signalAlerts,
+  signalReaders,
+  signalTimes,
+  signalWarnings,
+} from './signals.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
 import {
@@ -333,6 +339,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ];
   });
   const warnings = sortDiagnostics([
+    ...(app ? signalWarnings(app.src, app.def.signals) : []),
     ...clashing,
     ...views.unseen,
     ...(languages ? checkTranslations(files, languages) : []),

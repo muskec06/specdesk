@@ -1,0 +1,49 @@
+task: cold-rooms
+brief: |
+  A food store keeps goods in cold rooms. The roles clerk and boss do everything with rooms and deliveries.
+  `room`: `name` (required), `photo` (one picture). `delivery`: `title` (required), `supplier` (text), `room` (a link),
+  `amount` (money, in euros), `checked` (yes or no).
+  Every room reports its temperature in °C, with one decimal place, through a program of its own that may change nothing
+  else. Both roles see it. The boss is told when a room is above 8 for five minutes; it is over when it is one degree
+  below that again. The boss is also told when a room has said nothing for 15 minutes.
+  Deliveries can be looked at as cards that show the photo of their room.
+  The delivery has a print `note` with supplier and amount; it says that it is a draft for amounts over 300 that nobody has
+  checked, in any state.
+  A report `suppliers` shows the average amount for each supplier; one that is 20 percent above the others is marked.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: room, values: { name: North } }
+    as: clerk
+    save: north
+  - data:
+      {
+        op: insert,
+        object: delivery,
+        values: { title: Large, supplier: Acme, room: $north, amount: '301', checked: false },
+      }
+    as: clerk
+  - render: /delivery/@1/print/note
+    as: clerk
+    contains: ['Acme', 'DRAFT']
+  - data:
+      {
+        op: insert,
+        object: delivery,
+        values: { title: Small, supplier: Acme, room: $north, amount: '300', checked: false },
+      }
+    as: boss
+  - render: /delivery/@1/print/note
+    as: boss
+    contains: ['Acme', '300']
+    absent: ['DRAFT']
+  - render: /delivery/views/suppliers
+    as: boss
+    contains: ['Acme']
+  - file: app.yaml
+    contains: ['of: room', 'alerts:', 'for: 5m', 'back: 1', 'silent: 15m', 'to: boss']
+  - file: views/delivery.yaml
+    contains: ['picture: room.photo', 'above_peers: 20%']

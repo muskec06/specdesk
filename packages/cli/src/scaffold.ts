@@ -5,7 +5,7 @@
  */
 import { keepLines } from './yaml-style.js';
 import { existsSync, readdirSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -587,7 +587,19 @@ async function scaffoldComponent(
   let of: ObjectDef | undefined;
   if (signalName !== undefined) {
     if (widget) return usage('--signal goes with a page block, not with --widget or --edits');
-    const { model } = await loadSpecDir(dir);
+    let { model, diagnostics } = await loadSpecDir(dir);
+    // A page may name the component already: it stands in for itself while the app is read.
+    if (!model && diagnostics.every((d) => d.message === `unknown component '${name}'`)) {
+      await mkdir(join(dir, 'components'), { recursive: true });
+      const stub = componentModuleStub(name, false).replace(
+        /props = .*/,
+        "props = { limit: 'number?' } as const;",
+      );
+      await writeFile(`${base}.ts`, stub);
+      await writeFile(`${base}.tsx`, componentViewStub(name, false, false));
+      ({ model, diagnostics } = await loadSpecDir(dir));
+      await Promise.all([rm(`${base}.ts`), rm(`${base}.tsx`)]);
+    }
     // What is wrong with the app is said in full.
     if (!model) return checkDir(dir);
     const all = model.app.signals ?? [];

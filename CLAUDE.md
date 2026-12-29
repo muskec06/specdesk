@@ -113,4 +113,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 34 — Yuvarlama (yer açma, koşula bağlı taslak, bağlı kaydın resmi, benzerlerinden ayrılan değer, bileşende bağlantı, haber veren canlı değer, etiket yazıcısı, okunmayan yanıtlar).
+Faz 35 — Gerçek ellerde (kaydın kendi sınırları, küçük resimler, kayda götüren grafikler, sayfada ayrılan değer, bazı rollere görünüm, komut satırı, haber veren geçmiş).

@@ -3,6 +3,7 @@
  * Values that come from outside and change often (D-322): `signals` in app.yaml. They have no
  * table; the newest value of each key is kept while the server runs. Here: what one may say.
  */
+import type { Diagnostic } from './diagnostics.js';
 import type { ParsedObject } from './load.js';
 import type { SignalAlert } from './model.js';
 import type { AppInput, SignalInput } from './schema.js';
@@ -209,4 +210,29 @@ export function checkSignals(
         if (why) bad('SG005', ['sample', i], `sample ${JSON.stringify(v)} ${why}`);
       });
   }
+}
+
+/** SG007 warnings: `back` is a distance, and many write the value where it is over. */
+export function signalWarnings(src: SourceFile, signals: AppInput['signals']): Diagnostic[] {
+  return Object.entries(signals ?? {}).flatMap(([name, s]) =>
+    (s.alerts ?? []).flatMap((a, i): Diagnostic[] => {
+      const limit = a.when === undefined ? undefined : parseLimit(a.when);
+      const { back } = a;
+      if (!limit?.n || back === undefined || 2 * back <= Math.abs(limit.n)) return [];
+      const round = (n: number) => Number(n.toFixed(6));
+      const over = round(limit.above ? limit.n - back : limit.n + back);
+      const meant = round(Math.abs(limit.n - back));
+      return [
+        {
+          file: src.path,
+          ...src.at(['signals', name, 'alerts', i, 'back']),
+          code: 'SG007',
+          message: `'back' is a distance: this alert is over at ${over}`,
+          hint: meant
+            ? `for over at ${back} write back: ${meant}`
+            : 'leave it out, or a small number',
+        },
+      ];
+    }),
+  );
 }

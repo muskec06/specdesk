@@ -191,6 +191,16 @@ describe('labels as ZPL (D-341)', () => {
     expect(all[1]!.texts[0]!.text).toBe('İş JOB-2 x');
   });
 
+  it('ends a file that would fill the memory', async () => {
+    const wide = vm({ subtitle: 'Дрель Ω '.repeat(200) }, 200, 200);
+    await expect(
+      printZpl(
+        Array.from({ length: 500 }, () => wide),
+        300,
+      ),
+    ).rejects.toThrow('more than 32 MB for one file');
+  }, 60_000);
+
   it('sends letters the printer may lack as a picture of the same size', async () => {
     const [p] = print(await printZpl([vm({ subtitle: 'Дрель Ω 5' })], 203, ORIGIN));
     expect(p!.texts.map((x) => x.text).join(' ')).toBe(

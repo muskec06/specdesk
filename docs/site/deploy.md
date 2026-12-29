@@ -204,6 +204,7 @@ backup; run them again. The nightly tests cut, kill and fill for real (`scripts/
 | The database does not answer | "The server cannot be reached", 503 `AP503`; drafts stay on the device | 503, `status: down`, `database: unreachable` | Start the database; the server goes on by itself |
 | A query takes longer than `QUERY_TIMEOUT` | "This took too long", 504 `AP504`; nothing is saved | as before | A filter or an index; else raise the limit |
 | Somebody asks for much and does not read it | 429 `AP009` for that person from 32 MB of unread answers on (an organisation: 128 MB) | as before | Read them, or ask for less at once |
+| Two programs open one PGlite folder | The second one says who has it and ends | as before | Stop the first, or use PostgreSQL |
 | The disk of the database is full | They can read; saves answer 507 `AP507` | 200, `status: limited`, `database: no room` | Make room; the next save works, health follows in a few seconds |
 | The disk of the files is full, or `FILES_DIR` cannot be written | Records are saved, files are not (`AP507`) | 200, `status: limited`, `files: no room` or `not writable` | Make room or mend the rights |
 

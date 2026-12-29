@@ -592,6 +592,7 @@ export function parseViews(
   const views: ViewDef[] = [];
   const seen = new Map<string, { path: string; pkg: string | undefined }>();
   const viewNames = new Map<string, Set<string>>();
+  const viewTypes = new Map<string, string>();
   /** Where each view name of an object is defined, for clashes across files (D-125). */
   const viewAt = new Map<string, string>();
 
@@ -632,6 +633,7 @@ export function parseViews(
       }
       viewAt.set(`${def.object}.${vname}`, src.path);
       const type = isPlainObject(raw) ? raw['type'] : undefined;
+      viewTypes.set(`${def.object}.${vname}`, String(type));
       if (typeof type !== 'string' || !(VIEW_TYPES as readonly string[]).includes(type)) {
         src.diag(
           'VW007',
@@ -701,6 +703,7 @@ export function parseViews(
       src: app.src,
       objects,
       viewNames,
+      viewTypes,
       pages: pageNames,
       components,
       linked,
@@ -1704,7 +1707,10 @@ function watchOf(
   if (!m.marks?.danger && !m.marks?.warning)
     src.diag('VW020', [...at, 'watch'], 'watch needs a limit that means warning or danger', {
       key: true,
-      hint: "add marks: { danger: '<10' } to the measure",
+      hint:
+        (m.marks?.above_peers ?? m.marks?.below_peers)
+          ? "what stands out from the others cannot be watched; a fixed limit can: marks: { danger: '<10' }"
+          : "add marks: { danger: '<10' } to the measure",
     });
   const { to, back } = m.watch;
   const minutes = m.watch.for === undefined ? undefined : watchMinutes(m.watch.for);
@@ -1758,6 +1764,8 @@ interface BlockCtx {
   src: SourceFile;
   objects: ObjectFields;
   viewNames: Map<string, Set<string>>;
+  /** `<object>.<view>` → its type. */
+  viewTypes: Map<string, string>;
   pages: Set<string>;
   components: Map<string, ComponentInfo>;
   signals: Record<string, { type: string; of?: string | undefined }>;
@@ -2470,6 +2478,11 @@ function checkBlock(
   )
     src.diag('VW006', [...p, 'view'], `unknown view '${String(o['view'])}' of ${o.object}`, {
       hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
+    });
+  const type = kind === 'list' ? ctx.viewTypes.get(`${o.object}.${String(o['view'])}`) : undefined;
+  if (type === 'report' || type === 'print' || type === 'form')
+    src.diag('VW006', [...p, 'view'], `view '${String(o['view'])}' of ${o.object} is a ${type}`, {
+      hint: `a list block shows a list view${type === 'report' ? '; draw its numbers with chart, or link to it' : ''}`,
     });
   return out as unknown as Block;
 }

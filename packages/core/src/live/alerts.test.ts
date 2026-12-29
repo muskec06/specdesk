@@ -255,3 +255,33 @@ it('tries again when the notice could not be written', async () => {
   expect(await alerts.look(sure)).toBe(1);
   expect(await told()).toEqual(['ann: said']);
 });
+
+it('gathers what a source gone mad begins and ends', async () => {
+  const s = server();
+  let n = 0;
+  for (let i = 0; i < 180; i++) {
+    // Every ten seconds another key is past its limit: half an hour of it.
+    await send(s, 'queue', [`k${i}`, 12]);
+    t += 11_000;
+    n += await s.alerts.look(s.hub);
+  }
+  const notices = await told();
+  expect(notices.length).toBeGreaterThan(12);
+  expect(notices.length).toBeLessThan(12 + 8);
+  // Nobody is forgotten who is still past it: the gathered ones name several.
+  expect(notices.some((x) => x.split('=12').length > 4)).toBe(true);
+  expect(n).toBeGreaterThan(30);
+}, 60_000);
+
+it('clears away what is over, while the server runs', async () => {
+  const s = server();
+  await run([s], 80, [m[0]!, 90]);
+  await run([s], 80, [m[0]!, 60]);
+  await run([s], 80, [m[2]!, 90]);
+  const rows = () =>
+    db.query<{ key: string }>(sql`SELECT key FROM sd_core.signal_alerts WHERE alert LIKE '>%'`);
+  expect(await rows()).toHaveLength(2);
+  t += 2 * 3_600_000;
+  await s.alerts.look(s.hub);
+  expect((await rows()).map((r) => r.key)).toEqual([m[2]]);
+});
