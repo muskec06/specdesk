@@ -23,3 +23,12 @@
 - For the next step: 03b shows the live values on the page of their record; `signalsOf` in cli render.ts asks a server for them, `readings` in ui signal-values.ts words them
 - Run: `npx vitest run packages/cli/src/data-record.test.ts`
 - Decision: none; import and seed stay at the database
+
+### faz-36/03b — done (cc3117e)
+
+- What: the page of a record shows its live values (ui model/record-signals.ts: `recordReadings`, `loadRecordSignals`; app/record-signals.tsx), in `render --text` too (`FormViewModel.signals`)
+- For the next step: nothing depends on it
+- Run: `npx vitest run packages/ui/src/app/record-signals.test.tsx packages/cli/src/data-record.test.ts`
+- Decision: none; the text of a page beside a database says nothing of live values, it does not know them
+- Left out: admin screens as text at a server
+- Note: the order of the exports in ui/node/index.ts matters: a model that reads views.ts too early stops the CLI, which only `node bin/specdesk.js` shows

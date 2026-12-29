@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-one-voice-of-many-servers
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-phase-36-close
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-36-ara.md](reports/2026-12-29-faz-36-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
 
@@ -60,10 +60,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | done | cc3117e |
 | [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | done | 7764f21 |
 | [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | done | 1158b66 |
-| [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | pending | |
+| [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | done | ae1b27c |
 | [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-36/06 — done (ae1b27c)
+
+- There is: `sd_core.signal_notices` (schema 39): notices of an alert counted for all servers, in the transaction that tells (`turn` in core `live/alerts.ts`)
+- There is: a signal without `of` is silenced key by key: `createSignalSilence().keys/setKeys`, table `signal_key_silence`, `GET /_silences`, `PUT /_silences/<signal>`, `useKeySilence` on figures, bars and lines, words in `render --text`
+- Next step uses: nothing of it; 07 closes the phase
+- Run: `npx vitest run --project node packages/core/src/live/alerts.test.ts`
+- Decision: D-357. The rule of D-343 stays, so a first hour of a source gone mad has up to 23 notices (twelve at once, then one in five minutes); every later hour has twelve. Three servers on PostgreSQL told 35 in two hours, one server 35
+- Open: bars silence all keys they show, one of them only by a figure or the API; a block about records says nothing of a silence, their page does
 
 ### faz-36/05 — done (1158b66)
 
@@ -82,15 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-355. 100,000 faults of 5,000 machines on PostgreSQL: 1–62 ms, an index on the linked field changes little.
 - Fixed on the way: Add filter of a yes/no field did nothing until the choice was changed.
 - Open: a filter of a page cannot name a field over a link (`on: { fault: machine.hall }`); groups over two links lead nowhere.
-
-### faz-36/03b — done (cc3117e)
-
-- What: the page of a record shows its live values (ui model/record-signals.ts: `recordReadings`, `loadRecordSignals`; app/record-signals.tsx), in `render --text` too (`FormViewModel.signals`)
-- For the next step: nothing depends on it
-- Run: `npx vitest run packages/ui/src/app/record-signals.test.tsx packages/cli/src/data-record.test.ts`
-- Decision: none; the text of a page beside a database says nothing of live values, it does not know them
-- Left out: admin screens as text at a server
-- Note: the order of the exports in ui/node/index.ts matters: a model that reads views.ts too early stops the CLI, which only `node bin/specdesk.js` shows
 
 ## Tried and dropped
 - (none)
