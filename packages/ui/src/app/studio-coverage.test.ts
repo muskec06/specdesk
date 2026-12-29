@@ -172,7 +172,7 @@ const EDITED = new Set([
   ...under('block.gallery.images', ['src', 'alt', 'to']),
   'block.section.blocks',
   ...under('block.tabs', ['label', 'blocks']),
-  ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
+  ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label', 'roles'])),
   ...under('view.list', [
     'columns',
     'sort',

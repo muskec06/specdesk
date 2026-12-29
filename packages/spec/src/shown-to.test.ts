@@ -76,3 +76,55 @@ pages:
     ]);
   });
 });
+
+describe('views for roles (D-350)', () => {
+  const app = (view: string, more = '', perms = 'guest: [read], agent: all') =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\nroles: [guest, agent, crew]\n' },
+      {
+        path: 'objects/doc.yaml',
+        text: `object: doc\nfields: { name: text, size: int }\npermissions: { ${perms} }\n`,
+      },
+      { path: 'views/doc.yaml', text: `object: doc\nviews:\n${view}` },
+      {
+        path: 'views/_app.yaml',
+        text: `menu:\n  - items: [doc, doc/sizes]\npages:\n  home:\n    type: page\n    blocks:\n      - links: [{ label: S, to: '/doc/views/sizes?size=1' }, { label: D, to: /doc }]\n${more}`,
+      },
+    ]);
+  const said = (...a: Parameters<typeof app>) =>
+    app(...a).diagnostics.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`);
+  const SIZES =
+    "  sizes: { type: report, group_by: [name], measures: ['sum:size'], roles: [agent] }\n";
+
+  it('are gone for others, with the menu and the links to them', () => {
+    const { model } = app(SIZES);
+    const m = modelFor(model!, ['guest']);
+    expect(m.views).toEqual([]);
+    expect(m.menu!.map((g) => g.items)).toEqual([['doc']]);
+    expect(JSON.stringify(m.pages)).not.toContain('sizes');
+    expect(JSON.stringify(m.pages)).toContain('/doc');
+    // The records and their fields stay as they are: it hides no data.
+    expect(m.objects).toEqual(model!.objects);
+    expect(modelFor(model!, ['guest', 'agent']).views).toHaveLength(1);
+  });
+  it('are checked', () => {
+    expect(said(SIZES)).toEqual([]);
+    expect(said(SIZES.replace('[agent]', '[agnt]'))).toEqual([
+      "views/doc.yaml:3 SD036 role 'agnt' is not declared in app.yaml",
+    ]);
+    expect(said(SIZES.replace('[agent]', '[agent, crew]'))).toEqual([
+      'views/doc.yaml:3 VW024 crew may not read doc',
+    ]);
+    expect(said(`${SIZES}  list: { type: list, roles: [agent] }\n`)).toEqual([
+      "views/doc.yaml:4 VW004 everybody needs the list 'list'",
+    ]);
+    expect(
+      said(
+        SIZES.replace(
+          "['sum:size']",
+          "[{ measure: 'sum:size', marks: { danger: '<1' }, watch: { to: guest } }]",
+        ),
+      ),
+    ).toEqual(["views/doc.yaml:3 VW020 the report is not for 'guest', and the notice leads there"]);
+  });
+});

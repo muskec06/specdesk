@@ -333,6 +333,8 @@ interface ViewBase {
   object: string;
   name: string;
   label: I18nText;
+  /** Who gets to see it; undefined: everyone who may read the object. It hides no data (D-350). */
+  roles?: string[];
 }
 
 /** What a record's card says (D-316); the title of the record where none is named. */

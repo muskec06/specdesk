@@ -184,7 +184,9 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     report: (object, view, query) =>
       wrap(async () => {
         const d = def(object);
-        const v = model.views?.find((x) => x.object === object && x.name === view);
+        const v = modelFor(model, ctx.roles).views?.find(
+          (x) => x.object === object && x.name === view,
+        );
         if (v?.type !== 'report')
           throw new SourceError(404, [
             {

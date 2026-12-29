@@ -19,7 +19,7 @@ import type {
 type Rule = Pick<Field, 'read' | 'write'>;
 type Roles = readonly string[] | undefined;
 
-/** Whether `roles` get to see a page or menu group. */
+/** Whether `roles` get to see a view, a page or a menu group. */
 const shown = (x: { roles?: readonly string[] }, roles: readonly string[]): boolean =>
   !x.roles || x.roles.some((r) => roles.includes(r));
 
@@ -44,7 +44,7 @@ const cache = new WeakMap<SpecModel, Map<string, SpecModel>>();
  * The app as `roles` see it: fields they cannot read are gone, with the columns, sorts and form
  * places that show them; views and page blocks that filter, group or measure by one are gone as
  * a whole, as they would tell something else without it. Fields they cannot write are readonly.
- * Pages and menu groups for other roles are gone too (faz-20/03).
+ * Views, pages and menu groups for other roles are gone too (faz-20/03, faz-35/05).
  * For reading and showing only: writes are checked against the full model.
  */
 export function modelFor(model: SpecModel, roles: Roles): SpecModel {
@@ -53,8 +53,10 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
     model.pages?.some((p) => p.roles) ||
     model.menu?.some((g) => g.roles) ||
     model.app.signals?.length ||
-    model.views?.some((v) =>
-      v.type === 'list' ? v.marks : v.type === 'report' && v.measures.some((m) => m.marks),
+    model.views?.some(
+      (v) =>
+        v.roles ||
+        (v.type === 'list' ? v.marks : v.type === 'report' && v.measures.some((m) => m.marks)),
     );
   if (!roles || !limited) return model;
   const known = model.app.roles.filter((r) => roles.includes(r));
@@ -231,7 +233,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       }
     }
   };
-  const views = model.views?.flatMap((v) => view(v) ?? []);
+  const views = model.views?.flatMap((v) => (shown(v, roles) ? (view(v) ?? []) : []));
   const lost = new Set(
     (model.views ?? [])
       .filter((v) => !views!.some((x) => x.object === v.object && x.name === v.name))
@@ -295,10 +297,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     return reduce(b.object, b, ['fields' as keyof Block]);
   };
 
-  /** Pages for other roles, as link targets. */
-  const closed = new Set(
-    (model.pages ?? []).filter((p) => !shown(p, roles)).map((p) => `/p/${p.name}`),
-  );
+  /** Pages and views for other roles, as link targets. */
+  const closed = new Set([
+    ...(model.pages ?? []).filter((p) => !shown(p, roles)).map((p) => `/p/${p.name}`),
+    ...[...lost].map((v) => `/${v.replace('/', '/views/')}`),
+  ]);
   const open = (to: string) => !closed.has(to.split('?')[0]!);
 
   const out: SpecModel = {

@@ -6,13 +6,13 @@ import { access } from './permissions.js';
 
 /**
  * Why a role may not: an object it does not read every record of (the report's own, or one its
- * groups go over), or a field of the report it may not read. undefined: it may.
+ * groups go over), the report itself (its `roles`), or a field of it. undefined: it may.
  */
 export function watchBlocked(
   model: SpecModel,
   view: ReportViewDef,
   role: string,
-): ObjectDef | 'field' | undefined {
+): ObjectDef | 'field' | 'view' | undefined {
   const def = model.objects.find((o) => o.name === view.object)!;
   const objects = [def];
   for (const g of view.group_by)
@@ -30,6 +30,7 @@ export function watchBlocked(
     }
   const part = objects.find((o) => access(o, [role], 'read') !== 'all');
   if (part) return part;
+  if (view.roles && !view.roles.includes(role)) return 'view';
   const views = modelFor(model, [role]).views;
   return views?.some((x) => x.object === view.object && x.name === view.name) ? undefined : 'field';
 }

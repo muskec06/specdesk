@@ -50,6 +50,9 @@ Phase 35 (in real hands, being built):
 - Bars on a page take `marks`: limits, and `above_peers: 20%` for what stands out from the others, of records and of live
   values. `watch` of a report takes them too: people are told once when a row begins to stand out. Fewer than five values are
   not compared, and the report or chart says so.
+- `roles` on a view (a report, a board, a print, a second list): for others it is in no menu, tab or link, and its address and
+  files say that there is no such view. It hides no data; `check` names roles that could never see it (VW024). The studio has
+  it. PDFs and sending go by it too.
 
 Phase 34 (rounded off):
 

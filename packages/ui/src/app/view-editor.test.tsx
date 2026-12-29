@@ -28,6 +28,7 @@ import {
   measureText,
   removeViewOps,
   renderViews,
+  viewRolesOps,
   viewRoute,
 } from '../model/view-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
@@ -75,6 +76,14 @@ describe('view editor model', () => {
     expect(viewRoute('item', 'form', 'form')).toBe('/item/@1');
     expect(viewRoute('item', 'short', 'form')).toBeUndefined();
     expect(viewRoute('item', 'by_unit', 'kanban')).toBe('/item/views/by_unit');
+  });
+
+  it('reads and sets who gets to see a view (D-350)', () => {
+    const text = 'object: a\nviews:\n  r: { type: report, roles: [boss] }\n  k: { type: kanban }\n';
+    const [r, k] = objectViews(text, 'en').views;
+    expect([r!.roles, k!.roles]).toEqual([['boss'], []]);
+    expect(viewRolesOps(k!, ['boss'])).toEqual([{ at: 'views.k.roles', set: ['boss'] }]);
+    expect(viewRolesOps(r!, [])).toEqual([{ at: 'views.r.roles', remove: true }]);
   });
 
   it('turns list edits into minimal ops', () => {

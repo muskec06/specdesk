@@ -48,6 +48,18 @@ pages:
 For other roles the page, its menu entry and the links to it are gone, and so are the group's
 objects from the menu. This tidies the app; it protects nothing: records are guarded by the
 `permissions` of their object. `check` warns (VW017) about a page nobody finds.
+
+A view takes `roles` too: a report, a board, a print, a second list.
+
+```yaml
+weights: { type: report, group_by: [cellar], measures: ['avg:weight'], roles: [master] }
+```
+
+For others it is in no menu, tab or link, and its address, its Excel file and its PDF say that there is no such view. It hides
+no data either: who may read the records gets the same numbers from the list and the API. What nobody else may know needs
+`read` on the field. The `list` and the `form` of an object are for everybody who reads it (VW004), and without a print of
+their own people get the plain one the app makes. A `watch` tells only roles that may open its report (VW020).
+
 See a screen as a role with **View as** in the studio or `render --text --as <role>`.
 
 ## Grid

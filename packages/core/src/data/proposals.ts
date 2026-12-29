@@ -9,6 +9,7 @@ import {
   amendValues,
   hiddenFields,
   mayWriteField,
+  modelFor,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
@@ -363,7 +364,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
           if (Object.keys(values).length) checkInput(def, values, 'update');
         }
         // What the person reads is what goes out: the default view and language are in it.
-        if (op === 'send') values = { ...proposedMessage(model, def.name, values) };
+        if (op === 'send')
+          values = { ...proposedMessage(modelFor(model, ctx.roles), def.name, values) };
         if (op === 'comment') {
           if (def.comments === false)
             throw new PlatformError(

@@ -1243,12 +1243,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       if (pdf) {
         /** What to print, checked: the object, its view, language and paper. */
         const printing = (
+          ctx: Ctx,
           name: string,
           o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown; zpl?: unknown },
         ) => {
           const def = object(name);
           const { view, lang = 'en', paper = 'A4', first, zpl } = o;
-          const spec = model.views?.find(
+          const spec = modelFor(model, ctx.roles).views?.find(
             (v) => v.type === 'print' && v.object === def.name && (!view || v.name === view),
           );
           if (view !== undefined && !spec)
@@ -1305,7 +1306,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           reply: FastifyReply,
         ) => {
           const { lang, paper, first, zpl } = req.query;
-          const { def, opts: o } = printing(req.params.object, {
+          const { def, opts: o } = printing(req.ctx, req.params.object, {
             view: req.params.view,
             lang,
             paper,
@@ -1321,7 +1322,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         // The chosen records of a list as one PDF (D-319). A POST for the length of the list only.
         api.post<{ Params: { object: string } }>('/:object/_pdf', async (req, reply) => {
           const body = (req.body ?? {}) as Record<string, unknown>;
-          const { def, opts: o } = printing(req.params.object, body);
+          const { def, opts: o } = printing(req.ctx, req.params.object, body);
           const ids = body['ids'];
           if (
             !Array.isArray(ids) ||

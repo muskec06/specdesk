@@ -25,6 +25,8 @@ export interface ViewRow {
   label: string;
   /** The label as written, to edit it in one language. */
   text: LabelText;
+  /** Who gets to see it; empty: everyone. */
+  roles: string[];
   line: number;
   endLine: number;
   problems: StudioDiagnostic[];
@@ -105,6 +107,7 @@ export function objectViews(
     const line = lc.linePos(start).line;
     const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
     const lbl = isMap(value) ? value.get('label', true) : undefined;
+    const roles = isMap(value) ? value.get('roles', true) : undefined;
     const name = String(key.toJSON());
     rows.push({
       name,
@@ -113,6 +116,7 @@ export function objectViews(
         ? i18nLabel(lbl.toJSON() as Record<string, string>, lang)
         : text(lbl) || name,
       text: labelText(lbl, lang),
+      roles: isSeq(roles) ? roles.items.map((r) => text(r)).filter(Boolean) : [],
       line,
       endLine,
       problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
@@ -383,6 +387,11 @@ export function newViewsFile(object: string, rows: FieldRow[], name = 'list'): s
 /** Ops that set a view's label in one language. */
 export const viewLabelOps = (view: ViewRow, value: string, lang: Lang = 'en'): PatchOp[] =>
   labelOps(`views.${view.name}.label`, view.text, value, lang);
+
+export const viewRolesOps = (view: ViewRow, roles: string[]): PatchOp[] => {
+  const at = `views.${view.name}.roles`;
+  return [roles.length ? { at, set: roles } : { at, remove: true }];
+};
 
 export const removeViewOps = (name: string): PatchOp[] => [{ at: `views.${name}`, remove: true }];
 

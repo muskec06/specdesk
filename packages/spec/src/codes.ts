@@ -630,6 +630,12 @@ export const CODES = {
     explain:
       'A print view with `paper` is one label of that size, for a label printer; with `sheet` its labels lie on A4 or Letter. All sizes are in millimetres; `margin` and `gap` take one number, or two: top and bottom, then left and right. A label has a title, `header`, `sections` and `code`, no tables, totals, footer, draft or send.\nExample: shelf: { type: print, header: [sku], code: qr, sheet: { columns: 3, rows: 8 } }',
   },
+  VW024: {
+    title: 'view for a role that sees none of it',
+    hint: 'roles: [<roles that may read the object>]',
+    explain:
+      '`roles` of a view (a report, a board, a print, a second list) name who gets to see it: for others it is not in the menu, the tabs or the links, and its address and its file say that there is no such view. It hides no data: who may read the records gets the same numbers from the list and the API; `read` on a field hides the field. A role that may not read the object would never see the view.\nExample: weights: { type: report, group_by: [cellar], roles: [master] }',
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

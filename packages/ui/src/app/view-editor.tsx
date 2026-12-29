@@ -36,6 +36,7 @@ import {
   reportSettings,
   sectionOps,
   viewLabelOps,
+  viewRolesOps,
   viewRoute,
   VIEW_KINDS,
   calendarSettings,
@@ -61,7 +62,8 @@ import { FieldList } from './field-list.js';
 import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
 import { FormRules, RelatedLists } from './form-extras.js';
 import { SortEditor } from './sort-editor.js';
-import { StudioPreview, useSpecModel, useStudioDraft } from './studio-draft.js';
+import { RolePicks } from './role-picks.js';
+import { StudioPreview, useSpecModel, useSpecRoles, useStudioDraft } from './studio-draft.js';
 
 const ListCards = lazyPage(() => import('./cards-editor.js').then((m) => m.ListCards));
 const ListMarks = lazyPage(() => import('./marks-editor.js').then((m) => m.ListMarks));
@@ -145,6 +147,7 @@ export function ViewEditor({
   const [picked, setPicked] = useState<string | undefined>();
   const [newView, setNewView] = useState('');
   const rows = useObjectRows(object);
+  const roles = useSpecRoles();
   const { views, error } = objectViews(d.text ?? '', lang, d.diagnostics);
   const current = views.find((v) => v.name === picked) ?? views.find((v) => v.type === 'list');
   const route = current ? viewRoute(object, current.name, current.type) : undefined;
@@ -250,6 +253,16 @@ export function ViewEditor({
                   onBlur={(e) => d.add(viewLabelOps(current, e.target.value, lang))}
                 />
               </label>
+              {(current.type !== 'form' && current.name !== 'list') || current.roles.length ? (
+                <RolePicks
+                  legend={t('studio.roles', lang)}
+                  name={t('studio.roles', lang)}
+                  hint={t('studio.everyone', lang)}
+                  roles={roles}
+                  value={current.roles}
+                  onChange={(next) => d.add(viewRolesOps(current, next))}
+                />
+              ) : null}
               {(VIEW_KINDS as readonly string[]).includes(current.type) ? (
                 // Edits wait for the dry run of the last one: settings are read from its text.
                 <fieldset disabled={d.pendingCheck} className="contents">

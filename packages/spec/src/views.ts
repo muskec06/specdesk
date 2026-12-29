@@ -134,7 +134,9 @@ const related = z.strictObject({
   columns: fieldList.optional(),
   sort: query.optional(),
 });
-const common = { type: z.enum(VIEW_TYPES), label: label.optional() };
+const roleList = z.array(name).min(1);
+/** `roles`: who gets to see the view; without them everyone who may read the object (D-350). */
+const common = { type: z.enum(VIEW_TYPES), label: label.optional(), roles: roleList.optional() };
 
 const limit = z.string().regex(LIMIT);
 /** What a number means by its limits, and a bar (D-298). */
@@ -497,7 +499,6 @@ const objectViewsSchema = z.strictObject({
   object: name,
   views: z.record(z.string(), z.unknown()),
 });
-const roleList = z.array(name).min(1);
 export const appViewsSchema = z.strictObject({
   /** `roles` of a group or page: who gets to see it; without them everyone (faz-20/03). */
   menu: z
@@ -680,6 +681,16 @@ export function parseViews(
         fields,
         objects,
       );
+      const shownTo = (v as { roles?: string[] }).roles;
+      if (shownTo) {
+        checkRoles(src, at, shownTo, roles);
+        // Without them the app shows ones it makes itself, with all fields.
+        if (type === 'form' || vname === 'list')
+          src.diag('VW004', [...at, 'roles'], `everybody needs the ${type} '${vname}'`, {
+            hint: 'name a second view for some; read: [<role>] on a field hides the field',
+          });
+        if (view) view.roles = [...shownTo];
+      }
       if (view) views.push(view);
     }
   }
@@ -695,13 +706,6 @@ export function parseViews(
   if (!app) return out;
   const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'hidden', 'pages']);
   if (!def) return out;
-  const checkRoles = (at: PathSeg[], list: readonly string[] | undefined) =>
-    list?.forEach((r, i) => {
-      if (roles && !roles.includes(r))
-        app.src.diag('SD036', [...at, 'roles', i], `role '${r}' is not declared in app.yaml`, {
-          hint: hintFor(r, roles, 'roles'),
-        });
-    });
   const linked = new Set<string>();
   const pages: PageDef[] = [];
   const pageNames = new Set(Object.keys(def.pages ?? {}));
@@ -724,7 +728,7 @@ export function parseViews(
       linked,
       signals,
     };
-    checkRoles(at, p.roles);
+    checkRoles(app.src, at, p.roles, roles);
     const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
     const page: PageDef = {
       name: pname,
@@ -755,7 +759,7 @@ export function parseViews(
   if (def.menu) {
     const seen = new Set<string>();
     out.menu = def.menu.map((g, gi) => {
-      checkRoles(['menu', gi], g.roles);
+      checkRoles(app.src, ['menu', gi], g.roles, roles);
       g.items.forEach((item, ii) => {
         if (seen.has(item))
           app.src.diag('VW011', ['menu', gi, 'items', ii], `menu item '${item}' is listed twice`);
@@ -807,6 +811,21 @@ export function parseViews(
   }
   if (def.pages) out.pages = pages.sort((a, b) => a.name.localeCompare(b.name));
   return out;
+}
+
+/** Of a view, a page or a menu group. */
+function checkRoles(
+  src: SourceFile,
+  at: PathSeg[],
+  list: readonly string[] | undefined,
+  roles: readonly string[] | undefined,
+): void {
+  list?.forEach((r, i) => {
+    if (roles && !roles.includes(r))
+      src.diag('SD036', [...at, 'roles', i], `role '${r}' is not declared in app.yaml`, {
+        hint: hintFor(r, roles, 'roles'),
+      });
+  });
 }
 
 function hintFor(input: string, candidates: Iterable<string>, what: string): string {

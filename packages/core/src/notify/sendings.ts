@@ -4,7 +4,7 @@
  * person has read. The email goes through the outbox; `sd_core.sendings` keeps who sent what to
  * whom for the activity of the record.
  */
-import { SEND_TO_MAX, type SpecModel } from '@specdesk/spec';
+import { modelFor, SEND_TO_MAX, type SpecModel } from '@specdesk/spec';
 import { DataError } from '../data/errors.js';
 import { mayUpdate, readableRecord } from '../data/record-access.js';
 import type { Ctx } from '../data/records.js';
@@ -106,7 +106,7 @@ export function createSendings(
       if (!ctx.userId || !(await mayUpdate(db, def, ctx, doc)))
         throw new DataError(object, 'DA002', `no permission to send this ${object}`);
 
-      const { view, to, subject, text } = checkMessage(model, object, m);
+      const { view, to, subject, text } = checkMessage(modelFor(model, ctx.roles), object, m);
       const file = await pdf(db, ctx, object, id, {
         view,
         lang: m.lang,

@@ -314,6 +314,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     }));
   checkWatches(model, viewFiles);
   checkDrafts(model, viewFiles);
+  checkViewRoles(model, viewFiles);
   checkAttention(model, appViewFiles[0]?.src);
   checkViewCodes(model, viewFiles);
   const wrong = sortDiagnostics([...viewFiles, ...appViewFiles].flatMap((v) => v.src.diagnostics));
@@ -380,13 +381,39 @@ function checkWatches(
           continue;
         }
         const why = watchBlocked(model, v, role);
-        if (why && why !== 'field')
+        if (why === 'view')
+          bad(
+            `the report is not for '${role}', and the notice leads there`,
+            `add ${role} to the roles of the report`,
+          );
+        else if (why && why !== 'field')
           bad(
             `'${role}' does not read every ${why.name}, and would be told of others' records`,
             `name a role that reads all of ${why.name}`,
           );
         else if (why) bad(`'${role}' may not read a field of this report`, 'name a role that may');
       }
+  }
+}
+
+/** A view for a role that may not read its records would be there for nobody of it (D-350). */
+function checkViewRoles(
+  model: SpecModel,
+  files: readonly { src: SourceFile; data: Record<string, unknown> }[],
+): void {
+  for (const v of model.views ?? []) {
+    const def = model.objects.find((o) => o.name === v.object);
+    if (!v.roles || !def) continue;
+    const src = files.find(
+      (f) =>
+        f.data['object'] === v.object &&
+        Object.hasOwn((f.data['views'] as object | undefined) ?? {}, v.name),
+    )?.src;
+    for (const [i, role] of v.roles.entries())
+      if (model.app.roles.includes(role) && !can(def, [role], 'read'))
+        src?.diag('VW024', ['views', v.name, 'roles', i], `${role} may not read ${v.object}`, {
+          hint: `leave ${role} out, or let it read ${v.object}`,
+        });
   }
 }
 
