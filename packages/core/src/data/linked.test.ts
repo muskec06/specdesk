@@ -178,10 +178,19 @@ describe('row rules over links', () => {
     expect(allows(def, a, doc, { userId: who.bo.userId, assumeLinked: true })).toBe(true);
   });
 
-  it('are no filter people can ask with, and values stay inside', async () => {
+  it('hold for what people ask over a link (D-355), and values stay inside', async () => {
+    const asked = (ctx: Ctx, of: string) =>
+      svc.list(ctx, 'session', { filter: { 'trainer.user': of } }).then((r) => r.total);
+    expect(await asked(who.office, who.bo.userId)).toBeGreaterThan(0);
+    expect(await asked(who.ann, who.ann.userId)).toBeGreaterThan(0);
+    expect(await asked(who.ann, who.bo.userId)).toBe(0);
+    // A role that sees the sessions by its rule, but no trainer, learns nothing of them.
+    const blind: Ctx = { ...who.bo, roles: ['r0'] };
+    expect((await svc.list(blind, 'session')).total).toBeGreaterThan(0);
+    expect(await asked(blind, who.bo.userId)).toBe(0);
     await expect(
-      svc.list(who.ann, 'session', { filter: { 'trainer.user': who.bo.userId } }),
-    ).rejects.toThrow(/trainer\.user/);
+      svc.list(who.office, 'session', { filter: { 'trainer.school.city': 'Bonn' } }),
+    ).rejects.toThrow(/trainer\.school\.city/);
     const doc = (await svc.get(who.ann, 'session', session['Safety']!))!;
     expect(Object.keys(doc).filter((k) => k.includes('.'))).toEqual([]);
   });
