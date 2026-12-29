@@ -363,10 +363,10 @@ const CASES = {
     await show('a server that starts later has them too', 'x=6,y=2,z=4', c);
     const [t] = await rows(
       'sig',
-      // The one of alerts knows who was told, not the values.
+      // The one of alerts knows who was told, the one of silence who wants quiet; none the values.
       sql`SELECT count(*)::int AS n, (SELECT count(*)::int FROM sd_core.signal_alerts) AS told
         FROM information_schema.tables
-        WHERE table_name LIKE '%signal%' AND table_name <> 'signal_alerts'`,
+        WHERE table_name LIKE '%signal%' AND table_name NOT IN ('signal_alerts', 'signal_silence')`,
     );
     check('no table holds them', t.n === 0 && t.told === 0, `${t.n} ${t.told}`);
     await b.stop();
