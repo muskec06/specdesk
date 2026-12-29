@@ -74,3 +74,11 @@
 - Run: `DATABASE_URL=... SIGNAL_MINUTES=0 node scripts/load-signals.mjs`
 - Decision: D-333
 - Limit: at 100,000 values told a second in one process about 30% of a core, and one save in twenty waits 50 ms
+
+### faz-33/07 — done (6cb02f6)
+
+- What: security review of live values with its fixes (`STREAMS`, `PART` in server live.ts, `take(most)` of the follower, `more` in the `signal` event, `keepRate` in app.ts), eval task `live-values` with replay and two runs, report, steps of phase 34
+- For the next step: 34/01 makes room first (studio 97.8 of 100 KB, DECISIONS.md, browser scripts of the night)
+- Run: `npx vitest run packages/server/src/signals.test.ts packages/core/src/live packages/evals`
+- Decision: D-334
+- Open: large ordinary answers nobody reads fill the memory (34/08); a decimal signal has no number of places to show; the MCP tool `objects` says that a spec has errors without naming them

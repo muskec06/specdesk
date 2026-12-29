@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-picture-of-a-linked-record
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-lower-than-its-peers
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-28-faz-33-faz-sonu.md](reports/2026-12-28-faz-33-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33
 
@@ -54,7 +54,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-room](steps/faz-34/01-room.md) | done | 253018e |
 | [02-draft-by-condition](steps/faz-34/02-draft-by-condition.md) | done | 837c6ac |
-| [03-picture-of-a-linked-record](steps/faz-34/03-picture-of-a-linked-record.md) | pending | |
+| [03-picture-of-a-linked-record](steps/faz-34/03-picture-of-a-linked-record.md) | done | ef5b7b7 |
 | [04-lower-than-its-peers](steps/faz-34/04-lower-than-its-peers.md) | pending | |
 | [05-components-go-places](steps/faz-34/05-components-go-places.md) | pending | |
 | [06-a-value-tells-somebody](steps/faz-34/06-a-value-tells-somebody.md) | pending | |
@@ -63,6 +63,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-phase-34-close](steps/faz-34/09-phase-34-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-34/03 — done (5164254)
+
+- What exists: `cards.picture` (views.ts `listCards`, `farRef` with files allowed), `RecordCard.image` with `object` and `id` of the record it comes from (model/cards.ts), "Picture from" in cards-editor.tsx; faults of examples/workshop show their machine, wide and on a phone (`ui-workshop`)
+- For the next step: a component of the workshop can show the same photo; the lookup of linked records reads pictures and names in one request each for a page of cards
+- Run: `npx vitest run packages/spec/src/cards.test.ts packages/ui/src/app/record-tiles.test.tsx`
+- Decision: D-337
+- Fixed on the way: `ui-studio-signals` waited for a fold that a late drawing had closed; it opens it again
+- Open: pictures are the full files, loaded when they come into view, as before
 
 ### faz-34/02 — done (837c6ac)
 
@@ -81,14 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-335
 - Measured: longest browser scripts offline 97 s, second-step 86 s, access 82 s, visual 71 s, studio-fit 70 s. Looked at twice: axe on six screens in `ui-visual` and `ui-access`, with other records; left, as it is about 12 s
 - Room is still short in the text of `hooks` (18 characters), `workflow` (16) and the general one (11)
-
-### faz-33/07 — done (6cb02f6)
-
-- What: security review of live values with its fixes (`STREAMS`, `PART` in server live.ts, `take(most)` of the follower, `more` in the `signal` event, `keepRate` in app.ts), eval task `live-values` with replay and two runs, report, steps of phase 34
-- For the next step: 34/01 makes room first (studio 97.8 of 100 KB, DECISIONS.md, browser scripts of the night)
-- Run: `npx vitest run packages/server/src/signals.test.ts packages/core/src/live packages/evals`
-- Decision: D-334
-- Open: large ordinary answers nobody reads fill the memory (34/08); a decimal signal has no number of places to show; the MCP tool `objects` says that a spec has errors without naming them
 
 ## Tried and dropped
 - (none)
