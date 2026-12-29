@@ -428,6 +428,24 @@ export const signalSchema = z.strictObject({
   stale_after: z.union([z.string(), z.number()]).optional(),
   /** At most one value per key in that time; default 1s. */
   every: z.union([z.string(), z.number()]).optional(),
+  /** Who is told when a value is past a limit, or when none comes (D-340); SG006. */
+  alerts: z
+    .array(
+      z.strictObject({
+        /** `>80`: of a number. */
+        when: z.string().optional(),
+        /** No value for that long. */
+        silent: z.union([z.string(), z.number()]).optional(),
+        /** How long it has to last, and to be over; default 1m. */
+        for: z.union([z.string(), z.number()]).optional(),
+        /** How far back on the good side a number has to be before it is over. */
+        back: z.number().positive().optional(),
+        /** Roles, and fields of the record that link to a user. */
+        to: z.union([z.string(), z.array(z.string()).min(1)]),
+      }),
+    )
+    .min(1)
+    .optional(),
   sample: z
     .array(z.union([z.string(), z.number(), z.boolean()]))
     .min(1)

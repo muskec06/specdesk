@@ -6,14 +6,20 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { blockOps, newBlock, pageOf, sourceSwitchOps } from '../model/page-editor.js';
 import { filterableObjects } from '../model/page-filter-editor.js';
 import type { PatchOp } from '../model/object-editor.js';
-import { newSignalOps, removeSignalOps, signalOps, signalRows } from '../model/signal-editor.js';
+import {
+  alertOps,
+  newSignalOps,
+  removeSignalOps,
+  signalOps,
+  signalRows,
+} from '../model/signal-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
 const APP = `app: plant
 roles: [chief, sensor]
 signals:
-  heat: { type: decimal, unit: °C, of: machine, write: [sensor], sample: [21.5, 22] }
+  heat: { type: decimal, unit: °C, of: machine, write: [sensor], sample: [21.5, 22], alerts: [{ when: '>80', for: 2m, to: chief }] }
   queue: { type: int, read: [chief], write: [sensor], every: 7s }
   mode: { type: select, options: [on, off], of: machine, write: [sensor] }
 `;
@@ -55,6 +61,7 @@ describe('signals of app.yaml (faz-33/04b)', () => {
     expect(signalOps(heat!, 'type', 'select')).toEqual([
       { at: 'signals.heat.type', set: 'select' },
       { at: 'signals.heat.unit', remove: true },
+      { at: 'signals.heat.alerts', remove: true },
       { at: 'signals.heat.sample', remove: true },
     ]);
     expect(signalOps(mode!, 'type', 'bool')).toEqual([
@@ -79,6 +86,18 @@ describe('signals of app.yaml (faz-33/04b)', () => {
     const set = { type: 'int', label: 'Speed', read: ['a'], write: ['sensor'] };
     expect(newSignalOps([], s)).toEqual([{ at: 'signals', set: { speed: set } }]);
     expect(newSignalOps([heat!], s)).toEqual([{ at: 'signals.speed', set }]);
+    const alert = heat!.alerts[0]!;
+    expect(alert).toEqual({ when: '>80', silent: '', for: '2m', back: '', to: ['chief'] });
+    expect(alertOps(heat!, 1, { ...alert, back: '5', to: ['chief', 'keeper'] })).toEqual([
+      {
+        at: 'signals.heat.alerts.1',
+        set: { when: '>80', for: '2m', back: 5, to: ['chief', 'keeper'] },
+      },
+    ]);
+    expect(alertOps(queue!, 0, alert)).toEqual([
+      { at: 'signals.queue.alerts', set: [{ when: '>80', for: '2m', to: 'chief' }] },
+    ]);
+    expect(alertOps(heat!, 0)).toEqual([{ at: 'signals.heat.alerts', remove: true }]);
     expect(removeSignalOps([heat!], 'heat')).toEqual([{ at: 'signals', remove: true }]);
   });
 });
@@ -166,6 +185,39 @@ describe('signals in the studio', () => {
       expect(last()?.at(-1)).toEqual({
         at: 'signals.speed',
         set: { type: 'decimal', label: 'Speed', of: 'machine', write: ['sensor'] },
+      }),
+    );
+  });
+
+  it('tell people of a limit and of silence, by choice (faz-34/06)', async () => {
+    const { last, user } = open('/studio/app/signals');
+    const alert = await screen.findByRole('group', { name: 'heat Alert 1' });
+    const limit = within(alert).getByLabelText('heat Alert 1: Limit');
+    await user.clear(limit);
+    await user.type(limit, '85');
+    await user.tab();
+    await waitFor(() =>
+      expect(last()).toEqual([
+        { at: 'signals.heat.alerts.0', set: { when: '>85', for: '2m', to: 'chief' } },
+      ]),
+    );
+    await user.selectOptions(screen.getByLabelText('heat Alert 1: When'), 'No values come');
+    await waitFor(() =>
+      expect(last()?.at(-1)).toEqual({
+        at: 'signals.heat.alerts.0',
+        set: { silent: '2m', to: 'chief' },
+      }),
+    );
+    // Only those who may see the values can be told; the last one is not taken away by a tick.
+    expect(within(alert).queryByLabelText('heat Alert 1: Told keeper')).toBeNull();
+    await user.click(screen.getByLabelText('heat Alert 1: Told chief'));
+    expect(await screen.findByText(/^Somebody has to be told/)).toBeTruthy();
+    // A choice has no limit: a new alert there is about silence.
+    await user.click(screen.getByRole('button', { name: 'mode: Add alert' }));
+    await waitFor(() =>
+      expect(last()?.at(-1)).toEqual({
+        at: 'signals.mode.alerts',
+        set: [{ silent: '5m', to: 'chief' }],
       }),
     );
   });

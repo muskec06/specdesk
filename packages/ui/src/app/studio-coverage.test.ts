@@ -132,6 +132,8 @@ const EDITED = new Set([
   ...under('app', ['signals']),
   ...under('app.signals', ['label', 'options', ...SIGNAL_SETTINGS]),
   ...under('app.signals.options', ['value', 'label', 'tone']),
+  ...under('app.signals', ['alerts']),
+  ...under('app.signals.alerts', ['when', 'silent', 'for', 'back', 'to']),
   ...under('app', ['forms']),
   ...under('app.forms', [
     'object',
@@ -326,6 +328,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'marks-editor.tsx': 2,
   // The name of a live value and what is typed about it (one for unit, samples, description).
   'signals-editor.tsx': 3,
+  // The number of a limit and how far back it is over.
+  'signal-alerts-editor.tsx': 2,
   'view-editor.tsx': 6,
   'view-forms.tsx': 3,
 };

@@ -420,6 +420,12 @@ export const CODES = {
     explain:
       'A signal is an int, a decimal, a bool, a select with `options` or a text of at most 200 characters. `unit` is for numbers. `sample` gives the values shown with sample data.\nExample: state: { type: select, options: [running, stopped], sample: [running], ... }',
   },
+  SG006: {
+    title: 'bad alert of a signal',
+    hint: "alerts: [{ when: '>80', for: 1m, to: chief }, { silent: 5m, to: chief }]",
+    explain:
+      '`alerts` of a signal tell people by a notice: `when` is a limit of a number that it is past for as long as `for` says (default 1m), `silent` how long no value came. `to` names roles that may read the signal, or with `of` a field of the record that links to a user. It is told once, and once when it is over: well again for as long; `back` says how far on the good side a number has to be for that.\nExample: temperature: { type: decimal, of: machine, write: [sensor], alerts: [{ when: ">80", for: 1m, back: 5, to: chief }] }',
+  },
   TH001: {
     title: 'invalid theme color',
     hint: 'use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink',

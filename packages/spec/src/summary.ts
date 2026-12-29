@@ -135,6 +135,7 @@ export function signalsSummary(): string {
     '  of: <object>: each key is a record of it, seen by those who may read that record; without it the key is a short text of your choice',
     '  read, write*: [roles]; read: default with of: every role that may read the object, else needed; a source gets a role of its own that may read the object',
     '  every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h, 1d',
+    "  alerts: [{when: '>80', for: 1m (default), back: 5, to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and one when it is over",
     '  sample: [values] shown without a database (render, studio preview) and in a demo; a real server shows only what was sent',
     'send: POST /api/v1/_signals {values: [{signal, key, value, at?}]} (up to 1000); newest: GET /api/v1/_signals?signal=a,b',
     'on a page: kpi: {signal: temperature, filter: name=Press 1, marks: {warning: ">70", danger: ">80"}} (first record of `of`; or key: <text>); chart: {signal, chart: bar | hbar (lying), many; line, one}',

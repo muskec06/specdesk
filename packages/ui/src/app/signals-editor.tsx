@@ -30,6 +30,7 @@ import { useApp } from './context.js';
 import { useObjectNames } from './new-fields.js';
 import { OptionsTable } from './object-editor.js';
 import { RolePicks } from './role-picks.js';
+import { SignalAlertsEditor } from './signal-alerts-editor.js';
 import { useSpecModel, useSpecRoles, useStudioDraft, type StudioDraft } from './studio-draft.js';
 import { CARD, HEAD, STACK } from './studio-parts.js';
 
@@ -63,6 +64,15 @@ function SignalCard({ d, row, rows }: { d: StudioDraft; row: SignalRow; rows: Si
   const used = pagesOf(model.pages, row.name).map((p) => i18nLabel(p.label, lang));
   const objectName = useObjectNames();
   const s = row.settings;
+  const def = model.objects.find((o) => o.name === s.of);
+  // Whoever may see the values, and those the record names.
+  const readers = s.read
+    ? s.read.split(', ')
+    : roles.filter((r) => def?.permissions[r]?.ops.includes('read'));
+  const people = [
+    ...readers,
+    ...(def?.fields.filter((f) => f.type === 'link' && f.to === 'user').map((f) => f.name) ?? []),
+  ];
   const set = (key: 'label' | SignalSetting, v: string) => d.add(signalOps(row, key, v, lang));
   const word = (key: SignalSetting | 'label' | 'options') => t(`studio.signal.${key}`, lang);
   const own = (key: SignalSetting | 'label') => `${row.name} ${word(key)}`;
@@ -140,6 +150,7 @@ function SignalCard({ d, row, rows }: { d: StudioDraft; row: SignalRow; rows: Si
       ) : null}
       {who('write', t('studio.pickRole', lang))}
       {who('read', t(s.of ? 'studio.signal.readOf' : 'studio.pickRole', lang))}
+      <SignalAlertsEditor d={d} row={row} people={people} time={(v) => time(v, lang)} />
       <div className="flex w-full flex-wrap gap-3">
         {typed(
           'sample',

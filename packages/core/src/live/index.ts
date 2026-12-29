@@ -8,6 +8,14 @@ export {
   type LiveHub,
 } from './live.js';
 export {
+  createSignalAlerts,
+  type AlertHit,
+  type AlertNews,
+  type SayAlert,
+  type SignalAlerts,
+  type SignalAlertsOptions,
+} from './alerts.js';
+export {
   createSignalHub,
   SIGNAL_KEYS,
   SIGNALS_AT_ONCE,

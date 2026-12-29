@@ -26,11 +26,13 @@ export interface InboxViewModel {
 export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lang): InboxViewModel {
   const items = notes.map((n): InboxItem => {
     const def = model.objects.find((o) => o.name === n.object);
+    // A live value without records stands for itself (D-340).
+    const from = def ?? model.app.signals?.find((s) => s.name === n.object);
     const item: InboxItem = {
       id: n.id,
       // Without a title: the record is gone or out of the reader's reach.
       title: n.title ? sayNotice(n.title, lang, model.objects) : t('inbox.gone', lang),
-      object: def ? label(def.label, lang) : n.object,
+      object: from ? label(from.label, lang) : n.object,
       at: n.created_at,
       unread: n.read_at === null,
     };

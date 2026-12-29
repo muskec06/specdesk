@@ -329,7 +329,14 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
   if (model.app.signals)
     out.app = {
       ...out.app,
-      signals: model.app.signals.filter((s) => s.read.some((r) => roles.includes(r))),
+      signals: model.app.signals
+        .filter((s) => s.read.some((r) => roles.includes(r)))
+        // Who is told is a matter of the server.
+        .map((s) => {
+          const seen = { ...s };
+          delete seen.alerts;
+          return seen;
+        }),
     };
   if (views) out.views = views;
   if (model.menu)

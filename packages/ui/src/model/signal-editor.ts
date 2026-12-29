@@ -27,6 +27,17 @@ export type SignalSetting = (typeof SIGNAL_SETTINGS)[number];
 export const EVERY_TIMES = ['250ms', '500ms', '1s', '2s', '5s', '10s', '30s', '1m', '5m', '1h'];
 export const STALE_TIMES = ['5s', '10s', '30s', '1m', '5m', '15m', '1h', '6h', '1d'];
 
+export const ALERT_TIMES = ['10s', '30s', '1m', '5m', '10m', '30m', '1h', '6h', '1d'];
+
+/** One of `alerts` (D-340), '' when unset. */
+export interface AlertRow {
+  when: string;
+  silent: string;
+  for: string;
+  back: string;
+  to: string[];
+}
+
 export interface SignalRow {
   name: string;
   path: string;
@@ -37,6 +48,7 @@ export interface SignalRow {
   settings: Record<SignalSetting, string>;
   /** Options as written. */
   optionItems: unknown[];
+  alerts: AlertRow[];
   /** Signals have none; the options of a field may be one. */
   default: '';
   problems: StudioDiagnostic[];
@@ -66,6 +78,7 @@ export function signalRows(
     const name = text(p.key);
     const get = (k: string) => (isMap(p.value) ? p.value.get(k, true) : undefined);
     const options = get('options');
+    const alerts: unknown = get('alerts');
     const start = (p.key as Node).range?.[0] ?? 0;
     const end = (p.value as Node | null)?.range?.[1] ?? start;
     const from = lc.linePos(start).line;
@@ -82,6 +95,17 @@ export function signalRows(
         }),
       ) as Record<SignalSetting, string>,
       optionItems: isSeq(options) ? (options.toJSON() as unknown[]) : [],
+      alerts: (isSeq(alerts) ? alerts.items : []).map((a) => {
+        const one = (k: string) => (isMap(a) ? a.get(k, true) : undefined);
+        const to = one('to');
+        return {
+          when: text(one('when')),
+          silent: text(one('silent')),
+          for: text(one('for')),
+          back: text(one('back')),
+          to: isSeq(to) ? to.items.map(text) : [text(to)].filter(Boolean),
+        };
+      }),
       default: '',
       problems: diagnostics.filter((d) => d.line >= from && d.line <= to),
     };
@@ -95,6 +119,20 @@ const sampleOf = (type: string, v: string): string | number | boolean =>
     : type === 'bool' && (v === 'true' || v === 'false')
       ? v === 'true'
       : v;
+
+/** Ops for one alert, a new one at the end; without `next` it goes. */
+export function alertOps(row: SignalRow, i: number, next?: AlertRow): PatchOp[] {
+  const all = `${row.path}.alerts`;
+  if (!next) return [{ at: row.alerts.length > 1 ? `${all}.${i}` : all, remove: true }];
+  const set = {
+    ...(next.when ? { when: next.when } : {}),
+    ...(next.silent ? { silent: next.silent } : {}),
+    ...(next.for ? { for: next.for } : {}),
+    ...(next.back ? { back: Number(next.back) } : {}),
+    to: next.to.length === 1 ? next.to[0]! : next.to,
+  };
+  return [row.alerts.length ? { at: `${all}.${i}`, set } : { at: all, set: [set] }];
+}
 
 /** Ops for one setting ('' removes it). */
 export function signalOps(
@@ -116,6 +154,8 @@ export function signalOps(
   const gone = [
     ...(row.settings.unit && !isNumber(v) ? ['unit'] : []),
     ...(row.optionItems.length ? ['options'] : []),
+    // A limit is of a number; silence is of all.
+    ...(!isNumber(v) && row.alerts.some((a) => a.when) ? ['alerts'] : []),
     ...(row.settings.sample && !(row.settings.type === 'int' && v === 'decimal') ? ['sample'] : []),
   ];
   return [{ at, set: v }, ...gone.map((k) => ({ at: `${row.path}.${k}`, remove: true as const }))];
@@ -166,6 +206,10 @@ export const renderSignals = (rows: SignalRow[]): string =>
       `${r.name}: ${SIGNAL_SETTINGS.filter((k) => r.settings[k])
         .map((k) => `${k}=${r.settings[k]}`)
         .join(' ')}`,
+      ...r.alerts.map(
+        (a) =>
+          `  alert ${a.when ? `${a.when} for ${a.for || '1m'}${a.back ? ` back ${a.back}` : ''}` : `silent ${a.silent}`}: ${a.to.join(', ')}`,
+      ),
       ...r.problems.map((p) => `  ! ${p.line} ${p.code} ${p.message}`),
     ])
     .join('\n');

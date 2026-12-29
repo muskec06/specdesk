@@ -5,6 +5,8 @@ import {
   createIntegrations,
   createPlatform,
   createRecordService,
+  createSignalAlerts,
+  sql,
   testDb,
   toPhysical,
 } from '@specdesk/core';
@@ -14,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { alertWords } from './alert-words.js';
 import { run } from './index.js';
 
 const APP = resolve(import.meta.dirname, '../../../examples/workshop');
@@ -80,6 +83,57 @@ describe('examples/workshop', () => {
       await db.close();
     }
   }, 40_000);
+  it('tells the chief once of a machine that stays too hot (faz-34/06)', async () => {
+    const { model } = await loadSpecDir(APP);
+    const db = await testDb();
+    await applyMigration(db, toPhysical(model!), { model: model! });
+    const pf = createPlatform(db);
+    const tenantId = (await pf.createTenant('Plant')).id;
+    for (const [name, role, lang] of [
+      ['ann', 'chief', 'en'],
+      ['can', 'chief', 'tr'],
+      ['dee', 'fitter', 'en'],
+    ] as const) {
+      const u = await pf.createUser({ email: `${name}@x.test` });
+      await pf.addMember(tenantId, u.id, [role]);
+      await db.query(sql`UPDATE sd_core.users SET lang = ${lang} WHERE id = ${u.id}`);
+    }
+    const records = createRecordService(db, model!);
+    const ids: string[] = [];
+    for (const name of ['Press 1', 'Press 2', 'Saw 1', 'Saw 2'])
+      ids.push((await records.insert({ tenantId }, 'machine', { name, hall: 'north' })).id);
+    let now = Date.UTC(2027, 4, 20, 9);
+    const alerts = createSignalAlerts(db, model!, { now: () => now, say: alertWords(model!) });
+    const heat = model!.app.signals!.find((s) => s.name === 'temperature')!;
+    const run = async (seconds: number, value: number, keys: string[]) => {
+      for (let i = 0; i < seconds; i += 5) {
+        for (const key of keys) alerts.heard(tenantId, heat, key, value, now);
+        now += 5000;
+        await alerts.look({ sure: () => Promise.resolve(true) });
+      }
+      const rows = await db.query<{ title: string }>(
+        sql`WITH n AS (DELETE FROM sd_core.notifications RETURNING *) SELECT n.title FROM n
+          JOIN sd_core.users u ON u.id = n.user_id ORDER BY u.email, n.id`,
+      );
+      return rows.map((r) => r.title);
+    };
+    expect(await run(55, 83.2, [ids[0]!])).toEqual([]);
+    expect(await run(300, 83.2, [ids[0]!])).toEqual([
+      'Limit passed: Temperature · Press 1: 83.2 °C (limit >80, for 1 min)',
+      'Sınır aşıldı: Sıcaklık · Press 1: 83,2 °C (sınır >80, 1 dk boyunca)',
+    ]);
+    expect(await run(120, 71, ids)).toEqual([
+      'All well again: Temperature · Press 1: 71 °C',
+      'Yeniden normal: Sıcaklık · Press 1: 71 °C',
+    ]);
+    now += 11 * 60_000;
+    const [silent] = await run(5, 71, []);
+    expect(silent).toMatch(
+      /^No values: Temperature · \w+ \d; \w+ \d; \w+ \d; 1 more \(for 10 min\)$/,
+    );
+    await db.close();
+  }, 60_000);
+
   it('has its script in the docs', () => {
     const docs = readFileSync(resolve(APP, '../../docs/site/signals.md'), 'utf8');
     const script = readFileSync(join(APP, 'send.mjs'), 'utf8');

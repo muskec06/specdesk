@@ -24,6 +24,7 @@ import { createPdfRenderer } from '@specdesk/ui/node';
 import { existsSync } from 'node:fs';
 import { packageAssets } from './package-assets.js';
 import { join, resolve } from 'node:path';
+import { alertWords } from './alert-words.js';
 import type { ServeConfig } from './config.js';
 import type { Serving } from './serve.js';
 
@@ -102,6 +103,7 @@ export async function serveDemo(
       hooks,
       files: data.files,
       pdf: createPdfRenderer(model, dir, config.publicUrl),
+      alertWords: alertWords(model),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,

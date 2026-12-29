@@ -189,4 +189,75 @@ describe('signals in the spec (D-322)', () => {
     expect(signalMisfit({ type: 'select', options: [{ value: 'a' }] }, 'a')).toBeUndefined();
     expect(signalMisfit({ type: 'select', options: ['a'] }, 'b')).toBe('must be one of a');
   });
+
+  it('names who is told of a limit and of silence (D-340)', () => {
+    const { model, diagnostics } = load(`
+  heat:
+    type: decimal
+    of: machine
+    write: [sensor]
+    alerts:
+      - { when: '> 80', back: 5, to: chief }
+      - { when: '>80', for: 1h, to: [chief, fitter] }
+      - { silent: 5m, to: chief }
+`);
+    expect(diagnostics).toEqual([]);
+    expect(model!.app.signals![0]!.alerts).toEqual([
+      { when: '> 80', for: 60_000, back: 5, to: ['chief'] },
+      { when: '>80', for: 3_600_000, to: ['chief', 'fitter'] },
+      { for: 300_000, to: ['chief'] },
+    ]);
+    expect(modelFor(model!, ['chief']).app.signals![0]).not.toHaveProperty('alerts');
+  });
+
+  it('says what is wrong with an alert', () => {
+    const alert = (a: string, type = 'decimal') =>
+      says(`{ type: ${type}, of: machine, write: [sensor], read: [chief], alerts: [${a}] }`).map(
+        (x) => x.replace(/^\d+ /, ''),
+      );
+    expect({
+      both: alert(`{ when: '>1', silent: 5m, to: chief }`),
+      none: alert('{ to: chief }'),
+      limit: alert('{ when: 80, to: chief }').concat(alert(`{ when: hot, to: chief }`)),
+      type: alert(`{ when: '>1', to: chief }`, 'bool'),
+      silent: alert('{ silent: 5m, back: 2, to: chief }'),
+      time: alert(`{ when: '>1', for: soon, to: chief }`).concat(
+        alert('{ silent: 1s, to: chief }'),
+        alert('{ silent: 30d, to: chief }'),
+      ),
+      twice: alert(`{ when: '>1', to: chief }, { when: '> 1', for: 60s, to: chief }`),
+      who: alert('{ silent: 5m, to: cheif }').concat(alert('{ silent: 5m, to: [chief, fitter] }')),
+    }).toMatchInlineSnapshot(`
+      {
+        "both": [
+          "SG006 an alert needs one of 'when' and 'silent' | { when: '>80', for: 1m, to: chief } or { silent: 5m, to: chief }",
+        ],
+        "limit": [
+          "SD012 'when' must be string, got number",
+          "SG006 'hot' is not a limit | like '>80' or '<=5'",
+        ],
+        "none": [
+          "SG006 an alert needs one of 'when' and 'silent' | { when: '>80', for: 1m, to: chief } or { silent: 5m, to: chief }",
+        ],
+        "silent": [
+          "SG006 'back' goes with 'when' | silent says how long itself",
+        ],
+        "time": [
+          "SG004 'for' is not a time: soon",
+          "SG004 'silent' must be longer than 'every', or it is always silent",
+          "SG004 'silent' of an alert must be from 1s to 7d",
+        ],
+        "twice": [
+          "SG006 the same alert is there already | name everybody in one: to: [a, b]",
+        ],
+        "type": [
+          "SG006 bool has no limit | only a number has; use silent",
+        ],
+        "who": [
+          "SG001 'cheif' is not a role or a user link field of machine | did you mean 'chief'?",
+          "SG003 role fitter is told of t but may not read it",
+        ],
+      }
+    `);
+  });
 });

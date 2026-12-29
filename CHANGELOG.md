@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 34 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 35 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -43,6 +43,9 @@ Phase 34 (rounded off, being built):
 - Components of an app link to records, lists and pages: `ctx.href('machine', id)` gives the address, none where the reader
   may not open it, and `Link` of `@specdesk/ui` goes there without loading the page anew. The tiles of `examples/workshop`
   open their machine; `scaffold component --signal` writes such links.
+- `alerts` of a signal tell people by a notice, in the app and by email: `{ when: '>80', for: 1m, back: 5, to: chief }` for a
+  value that stays past a limit, `{ silent: 10m, to: chief }` for a source that fell silent; once when it begins and once
+  when it is over, also with several servers (SG006). The studio has it. Platform schema 35.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

@@ -46,6 +46,7 @@ import { appFiles, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import { noticeWords } from './notice-words.js';
+import { alertWords } from './alert-words.js';
 import { watchWords } from './watch-words.js';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
@@ -239,6 +240,7 @@ export async function serveCommand(
       trustProxy: config.trustProxy,
       emailOutbox: config.mail !== undefined,
       noticeWords: noticeWords(served),
+      alertWords: alertWords(served),
       emailLinks: config.mail !== undefined && config.publicUrl !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),

@@ -4,6 +4,8 @@ Machines, their faults, and how fast and how warm each machine is right now. Spe
 history, only the newest value (docs/site/signals.md). The page shows them in a chart and in a component of the app,
 `components/machine_wall`, which says in words when a machine is too hot, stands still, or nothing is heard of it.
 
+The chief is told when a machine stays above 80 °C for a minute, once, and when it is well again (`alerts` in app.yaml).
+
 ```bash
 pnpm specdesk check examples/workshop
 pnpm specdesk serve examples/workshop --demo

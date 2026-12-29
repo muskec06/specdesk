@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** The title of a notice about live values (D-340), in one language. Server only. */
+import type { SignalAlert, SignalDef, SpecModel } from '@specdesk/spec/browser';
+import { label, type Lang } from '../i18n.js';
+import { ageText, valueText } from './signal-values.js';
+import type { DataSource } from './source.js';
+import { loadTitles } from './views.js';
+
+export interface AlertFound {
+  signal: SignalDef;
+  alert: SignalAlert;
+  hits: { key: string; value?: string | number | boolean }[];
+  over: boolean;
+}
+
+/** Named one by one; more are a number. */
+const NAMED = 3;
+const WORDS = {
+  en: {
+    past: 'Limit passed',
+    silent: 'No values',
+    over: 'All well again',
+    limit: 'limit',
+    since: 'for {time}',
+    more: '{n} more',
+  },
+  tr: {
+    past: 'Sınır aşıldı',
+    silent: 'Değer gelmiyor',
+    over: 'Yeniden normal',
+    limit: 'sınır',
+    since: '{time} boyunca',
+    more: '{n} tane daha',
+  },
+};
+
+/** "Limit passed: Temperature · Press 1: 83.2 °C (limit >80, for 1 min)". */
+export async function alertNotice(
+  source: DataSource,
+  model: SpecModel,
+  { signal, alert, hits, over }: AlertFound,
+  lang: Lang,
+): Promise<string> {
+  const words = WORDS[lang];
+  const some = hits.slice(0, NAMED);
+  const titles =
+    signal.of === undefined
+      ? undefined
+      : await loadTitles(source, model, new Map([[signal.of, new Set(some.map((h) => h.key))]]));
+  const silent = alert.when === undefined;
+  const what = some.map(({ key, value }) => {
+    const name = titles?.get(`${signal.of}:${key}`) ?? key;
+    return value === undefined || (silent && !over)
+      ? name
+      : `${name}: ${valueText(signal, value, lang)}`;
+  });
+  if (hits.length > NAMED) what.push(words.more.replace('{n}', String(hits.length - NAMED)));
+  const time = words.since.replace('{time}', ageText(alert.for, lang));
+  const why = silent ? time : `${words.limit} ${alert.when}, ${time}`;
+  const head = over ? words.over : silent ? words.silent : words.past;
+  return `${head}: ${label(signal.label, lang)} · ${what.join('; ')}${over ? '' : ` (${why})`}`;
+}

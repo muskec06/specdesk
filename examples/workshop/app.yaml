@@ -13,6 +13,9 @@ signals:
     write: [sensor]
     every: 2s
     stale_after: 30s
+    alerts:
+      - { when: '>80', for: 1m, back: 5, to: chief }
+      - { silent: 10m, to: chief }
     sample: [64.5, 71.2, 21.4, 58.9, 76.8, 49.3, 66.1, 22.0, 69.7, 54.2, 61.8, 73.5]
   speed:
     type: int

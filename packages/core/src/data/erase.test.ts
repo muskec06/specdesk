@@ -189,6 +189,9 @@ describe('erasing a person (faz-26/03b)', () => {
     await db.query(sql`INSERT INTO sd_core.watches
       (id, tenant_id, app, object, view, measure, key, value, closed_at)
       VALUES (${uuidv7()}, ${tenantId}, ${at.app}, 'person', 'by_name', 'count', '["Jonas Weber"]', '3', now())`);
+    // A live value whose key somebody made of a name (faz-34/06).
+    await db.query(sql`INSERT INTO sd_core.signal_alerts (tenant_id, app, signal, alert, key, since)
+      VALUES (${tenantId}, ${at.app}, 'desk', 'silent 60000', 'desk of Jonas Weber', now())`);
   }, 60_000);
   afterAll(async () => {
     // What the platform itself takes out is no tampering (faz-32/08).

@@ -54,7 +54,7 @@ import {
 } from './schema.js';
 import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
-import { checkSignals, signalReaders, signalTimes } from './signals.js';
+import { checkSignals, signalAlerts, signalReaders, signalTimes } from './signals.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
 import {
@@ -1672,6 +1672,7 @@ const canonicalSignal = (name: string, s: SignalInput, objects: ParsedObject[]):
   read: [...signalReaders(s, objects)],
   write: [...(s.write ?? [])],
   ...signalTimes(s),
+  ...(s.alerts ? { alerts: signalAlerts(s)! } : {}),
   ...(s.sample ? { sample: [...s.sample] } : {}),
 });
 

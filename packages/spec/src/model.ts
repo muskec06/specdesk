@@ -246,7 +246,19 @@ export interface SignalDef {
   /** Milliseconds. */
   stale_after: number;
   every: number;
+  alerts?: SignalAlert[];
   sample?: SignalValue[];
+}
+
+/** Who is told of a value past its limit, or of one that no longer comes (D-340). */
+export interface SignalAlert {
+  /** A limit like `>80`; without it the alert is about silence. */
+  when?: string;
+  /** Milliseconds it has to last, and to be well again before it is over. */
+  for: number;
+  back?: number;
+  /** Roles and user link fields of the record. */
+  to: string[];
 }
 
 /** `/f/<name>`: anybody makes a record of `object` as `role`, from `fields` and `set`. */

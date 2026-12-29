@@ -72,6 +72,7 @@ export const ORGANISATION_LEFT_OUT = [
   'recovery_codes',
   'report_mails',
   'second_steps',
+  'signal_alerts',
   'sign_ins',
   'take_outs',
   'tokens',

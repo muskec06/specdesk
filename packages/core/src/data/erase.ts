@@ -220,6 +220,8 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       // What a report told about, under a name it groups by.
       await tx.query(sql`DELETE FROM sd_core.watches
         WHERE tenant_id = ${tenantId} AND app = ${app} AND ${holds(sql`key`, patterns)}`);
+      await tx.query(sql`DELETE FROM sd_core.signal_alerts
+        WHERE tenant_id = ${tenantId} AND app = ${app} AND ${holds(sql`key`, patterns)}`);
       return sent;
     };
 

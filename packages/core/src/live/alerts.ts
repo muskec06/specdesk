@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Notices about signals (D-340): a value that stays past its limit, or a source that fell silent,
+ * is told once, and once when it is over. Every process follows the values it hears; whoever writes
+ * the row of `sd_core.signal_alerts` first is the one who tells. The times in it are those of the
+ * values, the same in every process, so one that lags cannot tell an old story again.
+ */
+import {
+  parseLimit,
+  withinLimit,
+  type ObjectDef,
+  type SignalAlert,
+  type SignalDef,
+  type SignalValue,
+  type SpecModel,
+} from '@specdesk/spec';
+import { createRecordService, type Ctx } from '../data/records.js';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { createNotifier, type Notifier } from '../notify/notify.js';
+import { SIGNAL_KEYS, type SignalHub } from './signals.js';
+
+const EVERY_MS = 5000;
+/** Days a row is kept that nobody touched. */
+const KEPT = 90;
+
+export interface AlertHit {
+  key: string;
+  /** The newest value; undefined when this process has none. */
+  value?: SignalValue;
+}
+export interface AlertNews {
+  /** As the person who is told: names are read with their rights. */
+  ctx: Ctx;
+  signal: SignalDef;
+  alert: SignalAlert;
+  hits: AlertHit[];
+  /** It is well again. */
+  over: boolean;
+}
+/** The notice in a language; undefined: the first one of the app. It reads with `tx`. */
+export type SayAlert = (
+  tx: Db,
+  news: AlertNews,
+  lang: string | undefined,
+) => string | Promise<string>;
+
+const plain: SayAlert = (_tx, { signal, alert, hits, over }) =>
+  `${signal.name} ${alert.when ?? 'silent'}${over ? ' over' : ''}: ${hits.map((h) => [h.key, h.value].join(' ').trim()).join(', ')}`;
+
+export interface SignalAlertsOptions {
+  notifier?: Notifier;
+  say?: SayAlert;
+  now?: () => number;
+  /** What went wrong in a look; it is tried again with the next. */
+  onError?: (e: unknown) => void;
+}
+
+export interface SignalAlerts {
+  /** Takes note of a value; costs no query. */
+  heard(tenant: string, def: SignalDef, key: string, value: SignalValue, at: number): void;
+  /** Tells what is due; returns how many alerts began or ended by this process. */
+  look(hub: Pick<SignalHub, 'sure'>): Promise<number>;
+  start(hub: Pick<SignalHub, 'sure'>): void;
+  close(): Promise<void>;
+}
+
+interface Rule {
+  signal: SignalDef;
+  alert: SignalAlert;
+  /** In the table; other limits or times are another alert. */
+  name: string;
+}
+interface State {
+  rule: Rule;
+  tenant: string;
+  key: string;
+  value: SignalValue;
+  /** Times of values: the newest, the first bad one, the first good one after it. */
+  last: number;
+  since?: number;
+  well?: number;
+}
+
+export function createSignalAlerts(
+  db: Db,
+  model: SpecModel,
+  o: SignalAlertsOptions = {},
+): SignalAlerts {
+  const now = o.now ?? Date.now;
+  const notifier = o.notifier ?? createNotifier();
+  const say = o.say ?? plain;
+  const app = model.app.name;
+  const rules = new Map<string, Rule[]>(
+    (model.app.signals ?? []).map((signal) => [
+      signal.name,
+      (signal.alerts ?? []).map((alert) => ({
+        signal,
+        alert,
+        name: `${alert.when?.replaceAll(' ', '') ?? 'silent'} ${alert.for}`,
+      })),
+    ]),
+  );
+  const any = [...rules.values()].some((r) => r.length);
+  /** What is not older than its alert needs: past that only `open` remembers it. */
+  const states = new Map<string, State>();
+  /** Told and not over, by organisation; from the table, also of processes before this one. */
+  const open = new Map<string, Set<string>>();
+  let loaded = false;
+
+  const idOf = (r: Rule, tenant: string, key: string) =>
+    `${tenant}\n${r.signal.name}\n${r.name}\n${key}`;
+  const isOpen = (id: string, tenant: string) => open.get(tenant)?.has(id) ?? false;
+  const setOpen = (id: string, tenant: string, on: boolean) => {
+    const of = open.get(tenant) ?? new Set();
+    if (on) open.set(tenant, of.add(id));
+    else of.delete(id);
+  };
+
+  /** Past the limit, or not far enough back from it while it is open. */
+  function bad({ alert }: Rule, value: SignalValue, opened: boolean): boolean {
+    const l = parseLimit(alert.when!);
+    if (!l || typeof value !== 'number') return false;
+    const back = opened ? (alert.back ?? 0) : 0;
+    return (
+      withinLimit(l, value) || (back > 0 && withinLimit(l, l.above ? value + back : value - back))
+    );
+  }
+  /** Values that come further apart than this do not say what was between them. */
+  const gapOf = ({ alert, signal }: Rule) =>
+    alert.when === undefined ? alert.for : signal.stale_after;
+
+  function heard(
+    tenant: string,
+    def: SignalDef,
+    key: string,
+    value: SignalValue,
+    at: number,
+  ): void {
+    for (const rule of rules.get(def.name) ?? []) {
+      const id = idOf(rule, tenant, key);
+      let s = states.get(id);
+      const gap = !s || at - s.last > gapOf(rule);
+      if (s) Object.assign(s, { value, last: at });
+      else states.set(id, (s = { rule, tenant, key, value, last: at }));
+      if (gap) delete s.since;
+      if (gap) delete s.well;
+      if (rule.alert.when !== undefined && bad(rule, value, isOpen(id, tenant))) {
+        s.since ??= at;
+        delete s.well;
+      } else {
+        s.well ??= at;
+        delete s.since;
+      }
+    }
+  }
+
+  async function load(): Promise<void> {
+    await db.query(sql`DELETE FROM sd_core.signal_alerts WHERE app = ${app}
+      AND coalesce(over_at, since) < ${new Date(now() - KEPT * 86_400_000).toISOString()}`);
+    const rows = await db.query<{ tenant_id: string; signal: string; alert: string; key: string }>(
+      sql`SELECT tenant_id, signal, alert, key FROM sd_core.signal_alerts
+        WHERE app = ${app} AND over_at IS NULL`,
+    );
+    for (const r of rows) {
+      const rule = rules.get(r.signal)?.find((x) => x.name === r.alert);
+      if (rule) opened(idOf(rule, r.tenant_id, r.key), r.tenant_id, true);
+    }
+    loaded = true;
+  }
+
+  /** While it is open a number has to be `back` past the limit: what counted as well may not. */
+  function opened(id: string, tenant: string, on: boolean): void {
+    setOpen(id, tenant, on);
+    const s = states.get(id);
+    if (on && s && s.rule.alert.when !== undefined && bad(s.rule, s.value, true)) delete s.well;
+  }
+
+  interface Due {
+    id: string;
+    s: State;
+    /** When it began, or when it was well again. */
+    at: number;
+  }
+  function due(): { begins: Due[]; ends: Due[] } {
+    const t = now();
+    const begins: Due[] = [];
+    const ends: Due[] = [];
+    for (const [id, s] of states) {
+      const { alert } = s.rule;
+      const told = isOpen(id, s.tenant);
+      const old = t - s.last > gapOf(s.rule);
+      if (told) {
+        // An old value does not say that all is well; when one comes it starts anew.
+        if (old) states.delete(id);
+        else if (s.well !== undefined && t - s.well >= alert.for) ends.push({ id, s, at: s.well });
+      } else if (alert.when === undefined) {
+        if (!old) continue;
+        // Keys may be made up without end; the hub has a limit, and so has this.
+        if ((open.get(s.tenant)?.size ?? 0) < SIGNAL_KEYS) begins.push({ id, s, at: s.last });
+        else states.delete(id);
+      } else if (old) states.delete(id);
+      else if (s.since !== undefined && t - s.since >= alert.for)
+        begins.push({ id, s, at: s.since });
+    }
+    return { begins, ends };
+  }
+
+  async function look(hub: Pick<SignalHub, 'sure'>): Promise<number> {
+    if (!any) return 0;
+    if (!loaded) await load();
+    const first = due();
+    if (!first.begins.length && !first.ends.length) return 0;
+    // A process that no longer hears the others would call them silent.
+    if (!(await hub.sure())) return 0;
+    const { begins, ends } = due();
+    let changed = 0;
+    let failed: unknown;
+    for (const [list, over] of [
+      [begins, false],
+      [ends, true],
+    ] as const) {
+      const groups = new Map<string, Due[]>();
+      for (const d of list) {
+        const at = idOf(d.s.rule, d.s.tenant, '');
+        groups.set(at, [...(groups.get(at) ?? []), d]);
+      }
+      for (const group of groups.values())
+        try {
+          changed += await turn(group, over);
+        } catch (e) {
+          failed ??= e;
+        }
+    }
+    if (failed !== undefined) throw failed as Error;
+    return changed;
+  }
+
+  /** Alerts of one kind begin or end; the row says which of them no other process told. */
+  async function turn(group: Due[], over: boolean): Promise<number> {
+    const { rule, tenant } = group[0]!.s;
+    // In one order everywhere: two processes do not wait for each other in a circle.
+    group.sort((a, b) => (a.s.key < b.s.key ? -1 : 1));
+    const keys = group.map((d) => d.s.key);
+    const times = group.map((d) => new Date(d.at).toISOString());
+    const what = sql`tenant_id = ${tenant} AND app = ${app} AND signal = ${rule.signal.name}
+      AND alert = ${rule.name}`;
+    const { mine, still } = await db.transaction(async (tx) => {
+      const rows = await tx.query<{ key: string }>(
+        over
+          ? sql`UPDATE sd_core.signal_alerts a SET over_at = x.at
+              FROM unnest(${keys}::text[], ${times}::timestamptz[]) x (key, at)
+              WHERE ${what} AND a.key = x.key AND over_at IS NULL AND since <= x.at RETURNING a.key`
+          : sql`INSERT INTO sd_core.signal_alerts AS a (tenant_id, app, signal, alert, key, since)
+              SELECT ${tenant}, ${app}, ${rule.signal.name}, ${rule.name}, x.key, x.at
+              FROM unnest(${keys}::text[], ${times}::timestamptz[]) x (key, at)
+              ON CONFLICT (tenant_id, app, signal, alert, key) DO UPDATE
+                SET since = excluded.since, over_at = NULL WHERE a.over_at < excluded.since
+              RETURNING a.key`,
+      );
+      const mine = new Set(rows.map((r) => r.key));
+      const hits = group
+        .filter((d) => mine.has(d.s.key))
+        .map((d): AlertHit => ({ key: d.s.key, value: d.s.value }));
+      if (hits.length) await tell(tx, tenant, rule, hits, over);
+      const left = await tx.query<{ key: string }>(sql`SELECT key FROM sd_core.signal_alerts
+        WHERE ${what} AND over_at IS NULL AND key = ANY(${keys}::text[])`);
+      return { mine, still: new Set(left.map((r) => r.key)) };
+    });
+    for (const { id, s } of group) {
+      const on = still.has(s.key);
+      opened(id, tenant, on);
+      // Another process knows that it was over since: what we count from here is a new one.
+      if (!on && !over && s.since !== undefined) s.since = now();
+    }
+    return mine.size;
+  }
+
+  /** One notice to each person, about what they may see of it. */
+  async function tell(
+    tx: Db,
+    tenantId: string,
+    { signal, alert }: Rule,
+    hits: AlertHit[],
+    over: boolean,
+  ): Promise<void> {
+    const def: ObjectDef | undefined = model.objects.find((x) => x.name === signal.of);
+    const fields = alert.to.filter((to) => def?.fields.some((f) => f.name === to));
+    const roles = alert.to.filter((to) => !fields.includes(to));
+    const records = createRecordService(tx, model);
+    /** Person → keys that name them. */
+    const named = new Map<string, Set<string>>();
+    if (def && fields.length)
+      for (const { key } of hits) {
+        const doc = await records.get({ tenantId }, def.name, key).catch(() => undefined);
+        for (const f of fields)
+          if (doc?.[f]) {
+            const user = String(doc[f]);
+            named.set(user, (named.get(user) ?? new Set()).add(key));
+          }
+      }
+    const people = await tx.query<{ id: string; roles: string[]; lang: string | null }>(
+      sql`SELECT u.id, m.roles, u.lang FROM sd_core.memberships m
+        JOIN sd_core.users u ON u.id = m.user_id
+        WHERE m.tenant_id = ${tenantId} AND m.active AND (m.roles && ${roles}::text[]
+          OR u.id = ANY(${[...named.keys()]}::uuid[])) ORDER BY u.id`,
+    );
+    for (const p of people) {
+      if (!signal.read.some((r) => p.roles.includes(r))) continue;
+      const ctx: Ctx = { tenantId, userId: p.id, roles: p.roles };
+      const all = roles.some((r) => p.roles.includes(r));
+      const theirs = hits.filter((h) => all || named.get(p.id)?.has(h.key));
+      const seen =
+        def &&
+        (await records.readable(
+          ctx,
+          def.name,
+          theirs.map((h) => h.key),
+        ));
+      const found = seen ? theirs.filter((h) => seen.has(h.key)) : theirs;
+      if (!found.length) continue;
+      const title = await say(tx, { ctx, signal, alert, hits: found, over }, p.lang ?? undefined);
+      const one = found.length === 1 ? found[0]!.key : undefined;
+      await notifier.notify(tx, {
+        tenantId,
+        userIds: [p.id],
+        app,
+        object: signal.of ?? signal.name,
+        title,
+        ...(def ? { link: `/${def.name}${one ? `/${one}` : ''}` } : {}),
+        ...(def && one ? { recordId: one } : {}),
+      });
+    }
+  }
+
+  let timer: NodeJS.Timeout | undefined;
+  let running: Promise<void> | undefined;
+  let said = '';
+  return {
+    heard,
+    look,
+    start(hub) {
+      if (!any || timer) return;
+      timer = setInterval(() => {
+        running ??= look(hub)
+          .then(
+            () => void (said = ''),
+            (e: unknown) => {
+              // A database that is away for an hour is said once.
+              const text = String(e);
+              if (text !== said) o.onError?.(e);
+              said = text;
+            },
+          )
+          .finally(() => (running = undefined));
+      }, EVERY_MS);
+      timer.unref();
+    },
+    async close() {
+      if (timer) clearInterval(timer);
+      await running;
+    },
+  };
+}

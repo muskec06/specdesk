@@ -174,7 +174,7 @@ export function signalsNow(
 }
 
 /** A value with its unit. */
-function valueText(def: SignalDef, value: unknown, lang: Lang): string {
+export function valueText(def: SignalDef, value: unknown, lang: Lang): string {
   const text = formatValue(field(def), value, { lang });
   return def.unit ? `${text} ${def.unit}` : text;
 }

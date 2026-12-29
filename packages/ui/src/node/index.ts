@@ -5,6 +5,7 @@ export { loadRepeats } from '../model/repeats.js';
 export { sayNotice } from '../model/say-error.js';
 export { periodLabel } from '../model/format.js';
 export { watchModels, type WatchModel } from '../model/watch-texts.js';
+export { alertNotice, type AlertFound } from '../model/alert-notice.js';
 export { watchNotice } from '../model/watch-notice.js';
 export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';

@@ -44,6 +44,7 @@ import {
   createReportMails,
   emailChannel,
   type NoticeWords,
+  type SayAlert,
   inAppChannel,
   parseAggregate,
   runReport,
@@ -65,6 +66,7 @@ import {
   type Doc,
   type TokenKind,
   createLiveHub,
+  createSignalAlerts,
   createSignalHub,
   rowTexts,
   type LiveHub,
@@ -142,6 +144,8 @@ export interface ServerOptions {
   emailOutbox?: boolean;
   /** Puts the platform's own notices in the words of who gets the email (faz-29/04). */
   noticeWords?: NoticeWords;
+  /** Puts alerts of signals in words (D-340). */
+  alertWords?: SayAlert;
   /** Password links go out by email: a sender and a public address are set (faz-20/02a). */
   emailLinks?: boolean;
   /** JSON request logs at this level (D-119): method, path, status, time; no bodies, queries or headers. Off when unset. */
@@ -425,11 +429,19 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   app.addHook('onClose', async () => {
     for (const end of streams) end();
     if (!opts.live) await live.close();
+    // First the hub: a look that waits for it ends at once.
     await signals.close();
+    await alerts.close();
   });
   // From the start, not with the first who looks: a value sent now is not sent again.
-  const signals = createSignalHub(opts.db, model, records);
+  const alerts = createSignalAlerts(opts.db, model, {
+    notifier,
+    ...(opts.alertWords ? { say: opts.alertWords } : {}),
+    onError: (e) => app.log.error(`alerts of signals: ${(e as Error).message}`),
+  });
+  const signals = createSignalHub(opts.db, model, records, { onValue: alerts.heard });
   signals.start();
+  alerts.start(signals);
   if (opts.demo) {
     const still = moveSignals(signals, records, model, opts.demo.tenantId);
     app.addHook('onClose', async () => still());

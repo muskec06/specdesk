@@ -156,6 +156,16 @@ try {
   await choose('temperature Old after', '5s');
   await fill('temperature Samples for the preview', '61.5, 72.5, 88');
   await leave();
+  // Who is told of it (faz-34/06): of a limit, and of silence.
+  await press('temperature: Add alert');
+  await choose('temperature Alert 1: When', '>=');
+  await fill('temperature Alert 1: Limit', '80');
+  await leave();
+  await fill('temperature Alert 1: Over when back by', '5');
+  await leave();
+  await press('temperature: Add alert');
+  await choose('temperature Alert 2: When', '');
+  await choose('temperature Alert 2: For as long as', '10m');
   await add('Mode', 'select', { of: 'machine' });
   // Without its options it says what is missing, at the value itself.
   await page.getByRole('group', { name: 'mode' }).getByText('SG005').waitFor();
@@ -235,6 +245,10 @@ try {
 
   step('the same as by hand');
   console.log(cli('check', made));
+  assert.match(
+    readFileSync(join(made, 'app.yaml'), 'utf8').replaceAll(/\s+/g, ' '),
+    /when: ['"]?>=80['"]?,? for: 1m,? back: 5,? to: admin.* silent: 10m,? to: admin/,
+  );
   assert.equal(text(made), text(wanted));
 
   step('a live value that a page needs');

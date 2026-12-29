@@ -28,6 +28,8 @@ export const SIGNAL_KEYS = 5000;
 const PAYLOAD_MAX = 7500;
 /** A source's clock may be this much ahead of ours, in ms. */
 const AHEAD = 60_000;
+/** After this long without our own question we do not hear the channel. */
+const ECHO_MS = 3000;
 /** Old ones that make room together. */
 const MAKE_ROOM = 100;
 
@@ -89,10 +91,17 @@ export interface SignalHub {
   ): Promise<SignalReading[]>;
   /** `wake` is called when there is something to `take`, also when there was already. */
   follow(ctx: Ctx, watch: readonly SignalWatch[], wake: () => void): SignalFollower;
+  /**
+   * Asks the others for all they have and waits for it; false when this process does not hear
+   * the channel now, so that what it has may be old.
+   */
+  sure(): Promise<boolean>;
   close(): Promise<void>;
 }
 
 export interface SignalHubOptions {
+  /** Each value that is the newest of its key now, whoever took it. */
+  onValue?: (tenant: string, def: SignalDef, key: string, value: SignalValue, at: number) => void;
   /** Default 200. */
   batchMs?: number;
   now?: () => number;
@@ -196,8 +205,12 @@ export function createSignalHub(
     // What another process has told is not told again.
     else news.delete(e);
     for (const tell of followers.get(tenant) ?? []) tell(e);
+    opts.onValue?.(tenant, def, key, e.value, e.at);
     return 'taken';
   }
+
+  /** Who waits to hear our own question on the channel. */
+  const echoes = new Set<(hears: boolean) => void>();
 
   const schedule = (ms = batchMs) => {
     if (timer || closed) return;
@@ -282,6 +295,7 @@ export function createSignalHub(
     }
     if (m?.a !== app) return;
     if ('ask' in m) {
+      if (m.ask === me) for (const got of echoes) got(true);
       if (m.ask === me || !store.size) return;
       // Several who ask together are answered once.
       all = true;
@@ -556,9 +570,27 @@ export function createSignalHub(
         .map((e) => reading(e, t));
     },
 
+    async sure() {
+      if (!db.listen || !defs.size) return true;
+      let echo!: (hears: boolean) => void;
+      const heardUs = new Promise<boolean>((resolve) => {
+        echo = resolve;
+        echoes.add(echo);
+        setTimeout(() => resolve(false), ECHO_MS).unref();
+      });
+      ask = true;
+      schedule();
+      const hears = await heardUs;
+      echoes.delete(echo);
+      // The answers of the others come in their next batch.
+      if (hears && !closed) await new Promise((r) => setTimeout(r, 4 * batchMs).unref());
+      return hears && !closed;
+    },
+
     async close() {
       if (closed) return;
       closed = true;
+      for (const got of echoes) got(false);
       followers.clear();
       if (timer) clearTimeout(timer);
       timer = undefined;

@@ -143,6 +143,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SG003 | a signal nobody may read or write | write: [\<role\>], and read: [\<role\>] unless `of` says who reads |
 | SG004 | bad time in a signal | a number and ms, s, m, h or d: '500ms', '2s', '5m' |
 | SG005 | signal key does not fit its type | unit: int and decimal; options: select; sample: values of the type |
+| SG006 | bad alert of a signal | alerts: [{ when: '\>80', for: 1m, to: chief }, { silent: 5m, to: chief }] |
 
 ## DV — Validation
 
