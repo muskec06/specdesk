@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01b-alerts-to-live-with
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-small-pictures
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-34-faz-sonu.md](reports/2026-12-29-faz-34-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
 
@@ -54,7 +54,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01a-limits-of-the-record](steps/faz-35/01a-limits-of-the-record.md) | done | f8e356a |
-| [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | pending | |
+| [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | done | 75c768e |
 | [02-small-pictures](steps/faz-35/02-small-pictures.md) | pending | |
 | [03-charts-lead-on](steps/faz-35/03-charts-lead-on.md) | pending | |
 | [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
@@ -64,6 +64,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-phase-35-close](steps/faz-35/08-phase-35-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-35/01b — done (75c768e)
+
+- What: `when: stopped` of a select or bool signal (spec signals.ts `isChoice`, core alerts.ts `bad`, notice says the value first); silencing the alerts of a record: core live/silence.ts (`createSignalSilence`), table `sd_core.signal_silence` (schema 36), `/<object>/<id>/_silence`, ui app/silence.tsx (`RecordSilence`, `SilenceMenu` shared with watches), model/silence.ts
+- For the next step: nothing of this is needed for 02 (small pictures)
+- Run: `npx vitest run packages/core/src/live packages/server/src/silence.test.ts packages/ui/src/app/silence.test.tsx`
+- Decision: D-345: who is told may silence, all signals of the record together; what still lasts afterwards is told then
+- Open: signals without `of` have no record and cannot be silenced; who silenced a record is seen on its page only, not beside its value on other pages
 
 ### faz-35/01a — done (f8e356a)
 
@@ -81,15 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-343
 - Checked: gate and all cases of scripts/breaks.mjs; `serve` and `db verify` on one folder: the second is refused
 - Open: notices are counted for each server process; a demo is one person for the limits; the crew of an app can open a report by its address (35/05)
-
-### faz-34/08 — done (6a49fc5)
-
-- What: packages/server/src/answers.ts (`Answers`: `turn`, `send`, `watch`; `holding` gives an answer in parts its weight), packages/core/src/db/time-limit.ts (`withTimeLimit`, `limitedRows`), `TimeLimitFault`; AP009, AP504; setting `QUERY_TIMEOUT`; server options `answers`, `queryTimeout`
-- For the next step: nothing is missing for the close; `scripts/breaks.mjs unread slow` are the two new cases
-- Run: `node scripts/breaks.mjs unread slow`
-- Decision: D-342
-- Checked: 150 connections, answers of 8 MB, nobody reads: +4187 MB without the limits (once the server died of it), +6 MB with them after a garbage collection; while eight are in work the memory rises by up to 530 MB for a moment
-- Open: limits hold for each server process; a download paused for a minute is ended; a statement on PGlite is not stopped; what is waiting in the kernel (up to 4 MB a connection) is not counted
 
 ## Tried and dropped
 - (none)
