@@ -27,6 +27,55 @@ export const FILTER_OPS = [
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
+/**
+ * Operators of lists and counts only, so that a part of a chart leads to its records (D-347): the
+ * states a record was ever in or never, and parts of a date that come again. They ask the history
+ * or the clock of the app, so no rule, condition or view has them.
+ */
+export const LIST_OPS = ['was', 'never', 'weekday', 'hour'] as const;
+export type ListOp = (typeof LIST_OPS)[number];
+export const isListOp = (op: string): op is ListOp => (LIST_OPS as readonly string[]).includes(op);
+
+/** Why `name[op]=text` with such an operator cannot work, if so. */
+export function listOpProblem(
+  def: Pick<ObjectDef, 'workflow'>,
+  name: string,
+  f: FilterField,
+  op: ListOp,
+  text: string,
+): FilterProblem | undefined {
+  const states = op === 'was' || op === 'never';
+  if (
+    states
+      ? def.workflow?.field !== name
+      : f.type !== 'datetime' && (op === 'hour' || f.type !== 'date')
+  )
+    return {
+      kind: 'op',
+      message: `${op} is not allowed on ${f.type} field '${name}'`,
+      hint: states
+        ? `${op} asks the history of a workflow's field`
+        : `${op} is a part of a ${op === 'hour' ? 'datetime' : 'date'}`,
+    };
+  const fits = (v: string) =>
+    states
+      ? !!f.options?.includes(v)
+      : op === 'weekday'
+        ? /^[1-7]$/.test(v)
+        : /^([01]\d|2[0-3])$/.test(v);
+  const bad = text.split(',').find((v) => !fits(v));
+  if (bad === undefined) return undefined;
+  return {
+    kind: 'value',
+    message: `'${bad}' is not valid for ${name}[${op}]`,
+    hint: states
+      ? expectedValue(f)
+      : op === 'weekday'
+        ? '1 (Monday) to 7, more than one with commas'
+        : '00 to 23, more than one with commas',
+  };
+}
+
 /** Who asks and when; without a user `$user` matches nobody. */
 export interface FilterContext {
   /**

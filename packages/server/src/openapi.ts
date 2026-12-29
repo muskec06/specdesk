@@ -324,7 +324,18 @@ function listParams(o: ObjectDef): Json[] {
       in: 'query',
       ...(kind === 'multiselect'
         ? { name: `${name}[has]`, description: `Any of a,b; also ${name}[null]=true` }
-        : { name, description: `Equals; also ${name}[op]=value with op in ${ops}` }),
+        : {
+            name,
+            description: `Equals; also ${name}[op]=value with op in ${ops}${
+              kind === 'datetime'
+                ? '; [weekday]=1..7 (1 = Monday), [hour]=00..23 on the clock of the app'
+                : kind === 'date'
+                  ? '; [weekday]=1..7 (1 = Monday)'
+                  : o.workflow?.field === name
+                    ? '; [was]=a,b: ever in one of these states by the history, [never]=a,b: in none'
+                    : ''
+            }`,
+          }),
       schema: { type: 'string' },
     });
   }
@@ -389,7 +400,7 @@ function objectPaths(
         tags: tag,
         summary: `Count and sum ${label} records, optionally per group`,
         description:
-          'group=<field>[&by=day|week|month|quarter|year|weekday|hour][&_stack=<field>][&_top=<n>][&_across=<field>[:<unit>]]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true). With _across a row per pair of groups, their keys in keys (at most 5000); it takes every measure. A weekday is 1 (Monday) to 7, an hour 00 to 23, on the clock of the app. _reached=<field of the workflow> counts how many records were ever in each state, by their history; _points=<x>,<y> gives two numbers of each record (key: its id, title), the newest 1000 and one more when there are more: both without groups and measures.',
+          'group=<field>[&by=day|week|month|quarter|year|weekday|hour][&_stack=<field>][&_top=<n>][&_across=<field>[:<unit>]]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text. With _stack (count and sum only) a row per part: the 8 largest over all groups, or 7 and the others together (rest: true). With _top the largest groups first, counts and sums of the others together (others: true). With _across a row per pair of groups, their keys in keys (at most 5000); it takes every measure. A weekday is 1 (Monday) to 7, an hour 00 to 23, on the clock of the app. _reached=<field of the workflow> counts how many records were ever in each state, by their history (with _steps=<state>,<state> also how many got no further along these, first those that can go on, then those in a final state); _points=<x>,<y> gives two numbers of each record (key: its id, title), the newest 1000 and one more when there are more: both without groups and measures.',
         parameters: listParams(o).filter(
           (p) =>
             !['sort', 'limit', 'offset', '_assigned', '_group', '_totals'].includes(

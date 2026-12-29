@@ -9,14 +9,47 @@ import { parseQuery, type Condition } from './query.js';
 
 const SQL_OPS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 
+/** The value of a group as text; a period is its first day on the clock of the app. */
+export const groupKey = (value: Sql | Identifier, type: string, by?: string, zone = 'UTC'): Sql => {
+  if (!by) return sql`${value}::text`;
+  const at = type.startsWith('timestamp')
+    ? sql`${value} AT TIME ZONE ${zone}`
+    : sql`${value}::timestamp`;
+  if (by === 'weekday') return sql`to_char(${at}, 'ID')`;
+  if (by === 'hour') return sql`to_char(${at}, 'HH24')`;
+  return sql`to_char(date_trunc(${by}, ${at}), 'YYYY-MM-DD')`;
+};
+
+/** Whose history `was` asks. */
+export interface HistoryOf {
+  tenantId: string;
+  app: string;
+  object: string;
+}
+
 /** SQL for one condition; `type` is the column type for array casts. */
 export function condition(
   c: Condition,
   type: string,
   col: Sql | Identifier = ident(c.field),
   colOf: (field: string) => Sql | Identifier = (f) => ident(f),
+  /** Without it `was` finds nothing. */
+  of?: HistoryOf,
 ): Sql {
   switch (c.op) {
+    case 'was': {
+      if (!of) return sql`false`;
+      // The state of now counts too: a record may be older than its history. Each line of the
+      // history names the state before and the one after, as the funnel counts them.
+      const was = sql`(${col} = ANY(${c.value}::text[]) OR ${colOf('id')} IN (
+        SELECT a.record_id FROM sd_core.audit a
+        WHERE a.tenant_id = ${of.tenantId} AND a.app = ${of.app} AND a.object = ${of.object}
+          AND (a.changes -> ${c.field} ->> 0 = ANY(${c.value}::text[])
+            OR a.changes -> ${c.field} ->> 1 = ANY(${c.value}::text[]))))`;
+      return c.not ? sql`${was} IS NOT TRUE` : was;
+    }
+    case 'part':
+      return sql`${groupKey(col, type, c.part, c.zone)} = ANY(${c.value}::text[])`;
     case 'search':
       // Every word somewhere in the search fields (D-186); select values compare as text. The
       // fields are matched as one text, 3x faster than an OR per field (D-191). Words hold no

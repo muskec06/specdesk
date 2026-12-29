@@ -6,6 +6,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { addFilter, filterKey, parseFilters } from './filters.js';
+import { isListOp } from '@specdesk/spec/browser';
 import type { DataSource } from './source.js';
 import { AS, fieldOf, objectDef, type ViewOptions } from './views.js';
 import { tonesOf, type StateTone } from './workflow.js';
@@ -42,7 +43,8 @@ const PAGING = new Set(['sort', 'limit', 'offset', AS]);
 function without(query: string, field: string, sorted: boolean): string {
   const own = new Set(
     parseFilters(query)
-      .filter((f) => f.field === field)
+      // What a record once was narrows the strip; it chooses none of its parts.
+      .filter((f) => f.field === field && !isListOp(f.op))
       .map(filterKey),
   );
   const p = new URLSearchParams(query);

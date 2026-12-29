@@ -208,6 +208,11 @@ day in the app's [time zone](#time-zone): `=` is during it, `[lte]` until its en
 `specdesk check` checks every filter value in the spec against
 the field's type.
 
+Lists, exports and counts of the API have four more, by which charts lead to their records: `status[was]=sent,won` finds the
+records that were ever in one of these states by their history and `status[never]=won` those that never were, both on the
+field of the workflow; `created_at[weekday]=1,2` (1 is Monday) and `created_at[hour]=09` ask for parts of a date on the
+app's clock. They work in the address of a list and in saved filters, not in views, rules and conditions of the spec.
+
 A link field's own filter can also use the record being edited:
 `contact: { type: link, to: contact, filter: "customer={customer}" }` offers only contacts of
 the chosen customer. The value is a field of the same record; in a child row, the row's own

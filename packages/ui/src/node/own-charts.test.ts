@@ -130,6 +130,71 @@ describe('a funnel', () => {
     ]);
   });
 
+  it('tells who can still go on from who ended otherwise, and leads to exactly those', async () => {
+    const [all, lost] = await charts(office());
+    const stayed = (c: ChartModel) =>
+      c.points.map((p) => p.stayed && [p.stayed.open.value, p.stayed.ended.value]);
+    // Lead: Ash open, Elm lost. Offer: Birch open, Dogwood lost.
+    expect(stayed(all!)).toEqual([[1, 1], [1, 1], undefined]);
+    // Cedar was won, which is no step here: ended otherwise.
+    expect(stayed(lost!)).toEqual([[1, 1], undefined]);
+    for (const roles of [['office'], ['desk']]) {
+      const ctx: Ctx = { tenantId, roles, userId: roles[0] === 'desk' ? DESK : OFFICE };
+      const source = createRecordSource(db, model, ctx);
+      const names = async (href: string) => {
+        const { rows, total } = await source.list('deal', href.split('?')[1]!);
+        expect(rows).toHaveLength(total);
+        return rows.map((r) => String(r['name'])).sort();
+      };
+      for (const c of (await charts(ctx)).slice(0, 2)) {
+        let before: string[] = [];
+        for (const p of c.points.toReversed()) {
+          const here = await names(p.href!);
+          expect(here).toHaveLength(p.value);
+          if (p.stayed) {
+            const [open, ended] = [
+              await names(p.stayed.open.href),
+              await names(p.stayed.ended.href),
+            ];
+            expect([open.length, ended.length]).toEqual([
+              p.stayed.open.value,
+              p.stayed.ended.value,
+            ]);
+            // Those of this step are those of a later one and those that stayed.
+            expect([...new Set([...here, ...before])].sort()).toEqual(
+              [...new Set([...before, ...open, ...ended])].sort(),
+            );
+          }
+          before = [...new Set([...before, ...here])];
+        }
+      }
+    }
+    expect(renderDashboard(await page(office()))).toContain(
+      'a step opens its records: /deal?state[was]=lead',
+    );
+  });
+
+  it('is asked of lists and counts alone, and only about the states there are', () => {
+    const def = model.objects[0]!;
+    const codes = (q: string) => {
+      const got = parseAggregate(def, new URLSearchParams(q));
+      return Array.isArray(got) ? got.map((x) => x.code) : [];
+    };
+    expect(codes('state[was]=offer,won&state[never]=lost')).toEqual([]);
+    expect(codes('created_at[weekday]=1,7&created_at[hour]=09')).toEqual([]);
+    expect(codes('state[was]=gone')).toEqual(['QL004']);
+    expect(codes('name[was]=lead')).toEqual(['QL003']);
+    expect(codes('hours[hour]=09')).toEqual(['QL003']);
+    expect(codes('created_at[weekday]=0')).toEqual(['QL004']);
+    expect(codes('created_at[hour]=24')).toEqual(['QL004']);
+    expect(codes('_steps=lead')).toHaveLength(1);
+    expect(codes('_reached=state&_steps=lead,lead')).toHaveLength(1);
+    const { diagnostics } = loadSpec(
+      files('      - list: { object: deal, filter: "state[was]=won" }\n'),
+    );
+    expect(diagnostics.map((d) => d.message).join()).toContain("unknown operator 'was'");
+  });
+
   it('counts only the records a role may read', async () => {
     const [mine] = await charts({ tenantId, userId: DESK, roles: ['desk'] });
     expect(counts(mine!)).toEqual([

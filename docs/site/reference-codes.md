@@ -235,7 +235,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | QL001 | unknown field | filter and sort on fields listed by 'specdesk schema' |
-| QL002 | unknown operator | operators: eq ne gt gte lt lte in has like null |
+| QL002 | unknown operator | operators: eq ne gt gte lt lte in has like null was never weekday hour |
 | QL003 | operator not allowed for this field | like works on text fields only |
 | QL004 | invalid value | give a value of the field type |
 | QL005 | invalid paging | limit 1..500, offset \>= 0 |

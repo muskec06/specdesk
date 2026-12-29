@@ -128,4 +128,10 @@ describe('filters that know the record and the user', () => {
     expect(screen.queryByText('Subject t2')).toBeNull();
     expect(screen.getByText(/Due At before \/ less than now/i)).toBeTruthy();
   });
+
+  it('says which part of a date a chart led to', async () => {
+    setup('/ticket?created_at[weekday]=1,5&created_at[hour]=09');
+    expect(await screen.findByText(/Created on a Monday, Friday/i)).toBeTruthy();
+    expect(screen.getByText(/Created in the hour of 09:00/i)).toBeTruthy();
+  });
 });

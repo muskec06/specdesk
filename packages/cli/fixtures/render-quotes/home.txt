@@ -23,10 +23,11 @@ opens by week: ?_in= with one of the same
 (Amounts in EUR, at the rate of the day of each record)
 row: [3] From draft to won
 ## From draft to won (funnel, Ever reached)
-| Status | Ever reached | % of before |
-| Draft  |            5 |             |
-| Sent   |            0 |          0% |
-| Won    |            0 |             |
+| Status | Ever reached | % of before | still open | ended otherwise |
+| Draft  |            5 |             |          5 |               0 |
+| Sent   |            0 |          0% |          0 |               0 |
+| Won    |            0 |             |            |                 |
+a step opens its records: /quote?status[was]=draft
 row: [3] Latest quotes
 ## Latest quotes
 [list quote] 5 of 5 · sort -quote_date

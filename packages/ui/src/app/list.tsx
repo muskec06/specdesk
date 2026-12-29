@@ -63,6 +63,7 @@ import { RecordCards } from './record-cards.js';
 import { CardFoot, ListFoot, SumCells } from './sums.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
+import { partLabel } from '../model/cross.js';
 import { SavedFilters } from './list-tools.js';
 import { sayProblems } from '../model/say-error.js';
 
@@ -86,6 +87,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = 'UTC'): string {
   if (f.op === 'null') return '';
+  if (f.op === 'weekday' || f.op === 'hour') {
+    const { op } = f;
+    return f.value
+      .split(',')
+      .map((v) => partLabel(v, op, lang))
+      .join(', ');
+  }
   if (field?.type === 'bool') return t(f.value === 'true' ? 'value.yes' : 'value.no', lang);
   if (field?.options) {
     return f.value

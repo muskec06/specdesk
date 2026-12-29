@@ -294,7 +294,7 @@ export async function loadReportView(
     .filter((x) => !span || /^[a-z0-9_.]+/.exec(x)?.[0] !== span.field)
     .join('&');
   /** Groups that no filter of a list can name. */
-  const far = v.group_by.map((g) => isDatePart(g.by) || !!farField(model.objects, def, g.field));
+  const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
   /** One key per group; undefined: any. */
   const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
     if (keys.some((k, i) => k !== undefined && far[i])) return {};
@@ -306,12 +306,7 @@ export async function loadReportView(
           ...keys.map((k, i) =>
             k === undefined || (span && i === along)
               ? ''
-              : groupFilter(
-                  groups[i]!.field,
-                  groups[i]!.by as DateUnit | undefined,
-                  k,
-                  model.app.timezone,
-                ),
+              : groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
           ),
         ]
           .filter(Boolean)
@@ -626,6 +621,7 @@ export async function loadReportView(
             lang: o.lang,
             adds: ['count', 'sum'].includes(fns[lead]!),
             text: (x) => numberText(lead, x),
+            href: (row, column) => hrefOf(c === 1 ? [row, column] : [column, row]).href,
           },
         ),
       };

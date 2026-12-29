@@ -25,6 +25,7 @@ row: [4] When tickets come in
 | Weekday (Created) | 09 |
 | Friday            |  5 |
 (nothing in 6 rows and 23 columns)
+a cell opens its records: /ticket?created_at[weekday]=5&created_at[hour]=09
 row: [4] Most urgent open tickets
 ## Most urgent open tickets
 [list ticket] 5 of 5 · view urgent · sort -priority,due_at

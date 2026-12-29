@@ -180,6 +180,10 @@ const SKIP = new Set([
   'max',
   '_assigned',
   '_totals',
+  '_reached',
+  '_steps',
+  '_points',
+  '_across',
   'q',
 ]);
 
@@ -194,7 +198,12 @@ function order(a: string, b: string): number {
  * Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text) and `q=`
  * like the server (D-186): every word in one of `search` fields, no case; title starts first.
  */
-function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): DocLike[] {
+function matching(
+  was: FakeOptions['was'],
+  rows: DocLike[],
+  p: URLSearchParams,
+  search: string[] = [],
+): DocLike[] {
   let out = [...rows];
   const words = (p.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length) {
@@ -218,6 +227,15 @@ function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): D
           return t.toLowerCase().includes(v.toLowerCase());
         case 'ne':
           return t !== v;
+        case 'was':
+        case 'never':
+          return (
+            (v.split(',').includes(t) || v.split(',').some((x) => was?.[r.id]?.includes(x))) ===
+            (op === 'was')
+          );
+        case 'weekday':
+        case 'hour':
+          return t !== '' && v.split(',').includes(dateKey(t, op));
         case 'has':
           return (
             Array.isArray(r[field]) && v.split(',').some((x) => (r[field] as string[]).includes(x))
@@ -535,6 +553,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     return p;
   };
   /** Dynamic filter values as the server resolves them (D-194). */
+  const filtered = (rows: DocLike[], p: URLSearchParams, search?: string[]) =>
+    matching(o.was, rows, p, search);
   const resolved = (object: string, p: URLSearchParams) => {
     const def = o.model.objects.find((x) => x.name === object);
     return def ? resolveFilter(def, p, { userId: fakeUser.id }) : p;
@@ -942,12 +962,25 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (reached) {
         // The state now, and those `was` names before it.
         const n = new Map<string, number>();
+        const steps = p.get('_steps')?.split(',') ?? [];
+        const final = o.model.objects.find((x) => x.name === object)?.workflow?.final ?? [];
+        const last = new Map<string, [open: number, ended: number]>();
         for (const r of rows) {
           const past = o.was?.[r.id] ?? [];
           for (const s of new Set([r[reached], ...past]))
             if (typeof s === 'string') n.set(s, (n.get(s) ?? 0) + 1);
+          const far = steps.findLast((s) => r[reached] === s || past.includes(s));
+          if (far === undefined) continue;
+          const got = last.get(far) ?? [0, 0];
+          got[final.includes(String(r[reached])) ? 1 : 0]++;
+          last.set(far, got);
         }
-        return Promise.resolve([...n].map(([key, v]) => ({ key, values: [v] })));
+        return Promise.resolve(
+          [...n].map(([key, v]) => ({
+            key,
+            values: [v, ...(steps.length ? (last.get(key) ?? [0, 0]) : [])],
+          })),
+        );
       }
       const xy = p.get('_points')?.split(',');
       if (xy)

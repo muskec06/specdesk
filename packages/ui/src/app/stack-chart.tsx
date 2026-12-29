@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Bars and areas made of parts (faz-31/06a, D-307), or the parts side by side (D-309); a page with such a chart loads this file. */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint, StackPart } from '../model/dashboard.js';
@@ -141,7 +142,13 @@ export function PartsTable({
                 )}
                 {parts.map((part, k) => (
                   <td key={part.id} className="pl-3 text-right tabular-nums">
-                    {p.parts?.[k]?.text ?? '—'}
+                    {p.parts?.[k]?.href ? (
+                      <Link to={p.parts[k].href} className="sd-tap hover:underline">
+                        {p.parts[k].text}
+                      </Link>
+                    ) : (
+                      (p.parts?.[k]?.text ?? '—')
+                    )}
                   </td>
                 ))}
               </tr>

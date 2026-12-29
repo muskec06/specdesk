@@ -41,7 +41,14 @@ export function Scatter({ c, id, lang }: { c: ChartModel; id: string; lang: Lang
   const seen = at === undefined ? undefined : c.points[at];
   return (
     <figure aria-labelledby={id}>
-      <div ref={ref} className="relative" onPointerLeave={() => setAt(undefined)}>
+      <div
+        ref={ref}
+        className="relative"
+        onPointerLeave={(e) => {
+          // A lifted finger leaves too; what it touched stays named.
+          if (e.pointerType !== 'touch') setAt(undefined);
+        }}
+      >
         <svg
           viewBox={`0 0 ${w} ${H}`}
           width={w}

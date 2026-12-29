@@ -84,7 +84,7 @@ import {
   type Condition,
   type ListQuery,
 } from './query.js';
-import { condition, escapeLike, rowCondition } from './conditions.js';
+import { condition, escapeLike, groupKey, rowCondition } from './conditions.js';
 import {
   access,
   checkLimits,
@@ -2146,7 +2146,15 @@ export function createRecordService(
         }
         if (!queryable.has(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
-        where.push(condition(c, o.table.columns.find((x) => x.name === c.field)?.type ?? 'text'));
+        where.push(
+          condition(
+            c,
+            o.table.columns.find((x) => x.name === c.field)?.type ?? 'text',
+            undefined,
+            undefined,
+            { tenantId: ctx.tenantId, app, object },
+          ),
+        );
       }
       // A copy: a fragment is read when the query runs.
       const shownWhere = [...where];
@@ -2344,6 +2352,7 @@ export function createRecordService(
       if (amends(o) && !named.includes('replaced_by'))
         where.push(sql`${col('replaced_by')} IS NULL`);
       if (query.assignedToMe) where.push(assignedTo(ctx, object, col('id')));
+      const history = { tenantId: ctx.tenantId, app, object };
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
           const own = searchable(def, c);
@@ -2352,7 +2361,7 @@ export function createRecordService(
         }
         if (!known(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
-        where.push(condition(c, colType(c.field), col(c.field)));
+        where.push(condition(c, colType(c.field), col(c.field), col, history));
       }
       const rate = convert ? rateOf(ctx, o, col) : undefined;
       /** An amount in the app's currency (D-248), rounded to cents as a person would. */
@@ -2365,7 +2374,7 @@ export function createRecordService(
           list.map((c) => {
             if (!known(c.field))
               throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
-            return condition(c, colType(c.field), col(c.field));
+            return condition(c, colType(c.field), col(c.field), col, history);
           }),
           ' AND ',
         );
@@ -2500,10 +2509,21 @@ export function createRecordService(
       }
       if (query.reached) {
         const f = query.reached;
+        // How far each record got along the steps, and whether it can still go on.
+        const place = sql`array_position(${query.steps ?? []}::text[], s.state)`;
+        const furthest = query.steps
+          ? sql`, f AS (SELECT max(${place}) AS at,
+              bool_or(r.state = ANY(${o.def.workflow!.final}::text[])) AS ended
+              FROM s JOIN r USING (id) GROUP BY id)`
+          : sql``;
+        const stayed = query.steps
+          ? sql`, (SELECT count(*) FROM f WHERE NOT ended AND at = ${place}) AS open,
+              (SELECT count(*) FROM f WHERE ended AND at = ${place}) AS ended`
+          : sql``;
         // The state a record is in counts too: a record may be older than its history. Each line
         // of the history names the state before and the one after.
         const rows = await guard(o.table, object, () =>
-          db.query<{ state: string; n: string }>(sql`WITH r AS (
+          db.query<{ state: string; n: string; open?: string; ended?: string }>(sql`WITH r AS (
               SELECT ${col('id')} AS id, ${col(f)}::text AS state FROM ${from}
               WHERE ${join(where, ' AND ')}),
             s AS (SELECT id, state FROM r UNION
@@ -2511,9 +2531,13 @@ export function createRecordService(
               CROSS JOIN LATERAL (VALUES (a.changes -> ${f} ->> 0), (a.changes -> ${f} ->> 1)) AS was(state)
               WHERE a.tenant_id = ${ctx.tenantId} AND a.app = ${app} AND a.object = ${object}
                 AND a.changes -> ${f} IS NOT NULL)
-            SELECT state, count(*) AS n FROM s WHERE state IS NOT NULL GROUP BY 1 ORDER BY 1`),
+            ${furthest}
+            SELECT state, count(*) AS n${stayed} FROM s WHERE state IS NOT NULL GROUP BY 1 ORDER BY 1`),
         );
-        return rows.map((r) => ({ key: r.state, values: [Number(r.n)] }));
+        return rows.map((r) => ({
+          key: r.state,
+          values: [r.n, ...(query.steps ? [r.open ?? 0, r.ended ?? 0] : [])].map(Number),
+        }));
       }
       if (query.stack || query.top) {
         const vs = query.measures.map((_, i) => ident(`v${i}`));
@@ -2608,17 +2632,6 @@ async function addTotals(
 
 /** What a list in groups adds to its rows. */
 const GROUP_COLUMNS = ['sd_n', 'sd_key', 'sd_rank', 'sd_at', 'sd_of'];
-
-/** The value of a group as text; a period is its first day on the clock of the app. */
-const groupKey = (value: Sql, type: string, by?: string, zone = 'UTC'): Sql => {
-  if (!by) return sql`${value}::text`;
-  const at = type.startsWith('timestamp')
-    ? sql`${value} AT TIME ZONE ${zone}`
-    : sql`${value}::timestamp`;
-  if (by === 'weekday') return sql`to_char(${at}, 'ID')`;
-  if (by === 'hour') return sql`to_char(${at}, 'HH24')`;
-  return sql`to_char(date_trunc(${by}, ${at}), 'YYYY-MM-DD')`;
-};
 
 /**
  * What a select sorts by (D-214): the place of its value among the options as written, so that

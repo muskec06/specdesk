@@ -42,6 +42,9 @@ Phase 35 (in real hands, being built):
 - Cards, lists, boards and forms show a small version of a picture: 24 cards with photos of 4 MB load 0.5 MB in place of 100.
   The browser that uploads a picture makes it, or that of the first person who sees it and may change the record;
   `?small=1` gives it by the API. Pictures and other files are sent again only when they changed.
+- A step of a funnel and a cell of a heat map open the list of their records. A funnel tells records that are still open from
+  those that ended otherwise. Reports by weekday or hour lead to their records too. Lists take `status[was]=sent`,
+  `status[never]=won`, `created_at[weekday]=1` and `created_at[hour]=09`.
 
 Phase 34 (rounded off):
 

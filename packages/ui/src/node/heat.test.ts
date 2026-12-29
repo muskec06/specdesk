@@ -105,7 +105,7 @@ describe('a heat map', () => {
     expect([c.groupLabel, c.stack!.label]).toEqual(['Weekday (At)', 'Hour (At)']);
     expect(cells(c)).toEqual(['Monday/09:00 2', 'Tuesday/01:00 1', 'Friday/12:00 1']);
     expect(c.heat).toEqual({ from: 0, to: 2, low: '0', high: '2' });
-    // No filter names all Mondays, so nothing can be chosen.
+    // It chooses nothing on its page; a cell leads to its records.
     expect(c.picks).toBeUndefined();
     const text = renderDashboard(vm);
     expect(text).toContain('## Busy (heat, Count, by Hour (At))');
@@ -123,6 +123,31 @@ describe('a heat map', () => {
     const means = chartOf(vm, 'Means');
     expect(cells(means)).toEqual(['Ann/Good 5', 'Bob/Bad 0', 'Bob/(none) -2']);
     expect(means.heat).toMatchObject({ from: -2, to: 5 });
+  });
+
+  it('leads from each cell to as many records as it counts', async () => {
+    const vm = await load();
+    const source = createRecordSource(db, model, { tenantId, roles: ['office'] });
+    const at = async (href: string) =>
+      (await source.list('call', href.split('?')[1]!)).rows
+        .map((r) => String(r['at']).slice(0, 16))
+        .sort();
+    const busy = chartOf(vm, 'Busy');
+    const cell = busy.points[0]!.parts![9]!;
+    expect(cell.href).toBe('/call?at[weekday]=1&at[hour]=09');
+    // Two Mondays, by the clock of the app.
+    expect(await at(cell.href!)).toEqual(['2027-05-03T06:10', '2027-05-10T06:50']);
+    for (const p of busy.points)
+      for (const x of p.parts!) if (x) expect(await at(x.href!)).toHaveLength(x.value);
+    const money = chartOf(vm, 'Money');
+    // No value, and a month, as the bars ask for them.
+    expect(money.points.at(-1)!.parts!.at(-1)!.href).toBe(
+      '/call?kind[null]=true&at[gte]=2027-06-30T21:00:00.000Z&at[lt]=2027-07-31T21:00:00.000Z',
+    );
+    expect(await at(money.points.at(-1)!.parts!.at(-1)!.href!)).toEqual(['2027-07-09T09:00']);
+    expect(renderDashboard(vm)).toContain(
+      'a cell opens its records: /call?at[weekday]=1&at[hour]=09',
+    );
   });
 
   it('gives bars all weekdays too', async () => {
@@ -152,11 +177,13 @@ describe('a heat map', () => {
     const source = createRecordSource(db, model, { tenantId, roles });
     const vm = await loadReportView(source, model, 'call', 'busy', '', { lang: 'en', roles });
     expect(vm.cross!.heads.map((h) => h.label).slice(0, 3)).toEqual(['00:00', '01:00', '02:00']);
-    expect(vm.cross!.heads.some((h) => h.href)).toBe(false);
+    expect(vm.cross!.heads[9]!.href).toBe('/call?at[hour]=09');
     expect(vm.rows.map((r) => r.cells[0])).toEqual(['Monday', 'Tuesday', 'Friday']);
-    expect(vm.rows.every((r) => !r.href)).toBe(true);
+    expect(vm.rows[0]!.href).toBe('/call?at[weekday]=1');
+    expect(vm.chartModel!.points[0]!.parts![9]!.href).toBe('/call?at[weekday]=1&at[hour]=09');
     expect(cells(vm.chartModel!)).toEqual(['Monday/09:00 2', 'Tuesday/01:00 1', 'Friday/12:00 1']);
     const mean = await loadReportView(source, model, 'call', 'mean', '', { lang: 'en', roles });
+    expect(mean.chartModel!.points[0]!.parts![0]!.href).toBe('/call?kind=good&at[weekday]=1');
     expect(cells(mean.chartModel!)).toEqual(['Good/Monday 5', 'Bad/Tuesday 0', '(none)/Friday -2']);
   });
 });

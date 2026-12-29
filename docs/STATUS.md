@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-charts-lead-on
+**Next step:** 03a-charts-lead-on
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-34-faz-sonu.md](reports/2026-12-29-faz-34-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
@@ -56,7 +56,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-limits-of-the-record](steps/faz-35/01a-limits-of-the-record.md) | done | f8e356a |
 | [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | done | 75c768e |
 | [02-small-pictures](steps/faz-35/02-small-pictures.md) | done | 093798d |
-| [03-charts-lead-on](steps/faz-35/03-charts-lead-on.md) | pending | |
+| [03a-charts-lead-on](steps/faz-35/03a-charts-lead-on.md) | pending | |
+| [03b-charts-in-reports](steps/faz-35/03b-charts-in-reports.md) | pending | |
 | [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
 | [05-views-for-some](steps/faz-35/05-views-for-some.md) | pending | |
 | [06-from-the-command-line](steps/faz-35/06-from-the-command-line.md) | pending | |

@@ -5,6 +5,7 @@
  */
 import {
   FILTER_OPS,
+  isListOp,
   filterRefs,
   daySpans,
   filterField,
@@ -14,6 +15,7 @@ import {
   type Field,
   type FilterContext,
   type FilterOp,
+  type ListOp,
   type ObjectDef,
 } from '@specdesk/spec/browser';
 import { t, type Lang } from '../i18n.js';
@@ -22,7 +24,7 @@ export { FILTER_OPS, type FilterOp };
 
 export interface Filter {
   field: string;
-  op: FilterOp;
+  op: FilterOp | ListOp;
   /** As written in the query, e.g. `2027-01-01`, `draft,sent`, `true`. */
   value: string;
 }
@@ -74,8 +76,8 @@ export function parseFilters(query: string): Filter[] {
   for (const [key, value] of params(query)) {
     if (RESERVED.has(key)) continue;
     const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?$/.exec(key);
-    const op = (m?.[2] ?? 'eq') as FilterOp;
-    if (m && FILTER_OPS.includes(op)) out.push({ field: m[1]!, op, value });
+    const op = (m?.[2] ?? 'eq') as Filter['op'];
+    if (m && (isListOp(op) || FILTER_OPS.includes(op))) out.push({ field: m[1]!, op, value });
   }
   return out;
 }
@@ -222,6 +224,12 @@ export function matches(
         return f.value.split(',').some(same);
       case 'has':
         return Array.isArray(v) && f.value.split(',').some((x) => v.includes(x));
+      // Asked of the server only: a record alone does not know its history.
+      case 'was':
+      case 'never':
+      case 'weekday':
+      case 'hour':
+        return false;
       case 'like':
         return s.toLowerCase().includes(f.value.replace(/\*/g, '').toLowerCase());
       default: {

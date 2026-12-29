@@ -73,6 +73,37 @@ describe('a funnel and a scatter chart (D-321)', () => {
     ]);
   });
 
+  it('leads from each step, and from who got no further, to the records', async () => {
+    const stay = (value: number, href: string) => ({ value, text: String(value), href });
+    const c: ChartModel = {
+      ...model('funnel'),
+      points: [
+        {
+          key: 'a',
+          label: 'Lead',
+          value: 4,
+          text: '4',
+          href: '/deal?state[was]=a',
+          stayed: { open: stay(1, '/deal?open'), ended: stay(0, '/deal?ended') },
+        },
+        { key: 'b', label: 'Won', value: 3, text: '3', href: '/deal?state[was]=b' },
+      ],
+    };
+    const { container } = render(
+      <MemoryRouter>
+        <Chart c={c} lang="en" />
+      </MemoryRouter>,
+    );
+    const links = await screen.findAllByRole('link');
+    expect(links.map((x) => [x.textContent, x.getAttribute('href')])).toEqual([
+      ['Lead', '/deal?state[was]=a'],
+      ['1 still open', '/deal?open'],
+      ['Won', '/deal?state[was]=b'],
+    ]);
+    // The bars go the same way for a pointer, without a second stop for the keyboard.
+    expect(container.querySelectorAll('a[tabindex="-1"][aria-hidden]')).toHaveLength(2);
+  });
+
   it('leads from each dot, and from the table, to the record', async () => {
     const side = (label: string, to: number) => ({
       label,
@@ -143,7 +174,7 @@ describe('a heat map (D-320)', () => {
         axis: 'Mon',
         value: 0,
         text: '',
-        parts: [{ value: 10, text: '10' }, undefined],
+        parts: [{ value: 10, text: '10', href: '/order?at[hour]=09' }, undefined],
       },
       {
         key: '2',
@@ -160,7 +191,7 @@ describe('a heat map (D-320)', () => {
   };
 
   it('shades what is there and frames what is not; a zero is there', async () => {
-    const { container } = render(<Chart c={heat} lang="en" />);
+    const { container } = render(<Chart c={heat} lang="en" />, { wrapper: MemoryRouter });
     await screen.findByRole('img', { name: 'Orders: most Monday, 09:00 10' });
     const steps = [...container.querySelectorAll('[data-step]')].map((x) =>
       x.getAttribute('data-step'),
@@ -174,6 +205,32 @@ describe('a heat map (D-320)', () => {
       [...r.children].map((x) => x.textContent).join('|'),
     );
     expect(rows).toEqual(['Supplier|09|10', 'Monday|10|—', 'Tuesday|0|1']);
+  });
+
+  it('opens a cell by a click, by the second touch, and from its table', async () => {
+    const At = () => <output>{useLocation().search}</output>;
+    const { container } = render(
+      <MemoryRouter>
+        <Chart c={heat} lang="en" />
+        <At />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('img', { name: 'Orders: most Monday, 09:00 10' });
+    const cell = container.querySelector('[data-step]')!.parentElement!;
+    const tap = () =>
+      fireEvent(
+        cell,
+        Object.assign(new MouseEvent('click', { bubbles: true }), { pointerType: 'touch' }),
+      );
+    tap();
+    expect(container.textContent).toContain('Monday, 09:00: 10');
+    expect(screen.getByRole('status').textContent).toBe('');
+    tap();
+    expect(screen.getByRole('status').textContent).toBe('?at[hour]=09');
+    fireEvent.click(container.querySelector('[data-empty]')!.parentElement!);
+    expect(screen.getByRole('status').textContent).toBe('?at[hour]=09');
+    const link = container.querySelector('table a')!;
+    expect([link.textContent, link.getAttribute('href')]).toEqual(['10', '/order?at[hour]=09']);
   });
 
   it('has the first shade for the lowest value and the last for the highest', () => {

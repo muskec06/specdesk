@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   FILTER_OPS,
+  LIST_OPS,
+  isListOp,
+  listOpProblem,
   LIST_PARAMS,
   parseGroupBy,
+  type DatePart,
   type DateUnit,
   systemFilterFields,
   didYouMean,
@@ -32,6 +36,10 @@ export type Condition =
   | { field: string; op: 'like'; value: string }
   /** Datetimes on days (D-246): in one of them, or with `not` in none. */
   | { field: string; op: 'days'; value: Span[]; not?: boolean }
+  /** States the record was ever in by its history, or with `not` in none of them (D-347). */
+  | { field: string; op: 'was'; value: string[]; not?: boolean }
+  /** Parts of a date as the groups of charts have them, on the clock of `zone`. */
+  | { field: string; op: 'part'; part: DatePart; value: string[]; zone?: string }
   /** true: IS NULL, false: IS NOT NULL. */
   | { field: string; op: 'null'; value: boolean }
   /** `q=` (faz-16/01): every word is in one of `fields` (case-insensitive contains). */
@@ -74,7 +82,10 @@ export const LIST_LIMIT = { default: 50, max: 500 } as const;
 
 export const QUERY_CODES = {
   QL001: { title: 'unknown field', hint: "filter and sort on fields listed by 'specdesk schema'" },
-  QL002: { title: 'unknown operator', hint: `operators: ${FILTER_OPS.join(' ')}` },
+  QL002: {
+    title: 'unknown operator',
+    hint: `operators: ${[...FILTER_OPS, ...LIST_OPS].join(' ')}`,
+  },
   QL003: { title: 'operator not allowed for this field', hint: 'like works on text fields only' },
   QL004: { title: 'invalid value', hint: 'give a value of the field type' },
   QL005: { title: 'invalid paging', hint: `limit 1..${LIST_LIMIT.max}, offset >= 0` },
@@ -226,6 +237,24 @@ export function parseQuery(
     const op = m?.[2] ?? 'eq';
     if (!m || !fields.has(name)) {
       unknownField(key, name);
+      continue;
+    }
+    // A row rule is also asked of a single record, without its history.
+    if (!rule && isListOp(op)) {
+      const problem = listOpProblem(object, name, filterField(object, name)!, op, raw);
+      const value = raw.split(',');
+      if (problem)
+        issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);
+      else if (op === 'was' || op === 'never')
+        where.push({ field: name, op: 'was', value, ...(op === 'never' ? { not: true } : {}) });
+      else
+        where.push({
+          field: name,
+          op: 'part',
+          part: op,
+          value,
+          ...(at.timezone ? { zone: at.timezone } : {}),
+        });
       continue;
     }
     if (!(FILTER_OPS as readonly string[]).includes(op)) {

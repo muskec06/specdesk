@@ -140,6 +140,8 @@ export interface ChartPoint {
   before?: { value: number; text: string; change?: number };
   /** Funnel: how many of the step before got here, and the same in words. */
   share?: { percent: number; text: string };
+  /** Funnel: those that got to no later step: still open, or in a final state (D-347). */
+  stayed?: Record<'open' | 'ended', { value: number; text: string; href: string }>;
   /** Scatter chart: the number across, and the record. */
   x?: { value: number; text: string };
   href?: string;
@@ -148,7 +150,7 @@ export interface ChartPoint {
   /** Meaning of a select value (D-203): a donut colors its parts by it. */
   tone?: StateTone;
   /** With `stack` (D-307): what it is made of, in the order of `ChartModel.stack.parts`. */
-  parts?: ({ value: number; text: string } | undefined)[];
+  parts?: ({ value: number; text: string; href?: string } | undefined)[];
   /** Past a limit (D-322): its color; the sign is in `text`. */
   mark?: MarkTone;
   /** Too old to be trusted, or never there: pale. */

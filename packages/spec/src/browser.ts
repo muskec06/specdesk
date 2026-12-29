@@ -11,6 +11,9 @@ export {
   expectedValue,
   fillFilter,
   FILTER_OPS,
+  LIST_OPS,
+  isListOp,
+  listOpProblem,
   filterField,
   filterProblem,
   filterRef,
@@ -27,6 +30,7 @@ export {
   type FilterContext,
   type FilterField,
   type FilterOp,
+  type ListOp,
   type Span,
 } from './filter.js';
 export type { CodeKind, FieldType, HookEvent, Operation } from './schema.js';

@@ -280,7 +280,9 @@ the app's accent it has. Peaks and gaps stand out that no row of bars shows.
 - A cell without records is an empty frame; a cell whose value is 0 has the first shade.
 - The number stands in the cell when it fits, else it shows under the pointer. **Show data** has all of them as a table.
 - There are at most 31 rows and 31 columns: the largest names, the newest dates. A line says how many are left out.
-- A click chooses nothing here, as no list can be asked for all Mondays; the filters of the page work as always.
+- A click on a cell opens the list of its records; on a phone the first touch says what it has and the second opens it.
+  With the keyboard the numbers under **Show data** are the links. A cell chooses nothing on its page; the filters of the page
+  work as always. Groups over a link (`machine.type`) lead nowhere, as lists have no filter over links.
 
 A report draws one with `chart: heat` and exactly two groups: `group_by: ['created_at:weekday', 'created_at:hour']` and, to
 have the second one across the table too, `columns: 'created_at:hour'`.
@@ -303,6 +305,10 @@ In the API, `_across=created_at:hour` beside `group=created_at&by=weekday` gives
 - A record that skipped a state does not count there, so a step can have more than 100% of the one before.
 - `filter` chooses the records by what they are now. Records that came without a history, as from an old system, count in
   the state they are in.
+- Under a step stand the records that got to none of the later ones, in two parts: those **still open**, whose state now is
+  not `final`, and those that **ended otherwise**, such as lost ones. A record that went back stays with the furthest step it
+  got to.
+- A step, and each of the two parts, opens the list of exactly these records.
 - There is no `group` or `measure`: it always counts records, only those the reader may see.
 
 ## Two numbers of each record
@@ -321,7 +327,8 @@ record is far from all others.
 - At most the newest 1000 records are drawn; a line says when there are more.
 - Who may not read one of the two fields does not get the chart, and nobody gets a dot of a record they may not read.
 
-In the API, `_reached=<field of the workflow>` counts the records that were ever in each state, and `_points=<x>,<y>` gives
+In the API, `_reached=<field of the workflow>` counts the records that were ever in each state, with `_steps=lead,offer,won`
+also those that got no further along these (first the open ones, then the ended), and `_points=<x>,<y>` gives
 both numbers of each record; either goes with filters only.
 
 ## A click in a chart

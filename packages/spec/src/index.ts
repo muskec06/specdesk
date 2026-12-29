@@ -25,6 +25,9 @@ export {
   expectedValue,
   fillFilter,
   FILTER_OPS,
+  LIST_OPS,
+  isListOp,
+  listOpProblem,
   filterField,
   filterProblem,
   filterRefs,
@@ -40,6 +43,7 @@ export {
   type FilterContext,
   type FilterField,
   type FilterOp,
+  type ListOp,
   type Span,
 } from './filter.js';
 export {

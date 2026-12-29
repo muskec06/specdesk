@@ -14,6 +14,7 @@ import { crossColumns, groupName, partLabel } from './cross.js';
 import { COUNT_FIELD, cell, measureOf, type ChartModel } from './dashboard.js';
 import { formatValue, measured } from './format.js';
 import { measureText } from './measure-label.js';
+import { groupFilter } from './periods.js';
 import type { DataSource } from './source.js';
 import { fieldAt, fieldOf, fmtOf, loadTitles, objectDef, type ViewOptions } from './views.js';
 
@@ -49,6 +50,8 @@ export function heatOf(
     text: (value: number) => string;
     /** Counts and sums: shades begin at zero. Others have no zero of their own. */
     adds: boolean;
+    /** The records of a cell; none where no filter names them. */
+    href?: (row: Key, column: Key) => string | undefined;
   },
 ): Pick<ChartModel, 'points' | 'stack' | 'heat'> {
   const side = (s: HeatSide, of: (c: HeatCell) => Key) => {
@@ -83,7 +86,9 @@ export function heatOf(
           text: '',
           parts: columns.keys.map((c) => {
             const value = at.get(id(r, c)) ?? null;
-            return value === null ? undefined : { value, text: o.text(value) };
+            if (value === null) return undefined;
+            const href = o.href?.(r, c);
+            return { value, text: o.text(value), ...(href ? { href } : {}) };
           }),
         }))
       : [],
@@ -171,6 +176,20 @@ export async function heatChart(
       column,
       {
         lang: o.lang,
+        // Lists filter no field over links.
+        ...(groups.some((g) => g.name.includes('.'))
+          ? {}
+          : {
+              href: (...keys) =>
+                `/${b.object}?${[
+                  b.filter,
+                  ...groups.map((g, i) =>
+                    groupFilter(g.field, g.by, keys[i] ?? null, model.app.timezone),
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join('&')}`,
+            }),
         adds: m.fn === 'count' || m.fn === 'sum',
         text: (v) =>
           formatValue(field, field.type === 'int' ? v : v.toFixed(field.scale ?? 2), fmt) || '0',

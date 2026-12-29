@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Periods of the calendar as days and as query text. */
-import { addPeriods, dayStart, type DateUnit, type ObjectDef } from '@specdesk/spec/browser';
+import {
+  addPeriods,
+  dayStart,
+  isDatePart,
+  type DatePart,
+  type DateUnit,
+  type ObjectDef,
+} from '@specdesk/spec/browser';
 
 /** Query params of `n` periods from the day `from` (UTC parts) on, of the zone's calendar. */
 export function periodRange(
@@ -30,15 +37,16 @@ export function dayRange(
   return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(to)}`;
 }
 
-/** List query of one group key: equality, a date range, or "no value". */
+/** List query of one group key: equality, a date range, a part of a date, or "no value". */
 export function groupFilter(
   field: { name: string; type: string },
-  by: DateUnit | undefined,
+  by: DateUnit | DatePart | undefined,
   key: string | null,
   zone?: string,
 ): string {
   if (key === null) return `${field.name}[null]=true`;
   if (!by) return `${field.name}=${encodeURIComponent(key)}`;
+  if (isDatePart(by)) return `${field.name}[${by}]=${key}`;
   const start = new Date(`${key}T00:00:00Z`);
   const end = addPeriods(start, by, 1);
   const iso = (d: Date) => {

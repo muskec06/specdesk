@@ -464,7 +464,7 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
               { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
               ...(b.scatter
                 ? [b.scatter.x.label, b.scatter.y.label]
-                : [b.measureLabel, '% of before']
+                : [b.measureLabel, '% of before', 'still open', 'ended otherwise']
               ).map(
                 (text) => ({ field: text, label: text, type: 'decimal', align: 'right' }) as const,
               ),
@@ -474,7 +474,13 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
               .map((p) =>
                 p.x
                   ? [p.label, p.x.text, p.text]
-                  : [p.label, p.text, p.share ? `${p.share.percent}%` : ''],
+                  : [
+                      p.label,
+                      p.text,
+                      p.share ? `${p.share.percent}%` : '',
+                      p.stayed?.open.text ?? '',
+                      p.stayed?.ended.text ?? '',
+                    ],
               ),
           ),
           ...(b.points.length > 20 ? [`(${b.points.length - 20} more points)`] : []),
@@ -530,6 +536,14 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
         );
       if (empty) lines.push(`(${empty})`);
       if (b.heat?.left) lines.push(`(${b.heat.left})`);
+      const lead =
+        b.chart === 'funnel'
+          ? b.points.find((p) => p.value)
+          : b.points.flatMap((p) => p.parts ?? []).find((x) => x?.href);
+      if (lead?.href)
+        lines.push(
+          `a ${b.heat ? 'cell' : 'step'} opens its records: ${decodeURIComponent(lead.href)}`,
+        );
       if (b.soFar) lines.push(`(${b.soFar})`);
       if (b.picks && b.points.length) {
         // Ids say nothing to a reader; other values are what the route takes.

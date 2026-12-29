@@ -40,7 +40,10 @@ const en = {
   'funnel.reached': 'Ever reached',
   'funnel.of': '{share} of {state}',
   'funnel.before': 'Of the step before',
-  'funnel.note': 'Counted from the history: each record in every state it was ever in',
+  'funnel.open': '{n} still open',
+  'funnel.ended': '{n} ended otherwise',
+  'funnel.note':
+    'Counted from the history: each record in every state it was ever in. Still open or ended otherwise are those that got to no later step.',
   'scatter.more': 'Only the newest {n} are shown; narrow the filter',
   'list.stripAll': 'Show all again',
   'board.cards': '{n} {n|card|cards}',
@@ -491,7 +494,10 @@ const tr: Record<MoreKey, string> = {
   'funnel.reached': 'Ulaşan',
   'funnel.of': '{state} içinden {share}',
   'funnel.before': 'Önceki adıma oranı',
-  'funnel.note': 'Geçmişten sayılır: her kayıt, bulunduğu her durumda bir kez',
+  'funnel.open': '{n} hâlâ açık',
+  'funnel.ended': '{n} başka türlü bitti',
+  'funnel.note':
+    'Geçmişten sayılır: her kayıt, bulunduğu her durumda bir kez. Hâlâ açık ve başka türlü bitti: sonraki adımların hiçbirine ulaşmayanlar.',
   'scatter.more': 'Yalnızca en yeni {n} kayıt gösteriliyor; filtreyi daraltın',
   'list.stripAll': 'Yine hepsini göster',
   'board.cards': '{n} kart',

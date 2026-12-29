@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Two groups as rows and columns, more of the accent where there is more (faz-32/06a, D-320). */
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { type Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { ChartModel } from '../model/dashboard.js';
@@ -30,6 +31,7 @@ const HEAD = 18;
 
 export function HeatChart({ c, id, lang }: { c: ChartModel; id: string; lang: Lang }) {
   const [ref, w] = useWidth();
+  const go = useNavigate();
   const [at, setAt] = useState<[row: number, column: number]>();
   const heat = c.heat!;
   const columns = c.stack!.parts;
@@ -57,7 +59,14 @@ export function HeatChart({ c, id, lang }: { c: ChartModel; id: string; lang: La
     );
   return (
     <figure aria-labelledby={id}>
-      <div ref={ref} className="relative" onPointerLeave={() => setAt(undefined)}>
+      <div
+        ref={ref}
+        className="relative"
+        onPointerLeave={(e) => {
+          // A lifted finger leaves too; what it touched stays named.
+          if (e.pointerType !== 'touch') setAt(undefined);
+        }}
+      >
         <svg
           viewBox={`0 0 ${w} ${h}`}
           width={w}
@@ -96,7 +105,20 @@ export function HeatChart({ c, id, lang }: { c: ChartModel; id: string; lang: La
                 const box = { x: left + k * cw + 1, y: HEAD + r * ROW + 1 };
                 const size = { width: Math.max(1, cw - 2), height: ROW - 2, rx: 2 };
                 return (
-                  <g key={x.id} onPointerEnter={() => setAt([r, k])}>
+                  <g
+                    key={x.id}
+                    style={{ cursor: v?.href ? 'pointer' : undefined }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== 'touch') setAt([r, k]);
+                    }}
+                    onClick={(e) => {
+                      const { pointerType } = e.nativeEvent as globalThis.PointerEvent;
+                      // The first touch says what the cell has, the second opens it.
+                      const known = pointerType !== 'touch' || (at?.[0] === r && at[1] === k);
+                      if (v?.href && known) void go(v.href);
+                      else setAt([r, k]);
+                    }}
+                  >
                     {/* The whole place takes the pointer, also between two cells. */}
                     <rect
                       x={left + k * cw}

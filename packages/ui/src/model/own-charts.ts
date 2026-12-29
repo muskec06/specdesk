@@ -3,7 +3,7 @@
 import { optionTones, type Block, type Field, type SpecModel } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import { COUNT_FIELD, cell, type Axis, type ChartModel } from './dashboard.js';
+import { COUNT_FIELD, cell, type Axis, type ChartModel, type ChartPoint } from './dashboard.js';
 import { formatValue, measured, percentText } from './format.js';
 import type { DataSource } from './source.js';
 import { fieldOf, fmtOf, objectDef, type ViewOptions } from './views.js';
@@ -25,13 +25,30 @@ export async function funnel(
   const steps = b.steps ?? states.map((x) => x.value).filter((x) => tones?.[x] !== 'danger');
   const rows = await source.aggregate(
     b.object,
-    [b.filter, `_reached=${b.group}`].filter(Boolean).join('&'),
+    [b.filter, `_reached=${b.group}`, `_steps=${steps.join(',')}`].filter(Boolean).join('&'),
   );
   const fmt = fmtOf(model, o, new Map());
   const names = steps.map((s) => {
     const x = states.find((y) => y.value === s);
     return x ? label(x.label, o.lang) : s;
   });
+  const at = (part: string[]) => `/${b.object}?${[b.filter, ...part].filter(Boolean).join('&')}`;
+  const final = def.workflow?.final ?? [];
+  const going = states.map((x) => x.value).filter((x) => !final.includes(x));
+  /** Records that got to this step and to none after it, by whether they can still go on. */
+  const stayed = (i: number): ChartPoint['stayed'] => {
+    const values = rows.find((r) => r.key === steps[i])?.values;
+    const one = (n: number, now: string[]) => ({
+      value: Number(values?.[n] ?? 0),
+      text: formatValue(COUNT_FIELD, Number(values?.[n] ?? 0), fmt) || '0',
+      href: at([
+        `${b.group}[was]=${steps[i]!}`,
+        `${b.group}[never]=${steps.slice(i + 1).join(',')}`,
+        `${b.group}[in]=${now.join(',')}`,
+      ]),
+    });
+    return { open: one(1, going), ended: one(2, final) };
+  };
   const counts = steps.map((s) => Number(rows.find((r) => r.key === s)?.values[0] ?? 0));
   return {
     kind: 'chart',
@@ -52,6 +69,9 @@ export async function funnel(
             label: names[i]!,
             value: counts[i]!,
             text: formatValue(COUNT_FIELD, counts[i]!, fmt) || '0',
+            href: at([`${b.group}[was]=${key}`]),
+            // After the last step there is nothing to miss.
+            ...(i < steps.length - 1 ? { stayed: stayed(i)! } : {}),
             ...(percent === undefined
               ? {}
               : {

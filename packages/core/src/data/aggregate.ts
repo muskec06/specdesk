@@ -43,6 +43,11 @@ export interface AggregateQuery {
   stack?: { field: string };
   /** How many records were ever in each state of this field, by the history (D-321). */
   reached?: string;
+  /**
+   * With `reached`: these states in their order. Each also has how many records got no further
+   * along them, first those that can still go on, then those in a final state.
+   */
+  steps?: string[];
   /** Two numbers of each record, the newest first; the measures name them. */
   points?: true;
   /** Only the largest groups by the first measure; counts and sums of the others in one row. */
@@ -102,6 +107,7 @@ const KEYS = new Set([
   '_top',
   '_across',
   '_reached',
+  '_steps',
   '_points',
   ...AGGREGATE_FNS,
 ]);
@@ -139,6 +145,12 @@ export function parseAggregate(
       if (object.workflow?.field !== v || !fields.has(v))
         bad(k, `'${v.slice(0, 60)}' is not the field of a workflow`);
       else q.reached = v;
+    } else if (k === '_steps') {
+      const states = object.fields.find((f) => f.name === object.workflow?.field)?.options;
+      const all = v.split(',');
+      const no = all.find((s, i) => !states?.some((x) => x.value === s) || all.indexOf(s) !== i);
+      if (no !== undefined) bad(k, `'${no.slice(0, 60)}' is no state, or is named twice`);
+      else q.steps = all;
     } else if (k === '_points') {
       const two = v.split(',');
       const no = two.find((f) => !NUMERIC.has(fields.get(f) ?? ''));
@@ -183,6 +195,7 @@ export function parseAggregate(
     bad('count', `${q.measures.length} measures; at most ${MEASURES} at once`);
   if ((q.reached || points) && (q.group || q.measures.length || across || q.stack || q.top))
     bad(points ? '_points' : '_reached', 'goes without groups and measures, only with filters');
+  if (q.steps && !q.reached) bad('_steps', '_steps needs _reached=<field of the workflow>');
   if (points) {
     q.points = true;
     q.measures = points.map((field) => ({ fn: 'sum', field }));
