@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-filters-over-a-link
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-a-report-on-paper
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-36-ara.md](reports/2026-12-29-faz-36-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
 
@@ -58,12 +58,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-records-one-can-name](steps/faz-36/02-records-one-can-name.md) | done | 66f5b55 |
 | [03a-beside-a-running-server](steps/faz-36/03a-beside-a-running-server.md) | done | 7d882f7 |
 | [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | done | cc3117e |
-| [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | pending | |
+| [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | done | 7764f21 |
 | [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | pending | |
 | [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | pending | |
 | [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-36/04 — done (7785139, 7764f21)
+
+- What exists: `linkFilterField` (spec `far.ts`), `parseQuery(…, over)` with the caller's objects, `overLink` in `records.ts` (lists and aggregates), `farFilterFields` (ui `model/filters.ts`) for the filter bar, `checkQuery(…, objects)` for views and blocks.
+- For the next step: `parseQuery` without `objects` knows fields of the record only (reminders, offers of forms, link filters); `runReport` takes `objects` last.
+- Run: `npx vitest run packages/ui/src/node/far-filter.test.ts` (each bar, cell and row against the count of its list, for three roles)
+- Decision: D-355. 100,000 faults of 5,000 machines on PostgreSQL: 1–62 ms, an index on the linked field changes little.
+- Fixed on the way: Add filter of a yes/no field did nothing until the choice was changed.
+- Open: a filter of a page cannot name a field over a link (`on: { fault: machine.hall }`); groups over two links lead nowhere.
 
 ### faz-36/03b — done (cc3117e)
 
@@ -80,15 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: 03b shows the live values on the page of their record; `signalsOf` in cli render.ts asks a server for them, `readings` in ui signal-values.ts words them
 - Run: `npx vitest run packages/cli/src/data-record.test.ts`
 - Decision: none; import and seed stay at the database
-
-### faz-36/02 — done (66f5b55)
-
-- What: `db number <dir> <object>` (core data/number.ts: `numberRecords`, `countUnnumbered`); a title stands for a record in `data transition`/`attach` (`find` in cli data-record.ts); `FormViewModel.number` beside the title; changes of `record_name` in the history
-- For the next step: `find(at, def, ref)` and `atServer` are exported for other commands
-- Run: `npx vitest run packages/cli/src/number.test.ts packages/cli/src/data-record.test.ts`
-- Decision: D-354
-- Left out: `id` as a column of CSV (JSON has it), and "—" for a missing number in lists, which still show the id until `db number` ran
-- Tests of the node project may take 20 s: under two shards beside each other some took more than 5
 
 ## Tried and dropped
 - (none)

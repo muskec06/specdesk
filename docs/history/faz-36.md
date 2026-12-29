@@ -7,3 +7,12 @@
 - Run: `npx vitest run packages/spec/src/flow.test.ts packages/cli/src/scaffold.test.ts packages/ui/src/app/access-editor.test.tsx`
 - Decision: D-353
 - Checked: the bakery's orders come from one line, in a test
+
+### faz-36/02 — done (66f5b55)
+
+- What: `db number <dir> <object>` (core data/number.ts: `numberRecords`, `countUnnumbered`); a title stands for a record in `data transition`/`attach` (`find` in cli data-record.ts); `FormViewModel.number` beside the title; changes of `record_name` in the history
+- For the next step: `find(at, def, ref)` and `atServer` are exported for other commands
+- Run: `npx vitest run packages/cli/src/number.test.ts packages/cli/src/data-record.test.ts`
+- Decision: D-354
+- Left out: `id` as a column of CSV (JSON has it), and "—" for a missing number in lists, which still show the id until `db number` ran
+- Tests of the node project may take 20 s: under two shards beside each other some took more than 5
