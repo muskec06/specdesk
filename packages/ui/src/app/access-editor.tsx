@@ -136,6 +136,7 @@ export function WorkflowEditor({
   const { lang } = useApp();
   const prints = sendViews(useSpecModel(), object).map((v) => v.name);
   const roles = useSpecRoles();
+  const [drawn, setDrawn] = useState<Record<string, string>>({});
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -152,16 +153,30 @@ export function WorkflowEditor({
         {!wf ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted">{t('studio.noWorkflow', lang)}</span>
-            {selects.map((f) => (
-              <Button
-                key={f.name}
-                variant="secondary"
-                size="sm"
-                onClick={() => d.add(newWorkflowOps(f.name, optionsOf(f), f.default))}
-              >
-                {t('studio.addWorkflow', lang, { field: f.name })}
-              </Button>
-            ))}
+            {selects.map((f) => {
+              const line = drawn[f.name] ?? optionsOf(f).join(' > ');
+              return (
+                <div key={f.name} className="flex w-full flex-wrap items-end gap-2">
+                  <label className={cn(STACK, 'min-w-60 flex-1')}>
+                    {t('studio.drawWorkflow', lang, { field: f.name })}
+                    <Input
+                      value={line}
+                      onChange={(e) => setDrawn({ ...drawn, [f.name]: e.target.value })}
+                      className="font-mono"
+                    />
+                  </label>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      d.add(newWorkflowOps(f.name, optionsOf(f), f.default, drawn[f.name]))
+                    }
+                  >
+                    {t('studio.addWorkflow', lang, { field: f.name })}
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div key={d.version} className="flex flex-col gap-3 text-sm">

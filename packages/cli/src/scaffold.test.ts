@@ -70,7 +70,8 @@ describe('specdesk scaffold', () => {
   it('adds a workflow and hook stubs', async () => {
     const wf = await run(['scaffold', 'workflow', app, 'order', '--states', 'draft,sent']);
     expect(wf.stdout).toBe(
-      'wrote objects/order.yaml (workflow on status)\nok shop: 3 objects, 8 fields, 2 views',
+      'wrote objects/order.yaml (workflow on status)\n' +
+        'named after their state: sent; better what one does: send:sent\nok shop: 3 objects, 8 fields, 2 views',
     );
     await run(['scaffold', 'hook', app, 'order', 'before_save', 'check_qty']);
     await run(['scaffold', 'hook', app, 'order', 'before_save', 'check_more']);
@@ -113,7 +114,28 @@ describe('specdesk scaffold', () => {
         ])
       ).code,
     ).toBe(0);
+    // The orders of a bakery, from one line.
+    await run(['scaffold', 'object', app, 'cake', '--fields', 'name:text!']);
+    const drawn = await run([
+      'scaffold',
+      'workflow',
+      app,
+      'cake',
+      '--states',
+      'draft > send:sent > accept:accepted | decline:declined, accepted > deliver:delivered',
+    ]);
+    expect(drawn.stdout).toMatch(/^wrote objects\/cake.yaml \(workflow on status\)\nok /);
+    expect(readFileSync(join(app, 'objects/cake.yaml'), 'utf8'))
+      .toContain(`  final: [ declined, delivered ]
+  transitions:
+    send: { from: draft, to: sent }
+    accept: { from: sent, to: accepted }
+    decline: { from: sent, to: declined }
+    deliver: { from: accepted, to: delivered }
+`);
     const bad = [
+      ['workflow', app, 'supplier', '--states', 'a > b, c > b:d'],
+      ['workflow', app, 'supplier', '--states', 'a > b | b'],
       ['workflow', app, 'order', '--states', 'a,b'],
       ['workflow', app, 'order', '--states', 'a'],
       ['hook', app, 'order', 'before_save', 'check_qty'],
@@ -121,6 +143,8 @@ describe('specdesk scaffold', () => {
       ['hook', app, 'order', 'on_save', 'x'],
     ].map(async (a) => (await run(['scaffold', ...a])).stderr.split('\n')[0]);
     expect(await Promise.all(bad)).toEqual([
+      "cli --states: two transitions are called 'b'; name them: name:state",
+      "cli --states: 'b' stands twice in 'b | b'",
       'cli order already has a workflow; edit objects/order.yaml',
       'cli --states needs two or more different lower_snake_case states',
       "cli order already has the before_save hook 'check_qty'",

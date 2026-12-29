@@ -595,6 +595,14 @@ workflow:
       notify: [{ to: $creator, title: "{record_name} was approved" }]
 ```
 
+A new one comes from a line that says how the states lead on, in the studio too:
+
+```bash
+specdesk scaffold workflow . order --states "draft > send:sent > accept:accepted | decline:declined, accepted > deliver:delivered"
+```
+
+A comma begins another way, `|` branches and `name:state` names the transition. States that nothing leaves are final.
+
 Transitions appear as buttons on the form, as API calls and as agent tools.
 
 ### Locked states

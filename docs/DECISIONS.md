@@ -82,3 +82,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-353 | 2026-12-29 | faz-36/01 | A workflow can be drawn in one line: `a > name:b | c, b > d` (`parseFlow` in spec, for `scaffold`, MCP and the studio). Without `>` the states are a chain, and the answer says so. A step without a name is called after its state, with a word about it; no verbs are guessed. | Agents and people wrote branching states as a list and got a chain; a guess of verbs works in one language only |

@@ -113,6 +113,7 @@ export {
   viewsSummary,
   workflowSummary,
 } from './summary.js';
+export { parseFlow, type Flow, type FlowStep } from './flow.js';
 export { didYouMean } from './util.js';
 export { EMAIL_ON_CREATE, emailRefs, type EmailRule } from './emails.js';
 export { KEEP_FOR, KEEP_UNITS, keepCutoff, type Keep } from './keep.js';

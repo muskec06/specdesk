@@ -4,6 +4,7 @@
  * status workflow, read from the object file text and written back as patch ops.
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
+import { parseFlow, type FlowStep } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import { nameFrom, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
@@ -307,26 +308,38 @@ export const removeTransitionOps = (wf: Workflow, name: string): PatchOp[] | str
     : 'a workflow needs a transition: remove the workflow instead';
 
 /**
- * Ops for a first workflow on select field `field`: a transition from each option to the next.
+ * Ops for a first workflow on select field `field`, as `drawn` (`a > b | c`): a string is what is
+ * wrong with it. Without it a transition leads from each option to the next.
  * Without a default new records start at the first option.
  */
 export function newWorkflowOps(
   field: string,
   states: string[],
   byDefault = '',
+  drawn?: string,
 ): PatchOp[] | string {
   if (states.length < 2) return `'${field}' needs two options for a workflow`;
+  const flow =
+    drawn === undefined
+      ? { states, steps: states.slice(1).map((to, i): FlowStep => ({ from: [states[i]!], to })) }
+      : parseFlow(drawn);
+  if (typeof flow === 'string') return flow;
+  const unknown = flow.states.find((s) => !states.includes(s));
+  if (unknown !== undefined) return `'${unknown}' is not an option of ${field}`;
   return [
     {
       at: 'workflow',
       set: {
         field,
         transitions: Object.fromEntries(
-          states.slice(1).map((to, i) => [`to_${nameFrom(to)}`, { from: states[i], to }]),
+          flow.steps.map((x) => [
+            x.name ?? `to_${nameFrom(x.to)}`,
+            { from: x.from.length > 1 ? x.from : x.from[0], to: x.to },
+          ]),
         ),
       },
     },
-    ...(byDefault ? [] : [{ at: `fields.${field}.default`, set: states[0] }]),
+    ...(byDefault ? [] : [{ at: `fields.${field}.default`, set: flow.states[0] }]),
     // Only transitions change it (WF006).
     { at: `fields.${field}.readonly`, set: true },
   ];

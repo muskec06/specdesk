@@ -133,3 +133,4 @@ export {
   type CopyMove,
   type RepeatEvery,
 } from './copy.js';
+export { parseFlow, type FlowStep } from './flow.js';

@@ -155,6 +155,21 @@ describe('workflow model', () => {
       transitions: { to_in_work: { from: 'new', to: 'in work' }, to_done: { from: 'in work' } },
     });
     expect(newWorkflowOps('stage', ['new'])).toMatch(/two options/);
+    // As somebody draws it, with a branch and a name.
+    const drawn = newWorkflowOps(
+      'stage',
+      ['new', 'in work', 'done', 'dropped'],
+      '',
+      'new > start:in work > done | dropped, new > dropped',
+    ) as PatchOp[];
+    expect(drawn[0]!.set).toMatchObject({
+      transitions: {
+        start: { from: 'new', to: 'in work' },
+        to_done: { from: 'in work', to: 'done' },
+        to_dropped: { from: ['in work', 'new'], to: 'dropped' },
+      },
+    });
+    expect(newWorkflowOps('stage', ['a', 'b'], '', 'a > c')).toBe("'c' is not an option of stage");
     expect(finalOps(wf, ['ordered'])).toEqual([{ at: 'workflow.final', set: ['ordered'] }]);
     expect(finalOps(wf, [])).toEqual([]);
     expect(amendOps(wf, {})).toEqual([{ at: 'workflow.amend', set: {} }]);

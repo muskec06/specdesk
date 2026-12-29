@@ -24,12 +24,17 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 36 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 37 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
+
+Phase 36 (the first hour, being built):
+
+- `scaffold workflow --states "draft > send:sent > accept:accepted | decline:declined"`: a workflow with branches from one line;
+  `name:state` names the step. The plain list is a chain as before, and the answer says so. The studio takes the same line.
 
 Phase 35 (in real hands):
 

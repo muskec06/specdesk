@@ -12,6 +12,7 @@ import {
   FIELD_TYPES,
   HOOK_EVENTS,
   loadSpecDir,
+  parseFlow,
   RESERVED_FIELD_NAMES,
   type ObjectDef,
   type SignalDef,
@@ -33,6 +34,7 @@ export const SCAFFOLD_USAGE = [
   '  --from-db: one object per table of a PostgreSQL database, which is only read',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
+  '  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined"',
   '       specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]',
 ].join('\n');
 
@@ -373,13 +375,22 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   };
 }
 
-async function scaffoldWorkflow(dir: string, object: string, states: string[], field: string) {
+async function scaffoldWorkflow(dir: string, object: string, line: string, field: string) {
+  const flow = parseFlow(line);
+  if (typeof flow === 'string') return usage(`--states: ${flow}`);
+  const { states } = flow;
+  // A state without a name for its step gives its own.
+  const steps = flow.steps.map((x) => ({ ...x, name: x.name ?? x.to }));
+  const wrong = steps.find((x) => !NAME.test(x.name))?.name;
+  const twice = steps.find((x, i) => steps.findIndex((y) => y.name === x.name) < i)?.name;
   if (
     states.length < 2 ||
     !states.every((x) => NAME.test(x)) ||
     new Set(states).size < states.length
   )
     return usage('--states needs two or more different lower_snake_case states');
+  if (wrong) return usage(`--states: '${wrong}' is not a lower_snake_case name`);
+  if (twice) return usage(`--states: two transitions are called '${twice}'; name them: name:state`);
   if (!NAME.test(field)) return usage(`bad field name '${field}'`);
   const o = await objectDoc(dir, object);
   if ('code' in o) return o;
@@ -407,18 +418,31 @@ async function scaffoldWorkflow(dir: string, object: string, states: string[], f
     o.doc.setIn(['fields', field, 'readonly'], true);
   }
   const transitions = Object.fromEntries(
-    states.slice(1).map((to, i) => [to, { from: states[i]!, to }]),
+    steps.map((x) => [x.name, { from: x.from.length > 1 ? x.from : x.from[0]!, to: x.to }]),
   );
-  const wf = o.doc.createNode({ field, final: [states[states.length - 1]], transitions });
+  const { final } = flow;
+  const wf = o.doc.createNode({ field, ...(final.length ? { final } : {}), transitions });
   for (const t of Object.keys(transitions)) {
     const n = wf.getIn(['transitions', t], true) as { flow?: boolean };
     n.flow = true;
   }
-  (wf.get('final', true) as { flow?: boolean }).flow = true;
+  if (final.length) (wf.get('final', true) as { flow?: boolean }).flow = true;
   o.doc.set('workflow', wf);
   await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
   const r = await checkDir(dir);
-  return { ...r, stdout: `wrote objects/${object}.yaml (workflow on ${field})\n${r.stdout}` };
+  const unnamed = flow.steps.filter((x) => x.name === undefined).map((x) => x.to);
+  const notes = [
+    ...(flow.chain && states.length > 2
+      ? [`a chain: ${states.join(' > ')}; branches: --states "a > b | c, b > d"`]
+      : []),
+    ...(unnamed.length
+      ? [`named after their state: ${unnamed.join(', ')}; better what one does: send:sent`]
+      : []),
+  ];
+  return {
+    ...r,
+    stdout: [`wrote objects/${object}.yaml (workflow on ${field})`, ...notes, r.stdout].join('\n'),
+  };
 }
 
 /** components/<name>.ts: props and the text form (faz-12/04c). */
@@ -702,8 +726,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
   if (p[0] === 'hook' && p.length === 5) return scaffoldHook(p[1]!, p[2]!, p[3]!, p[4]!);
   if (p[0] === 'workflow' && p.length === 3) {
     if (!v.states) return usage('workflow needs --states a,b,c');
-    const states = v.states.split(',').map((x) => x.trim());
-    return scaffoldWorkflow(p[1]!, p[2]!, states, v.field ?? 'status');
+    return scaffoldWorkflow(p[1]!, p[2]!, v.states, v.field ?? 'status');
   }
   if (p[0] === 'component' && p.length === 3)
     return scaffoldComponent(
