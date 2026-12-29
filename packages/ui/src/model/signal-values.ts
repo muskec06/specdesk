@@ -248,7 +248,7 @@ export interface Reading {
 
 /** Of the block's keys in their order, what is known of each at `now`. */
 export function readings(
-  m: SignalModel,
+  m: Pick<SignalModel, 'def' | 'keys' | 'limit' | 'marks'>,
   get: (key: string) => KeptValue | undefined,
   all: () => KeptValue[],
   now: number,

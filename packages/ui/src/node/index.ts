@@ -257,3 +257,4 @@ export {
   type ComponentModule,
   type SignalNow,
 } from '../model/components.js';
+export { loadRecordSignals } from '../model/record-signals.js';

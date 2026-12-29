@@ -39,6 +39,7 @@ Phase 36 (the first hour, being built):
   when there are some. The page of a record shows its number beside the title. `data transition` and `data attach` take a title.
 - `specdesk data export --server <url>` and `specdesk data send <dir> <signal> <record> <value> --server <url>`: rows out of a
   running server and a live value to it, with an API key.
+- The page of a record shows the live values of its object that the reader may read, in the browser and in `render --text`.
 
 Phase 35 (in real hands):
 

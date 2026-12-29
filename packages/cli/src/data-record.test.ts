@@ -163,6 +163,7 @@ it('does the same at a running server, and shows its screens', async () => {
     expect((await show('/')).stdout).toContain('/fault');
     expect((await show('/fault')).stdout).toContain('Chuck slips');
     expect((await show(`/machine/${machine}`)).stdout).toContain('lathe.png');
+    expect((await show(`/machine/${machine}`)).stdout).toContain('# Temperature: 71.5 °C\n');
     expect((await show('/p/home')).stdout).toMatch(/Temperature/i);
     expect((await show('/_inbox')).code).toBe(0);
     expect((await show('/admin/people')).stderr).toMatch(/read from the database/);

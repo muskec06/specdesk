@@ -376,6 +376,8 @@ export interface FormViewModel {
   canRepeat?: true;
   /** The alerts of its live values (D-345; edit mode, for the text form). */
   silence?: { told: boolean; silenced?: string };
+  /** Its live values, for the text. */
+  signals?: { label: string; text: string; old?: string }[];
   /** The user may replace the record with a corrected one (edit mode, D-250). */
   canAmend?: true;
   /** The record this one corrects, and the one that took its place. */

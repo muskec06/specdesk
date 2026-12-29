@@ -198,6 +198,8 @@ export function renderForm(vm: FormViewModel): string {
   if (vm.corrects) lines.push(`corrects ${vm.corrects.name}`);
   if (vm.replacedBy) lines.push(`replaced by ${vm.replacedBy.name}`);
   if (vm.locked) lines.push('locked: only transitions and corrections');
+  for (const s of vm.signals ?? [])
+    lines.push(`# ${s.label}: ${s.text}${s.old ? ` (${s.old})` : ''}`);
   if (vm.silence?.silenced) lines.push(`alerts of live values: ${vm.silence.silenced}`);
   if (vm.assignments?.length)
     lines.push(

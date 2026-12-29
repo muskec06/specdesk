@@ -69,6 +69,10 @@ const RecordSilence = lazyPage(
   () => import('./silence.js').then((m) => m.RecordSilence),
   'nothing',
 );
+const RecordSignals = lazyPage(
+  () => import('./record-signals.js').then((m) => m.RecordSignals),
+  'nothing',
+);
 const RepeatDialog = lazyPage(() => import('./repeat.js').then((m) => m.RepeatDialog));
 
 function ReadOnly({
@@ -989,6 +993,9 @@ export function FormPage({
           )}
         >
           <div className="flex min-w-0 flex-col gap-4">
+            {vm.id && model.app.signals?.some((s) => s.of === object) ? (
+              <RecordSignals key={`${vm.id} now`} object={object} id={vm.id} />
+            ) : null}
             {vm.id && source.silence && model.app.signals?.some((s) => s.of === object) ? (
               <RecordSilence key={vm.id} object={object} id={vm.id} />
             ) : null}

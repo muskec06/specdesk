@@ -88,6 +88,7 @@ import {
   type PublicForm,
   loadDeleted,
   loadRepeats,
+  loadRecordSignals,
   loadSilence,
   renderDeleted,
   renderRepeats,
@@ -449,6 +450,8 @@ export async function renderCommand(
       const vm = await loadFormView(source, model, object!, recordId, o, start);
       const quiet = vm?.id && (await loadSilence(source, model, object!, vm.id, o));
       if (quiet) vm.silence = quiet;
+      const live = vm?.id && (await loadRecordSignals(source, model, object!, vm.id, o));
+      if (live) vm.signals = live;
       const missing = start.copy ?? ref;
       return vm ?? { code: 1, stdout: `${object} DA003 record ${missing} not found`, stderr: '' };
     };

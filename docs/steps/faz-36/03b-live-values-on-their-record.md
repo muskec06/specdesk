@@ -5,8 +5,7 @@
 **Tasks**
 
 - The page of a record shows the live values of its object that the reader may read, in the browser and in the text.
-- A text of the organisation, people and integrations screens at a server, for an admin's key where the API gives it.
 
 **Done when:** the acceptance run of this phase sends a value and reads it on the page of its record.
 
-**Out of scope:** charts of values on the page of a record.
+**Out of scope:** charts of values on the page of a record; admin screens as text at a server (who gets in is not for keys, D-273).

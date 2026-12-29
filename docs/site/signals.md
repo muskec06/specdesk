@@ -70,6 +70,8 @@ chart takes one in "Records of", as `Live: <name>`; the preview shows the sample
 
 ## Showing them
 
+The page of a record shows the values of its object without a word in the spec.
+
 `kpi` and `chart` on a [page](pages.md) take a `signal` instead of an object:
 
 ```yaml
