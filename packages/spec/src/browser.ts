@@ -47,6 +47,7 @@ export {
   FAR_LINKS,
   farField,
   fillFar,
+  linkFilterField,
   nearOrFar,
   parseGroupBy,
   tooFar,

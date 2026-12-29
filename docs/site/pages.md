@@ -310,7 +310,8 @@ the app's accent it has. Peaks and gaps stand out that no row of bars shows.
 - There are at most 31 rows and 31 columns: the largest names, the newest dates. A line says how many are left out.
 - A click on a cell opens the list of its records; on a phone the first touch says what it has and the second opens it.
   With the keyboard the numbers under **Show data** are the links. A cell chooses nothing on its page; the filters of the page
-  work as always. Groups over a link (`machine.type`) lead nowhere, as lists have no filter over links.
+  work as always. Groups over one link (`machine.type`) lead to their records too; over two links they lead nowhere, as a
+  filter goes over one.
 
 A report draws one with `chart: heat` and exactly two groups: `group_by: ['created_at:weekday', 'created_at:hour']` and, to
 have the second one across the table too, `columns: 'created_at:hour'`.
@@ -391,7 +392,8 @@ group is something another block can follow:
 - blocks over the same object follow by the same field;
 - blocks over another object follow where a [filter of the page](#filters) ties the two fields, as `period` above does
   with `order_date` and `request_date`;
-- others say "Not filtered by …", and a chart grouped over a link (`supplier.country`) chooses nothing.
+- others say "Not filtered by …", and a chart grouped over two links chooses nothing;
+- a group over one link (`supplier.country`) is followed by the blocks over the same object.
 
 The choice stands in the address, after `_pick`: `/p/overview?_pick=order.status:open`, a month as
 `?_pick=order.order_date@month:2026-05-01`, records without a value as `?_pick=order.status`. `render --text` takes the

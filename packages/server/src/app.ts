@@ -983,7 +983,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
         if (view?.type !== 'report')
           throw new ApiError(`${def.name}.${name}`, 'AP003', `no report '${name}' on ${def.name}`);
-        const r = await runReport(records, ctx, def, view, query);
+        const r = await runReport(
+          records,
+          ctx,
+          def,
+          view,
+          query,
+          undefined,
+          modelFor(model, ctx.roles).objects,
+        );
         if (Array.isArray(r)) throw new QueryError(r);
         return r;
       };
@@ -1006,7 +1014,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               );
             const rows = new Map<string, Doc>();
             for (const q of feedQueries(def, view, f.query, model.app.timezone)) {
-              const parsed = parseQuery(def, new URLSearchParams(q), ctx);
+              const parsed = parseQuery(
+                def,
+                new URLSearchParams(q),
+                ctx,
+                modelFor(model, ctx.roles).objects,
+              );
               if (Array.isArray(parsed)) throw new QueryError(parsed);
               for (let offset = 0; rows.size < FEED_ENTRIES; offset += LIST_LIMIT.max) {
                 const page = await records.list(ctx, def.name, {
@@ -1081,7 +1094,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         params: URLSearchParams,
         more: Pick<ListQuery, 'deleted' | 'tree'> = {},
       ) => {
-        const q = parseQuery(def, params, req.ctx);
+        const q = parseQuery(def, params, req.ctx, modelFor(model, req.ctx.roles).objects);
         if (Array.isArray(q)) throw new QueryError(q);
         const r = await records.list(req.ctx, def.name, { ...q, ...more });
         return {
@@ -1149,7 +1162,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const view = qs.get('_view');
         for (const k of ['format', 'headers', 'lang', 'columns', '_view', 'limit', 'offset'])
           qs.delete(k);
-        const q = parseQuery(def, qs, req.ctx);
+        const q = parseQuery(def, qs, req.ctx, modelFor(model, req.ctx.roles).objects);
         if (Array.isArray(q)) throw new QueryError(q);
         const how = {
           headers,

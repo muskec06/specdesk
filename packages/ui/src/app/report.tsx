@@ -116,7 +116,12 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
         </div>
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
-      <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
+      <FilterBar
+        def={def}
+        view={view}
+        query={query}
+        onChange={(next) => void navigate({ search: next })}
+      />
       {watched && source.watches ? <ReportWatches object={object} view={view} /> : null}
       {body}
     </section>

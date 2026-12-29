@@ -211,7 +211,7 @@ export function parseAggregate(
     q.groups = [q.group, across];
     q.limit = ACROSS_CELLS;
   }
-  const list = parseQuery(object, rest, ctx);
+  const list = parseQuery(object, rest, ctx, objects);
   if (Array.isArray(list)) issues.push(...list);
   else if (list.assignedToMe) q.assignedToMe = true;
   if (!Array.isArray(list) && (list.where?.length || list.filter)) {

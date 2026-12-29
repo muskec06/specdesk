@@ -118,7 +118,12 @@ export function MasterDetailPage({
         {vm ? <span className="text-sm text-muted">{vm.total}</span> : null}
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
-      <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
+      <FilterBar
+        def={def}
+        view={view}
+        query={query}
+        onChange={(next) => void navigate({ search: next })}
+      />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(14rem,1fr)_2fr]">
         {/* A phone shows the list or the record, not one under the other. */}
         <div className={cn(id && 'max-md:hidden')}>{list}</div>

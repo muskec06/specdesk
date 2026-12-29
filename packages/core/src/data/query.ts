@@ -8,6 +8,7 @@ import {
   parseGroupBy,
   type DatePart,
   type DateUnit,
+  linkFilterField,
   systemFilterFields,
   didYouMean,
   filterField,
@@ -16,6 +17,7 @@ import {
   filterValue,
   searchFields,
   type FieldType,
+  type FilterField,
   type Span,
   type FilterContext,
   type FilterOp,
@@ -137,11 +139,16 @@ export function parseQuery(
   object: ObjectDef,
   params: URLSearchParams | Record<string, string | string[]>,
   ctx: FilterContext = {},
-  /** Row rules may name fields over links (D-278); what people ask may not. */
-  rule = false,
+  /**
+   * `rule`: a row rule, over links as the object has them (D-278). Else the objects of the app as
+   * the caller sees them, for filters over one link (D-355); none: fields of the object only.
+   */
+  over: 'rule' | readonly ObjectDef[] = [],
 ): ListQuery | QueryIssue[] {
   const fields = queryableFields(object);
-  const linked = (rule && object.linked) || {};
+  const rule = over === 'rule';
+  const objects = over === 'rule' ? [] : over;
+  const linked: Record<string, FilterField> = { ...(rule ? object.linked : {}) };
   for (const [path, l] of Object.entries(linked))
     fields.set(path, l.type === 'link' ? 'uuid' : (l.type as ValueKind));
   const entries: [string, string][] =
@@ -157,8 +164,17 @@ export function parseQuery(
   const issue = (target: string, code: QueryCode, message: string, hint?: string): void => {
     issues.push({ target, code, message, hint: hint ?? QUERY_CODES[code].hint });
   };
-  const unknownField = (target: string, name: string): void =>
-    issue(target, 'QL001', `unknown field '${name}'`, didYouMean(name, [...fields.keys()]));
+  const unknownField = (target: string, name: string): void => {
+    const [link = '', far] = rule ? [] : name.split('.');
+    const to = far && object.fields.find((f) => f.name === link && f.type === 'link')?.to;
+    const other = objects.find((o) => o.name === to);
+    const names = other
+      ? other.fields
+          .map((f) => `${link}.${f.name}`)
+          .filter((p) => linkFilterField(objects, object, p))
+      : [...fields.keys()];
+    issue(target, 'QL001', `unknown field '${name}'`, didYouMean(name, names));
+  };
 
   for (const [key, raw] of entries) {
     if (key === 'q') {
@@ -235,13 +251,15 @@ export function parseQuery(
     const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/.exec(key);
     const name = m?.[1] ?? key;
     const op = m?.[2] ?? 'eq';
-    if (!m || !fields.has(name)) {
+    const far = m && !fields.has(name) ? linkFilterField(objects, object, name) : undefined;
+    if (far) linked[name] = far;
+    if (!m || !(far || fields.has(name))) {
       unknownField(key, name);
       continue;
     }
     // A row rule is also asked of a single record, without its history.
     if (!rule && isListOp(op)) {
-      const problem = listOpProblem(object, name, filterField(object, name)!, op, raw);
+      const problem = listOpProblem(object, name, far ?? filterField(object, name)!, op, raw);
       const value = raw.split(',');
       if (problem)
         issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);

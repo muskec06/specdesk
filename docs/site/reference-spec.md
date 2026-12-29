@@ -69,7 +69,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   gantt: label, roles, start*, end*, group_by, color_by, filter
   report: label, roles, filter, group_by, columns, measures, sort, totals, chart, steps, x, y
   print: label, roles, title, header, sections, tables, totals, footer, code, draft, paper, sheet, send
-  columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)
+  columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; filters 1, sort 0)
   list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
   list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, picture: <attachment, also machine.photo>, show: [..]}: opens as cards
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}

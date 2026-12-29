@@ -199,6 +199,13 @@ per object (`render --text /_search?q=...`; MCP `data` list with `object: *`). T
 palette (Ctrl/Cmd+K) shows those hits under its commands and, when empty, the records you
 opened last.
 
+A filter can ask for a field of a linked record, over one link: `machine.hall=north` finds the faults of the machines in
+the north hall, `machine.hall[null]=true` those whose machine has no hall, or that have no machine. It works in the address
+of a list, in counts, exports, saved filters and in the `filter` of views and page blocks, with the same operators. The
+filter bar offers such a field when the view shows it, as a column, on its cards or as a group. The linked records are read
+with the reader's own rights: one they may not see counts as no link, and a field they may not read is unknown. Sorting,
+measures and rules of a form ask fields of the record itself.
+
 Filter values can depend on who asks and when, in views, page blocks, saved filters and API
 calls alike: `$user` on links to `user` (and `created_by`, `updated_by`), `$now` on
 date-times, `$today` on dates and date-times. The times take an offset in hours, days or

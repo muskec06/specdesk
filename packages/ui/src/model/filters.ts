@@ -8,8 +8,11 @@ import {
   isListOp,
   filterRefs,
   daySpans,
+  farField,
   filterField,
+  linkFilterField,
   meetsSpans,
+  parseGroupBy,
   resolveFilter,
   timeParts,
   type Field,
@@ -17,6 +20,7 @@ import {
   type FilterOp,
   type ListOp,
   type ObjectDef,
+  type ViewDef,
 } from '@specdesk/spec/browser';
 import { t, type Lang } from '../i18n.js';
 
@@ -62,6 +66,29 @@ export function filterableFields(def: ObjectDef): Field[] {
   return def.fields.filter((f) => !f.hidden && operatorsFor(f.type).length > 0);
 }
 
+/**
+ * Fields over one link the filter bar offers beside those of the record: the ones the view names
+ * as a column, on its cards or as a group (D-355).
+ */
+export function farFilterFields(
+  objects: readonly ObjectDef[],
+  def: ObjectDef,
+  view: ViewDef | undefined,
+): Field[] {
+  if (!view) return [];
+  const v = view as Partial<Record<'columns' | 'card' | 'show' | 'group_by', unknown>> & {
+    cards?: { show?: string[] };
+  };
+  const names = [v.columns, v.card, v.show, v.cards?.show, v.group_by]
+    .flat()
+    .map((x) => (typeof x === 'string' ? parseGroupBy(x).field : (x as { field?: string })?.field));
+  return [...new Set(names)].flatMap((n) => {
+    if (!n || !linkFilterField(objects, def, n)) return [];
+    const { field } = farField(objects, def, n)!;
+    return operatorsFor(field.type).length ? [field] : [];
+  });
+}
+
 const params = (query: string) => new URLSearchParams(query.replace(/^\?/, ''));
 const text = (p: URLSearchParams) =>
   p.toString().replace(/%2C/g, ',').replace(/%5B/g, '[').replace(/%5D/g, ']');
@@ -75,7 +102,7 @@ export function parseFilters(query: string): Filter[] {
   const out: Filter[] = [];
   for (const [key, value] of params(query)) {
     if (RESERVED.has(key)) continue;
-    const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?$/.exec(key);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]+)\])?$/.exec(key);
     const op = (m?.[2] ?? 'eq') as Filter['op'];
     if (m && (isListOp(op) || FILTER_OPS.includes(op))) out.push({ field: m[1]!, op, value });
   }

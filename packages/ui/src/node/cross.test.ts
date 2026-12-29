@@ -192,10 +192,10 @@ describe('a cross table', () => {
     expect(await at(vm.rows[0]!.hrefs![0]!)).toEqual([100.1]);
     expect(await at(vm.rows[0]!.href!)).toEqual([7.05, 100.1]);
     expect(await at(vm.cross!.heads[0]!.href!)).toEqual([10, 100.1]);
-    // Over a link no list filters: rows lead nowhere, a month does.
+    // Over a link too (D-355).
     const sales = await load('sales');
-    expect(sales.rows[0]!.href).toBeUndefined();
-    expect(sales.rows[0]!.hrefs!.every((x) => x === undefined)).toBe(true);
+    expect(await at(sales.rows[0]!.href!)).toEqual([10, 50.2, 100.1]);
+    expect(await at(sales.rows[0]!.hrefs![0]!)).toEqual([50.2, 100.1]);
     expect(sales.cross!.heads[0]!.href).toContain('starts_at[gte]=2027-01-31T21:00:00.000Z');
     expect((await load('sales', 'price[gt]=1000')).rows).toEqual([]);
   });

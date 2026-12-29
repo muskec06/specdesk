@@ -18,6 +18,7 @@ import {
   type ReportViewDef,
   type SpecModel,
   farField,
+  linkFilterField,
   isDatePart,
 } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
@@ -80,7 +81,7 @@ export interface ReportRowModel {
   keys: (string | null)[];
   cells: string[];
   values: (number | null)[];
-  /** The list of the records behind the row; none for a group over links, which no list filters. */
+  /** The list of the records behind the row; none for a group over two links, which no list filters. */
   href?: string;
   /** What its numbers mean (D-298), by their place in `values`. */
   marks?: (Mark | undefined)[];
@@ -192,10 +193,14 @@ export function measureName(
 }
 
 /** Drops child-row filters (`lines.item=…`): a list filters its own fields only. */
-const parentOnly = (q: string) =>
+const parentOnly = (def: ObjectDef, q: string) =>
   q
     .split('&')
-    .filter((p) => p && !/^[a-z0-9_]+\./.test(p) && !/^-?[a-z0-9_]+\|/.test(p))
+    .filter((p) => {
+      const table = /^([a-z0-9_]+)\./.exec(p)?.[1];
+      const child = table && def.fields.some((f) => f.name === table && f.type === 'table');
+      return p && !child && !/^-?[a-z0-9_]+\|/.test(p);
+    })
     .join('&');
 
 export { SHARE_FIELD };
@@ -294,13 +299,16 @@ export async function loadReportView(
     .split('&')
     .filter((x) => !span || /^[a-z0-9_.]+/.exec(x)?.[0] !== span.field)
     .join('&');
-  /** Groups that no filter of a list can name. */
-  const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
+  /** Groups that no filter of a list can name: over two links. */
+  const far = v.group_by.map(
+    (g) => !!farField(model.objects, def, g.field) && !linkFilterField(model.objects, def, g.field),
+  );
   /** One key per group; undefined: any. */
   const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
     if (keys.some((k, i) => k !== undefined && far[i])) return {};
     return {
       href: `/${object}?${parentOnly(
+        def,
         [
           base,
           ...(span ? [days(keys[along], groups[along]!.by)] : []),

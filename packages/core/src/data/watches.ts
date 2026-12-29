@@ -105,7 +105,15 @@ export async function lookAtWatches(
     for (const view of new Set(watched.map((w) => w.view)))
       try {
         const def = model.objects.find((x) => x.name === view.object)!;
-        const report = await runReport(records, { tenantId }, def, view, undefined, now);
+        const report = await runReport(
+          records,
+          { tenantId },
+          def,
+          view,
+          undefined,
+          now,
+          model.objects,
+        );
         if (Array.isArray(report))
           throw new Error(`watch ${def.name}.${view.name}: ${report[0]?.message ?? ''}`);
         for (const w of watched.filter((x) => x.view === view)) {

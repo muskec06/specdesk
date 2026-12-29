@@ -26,6 +26,7 @@ import { label } from '../i18n.js';
 import {
   fmtOf,
   groupText,
+  fieldAt,
   fieldOf,
   inZone,
   loadTitles,
@@ -98,7 +99,7 @@ export function pickOf(
     .find((x) => pickBase(x) === base);
   if (!b || !pickable(page, b) || !can(objectDef(model, b.object), o.roles, 'read'))
     return undefined;
-  const field = fieldOf(objectDef(model, b.object), b.group, o.lang);
+  const field = fieldAt(model, objectDef(model, b.object), b.group, o.lang);
   const options = field.options?.map((x) => x.value);
   const bad =
     key !== null &&
@@ -232,10 +233,10 @@ export function tiedField(
 
 /**
  * Whether a click on a part of the chart does something: it changes another block, or the part can
- * be opened. Lists filter no field over links.
+ * be opened. Lists filter over one link at most.
  */
 export function pickable(page: PageDef, b: ChartBlock): boolean {
-  if (b.group.includes('.')) return false;
+  if (b.group.split('.').length > 2) return false;
   if (insideOf(b)) return true;
   const same = { object: b.object, field: { name: b.group }, ...(b.by ? { by: b.by } : {}) };
   return allBlocks(page.blocks).some(
@@ -253,7 +254,7 @@ export function pickFilter(
   name: string,
   o: ViewOptions,
 ) {
-  const type = fieldOf(objectDef(model, object), name, o.lang).type;
+  const type = fieldAt(model, objectDef(model, object), name, o.lang).type;
   return groupFilter({ name, type }, p.by, p.key, inZone(model, o).timeZone);
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Fields of linked records in views and forms, by path: `course.name`, `session.course.name` (D-285). */
 import { walkPath } from './linked.js';
+import type { FilterField } from './filter.js';
 import type { DateUnit, Field, ObjectDef } from './model.js';
 import { optionTones } from './tone.js';
 
@@ -71,6 +72,22 @@ export const nearOrFar = (
   path: string,
 ): Field | undefined =>
   def.fields.find((f) => f.name === path) ?? farField(objects, def, path)?.field;
+
+/**
+ * The field a filter asks for over one link (`machine.hall=north`, D-355); undefined for any other
+ * path. `objects` are those of the model as the caller sees it.
+ */
+export function linkFilterField(
+  objects: readonly ObjectDef[],
+  def: ObjectDef,
+  path: string,
+): (FilterField & { link: string; object: string }) | undefined {
+  const far = path.split('.').length === 2 ? farField(objects, def, path) : undefined;
+  if (!far || far.field.type === 'table' || far.field.type === 'attachment') return undefined;
+  const { type, options, to } = far.field;
+  const { name, to: object } = far.links[0]!;
+  return { type, options: options?.map((o) => o.value), to, link: name, object };
+}
 
 /** `-starts_at:month` in its parts: the field, the unit of a date, and the last group first. */
 export function parseGroupBy(text: string): { field: string; by?: DateUnit; desc?: true } {

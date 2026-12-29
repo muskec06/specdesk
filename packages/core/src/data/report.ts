@@ -118,6 +118,8 @@ export function reportQuery(
   view: ReportViewDef,
   runtime: URLSearchParams,
   ctx: FilterContext = {},
+  /** The app as the caller sees it, for filters over a link (D-355). */
+  objects: readonly ObjectDef[] = [],
 ): AggregateQuery | QueryIssue[] {
   const issues: QueryIssue[] = [];
   for (const k of runtime.keys())
@@ -130,7 +132,12 @@ export function reportQuery(
       });
   if (issues.length) return issues;
   const rdef = reportDef(def);
-  const parsed = parseAggregate(rdef, new URLSearchParams(reportFilter(view, runtime)), ctx);
+  const parsed = parseAggregate(
+    rdef,
+    new URLSearchParams(reportFilter(view, runtime)),
+    ctx,
+    objects,
+  );
   if (Array.isArray(parsed)) return parsed;
   return {
     ...(parsed.where ? { where: parsed.where } : {}),
@@ -173,8 +180,9 @@ export async function runReport(
   view: ReportViewDef,
   runtime: URLSearchParams = new URLSearchParams(),
   now?: Date,
+  objects?: readonly ObjectDef[],
 ): Promise<ReportResult | QueryIssue[]> {
-  const q = reportQuery(def, view, runtime, { userId: ctx.userId, now });
+  const q = reportQuery(def, view, runtime, { userId: ctx.userId, now }, objects);
   if (Array.isArray(q)) return q;
   const sides = q.groups?.find((g) => g.sides)?.sides;
   const column = view.columns ? columnOf(view) : -1;

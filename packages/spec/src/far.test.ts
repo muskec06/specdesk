@@ -179,7 +179,7 @@ describe('fields behind links', () => {
       "VW003 'session.course.home.name' goes over 3 links (at most 2)",
     ],
     ['report, measures: ["sum:session.course.price"]', 'VW004 invalid measure'],
-    ['report, filter: session.course.name=x', 'VW004 unknown filter field'],
+    ['report, filter: session.course.name=x', "VW004 'session.course.name' goes over 2 links"],
     [
       'print, header: [session.course.file]',
       "VW003 'session.course.file' is attachment: only single",

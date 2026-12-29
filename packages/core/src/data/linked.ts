@@ -6,7 +6,7 @@
  */
 import { allows, type Access, type Field, type FilterContext } from '@specdesk/spec';
 import type { LinkedField, ObjectDef } from '@specdesk/spec';
-import { ident, sql, type Identifier, type Sql } from '../db/sql.js';
+import { ident, join, sql, type Identifier, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { appSchema, sqlType } from '../schema/physical.js';
 import type { Condition } from './query.js';
@@ -22,12 +22,14 @@ export function linkedCondition(
   l: LinkedField,
   colOf: (field: string) => Sql | Identifier,
   condition: (c: Condition, type: string, col: Identifier) => Sql,
+  /** What else must be true of the records of an object on the way: those the caller may read. */
+  only: (object: string) => readonly Sql[] = () => [],
 ): Sql {
   const names = c.field.split('.');
   const [ask, not] = positive(c);
   let met = condition(ask, sqlType({ type: l.type } as Field), ident(names.at(-1)!));
   for (let i = l.links.length - 1; i >= 0; i--)
-    met = sql`${i ? ident(names[i]!) : colOf(names[0]!)} IN (SELECT id FROM ${ident(appSchema(l.app), l.links[i]!)} WHERE ${met})`;
+    met = sql`${i ? ident(names[i]!) : colOf(names[0]!)} IN (SELECT id FROM ${ident(appSchema(l.app), l.links[i]!)} WHERE ${join([met, ...only(l.links[i]!)], ' AND ')})`;
   return not ? sql`(${met}) IS NOT TRUE` : met;
 }
 

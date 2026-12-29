@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { formatValue } from '../model/format.js';
 import { useZone } from './zone.js';
-import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import { can, nearOrFar, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Fragment,
@@ -23,6 +23,7 @@ import { label, t, type Lang } from '../i18n.js';
 import {
   assignedToMe,
   dynamicText,
+  farFilterFields,
   filterableFields,
   pageQuery,
   parseFilters,
@@ -39,6 +40,7 @@ import {
 import { type ViewColumn } from '../model/source.js';
 import {
   AS,
+  fieldAt,
   fieldOf,
   copyHref,
   findView,
@@ -121,7 +123,7 @@ function useFilterNames(def: ObjectDef, filters: Filter[]): Map<string, string> 
   const { source, model, lang } = useApp();
   const targets = new Map<string, Set<string>>();
   for (const f of filters) {
-    const to = f.field === 'id' ? def.name : fieldOf(def, f.field, lang).to;
+    const to = f.field === 'id' ? def.name : fieldAt(model, def, f.field, lang).to;
     if (f.op !== 'eq' || !to || f.value.startsWith('$')) continue;
     targets.set(to, (targets.get(to) ?? new Set()).add(f.value));
   }
@@ -200,16 +202,19 @@ export function SearchBox({
 
 export function FilterBar({
   def,
+  view,
   query,
   onChange,
 }: {
   def: ObjectDef;
+  view: string;
   query: string;
   onChange: (query: string) => void;
 }) {
-  const { lang } = useApp();
+  const { lang, model } = useApp();
   const zone = useZone();
   const filters = parseFilters(query);
+  const far = farFilterFields(model.objects, def, findView(model, def.name, view));
   const names = useFilterNames(def, filters);
   const [adding, setAdding] = useState(false);
 
@@ -220,7 +225,7 @@ export function FilterBar({
       role="group"
     >
       {filters.map((f, i) => {
-        const fd = def.fields.find((x) => x.name === f.field);
+        const fd = nearOrFar(model.objects, def, f.field);
         const name = label(
           (f.field === 'id' ? def : (fd ?? fieldOf(def, f.field, lang))).label,
           lang,
@@ -253,8 +258,14 @@ export function FilterBar({
           {t('list.clearFilters', lang)}
         </Button>
       ) : null}
-      {filterableFields(def).length === 0 ? null : adding ? (
-        <AddFilter def={def} query={query} onChange={onChange} onClose={() => setAdding(false)} />
+      {filterableFields(def).length + far.length === 0 ? null : adding ? (
+        <AddFilter
+          def={def}
+          far={far}
+          query={query}
+          onChange={onChange}
+          onClose={() => setAdding(false)}
+        />
       ) : (
         <Button size="sm" variant="ghost" icon="filter" onClick={() => setAdding(true)}>
           {t('list.addFilter', lang)}
@@ -901,7 +912,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               : 'flex-1 has-[form]:max-sm:basis-full',
           )}
         >
-          <FilterBar def={def} query={query} onChange={go} />
+          <FilterBar def={def} view={view} query={query} onChange={go} />
         </div>
         {(phone || tiles) && vm ? (
           <NativeSelect

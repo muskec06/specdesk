@@ -304,7 +304,12 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
         </div>
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
-      <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
+      <FilterBar
+        def={def}
+        view={view}
+        query={query}
+        onChange={(next) => void navigate({ search: next })}
+      />
       {vm.readonly ? (
         <p className="text-sm text-muted">{t('cal.readonly', lang)}</p>
       ) : (

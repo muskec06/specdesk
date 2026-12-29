@@ -31,6 +31,7 @@ import {
   modelFor,
   nearOrFar,
   systemFilterFields,
+  linkFilterField,
   localDate,
   EMAIL_ON_CREATE,
 } from '@specdesk/spec';
@@ -85,6 +86,7 @@ import {
   type ListQuery,
 } from './query.js';
 import { condition, escapeLike, groupKey, rowCondition } from './conditions.js';
+import { linkedCondition } from './linked.js';
 import {
   access,
   checkLimits,
@@ -1598,6 +1600,31 @@ export function createRecordService(
       },
     });
 
+  /**
+   * A filter over a link (`machine.hall=north`, D-355): records whose linked record is one of
+   * those the caller may read and meets it. One they may not read is as empty as no link, as in
+   * the groups of a report. Undefined: the field is no link.
+   */
+  const overLink = (
+    ctx: Ctx,
+    def: ObjectDef,
+    c: Condition,
+    colOf: (field: string) => Sql | Identifier = (f) => ident(f),
+  ): Sql | undefined => {
+    const [link] = c.field.split('.');
+    if (link === c.field || !def.fields.some((f) => f.name === link && f.type === 'link'))
+      return undefined;
+    const f = linkFilterField(modelFor(model, ctx.roles).objects, def, c.field);
+    if (!f) throw new DataError(`${def.name}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
+    const t = info(f.object);
+    const scope = rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
+    return linkedCondition(c, { ...f, app, links: [f.object] }, colOf, condition, () => [
+      sql`tenant_id = ${ctx.tenantId}`,
+      sql`deleted_at IS NULL`,
+      ...(scope ? [scope] : []),
+    ]);
+  };
+
   /** The rows of a list by group (faz-29/03c): choices in their order, links by their name. */
   function groupedList(
     ctx: Ctx,
@@ -2153,6 +2180,11 @@ export function createRecordService(
           where.push(c.fields.length ? condition(c, 'text') : sql`false`);
           continue;
         }
+        const far = overLink(ctx, def, c);
+        if (far) {
+          where.push(far);
+          continue;
+        }
         if (!queryable.has(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(
@@ -2320,7 +2352,10 @@ export function createRecordService(
         groups.flatMap((g) => (g.sides ? [] : [g.field])),
         modelFor(model, ctx.roles).objects,
       );
-      const dotted = named.filter((f) => f.includes('.') && !far.fields.has(f));
+      const isLink = (f: string) =>
+        def.fields.some((x) => x.type === 'link' && f.startsWith(`${x.name}.`));
+      const asked = new Set((query.where ?? []).map((c) => c.field).filter(isLink));
+      const dotted = named.filter((f) => f.includes('.') && !far.fields.has(f) && !asked.has(f));
       const childName = dotted[0]?.split('.')[0];
       const childDef = childName
         ? def.fields.find((f) => f.name === childName && f.type === 'table')
@@ -2372,6 +2407,11 @@ export function createRecordService(
         if (c.op === 'search') {
           const own = searchable(def, c);
           where.push(own.fields.length ? condition(own, 'text', undefined, col) : sql`false`);
+          continue;
+        }
+        const away = overLink(ctx, def, c, col);
+        if (away) {
+          where.push(away);
           continue;
         }
         if (!known(c.field))

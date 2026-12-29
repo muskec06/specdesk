@@ -164,7 +164,7 @@ export async function dataCommand(
     if (!m) return usage(`--map: '${pair.trim()}' is not table=object or table.column=field`);
     names.set(m[1]!.trim(), m[2]!);
   }
-  const q = def ? parseQuery(def, new URLSearchParams(v.filter ?? '')) : {};
+  const q = def ? parseQuery(def, new URLSearchParams(v.filter ?? ''), {}, model.objects) : {};
   if (Array.isArray(q)) return fail(q.map(formatQueryIssue).join('\n'));
 
   const db: Db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);

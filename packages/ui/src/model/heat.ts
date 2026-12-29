@@ -176,8 +176,8 @@ export async function heatChart(
       column,
       {
         lang: o.lang,
-        // Lists filter no field over links.
-        ...(groups.some((g) => g.name.includes('.'))
+        // Lists filter over one link at most.
+        ...(groups.some((g) => g.name.split('.').length > 2)
           ? {}
           : {
               href: (...keys) =>

@@ -11,7 +11,7 @@ const { model, diagnostics } = loadSpec([
   { path: 'app.yaml', text: 'app: lg\nroles: [office]\n' },
   {
     path: 'objects/course.yaml',
-    text: 'object: course\ntitle_field: name\nfields: { name: text, open: bool }\npermissions: { office: all }\n',
+    text: 'object: course\ntitle_field: name\nfields: { name: text, open: bool, who: text }\npermissions: { office: all }\n',
   },
   {
     path: 'objects/booking.yaml',
@@ -22,6 +22,7 @@ const { model, diagnostics } = loadSpec([
     text: `object: booking
 views:
   list: { type: list, columns: [who], group_by: course }
+  open: { type: list, columns: [who, course.open, course.who] }
   form: { type: form, layout: [{ section: Who, fields: [who, course, course.name, course.open] }] }
 `,
   },
@@ -63,6 +64,27 @@ function setup(path: string) {
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
+
+describe('a filter over a link', () => {
+  it('is offered where the view shows the field, and stands in the address', async () => {
+    const source = setup('/booking/views/open');
+    const asked = vi.spyOn(source, 'list');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
+    const form = await screen.findByRole('form', { name: 'Add filter' });
+    const names = within(form).getByLabelText('Field');
+    expect([...names.querySelectorAll('option')].map((x) => x.textContent)).toEqual([
+      'Who',
+      'Open',
+      'Who (Course)',
+    ]);
+    await userEvent.selectOptions(names, 'Open');
+    await userEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    await screen.findByText('Open is Yes');
+    await waitFor(() =>
+      expect(asked.mock.calls.some(([, q]) => q?.includes('course.open=true'))).toBe(true),
+    );
+  });
+});
 
 describe('a list in groups', () => {
   it('has headings in the table, and the arrow keys walk over them', async () => {

@@ -876,6 +876,7 @@ function fieldRefs(
 /**
  * Checks query-language text, values included: `filter` (params), `rule` (a filter on the form's
  * own values, which can also ask whether a table or attachment is empty) or `sort` (comma list).
+ * With `objects` a filter may ask for a field over one link (`machine.hall=north`, D-355).
  */
 function checkQuery(
   src: SourceFile,
@@ -883,6 +884,7 @@ function checkQuery(
   text: string | undefined,
   kind: 'filter' | 'rule' | 'sort',
   fields: Map<string, FieldInfo>,
+  objects?: ObjectFields,
 ): void {
   if (text === undefined) return;
   const bad = (message: string, hint?: string) =>
@@ -902,14 +904,23 @@ function checkQuery(
       continue;
     }
     const { field: f, op, value } = term;
-    const info = fields.get(f);
+    const [link = '', name = '', ...further] = f.split('.');
+    const to = fields.has(f) ? undefined : objects?.get(fields.get(link)?.to ?? '');
+    if (to && further.length) {
+      bad(`'${f}' goes over ${further.length + 1} links`, 'a filter goes over one link');
+      continue;
+    }
+    const far = to?.get(name);
+    const info = fields.get(f) ?? (far?.type === 'system' ? undefined : far);
     if (!info)
       bad(
         `unknown filter field '${f}'`,
         // Agents write a whole query here (faz-19/05).
         f === 'sort'
           ? "a filter has no sort: write 'sort: -a,b' beside the filter, in a list view or list block"
-          : hintFor(f, fields.keys(), 'fields'),
+          : to
+            ? hintFor(name, to.keys(), `fields of ${link}`)
+            : hintFor(f, fields.keys(), 'fields'),
       );
     else if (!(FILTER_OPS as readonly string[]).includes(op))
       bad(`unknown operator '${op}'`, `operators: ${FILTER_OPS.join(', ')}`);
@@ -943,7 +954,7 @@ function checkView(
     return out;
   };
   const q = (key: string, kind: 'filter' | 'sort') =>
-    checkQuery(src, [...at, key], v[key] as string | undefined, kind, fields);
+    checkQuery(src, [...at, key], v[key] as string | undefined, kind, fields, objects);
   switch (v['type'] as ViewType) {
     case 'list':
     case 'master_detail':
@@ -1386,7 +1397,7 @@ function checkReport(
             .filter(([, i]) => i.sub)
             .map(([n]) => `${n}.<field>`)
             .join(', ') || 'this object has no table field'
-        }; over links only group_by`,
+        }; over links only group_by and filter`,
       });
       return;
     }
@@ -1528,9 +1539,12 @@ function checkReport(
     };
   });
   const filter = v['filter'] as string | undefined;
-  for (const part of filter?.split('&') ?? [])
-    noteTable([...at, 'filter'], /^([a-z0-9_.]+)/.exec(part)?.[1]);
-  checkQuery(src, [...at, 'filter'], filter, 'filter', fields);
+  for (const part of filter?.split('&') ?? []) {
+    const ref = /^([a-z0-9_.]+)/.exec(part)?.[1];
+    if (parentFields.get(ref?.split('.')[0] ?? '')?.type !== 'link')
+      noteTable([...at, 'filter'], ref);
+  }
+  checkQuery(src, [...at, 'filter'], filter, 'filter', fields, objects);
   const sort = v['sort'] as string | undefined;
   for (const key of sort?.split(',') ?? []) {
     const k = key.replace(/^-/, '');
@@ -2127,7 +2141,14 @@ function pictureBlock(
       types: ['attachment'],
       what: `${kind} needs an attachment field`,
     });
-    checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
+    checkQuery(
+      src,
+      [...p, 'filter'],
+      o['filter'] as string | undefined,
+      'filter',
+      fields,
+      ctx.objects,
+    );
     for (const k of ['object', 'field', 'filter']) if (o[k] !== undefined) out[k] = o[k];
     if (kind === 'gallery') out['limit'] = o['limit'] ?? 8;
   }
@@ -2188,7 +2209,7 @@ function attentionBlock(
       }
       return [{ kind: 'report', ...base, view: s.report! }];
     }
-    checkQuery(src, [...at, 'where'], s.where, 'filter', fields);
+    checkQuery(src, [...at, 'where'], s.where, 'filter', fields, objects);
     checkQuery(src, [...at, 'sort'], s.sort, 'sort', fields);
     s.show?.forEach((f, j) => {
       const info = farRef(src, [...at, 'show', j], f, fields, objects);
@@ -2290,7 +2311,7 @@ function checkSignalBlock(
     bad('marks', `marks are limits of a number; ${o.signal} is ${s.type}`, 'leave them out');
   const fields = s.of === undefined ? undefined : objects.get(s.of);
   if (s.of !== undefined && !fields) return undefined; // said in app.yaml
-  if (fields) checkQuery(src, [...p, 'filter'], o.filter, 'filter', fields);
+  if (fields) checkQuery(src, [...p, 'filter'], o.filter, 'filter', fields, objects);
   else if (o.filter !== undefined)
     bad('filter', `${o.signal} is of no object, so there is nothing to filter`, 'key: <text>');
   for (const tone of MARK_TONES) {
@@ -2462,7 +2483,7 @@ function checkBlock(
     });
     return undefined;
   }
-  checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
+  checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields, objects);
   if (kind === 'list')
     checkQuery(src, [...p, 'sort'], o['sort'] as string | undefined, 'sort', fields);
   if (o.span !== undefined && o.span > columns)
@@ -2500,7 +2521,7 @@ function checkBlock(
     if (o[k] !== undefined) out[k] = o[k];
   if (o['running']) out['running'] = true;
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
-    return dataBlock(src, p, kind, o, fields, out);
+    return dataBlock(src, p, kind, o, fields, objects, out);
   if (kind === 'record') return recordBlock(src, p, o, fields, out);
   if (kind === 'status') {
     const states = [...fields].find(([, f]) => f.states)?.[0];
@@ -2804,6 +2825,7 @@ function dataBlock(
   kind: 'timeline' | 'progress' | 'compare',
   o: Record<string, unknown>,
   fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
   out: Record<string, unknown>,
 ): Block {
   const dates = { types: ['date', 'datetime'], what: `${kind} needs a date field` };
@@ -2826,6 +2848,7 @@ function dataBlock(
       o['goal_filter'] as string | undefined,
       'filter',
       fields,
+      objects,
     );
     out['goal'] = goal;
     if (o['goal_filter'] !== undefined) out['goalFilter'] = o['goal_filter'];

@@ -40,6 +40,10 @@ Phase 36 (the first hour, being built):
 - `specdesk data export --server <url>` and `specdesk data send <dir> <signal> <record> <value> --server <url>`: rows out of a
   running server and a live value to it, with an API key.
 - The page of a record shows the live values of its object that the reader may read, in the browser and in `render --text`.
+- Lists, counts, exports, saved filters, views and page blocks can be filtered by a field of a linked record, over one link:
+  `machine.hall=north`, with the reader's rights on both. Bars, cells and rows grouped so lead to their records, and the
+  filter bar offers the fields over a link that the view shows.
+- **Add filter** takes a yes/no field as it stands; until now Apply did nothing before the choice was changed.
 
 Phase 35 (in real hands):
 

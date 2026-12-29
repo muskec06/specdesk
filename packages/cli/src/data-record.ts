@@ -261,7 +261,7 @@ async function onDatabase(
 ): Promise<CliResult> {
   const object = def.name;
   const parsed = (query: string): ListQuery => {
-    const q = parseQuery(def, new URLSearchParams(query));
+    const q = parseQuery(def, new URLSearchParams(query), {}, model.objects);
     if (Array.isArray(q)) throw new Refused(q.map(formatQueryIssue).join('\n'));
     return q;
   };

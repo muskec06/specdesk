@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The form that adds a filter to a list, loaded when somebody asks for it (faz-32/01). */
-import type { ObjectDef } from '@specdesk/spec/browser';
+import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
@@ -13,18 +13,21 @@ import { useZone } from './zone.js';
 
 export function AddFilter({
   def,
+  far,
   query,
   onChange,
   onClose,
 }: {
   def: ObjectDef;
+  /** Fields of linked records that can be asked for too (D-355). */
+  far: readonly Field[];
   query: string;
   onChange: (query: string) => void;
   onClose: () => void;
 }) {
   const { lang } = useApp();
   const zone = useZone();
-  const fields = filterableFields(def);
+  const fields = [...filterableFields(def), ...far];
   const [field, setField] = useState(fields[0]?.name ?? '');
   const def0 = fields.find((f) => f.name === field);
   const ops = def0 ? operatorsFor(def0.type) : [];
@@ -35,6 +38,14 @@ export function AddFilter({
   /** `is` and `is not` on a time ask for a day: nobody looks for a minute. */
   const wholeDay = def0?.type === 'datetime' && (op === 'eq' || op === 'ne');
 
+  /** "Name (Machine)" where the record has a field of that name itself. */
+  const named = (f: Field) => {
+    const own = label(f.label, lang);
+    const link = def.fields.find((x) => f.name.startsWith(`${x.name}.`));
+    return link && fields.some((x) => x !== f && label(x.label, lang) === own)
+      ? `${own} (${label(link.label, lang)})`
+      : own;
+  };
   const pickField = (name: string) => {
     setField(name);
     const f = fields.find((x) => x.name === name);
@@ -49,6 +60,8 @@ export function AddFilter({
   };
   const raw = (): string => {
     if (several) return many.join(',');
+    // What the choice shows before anybody touched it.
+    if (op === 'null' || def0?.type === 'bool') return value || 'true';
     if (def0?.type === 'datetime' && !wholeDay) return clockValue(value, zone);
     return value.trim();
   };
@@ -130,7 +143,7 @@ export function AddFilter({
       >
         {fields.map((f) => (
           <option key={f.name} value={f.name}>
-            {label(f.label, lang)}
+            {named(f)}
           </option>
         ))}
       </NativeSelect>

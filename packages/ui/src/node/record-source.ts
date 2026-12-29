@@ -72,7 +72,12 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   const quiet = createSignalSilence(db, model);
   const page = (object: string, query: string, more: Pick<ListQuery, 'deleted' | 'tree'> = {}) =>
     wrap(async () => {
-      const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
+      const q = parseQuery(
+        def(object),
+        new URLSearchParams(query.replace(/^\?/, '')),
+        who(),
+        modelFor(model, ctx.roles).objects,
+      );
       if (Array.isArray(q)) throw new QueryError(q);
       const r = await records.list(ctx, object, { ...q, ...more });
       return {
@@ -205,6 +210,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
           v,
           new URLSearchParams(query.replace(/^\?/, '')),
           now,
+          modelFor(model, ctx.roles).objects,
         );
         if (Array.isArray(r)) throw new QueryError(r);
         return r;

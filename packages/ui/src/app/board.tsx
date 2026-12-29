@@ -227,7 +227,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
         ) : null}
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
-      <FilterBar def={def} query={query} onChange={go} />
+      <FilterBar def={def} view={view} query={query} onChange={go} />
       {vm.readonly ? (
         <p className="text-sm text-muted">{t('board.readonly', lang, { field: vm.fieldLabel })}</p>
       ) : (

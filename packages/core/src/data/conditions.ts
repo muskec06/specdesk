@@ -123,7 +123,7 @@ export function rowCondition(
     const parts: Sql[] = [];
     if (r.own) parts.push(sql`${colOf('created_by')} = ${ctx.userId ?? null}`);
     if (r.where !== undefined) {
-      const q = parseQuery(def, new URLSearchParams(r.where), ctx, true);
+      const q = parseQuery(def, new URLSearchParams(r.where), ctx, 'rule');
       if (Array.isArray(q) || !q.where?.length || q.sort || q.assignedToMe) return sql`false`;
       for (const c of q.where) {
         const l = def.linked?.[c.field];
