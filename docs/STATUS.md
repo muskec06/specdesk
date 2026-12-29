@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-label-printers
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 08-answers-nobody-reads
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-34-ara.md](reports/2026-12-29-faz-34-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33
 
@@ -58,11 +58,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-lower-than-its-peers](steps/faz-34/04-lower-than-its-peers.md) | done | 4622b04 |
 | [05-components-go-places](steps/faz-34/05-components-go-places.md) | done | bbae9cb |
 | [06-a-value-tells-somebody](steps/faz-34/06-a-value-tells-somebody.md) | done | 895ca7c |
-| [07-label-printers](steps/faz-34/07-label-printers.md) | pending | |
+| [07-label-printers](steps/faz-34/07-label-printers.md) | done | eb4852f |
 | [08-answers-nobody-reads](steps/faz-34/08-answers-nobody-reads.md) | pending | |
 | [09-phase-34-close](steps/faz-34/09-phase-34-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-34/07 — done (eb4852f)
+
+- What: packages/ui/src/node/zpl.ts (`printZpl(vms, 203 | 300, origin?)`), bitmap.ts (letters as dots), fit-line.ts (one cut for PDF and ZPL); `zpl` on the PDF routes, for hooks (`PdfRenderer`) and in `source.pdfUrl`/`printMany`; app/print-output.tsx (choice of the file, kept in the browser); DA024
+- For the next step: nothing of this is needed; an answer that nobody reads is `statement_timeout` and the send buffer of the API
+- Run: `specdesk print examples/inventory item @1 --view roll --format zpl --out label.zpl`
+- Decision: D-341
+- Checked: a small ZPL reader in the tests finds every text and code of the PDF's layout at both dpi (bars and QR read by ZXing); the browser downloads it (scripts/ui-codes.mjs)
+- Open: not tried on a printer; its own font 0 is taken to be no wider than DejaVu; a sheet of labels stays PDF; no sending to a printer. The label of the acceptance run is not in the repo: a repair job like it stands in the tests, `examples/inventory` for the example
 
 ### faz-34/06 — done (895ca7c)
 
@@ -81,14 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-workshop.mjs` (click, keyboard, way back)
 - Decision: D-339
 - Text of `schema views`: 5181 of 5195 characters, so 34/06 has to put its words into the topic `signals` (37 left there) or make room first
-
-### faz-34/04 — done (4622b04)
-
-- What exists: `below_peers` and `above_peers` in `marks` of a report's measure (`unlikePeers`, `medianOf` in spec marks.ts; `markPeers` in ui model/marks.ts), the rule in the note of the report, `Mark.median` as a tip and for screen readers; studio: MarksEditor with `peers`
-- For the next step: 34/05 is independent of it
-- Run: `npx vitest run packages/spec/src/marks.test.ts packages/ui/src/node/marks.test.ts`
-- Decision: D-338
-- Open: a watch (`watch`) still needs a fixed limit; lists and signals have no peers
 
 ## Tried and dropped
 - (none)

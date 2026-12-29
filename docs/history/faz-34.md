@@ -26,3 +26,11 @@
 - Decision: D-337
 - Fixed on the way: `ui-studio-signals` waited for a fold that a late drawing had closed; it opens it again
 - Open: pictures are the full files, loaded when they come into view, as before
+
+### faz-34/04 — done (4622b04)
+
+- What exists: `below_peers` and `above_peers` in `marks` of a report's measure (`unlikePeers`, `medianOf` in spec marks.ts; `markPeers` in ui model/marks.ts), the rule in the note of the report, `Mark.median` as a tip and for screen readers; studio: MarksEditor with `peers`
+- For the next step: 34/05 is independent of it
+- Run: `npx vitest run packages/spec/src/marks.test.ts packages/ui/src/node/marks.test.ts`
+- Decision: D-338
+- Open: a watch (`watch`) still needs a fixed limit; lists and signals have no peers
