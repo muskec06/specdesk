@@ -8,6 +8,7 @@ Lathe 2 (South): Runs, 2,100 rpm, 71.2 °C
 Mill 1 (North): Stands still, 0 rpm, 21.4 °C
 Mill 2 (South): Runs, 980 rpm, 58.9 °C
 Mill 3 (North): Too hot, 2,380 rpm, 76.8 °C
+Machine -> /machine
 row: [2] Temperature · [2] Open faults
 ## Temperature (hbar, Temperature (°C))
 | Record  | Temperature (°C) |

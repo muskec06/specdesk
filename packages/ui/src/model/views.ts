@@ -936,7 +936,29 @@ export function fmtOf(
     titles,
     ...(model.app.currency ? { currency: model.app.currency } : {}),
     ...(zone ? { timeZone: zone } : {}),
+    href: (to, id) => hrefFor(model, o.roles, to, id),
   };
+}
+
+/**
+ * The address of a record, of a list with its filter (`machine?hall=north`) or of a page
+ * (`page:home`); undefined where these roles cannot open it (D-339).
+ */
+export function hrefFor(
+  model: SpecModel,
+  roles: string[] | undefined,
+  to: string,
+  id?: string,
+): string | undefined {
+  const [name = '', query] = to.split(/\?(.*)/s);
+  const search = query ? `?${query}` : '';
+  if (name.startsWith('page:')) {
+    const page = name.slice('page:'.length);
+    return model.pages?.some((p) => p.name === page) ? `/p/${page}${search}` : undefined;
+  }
+  const def = model.objects.find((d) => d.name === name);
+  if (!def || !can(def, roles, 'read')) return undefined;
+  return `/${name}${id === undefined ? '' : `/${encodeURIComponent(id)}`}${search}`;
 }
 
 /** List screen data (D-042). */

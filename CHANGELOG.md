@@ -40,6 +40,9 @@ Phase 34 (rounded off, being built):
   shows the machine on its faults.
 - `marks` of a report take `below_peers: 20%` and `above_peers: 20%`: a number that far from the median of its column (or of
   its group) is marked without a fixed limit, and the report says what it was compared with, in Excel, PDF and emails too.
+- Components of an app link to records, lists and pages: `ctx.href('machine', id)` gives the address, none where the reader
+  may not open it, and `Link` of `@specdesk/ui` goes there without loading the page anew. The tiles of `examples/workshop`
+  open their machine; `scaffold component --signal` writes such links.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

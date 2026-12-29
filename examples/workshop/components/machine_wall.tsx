@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cn, useSignal, type ComponentViewProps } from '@specdesk/ui';
+import { cn, Link, useSignal, type ComponentViewProps } from '@specdesk/ui';
 import { machines, type Gauge, type Props } from './machine_wall.js';
 
 function Bar({ g, over }: { g: Gauge; over: boolean }) {
@@ -24,9 +24,18 @@ export default function MachineWall({ data, ctx }: ComponentViewProps<Props>) {
       {machines(data, now, ctx).map((m) => {
         const over = m.state === 'hot' || m.state === 'fast';
         return (
-          <li key={m.id} className="rounded-sd-sm border border-border p-3">
+          <li
+            key={m.id}
+            className="relative rounded-sd-sm border border-border p-3 focus-within:ring-2 focus-within:ring-focus hover:border-muted"
+          >
             <p className="flex items-baseline justify-between gap-2">
-              <span className="truncate font-semibold">{m.name}</span>
+              {/* The link is the name; the whole tile takes the click. */}
+              <Link
+                to={m.href}
+                className="truncate font-semibold outline-none after:absolute after:inset-0"
+              >
+                {m.name}
+              </Link>
               <span className="text-xs text-muted">{m.hall}</span>
             </p>
             <p

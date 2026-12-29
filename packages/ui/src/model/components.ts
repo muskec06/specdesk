@@ -50,6 +50,12 @@ export interface ComponentContext {
   format(field: string, value: unknown, record?: object): string;
   /** Meaning of a select value's color; none when the options are plain categories. */
   tone(field: string, value: unknown): StateTone | undefined;
+  /**
+   * The address of a record (`href('machine', id)`), of a list, with a filter if wanted
+   * (`href('machine?hall=north')`), or of a page (`href('page:home')`). Undefined where this
+   * reader cannot open it: `Link` then shows its text alone.
+   */
+  href(to: string, id?: string): string | undefined;
 }
 
 /** What components/<name>.ts exports. */
@@ -93,6 +99,7 @@ export function contextOf(
     ...(def ? { object: def } : {}),
     tone: (field, value) => (def ? tonesOf(def, field)?.[String(value)] : undefined),
     label: (text) => (text ? label(text, fmt.lang) : ''),
+    href: (to, id) => fmt.href?.(to, id),
     format: (field, value, record = own) => {
       const f = def?.fields.find((x) => x.name === field);
       if (f) return formatValue(f, value, fmt, record);

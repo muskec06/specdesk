@@ -71,7 +71,7 @@ export function WidgetView({
   record: DocLike | undefined;
   text: string;
 }) {
-  const { model, lang } = useApp();
+  const { model, lang, me } = useApp();
   const View = views.get(name);
   if (!View) return <>{text}</>;
   const def = model.objects.find((d) => d.name === object);
@@ -82,7 +82,7 @@ export function WidgetView({
         <View
           props={props}
           data={NO_DATA}
-          ctx={contextOf(def, fmtOf(model, { lang }, new Map()))}
+          ctx={contextOf(def, fmtOf(model, { lang, roles: me.roles }, new Map()))}
         />
       </span>
     </Guarded>

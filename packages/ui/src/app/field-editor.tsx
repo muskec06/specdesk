@@ -27,7 +27,7 @@ export function FieldEditor({
   /** The error in the user's language. */
   said?: string | undefined;
 }) {
-  const { model, lang } = useApp();
+  const { model, lang, me } = useApp();
   const { field, value, onChange, id, label, error } = rest;
   const plain = <Widget {...rest} />;
   const View = widgetEdits(field) ? componentView(field.widget!) : undefined;
@@ -72,7 +72,7 @@ export function FieldEditor({
         <View
           props={props}
           data={NO_DATA}
-          ctx={contextOf(def, fmtOf(model, { lang }, new Map()), record)}
+          ctx={contextOf(def, fmtOf(model, { lang, roles: me.roles }, new Map()), record)}
         />
       </div>
     </Guarded>

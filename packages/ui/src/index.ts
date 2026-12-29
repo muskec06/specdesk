@@ -181,5 +181,6 @@ export {
   registerComponentView,
   type ComponentViewProps,
 } from './app/component-view.js';
+export { Link, type LinkProps } from './app/screen-link.js';
 export { useSignal } from './app/follow-signals.js';
 export { COMPONENTS_BASE, loadComponentBundle, shareModules } from './app/component-bundle.js';

@@ -516,13 +516,14 @@ function signalModuleStub(name: string, signal: SignalDef, of: ObjectDef | undef
     '}',
     '',
     '/** What it says of `now`: the view and the text form both show this. */',
-    `export function lines(${of ? 'd: ComponentData' : 'p: Props'}, now: readonly SignalNow[]) {`,
+    `export function lines(${of ? 'd: ComponentData' : 'p: Props'}, now: readonly SignalNow[]${of ? ', ctx: ComponentContext' : ''}) {`,
     ...(of
       ? [
           '  return d.rows.map((r) => {',
           '    const v = now.find((x) => x.key === r.id);',
           `    const name = String(r['${of.title_field ?? 'record_name'}'] ?? r.record_name);`,
-          "    return { key: r.id, name, value: v?.text ?? '—', old: v?.stale ?? true };",
+          `    const href = ctx.href('${of.name}', r.id);`,
+          "    return { key: r.id, name, href, value: v?.text ?? '—', old: v?.stale ?? true };",
           '  });',
         ]
       : [
@@ -533,8 +534,8 @@ function signalModuleStub(name: string, signal: SignalDef, of: ObjectDef | undef
     '}',
     '',
     '/** The text form: what render --text, tests and agents read. */',
-    `export function text(${of ? '_p' : 'p'}: Props, d: ComponentData, _ctx: ComponentContext): string {`,
-    `  return lines(${of ? 'd' : 'p'}, d.signals)`,
+    `export function text(${of ? '_p' : 'p'}: Props, d: ComponentData, ${of ? 'ctx' : '_ctx'}: ComponentContext): string {`,
+    `  return lines(${of ? 'd, d.signals, ctx' : 'p, d.signals'})`,
     "    .map((l) => `${l.name}: ${l.value}${l.old ? ' (old)' : ''}`)",
     "    .join('\\n');",
     '}',
@@ -545,16 +546,18 @@ function signalModuleStub(name: string, signal: SignalDef, of: ObjectDef | undef
 /** components/<name>.tsx beside it: `useSignal` gives the values as they change. */
 function signalViewStub(name: string, signal: SignalDef, of: ObjectDef | undefined): string {
   return [
-    "import { useSignal, type ComponentViewProps } from '@specdesk/ui';",
+    `import { ${of ? 'Link, ' : ''}useSignal, type ComponentViewProps } from '@specdesk/ui';`,
     `import { lines, type Props } from './${name}.js';`,
     '',
-    `export default function ${viewName(name)}({ ${of ? 'data' : 'props'} }: ComponentViewProps<Props>) {`,
+    `export default function ${viewName(name)}({ ${of ? 'data, ctx' : 'props'} }: ComponentViewProps<Props>) {`,
     `  const now = useSignal('${signal.name}');`,
     '  return (',
     '    <ul className="flex flex-col gap-1">',
-    `      {lines(${of ? 'data' : 'props'}, now).map((l) => (`,
+    `      {lines(${of ? 'data, now, ctx' : 'props, now'}).map((l) => (`,
     '        <li key={l.key} className="flex justify-between gap-3">',
-    '          <span>{l.name}</span>',
+    of
+      ? '          <Link to={l.href} className="hover:underline">{l.name}</Link>'
+      : '          <span>{l.name}</span>',
     "          <span className={`tabular-nums ${l.old ? 'text-muted' : 'font-semibold'}`}>",
     '            {l.value}',
     "            {l.old ? ' (old)' : null}",

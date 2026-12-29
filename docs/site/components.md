@@ -94,7 +94,7 @@ A page uses it like any block:
 - `text(props, data, ctx)` is required. `data` holds `rows`, `total` and
   `signals`, the values that `signals(props, data)` asked for ([signals](signals.md#in-a-component-of-the-app)); `ctx` gives `lang`,
   `object`, `label()`, `format(field, value)` and `tone(field, value)` (the color meaning of a
-  select value: `success`, `warning`, …). Components never get the data source.
+  select value: `success`, `warning`, …) and `href()` ([links](#links)). Components never get the data source.
 - The view gets the same `props`, `data` and `ctx`. Its Tailwind classes may use the theme
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
 - A view that throws does not take its screen down: its text form stands there, for a field that
@@ -108,6 +108,28 @@ A page uses it like any block:
   warning. The studio does not rebuild the bundle: restart `serve` after editing a view.
 - Codes: CM001 unknown component, CM002 broken component file, CM003 wrong props, CM004 not
   a widget.
+
+## Links
+
+`ctx.href(to, id?)` gives the address of a screen, and `Link` of `@specdesk/ui` goes there without loading the page anew:
+
+```tsx
+<Link to={ctx.href('machine', row.id)} className="hover:underline">{row.name}</Link>
+```
+
+| Call | Opens |
+| --- | --- |
+| `ctx.href('machine', id)` | a record |
+| `ctx.href('machine')`, `ctx.href('machine?hall=north&sort=name')` | a list, with its filter |
+| `ctx.href('page:home')`, `ctx.href('page:home?hall=north')` | a page |
+
+- Where the reader may not open it there is no address, and `Link` shows its text alone.
+- `Link` leads to screens of the app only; for another site use `<a href>`.
+- To make a whole tile a link give the tile `relative` and the link `after:absolute after:inset-0`: it stays one stop of
+  the keyboard, named by its text.
+- In the text form write the address of a list or page behind the text, `-> /machine`, as the blocks do. A record is
+  named by its title.
+- A field widget in a list stands in a row that opens the record already: put no link in it there (`readonly`).
 
 ## Field widgets
 

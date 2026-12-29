@@ -37,6 +37,8 @@ export interface Gauge {
 }
 export interface Machine {
   id: string;
+  /** None for a reader who may not open machines. */
+  href: string | undefined;
   name: string;
   hall: string;
   state: State;
@@ -74,6 +76,7 @@ export function machines(
               : 'still';
     return {
       id: r.id,
+      href: ctx.href('machine', r.id),
       name: String(r['name']),
       hall: ctx.format('hall', r['hall']),
       state,
@@ -86,7 +89,9 @@ export function machines(
 }
 
 export function text(_p: Props, d: ComponentData, ctx: ComponentContext): string {
-  return machines(d, d.signals, ctx)
-    .map((m) => `${m.name} (${m.hall}): ${m.says}, ${m.speed.text}, ${m.temperature.text}`)
-    .join('\n');
+  const lines = machines(d, d.signals, ctx).map(
+    (m) => `${m.name} (${m.hall}): ${m.says}, ${m.speed.text}, ${m.temperature.text}`,
+  );
+  const all = ctx.href('machine');
+  return [...lines, ...(all ? [`${ctx.label(ctx.object?.label)} -> ${all}`] : [])].join('\n');
 }

@@ -104,6 +104,19 @@ try {
   await look('home-phone', 390);
   await page.setViewportSize({ width: 1280, height: 900 });
 
+  step('a tile opens its machine, and the way back works');
+  await page.evaluate(() => (globalThis.stayed = true));
+  const opened = page.getByRole('heading', { name: 'Lathe 1' }).first();
+  await tile('Lathe 1').click({ position: { x: 20, y: 70 } });
+  await page.waitForURL(/\/machine\/[^/]+$/);
+  await opened.waitFor();
+  await page.goBack();
+  await tile('Lathe 1').getByRole('link').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/\/machine\/[^/]+$/);
+  await opened.waitFor();
+  must(await page.evaluate(() => globalThis.stayed === true), 'the page was loaded anew');
+
   step('a filter narrows the component too');
   await page.goto(`${base}/p/home?hall=south`);
   await until('only the south', async () => {

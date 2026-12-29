@@ -19,6 +19,8 @@ export interface FormatOptions {
   timeZone?: string;
   /** Titles of linked records: `object:id` → title. */
   titles?: Map<string, string>;
+  /** The address of a screen this reader may open (`hrefFor`); for the components of an app. */
+  href?: (to: string, id?: string) => string | undefined;
 }
 
 const nf = (lang: Lang, o: Intl.NumberFormatOptions) => new Intl.NumberFormat(LOCALES[lang], o);
