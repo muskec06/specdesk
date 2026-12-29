@@ -501,7 +501,12 @@ export interface ReportViewDef extends ViewBase {
   sort?: string;
   /** Adds a total row (the measures over every row of the report). */
   totals: boolean;
-  chart?: 'bar' | 'line' | 'donut' | 'heat';
+  chart?: 'bar' | 'line' | 'donut' | 'heat' | 'funnel' | 'scatter';
+  /** Of a funnel: its states in order; all but the bad ends when left out. */
+  steps?: string[];
+  /** Of a scatter chart: two number fields of the record. */
+  x?: string;
+  y?: string;
 }
 
 /** A record laid out for printing (D-111); empty lists fall back to the default format. */

@@ -40,6 +40,9 @@ const en = {
   'funnel.reached': 'Ever reached',
   'funnel.of': '{share} of {state}',
   'funnel.before': 'Of the step before',
+  'funnel.openHead': 'Still open',
+  'funnel.endedHead': 'Ended otherwise',
+  'report.chart': 'Chart',
   'funnel.open': '{n} still open',
   'funnel.ended': '{n} ended otherwise',
   'funnel.note':
@@ -494,6 +497,9 @@ const tr: Record<MoreKey, string> = {
   'funnel.reached': 'Ulaşan',
   'funnel.of': '{state} içinden {share}',
   'funnel.before': 'Önceki adıma oranı',
+  'funnel.openHead': 'Hâlâ açık',
+  'funnel.endedHead': 'Başka türlü biten',
+  'report.chart': 'Grafik',
   'funnel.open': '{n} hâlâ açık',
   'funnel.ended': '{n} başka türlü bitti',
   'funnel.note':

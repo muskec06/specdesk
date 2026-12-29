@@ -988,6 +988,9 @@ export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): s
   if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
   if (vm.note) lines.push(`(${vm.note})`);
   for (const w of watches) lines.push(watchLine(w));
+  // Its numbers are not those of the table.
+  if (vm.chartModel && (vm.chart === 'funnel' || vm.chart === 'scatter'))
+    dashboardBlock(lines, vm.chartModel, { now: Date.now(), lang: 'en' });
   return lines.join('\n');
 }
 

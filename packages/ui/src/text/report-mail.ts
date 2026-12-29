@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A report as an email (faz-21/03): a plain text and an HTML table. Server side only. */
 import { signedCells, type ReportRowModel, type ReportViewModel } from '../model/report.js';
+import { chartTable } from './chart-table.js';
 import { table } from './render.js';
 
 /** Mail programs cut long messages; the rest is behind the link. */
@@ -40,10 +41,26 @@ export function reportMail(
     ...vm.totals,
   ];
   const cut = vm.rows.length > MAIL_ROWS ? w.rest(MAIL_ROWS, vm.rows.length) : '';
+  // A thousand dots are nothing to read; they are in the attached file.
+  const steps = empty || vm.chartModel?.scatter ? undefined : chartTable(vm.chartModel, o.lang);
   const text = [
     ...(empty ? [w.empty] : table(vm.columns, total ? [...rows, total] : rows)),
     ...(vm.note && !empty ? [vm.note] : []),
     ...(cut ? [cut] : []),
+    ...(steps
+      ? [
+          '',
+          ...table(
+            steps.columns.map((c) => ({
+              field: c.label,
+              label: c.label,
+              type: c.type === 'text' ? 'text' : 'decimal',
+              align: c.type === 'text' ? 'left' : 'right',
+            })),
+            steps.rows.map((r) => r.texts),
+          ),
+        ]
+      : []),
     '',
     w.why,
   ].join('\n');
@@ -68,6 +85,22 @@ export function reportMail(
         )}</thead><tbody>${rows.map((r, i) => line(r, 'td', '', vm.rows[i])).join('')}${total ? line(total, 'td', strong) : ''}</tbody></table>`,
     vm.note && !empty ? `<p>${esc(vm.note)}</p>` : '',
     cut ? `<p>${esc(cut)}</p>` : '',
+    steps
+      ? `<table cellspacing="0" style="border-collapse:collapse;font-size:14px;margin-top:16px">${[
+          steps.columns.map((c) => c.label),
+          ...steps.rows.map((r) => r.texts),
+        ]
+          .map((cells, i) => {
+            const tag = i ? 'td' : 'th';
+            return `<tr>${cells
+              .map((c, j) => {
+                const align = j ? 'right' : 'left';
+                return `<${tag} align="${align}" style="${CELL};text-align:${align}${i ? '' : strong}">${esc(c)}</${tag}>`;
+              })
+              .join('')}</tr>`;
+          })
+          .join('')}</table>`
+      : '',
     `<p style="color:#5b6675;font-size:12px">${esc(w.why)}</p></div>`,
   ].join('');
   return { subject: `${vm.title} · ${o.app}`, text, html, empty };

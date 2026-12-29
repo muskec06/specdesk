@@ -25,6 +25,7 @@ import { useApp } from './context.js';
 import { WatchEditor } from './watch-editor.js';
 import { MarksEditor } from './marks-editor.js';
 import { MeasureEditor } from './measure-editor.js';
+import { FieldList } from './field-list.js';
 import { SortEditor } from './sort-editor.js';
 import { HEAD, RowButton, STACK, useFieldName } from './studio-parts.js';
 
@@ -34,12 +35,15 @@ export function ReportEditor({
   settings,
   rows,
   far,
+  states,
   onOps,
 }: {
   view: string;
   settings: ReportSettings;
   rows: FieldRow[];
   far: FarRow[];
+  /** Of the workflow: the steps a funnel can have; none without one. */
+  states: string[];
   onOps: (ops: PatchOp[]) => void;
 }) {
   const { lang } = useApp();
@@ -63,6 +67,8 @@ export function ReportEditor({
     ...far.filter((r) => GROUP_TYPES.includes(r.field.type)),
   ].map((r) => r.ref);
   const numbers = every.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.ref);
+  /** Of the record itself: a scatter chart has a dot for each. */
+  const own = rows.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.ref);
   const conditions = condFields(rows, lang);
   const groups = (next: ReportGroupSetting[]) =>
     onOps(reportOps(view, settings, { groupBy: next }));
@@ -280,17 +286,59 @@ export function ReportEditor({
         {t('studio.chart', lang)}
         <NativeSelect
           value={settings.chart}
-          onChange={(e) => onOps(reportOps(view, settings, { chart: e.target.value }))}
+          onChange={(e) => {
+            const chart = e.target.value;
+            // A scatter chart is nothing without its numbers: two to begin with.
+            const [x = '', y = x] = own;
+            onOps(reportOps(view, settings, { chart, ...(chart === 'scatter' ? { x, y } : {}) }));
+          }}
           className="w-auto min-w-40 self-start"
         >
           <option value="">{t('studio.noChart', lang)}</option>
-          {['bar', 'line', 'donut', 'heat'].map((c) => (
-            <option key={c} value={c}>
-              {studioName('value', c, lang)}
-            </option>
-          ))}
+          {['bar', 'line', 'donut', 'heat', 'funnel', 'scatter']
+            .filter(
+              (c) =>
+                c === settings.chart ||
+                (c === 'funnel' ? states.length : c === 'scatter' ? own.length : true),
+            )
+            .map((c) => (
+              <option key={c} value={c}>
+                {studioName('value', c, lang)}
+              </option>
+            ))}
         </NativeSelect>
       </label>
+      {settings.chart === 'funnel' ? (
+        <FieldList
+          label={studioName('set', 'steps', lang)}
+          name={studioName('set', 'steps', lang)}
+          addLabel={`${studioName('set', 'steps', lang)}: ${t('studio.addColumn', lang)}`}
+          addText={t('studio.addColumn', lang)}
+          itemPrefix=""
+          items={settings.steps}
+          fields={states}
+          show={(s) => s}
+          onChange={(steps) => onOps(reportOps(view, settings, { steps }))}
+        />
+      ) : null}
+      {settings.chart === 'scatter'
+        ? (['x', 'y'] as const).map((k) => (
+            <label key={k} className={STACK}>
+              {studioName('set', k, lang)}
+              <NativeSelect
+                value={settings[k]}
+                onChange={(e) => onOps(reportOps(view, settings, { [k]: e.target.value }))}
+                className="w-auto min-w-40 self-start"
+              >
+                {withCur(own, settings[k]).map((f) => (
+                  <option key={f} value={f}>
+                    {text(f)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          ))
+        : null}
     </div>
   );
 }

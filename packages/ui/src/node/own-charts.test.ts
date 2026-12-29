@@ -5,6 +5,7 @@ import {
   applyMigration,
   createPlatform,
   createRecordService,
+  readXlsx,
   parseAggregate,
   sql,
   testDb,
@@ -17,7 +18,10 @@ import { loadSpec, modelFor } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadDashboard, type ChartModel } from '../model/dashboard.js';
 import { axisOf } from '../model/own-charts.js';
-import { renderDashboard } from '../text/render.js';
+import { renderDashboard, renderReport } from '../text/render.js';
+import { loadReportView } from '../model/report.js';
+import { reportMail } from '../text/report-mail.js';
+import { reportSheet } from '../text/report-sheet.js';
 import { createRecordSource } from './record-source.js';
 
 const files = (blocks: string) => [
@@ -40,6 +44,14 @@ workflow:
     back: { from: offer, to: lead, roles: [office, desk] }
     win: { from: offer, to: won, roles: [office, desk] }
     lose: { from: [lead, offer], to: lost, roles: [office, desk] }
+`,
+  },
+  {
+    path: 'views/deal.yaml',
+    text: `object: deal
+views:
+  steps: { type: report, label: By state, group_by: [state], totals: true, chart: funnel }
+  worth: { type: report, label: Worth, filter: "state[ne]=won", chart: scatter, x: hours, y: price }
 `,
   },
   {
@@ -202,6 +214,82 @@ describe('a funnel', () => {
       ['offer', 1, 50],
       ['won', 0, 0],
     ]);
+  });
+});
+
+describe('as the chart of a report', () => {
+  const report = (view: string, query = '', ctx = office()) => {
+    const seen = modelFor(model, ctx.roles);
+    return loadReportView(createRecordSource(db, seen, ctx), seen, 'deal', view, query, {
+      lang: 'en',
+      roles: [...ctx.roles!],
+    });
+  };
+  const lines = (b: Buffer, sheet: string) =>
+    readXlsx(b, { sheet, budget: 1e6, rows: 100 }).rows.map((r) => r.cells.join('|'));
+
+  it('is a funnel of the same records, with a filter of the reader too', async () => {
+    const vm = await report('steps');
+    const [page] = await charts(office());
+    expect(counts(vm.chartModel!)).toEqual(counts(page!));
+    expect(vm.chartModel!.points[1]!.stayed).toEqual(page!.points[1]!.stayed);
+    // The table says where they are now.
+    expect(vm.rows.map((r) => r.cells)).toEqual([
+      ['Lead', '1'],
+      ['Offer', '1'],
+      ['Won', '2'],
+      ['Lost', '2'],
+    ]);
+    const some = await report('steps', 'hours[gt]=1');
+    expect(counts(some.chartModel!)[0]).toEqual(['lead', 4, undefined]);
+    expect(some.chartModel!.points[1]!.href).toBe('/deal?hours[gt]=1&state[was]=offer');
+    expect(renderReport(vm)).toContain('a step opens its records: /deal?state[was]=lead');
+  });
+
+  it('is a scatter chart without any group, and only for who may read both numbers', async () => {
+    const vm = await report('worth');
+    expect(vm.chartModel!.points.map((p) => p.label).sort()).toEqual(['Ash', 'Birch', 'Elm']);
+    expect(vm.rows).toHaveLength(1);
+    const half = await report('worth', '', { tenantId, roles: ['half'] });
+    expect([half.chart, half.chartModel, half.rows.length]).toEqual([undefined, undefined, 1]);
+  });
+
+  it('has its numbers on a second sheet, and steps in the email', async () => {
+    const steps = await report('steps');
+    const file = await reportSheet(steps, 'en');
+    expect(lines(file, 'By state')).toContain('Lost|2');
+    // 60% of the leads became an offer: one of them is open, one ended.
+    expect(lines(file, 'Chart')).toContain('Offer|3|0.6|1|1');
+    const mail = reportMail(steps, { lang: 'en', app: 'Deals' });
+    expect(mail.text).toMatch(/\| Offer +\| +3 \| +60% \| +1 \| +1 \|/);
+    expect(mail.html).toContain('Ended otherwise');
+    const worth = await report('worth');
+    expect(lines(await reportSheet(worth, 'tr'), 'Grafik')).toContain('Birch|2.5|250');
+    expect(reportMail(worth, { lang: 'en', app: 'Deals' }).text).not.toContain('Birch');
+  });
+
+  it('is told what does not fit', () => {
+    const says = (view: string) =>
+      loadSpec([
+        ...files(chart('chart: funnel')).filter((f) => f.path !== 'views/deal.yaml'),
+        { path: 'views/deal.yaml', text: `object: deal\nviews:\n  r: { type: report, ${view} }\n` },
+      ]).diagnostics.map((d) => `${d.code} ${d.message}`);
+    expect(says('chart: funnel, steps: [lead, won]')).toEqual([]);
+    expect(says('chart: funnel, steps: [lead, gone]')).toEqual([
+      "VW004 'gone' is no state of the workflow",
+    ]);
+    expect(says('chart: scatter, x: hours')).toEqual(['VW004 a scatter chart needs y']);
+    expect(says('chart: scatter, x: hours, y: name')).toHaveLength(1);
+    expect(says('chart: scatter, x: hours, y: price, steps: [lead, won]')).toEqual([
+      'VW004 chart: scatter takes no steps',
+    ]);
+    expect(says('group_by: [state], chart: bar, x: hours')).toEqual([
+      'VW004 chart: bar takes no x',
+    ]);
+    expect(says('group_by: [state], steps: [lead, won]')).toEqual([
+      'VW004 steps goes with a chart',
+    ]);
+    expect(says('chart: bar')).toEqual(['VW004 a chart needs group_by']);
   });
 });
 

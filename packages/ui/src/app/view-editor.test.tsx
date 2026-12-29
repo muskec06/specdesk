@@ -249,6 +249,9 @@ describe('report editor model', () => {
   it('reads a report view and turns edits into minimal ops', () => {
     const cur = reportSettings(poViews, 'spend');
     expect(cur).toEqual({
+      steps: [],
+      x: '',
+      y: '',
       groupBy: [
         { field: 'supplier', by: '' },
         { field: 'order_date', by: 'month' },
@@ -298,6 +301,20 @@ describe('report editor model', () => {
     );
     expect(heat).toMatchObject({ columns: 'at:hour', chart: 'heat' });
     expect(reportOps('y', heat, { groupBy: [...heat.groupBy].reverse() })).toHaveLength(1);
+    // A chart of its own has settings of its own (D-348): the others go with it.
+    const dots = reportSettings(
+      'object: x\nviews:\n  y: { type: report, chart: scatter, x: a, y: b }\n',
+      'y',
+    );
+    expect(dots).toMatchObject({ chart: 'scatter', x: 'a', y: 'b' });
+    expect(reportOps('y', dots, { chart: 'funnel' })).toEqual([
+      { at: 'views.y.x', remove: true },
+      { at: 'views.y.y', remove: true },
+      { at: 'views.y.chart', set: 'funnel' },
+    ]);
+    expect(reportOps('y', { ...dots, chart: 'funnel' }, { steps: ['a', 'c'] })).toEqual([
+      { at: 'views.y.steps', set: ['a', 'c'] },
+    ]);
     // What the studio has no field for yet stays when something else changes (faz-31/07a).
     const watched = reportSettings(
       `object: x
@@ -868,6 +885,9 @@ describe('view editor screen', () => {
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(reportSettings(files['views/item.yaml'], 'prices')).toEqual({
+      steps: [],
+      x: '',
+      y: '',
       groupBy: [{ field: 'unit', by: '' }],
       measures: [{ measure: 'count' }, { measure: 'avg:last_price', label: 'Price' }],
       columns: '',

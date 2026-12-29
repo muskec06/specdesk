@@ -17,3 +17,10 @@ views:
     measures: [count, "sum:total"]
     totals: true
     chart: bar
+  outcome:
+    type: report
+    label: { en: What became of them, tr: Sonuçları }
+    group_by: status
+    measures: [count, "sum:total"]
+    totals: true
+    chart: funnel

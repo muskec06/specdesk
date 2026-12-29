@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Writes one sheet as an Excel file (D-261): typed cells, a title row, widths. No formulas. */
+/** Writes sheets as an Excel file (D-261): typed cells, a title row, widths. No formulas. */
 import { MARK_SIGNS, MARK_TONES, type MarkTone } from '@specdesk/spec';
 import { zipFile } from './zip.js';
 
@@ -176,7 +176,8 @@ function width(c: SheetColumn, v: SheetValue): number {
 /** Rows read before the first is written, to choose the widths. */
 const LOOK = 200;
 
-async function* sheetXml(s: Sheet): AsyncGenerator<string> {
+/** `from`, `all`: where its columns stand among those of the whole file, for the styles. */
+async function* sheetXml(s: Sheet, from: number, all: number): AsyncGenerator<string> {
   const rows = (async function* () {
     yield* s.rows;
   })();
@@ -218,8 +219,8 @@ async function* sheetXml(s: Sheet): AsyncGenerator<string> {
       s.columns.map((c, i) => {
         const v = r[i] ?? null;
         const style = marked(v)
-          ? 2 + 2 * s.columns.length + 3 * i + MARK_TONES.indexOf(v.tone)
-          : 2 + 2 * i + bold;
+          ? 2 + 2 * all + 3 * (from + i) + MARK_TONES.indexOf(v.tone)
+          : 2 + 2 * (from + i) + bold;
         return cell(`${names[i]!}${n + 1}`, style, c, plain(v));
       }),
     );
@@ -257,8 +258,23 @@ const sheetName = (s: string) =>
     .slice(0, 31)
     .trim() || 'Sheet1';
 
-/** The sheet as an .xlsx file, chunk by chunk. */
-export function xlsxFile(s: Sheet): AsyncGenerator<Buffer> {
+/** Names of sheets are told apart whatever their case. */
+function sheetNames(sheets: readonly Sheet[]): string[] {
+  const used = new Set<string>();
+  return sheets.map((s) => {
+    const name = sheetName(s.name);
+    let one = name;
+    for (let i = 2; used.has(one.toLowerCase()); i++) one = `${name.slice(0, 27)} ${i}`;
+    used.add(one.toLowerCase());
+    return one;
+  });
+}
+
+/** The sheets as an .xlsx file, chunk by chunk. */
+export function xlsxFile(...sheets: [Sheet, ...Sheet[]]): AsyncGenerator<Buffer> {
+  const columns = sheets.flatMap((s) => s.columns);
+  const at = sheets.map((_, i) => sheets.slice(0, i).reduce((n, s) => n + s.columns.length, 0));
+  const file = (i: number) => `worksheets/sheet${i + 1}.xml`;
   const rels = (items: [string, string][]) =>
     `${HEAD}<Relationships xmlns="${PACKAGE}/relationships">${items
       .map(
@@ -268,28 +284,30 @@ export function xlsxFile(s: Sheet): AsyncGenerator<Buffer> {
   return zipFile([
     {
       name: '[Content_Types].xml',
-      data: `${HEAD}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${OFFICE}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OFFICE}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${OFFICE}.styles+xml"/></Types>`,
+      data: `${HEAD}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${OFFICE}.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/${file(i)}" ContentType="${OFFICE}.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${OFFICE}.styles+xml"/></Types>`,
     },
     { name: '_rels/.rels', data: rels([['officeDocument', 'xl/workbook.xml']]) },
     {
       name: 'xl/workbook.xml',
-      data: `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="${xml(sheetName(s.name))}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      data: `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheetNames(sheets)
+        .map((n, i) => `<sheet name="${xml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+        .join('')}</sheets></workbook>`,
     },
     {
       name: 'xl/_rels/workbook.xml.rels',
       data: rels([
-        ['worksheet', 'worksheets/sheet1.xml'],
+        ...sheets.map((_, i): [string, string] => ['worksheet', file(i)]),
         ['styles', 'styles.xml'],
       ]),
     },
-    { name: 'xl/styles.xml', data: styles(s.columns) },
-    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(s) },
+    { name: 'xl/styles.xml', data: styles(columns) },
+    ...sheets.map((s, i) => ({ name: `xl/${file(i)}`, data: sheetXml(s, at[i]!, columns.length) })),
   ]);
 }
 
 /** The whole file at once, for a small sheet (a report by email). */
-export async function xlsxBuffer(s: Sheet): Promise<Buffer> {
+export async function xlsxBuffer(...sheets: [Sheet, ...Sheet[]]): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const c of xlsxFile(s)) chunks.push(c);
+  for await (const c of xlsxFile(...sheets)) chunks.push(c);
   return Buffer.concat(chunks);
 }

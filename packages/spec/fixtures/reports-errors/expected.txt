@@ -18,7 +18,7 @@ views/purchase_order.yaml:9 VW004 invalid measure 'median:total'
   hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"; or "share where <filter> of <filter>"
 views/purchase_order.yaml:10 VW004 'sum:total' is not a group or measure of the report
   hint: sort by suplier, status, total, lines, count, sum:status, avg:total, median:total
-views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut|heat
+views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut|heat|funnel|scatter
   hint: use one of the allowed values
 views/purchase_order.yaml:15 VW004 a chart needs group_by
   hint: add group_by: [<field>] or drop chart

@@ -45,6 +45,8 @@ Phase 35 (in real hands, being built):
 - A step of a funnel and a cell of a heat map open the list of their records. A funnel tells records that are still open from
   those that ended otherwise. Reports by weekday or hour lead to their records too. Lists take `status[was]=sent`,
   `status[never]=won`, `created_at[weekday]=1` and `created_at[hour]=09`.
+- A report draws `chart: funnel` and `chart: scatter` too, over its records and the reader's filter. Their numbers are on a
+  second sheet of the Excel file, the steps in the email as well; the studio has the settings.
 
 Phase 34 (rounded off):
 

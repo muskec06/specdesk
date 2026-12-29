@@ -174,7 +174,17 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         if (n.no(v.color_by)) delete out.color_by;
         return out;
       }
-      case 'report':
+      case 'report': {
+        const flow = model.objects.find((o) => o.name === v.object)?.workflow?.field;
+        if (n.no(v.x) || n.no(v.y) || (v.chart === 'funnel' && n.no(flow))) {
+          // The table says nothing about these fields; the chart does.
+          const plain = { ...v };
+          delete plain.chart;
+          delete plain.steps;
+          delete plain.x;
+          delete plain.y;
+          return view(plain);
+        }
         return n.noFilter(v.filter) ||
           v.group_by.some((g) => n.noGroup(g.field)) ||
           v.measures.some((m) => n.noMeasure(m.measure))
@@ -190,6 +200,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
                   return bare;
                 }),
               };
+      }
       case 'print':
         return {
           ...v,

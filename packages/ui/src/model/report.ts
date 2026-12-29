@@ -544,7 +544,31 @@ export async function loadReportView(
       r.marks[j] = mark;
     });
   }
-  if (v.chart) {
+  if (v.chart === 'funnel' || v.chart === 'scatter') {
+    // Of the same records as the table, by their own question (D-348).
+    vm.chart = v.chart;
+    const own = await import('./own-charts.js');
+    const all = hrefOf(groups.map(() => undefined)).href!;
+    const filter = all.slice(all.indexOf('?') + 1);
+    vm.chartModel = await own[v.chart](
+      source,
+      model,
+      {
+        kind: 'chart',
+        span: 4,
+        spanMd: 2,
+        object,
+        label: v.label,
+        chart: v.chart,
+        group: def.workflow?.field ?? '',
+        measure: 'count',
+        ...(filter ? { filter } : {}),
+        ...(v.steps ? { steps: v.steps } : {}),
+        ...(v.x && v.y ? { x: v.x, y: v.y } : {}),
+      },
+      o,
+    );
+  } else if (v.chart) {
     vm.chart = v.chart;
     // The chart shows the measure the report is sorted by, else the first one. Averages do not
     // add up: over first-level groups it takes the first measure that does.

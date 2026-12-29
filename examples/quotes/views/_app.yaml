@@ -1,5 +1,5 @@
 menu:
-  - items: [quote, quote/board, quote/by_month, customer]
+  - items: [quote, quote/board, quote/by_month, quote/outcome, customer]
   - { group: { en: Setup, tr: Ayarlar }, items: [exchange_rate] }
 pages:
   home:

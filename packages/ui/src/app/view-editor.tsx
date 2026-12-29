@@ -347,6 +347,7 @@ export function ViewEditor({
                       settings={reportSettings(d.text ?? '', current.name)}
                       rows={rows}
                       far={far}
+                      states={states}
                       onOps={d.add}
                     />
                   ) : (

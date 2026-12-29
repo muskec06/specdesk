@@ -310,6 +310,7 @@ In the API, `_across=created_at:hour` beside `group=created_at&by=weekday` gives
   got to.
 - A step, and each of the two parts, opens the list of exactly these records.
 - There is no `group` or `measure`: it always counts records, only those the reader may see.
+- A report draws one too: [below](#funnels-and-dots-in-a-report).
 
 ## Two numbers of each record
 
@@ -326,6 +327,19 @@ record is far from all others.
   and the second opens it. **Show data** has all of them as a table of links.
 - At most the newest 1000 records are drawn; a line says when there are more.
 - Who may not read one of the two fields does not get the chart, and nobody gets a dot of a record they may not read.
+
+### Funnels and dots in a report
+
+A report view takes `chart: funnel`, with `steps` if you like, and `chart: scatter` with `x` and `y`:
+
+```yaml
+funnel: { type: report, label: From draft to won, group_by: [status], totals: true, chart: funnel }
+worth: { type: report, label: Price by hours, filter: 'status=won', chart: scatter, x: hours, y: price }
+```
+
+Both are of the records behind the report, with its filter and that of the reader, and go by nothing in `group_by`: beside a
+funnel the table may say where the records are now. In the Excel file their numbers are on a second sheet, and an email has
+the steps under the table. They count records, so a filter on child rows (`lines.item=…`) does not go with them.
 
 In the API, `_reached=<field of the workflow>` counts the records that were ever in each state, with `_steps=lead,offer,won`
 also those that got no further along these (first the open ones, then the ended), and `_points=<x>,<y>` gives

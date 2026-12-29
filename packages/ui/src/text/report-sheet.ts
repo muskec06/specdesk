@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A report as an Excel file (faz-25/01b): numbers as numbers, the total in bold. Server side only. */
-import { xlsxBuffer, type SheetCell, type SheetColumn } from '@specdesk/core';
+import { xlsxBuffer, type Sheet, type SheetCell, type SheetColumn } from '@specdesk/core';
 import type { Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import type { ReportViewModel } from '../model/report.js';
+import { chartTable } from './chart-table.js';
 
 export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
   // A day is a date; a month or a week is the text people see on the screen.
@@ -18,7 +19,8 @@ export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
       ...(c.bar === undefined ? {} : { bar: c.bar }),
     };
   });
-  return xlsxBuffer({
+  const chart = chartTable(vm.chartModel, lang);
+  const report: Sheet = {
     name: vm.title,
     columns,
     above: [
@@ -41,5 +43,16 @@ export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
           ],
         }
       : {}),
+  };
+  if (!chart) return xlsxBuffer(report);
+  // Its numbers are not those of the table: a sheet of their own.
+  return xlsxBuffer(report, {
+    name: t('report.chart', lang),
+    columns: chart.columns.map((c) => (c.type === 'percent' ? { ...c, scale: 1 } : c)),
+    above: [
+      vm.title,
+      ...[vm.chartModel?.note, vm.chartModel?.scatter?.more].flatMap((x) => x ?? []),
+    ],
+    rows: chart.rows.map((r) => r.values),
   });
 }

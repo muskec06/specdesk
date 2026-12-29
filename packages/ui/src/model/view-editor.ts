@@ -1063,6 +1063,11 @@ export interface ReportSettings {
   totals: boolean;
   /** Chart type; '' for none. */
   chart: string;
+  /** States of a funnel; none: all but the bad ends. */
+  steps: string[];
+  /** Number fields of a scatter chart. */
+  x: string;
+  y: string;
 }
 
 /** Types a report or chart groups by, and those a measure adds up. */
@@ -1089,6 +1094,9 @@ export function reportSettings(source: string, view: string): ReportSettings {
     filter: '',
     totals: false,
     chart: '',
+    steps: [],
+    x: '',
+    y: '',
   };
   if (!isMap(v)) return out;
   const g = v.get('group_by', true);
@@ -1128,6 +1136,10 @@ export function reportSettings(source: string, view: string): ReportSettings {
   out.filter = text(v.get('filter', true));
   out.totals = text(v.get('totals', true)) === 'true';
   out.chart = text(v.get('chart', true));
+  const steps = v.get('steps', true);
+  if (isSeq(steps)) out.steps = steps.items.map((s) => text(s)).filter(Boolean);
+  out.x = text(v.get('x', true));
+  out.y = text(v.get('y', true));
   return out;
 }
 
@@ -1173,7 +1185,14 @@ export function reportOps(
     if (JSON.stringify(m) !== JSON.stringify(cur.measures.map(measureValue)))
       set('measures', m, !m.length);
   }
-  for (const key of ['columns', 'sort', 'filter', 'chart'] as const) {
+  // What another chart has no use for goes with it.
+  if (next.chart !== undefined && next.chart !== cur.chart) {
+    if (cur.steps.length && next.chart !== 'funnel') set('steps', '', true);
+    if (next.chart !== 'scatter') for (const k of ['x', 'y'] as const) if (cur[k]) set(k, '', true);
+  }
+  if (next.steps && next.steps.join() !== cur.steps.join())
+    set('steps', next.steps, !next.steps.length);
+  for (const key of ['columns', 'sort', 'filter', 'chart', 'x', 'y'] as const) {
     const n = next[key]?.trim();
     if (n !== undefined && n !== cur[key]) set(key, n, !n);
   }
@@ -1324,7 +1343,10 @@ export function renderViews(
       if (r.sort) lines.push(`    sort: ${r.sort}`);
       if (r.filter) lines.push(`    filter: ${r.filter}`);
       if (r.totals) lines.push('    totals: yes');
-      if (r.chart) lines.push(`    chart: ${r.chart}`);
+      if (r.chart)
+        lines.push(
+          `    chart: ${r.chart}${r.steps.length ? ` of ${r.steps.join(', ')}` : ''}${r.x || r.y ? ` ${r.x} × ${r.y}` : ''}`,
+        );
     }
     for (const p of v.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }

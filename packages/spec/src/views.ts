@@ -107,7 +107,7 @@ export const BLOCK_KINDS = [
 /** How a picture fills its box, and the box height (faz-12/03b). */
 export const IMAGE_FITS = ['cover', 'contain'] as const;
 export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
-export const CHARTS = ['bar', 'line', 'donut', 'heat'] as const;
+export const CHARTS = ['bar', 'line', 'donut', 'heat', 'funnel', 'scatter'] as const;
 /** Of pages; `hbar` are lying bars, for names. */
 export const PAGE_CHARTS = ['bar', 'hbar', 'line', 'donut', 'heat', 'funnel', 'scatter'] as const;
 /** What a chart can stack by: values that name a part. */
@@ -266,6 +266,10 @@ export const VIEW_SCHEMAS = {
     sort: query.optional(),
     totals: z.boolean().optional(),
     chart: z.enum(CHARTS).optional(),
+    /** Of a funnel, and of a scatter chart. */
+    steps: fieldList.optional(),
+    x: z.string().optional(),
+    y: z.string().optional(),
   }),
   print: z.strictObject({
     ...common,
@@ -1535,7 +1539,32 @@ function checkReport(
     src.diag('VW004', [...at, 'columns'], 'columns need a second group for the rows', {
       hint: `add a field to group_by beside '${across}'`,
     });
-  if (v['chart'] !== undefined && !groups.length)
+  const own = v['chart'] === 'funnel' || v['chart'] === 'scatter';
+  const { chart, steps, x, y } = v;
+  /** The chart counts records by itself, beside the groups of the table (D-348). */
+  const shape =
+    own || [steps, x, y].some((k) => k !== undefined)
+      ? checkOwnShape(
+          src,
+          at,
+          // Another chart has its groups; only what is not its own is said here.
+          { chart, steps, x, y, object: base.object, ...(own ? {} : { group: '' }) },
+          parentFields,
+        )
+      : undefined;
+  if (
+    own &&
+    [...filterTerms((v['filter'] as string | undefined) ?? '')].some((f) => f.key?.includes('.'))
+  )
+    src.diag(
+      'VW004',
+      [...at, 'chart'],
+      `chart: ${String(chart)} is of records, not of child rows`,
+      {
+        hint: 'filter by fields of the record, or draw another chart',
+      },
+    );
+  if (v['chart'] !== undefined && !own && !groups.length)
     src.diag('VW004', [...at, 'chart'], 'a chart needs group_by', {
       hint: 'add group_by: [<field>] or drop chart',
     });
@@ -1554,6 +1583,8 @@ function checkReport(
   if (sort !== undefined) out.sort = sort;
   if (column !== undefined) out.columns = column;
   if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
+  if (shape?.steps) out.steps = shape.steps;
+  if (shape?.x) Object.assign(out, { x: shape.x, y: shape.y });
   return out;
 }
 
@@ -2538,7 +2569,7 @@ function checkOwnShape(
   ].find((k) => o[k] !== undefined && !mine.includes(k));
   if (other)
     return bad(
-      `chart: ${chart} takes no ${other}`,
+      chart ? `chart: ${chart} takes no ${other}` : `${other} goes with a chart`,
       other === 'steps'
         ? 'steps are the states of chart: funnel'
         : other === 'x' || other === 'y'
