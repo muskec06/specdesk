@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-a-report-on-paper
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-one-voice-of-many-servers
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-29-faz-36-ara.md](reports/2026-12-29-faz-36-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
 
@@ -59,11 +59,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-beside-a-running-server](steps/faz-36/03a-beside-a-running-server.md) | done | 7d882f7 |
 | [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | done | cc3117e |
 | [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | done | 7764f21 |
-| [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | pending | |
+| [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | done | 1158b66 |
 | [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | pending | |
 | [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-36/05 — done (1158b66)
+
+- What exists: `reportPdf`, `reportPaper` (ui `node/report-pdf.ts`), `reportChart` (`node/report-chart.ts`, all six charts), `filterText` (`model/filter-text.ts`, also the chips of the filter bar), `drawCompany`, `drawFoot`, `companyLogo` (`node/pdf.ts`).
+- For the next step: `ReportFile` of the server takes `{ format, lang, paper }`; `report_mails.format` is `xlsx` or `pdf`, platform schema 38.
+- Run: `npx vitest run packages/cli/src/report-pdf.test.ts` (reads the PDF back: the same numbers as the text of the screen, in both languages); to look at one: `specdesk render examples/purchasing /purchase_order/views/spend --pdf out.pdf`
+- Decision: D-356 (upright, across the page, smaller, then in parts; all filters named).
+- Fixed on the way: a demo refused the Excel file of a report.
+- Open: the page and the emails give A4; Letter only by the API (`paper=Letter`) and the command line.
 
 ### faz-36/04 — done (7785139, 7764f21)
 
@@ -82,13 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: none; the text of a page beside a database says nothing of live values, it does not know them
 - Left out: admin screens as text at a server
 - Note: the order of the exports in ui/node/index.ts matters: a model that reads views.ts too early stops the CLI, which only `node bin/specdesk.js` shows
-
-### faz-36/03a — done (7d882f7)
-
-- What: `data export --server`, `data send <dir> <signal> <record> <value> --server` (cli data-server.ts)
-- For the next step: 03b shows the live values on the page of their record; `signalsOf` in cli render.ts asks a server for them, `readings` in ui signal-values.ts words them
-- Run: `npx vitest run packages/cli/src/data-record.test.ts`
-- Decision: none; import and seed stay at the database
 
 ## Tried and dropped
 - (none)

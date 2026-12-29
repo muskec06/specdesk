@@ -16,3 +16,10 @@
 - Decision: D-354
 - Left out: `id` as a column of CSV (JSON has it), and "—" for a missing number in lists, which still show the id until `db number` ran
 - Tests of the node project may take 20 s: under two shards beside each other some took more than 5
+
+### faz-36/03a — done (7d882f7)
+
+- What: `data export --server`, `data send <dir> <signal> <record> <value> --server` (cli data-server.ts)
+- For the next step: 03b shows the live values on the page of their record; `signalsOf` in cli render.ts asks a server for them, `readings` in ui signal-values.ts words them
+- Run: `npx vitest run packages/cli/src/data-record.test.ts`
+- Decision: none; import and seed stay at the database
