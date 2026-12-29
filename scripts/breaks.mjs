@@ -206,7 +206,15 @@ const CASES = {
   /** Many ask for the largest answers and read nothing (faz-34/08). */
   async unread() {
     await fresh('unread');
-    const s = await serve('unread');
+    // The process picks up its garbage when we say so: only what is held counts.
+    const sweep = join(root, 'sweep.cjs');
+    writeFileSync(
+      sweep,
+      `require('node:v8').setFlagsFromString('--expose_gc');
+      const gc = require('node:vm').runInNewContext('gc');
+      process.on('SIGUSR2', () => (gc(), gc()));`,
+    );
+    const s = await serve('unread', { NODE_OPTIONS: `--require=${sweep}` });
     await s.call('POST', '/paper', { title: 'first' });
     // 500 rows of 16 KB: eight megabytes an answer. The system takes four of a connection itself.
     await rows(
@@ -221,7 +229,12 @@ const CASES = {
     // Warm: what the process keeps after its first large answers is not what waits. One after the
     // other, or this would already be the crowd that is measured.
     for (let i = 0; i < 20; i++) await s.call('GET', `/paper?${path(i)}`);
-    const before = memory();
+    const kept = async () => {
+      s.child.kill('SIGUSR2');
+      await new Promise((r) => setTimeout(r, 2000));
+      return memory();
+    };
+    const before = await kept();
     let most = 0;
     const ask = (what) => {
       const c = connect(PORT, '127.0.0.1');
@@ -238,7 +251,7 @@ const CASES = {
       await new Promise((r) => setTimeout(r, 200));
       most = Math.max(most, memory());
     }
-    const [waits, peak] = [memory() - before, most - before].map(Math.round);
+    const [waits, peak] = [(await kept()) - before, most - before].map(Math.round);
     console.log(
       `   ${waits} MB more than ${Math.round(before)} MB while they wait, ${peak} at most`,
     );
