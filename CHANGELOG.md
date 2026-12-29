@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 35 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 36 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -36,6 +36,9 @@ Phase 35 (in real hands, being built):
 - The limit of a live value may be a number field of its record: `alerts: [{ when: '>max_temperature', to: chief }]` and
   `marks: { danger: '>max_temperature' }`. Each machine is judged by its own; one without a limit has none. The notice says
   the limit of each. `decimals: 1` of a decimal signal shows always as many places. The studio has both.
+- An alert of a choice or a yes/no signal waits for a value: `alerts: [{ when: stopped, for: 5m, to: chief }]`.
+- Who is told of a record's live values can silence that for some hours on the page of the record, which says who did and until
+  when; what still lasts after it is told then. `PUT /<object>/<id>/_silence`. Platform schema 36.
 
 Phase 34 (rounded off):
 
@@ -751,6 +754,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 33 | 0.3.0 (Phase 31) | silencing one of them |
 | 34 | 0.3.0 (Phase 32) | chained history |
 | 35 | 0.3.0 (Phase 34) | alerts of signals |
+| 36 | 0.3.0 (Phase 35) | alerts of a record silenced |
 
 ## 0.1.0 — 2026-12-15
 

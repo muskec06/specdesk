@@ -157,8 +157,10 @@ export function signalOps(
     ...(row.settings.unit && !isNumber(v) ? ['unit'] : []),
     ...(row.settings.decimals && v !== 'decimal' ? ['decimals'] : []),
     ...(row.optionItems.length ? ['options'] : []),
-    // A limit is of a number; silence is of all.
-    ...(!isNumber(v) && row.alerts.some((a) => a.when) ? ['alerts'] : []),
+    // A limit is of a number, a value of its choice; silence is of all.
+    ...(!(isNumber(v) && isNumber(row.settings.type)) && row.alerts.some((a) => a.when)
+      ? ['alerts']
+      : []),
     ...(row.settings.sample && !(row.settings.type === 'int' && v === 'decimal') ? ['sample'] : []),
   ];
   return [{ at, set: v }, ...gone.map((k) => ({ at: `${row.path}.${k}`, remove: true as const }))];

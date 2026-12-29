@@ -310,7 +310,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL049 | not for yourself | use your account page (/_account) |
 | PL050 | email rule not as expected | look at GET /_admin/emails again; sending needs SMTP_URL |
 | PL051 | silence refused | hours: 1 to 720, or DELETE to be told again |
-| PL052 | nothing to silence | look at GET /_watches again; a role in `to` of the watch may silence it |
+| PL052 | nothing to silence | look at GET /_watches again; who is told (`to` of the watch or alert) may silence it |
 
 ## AU — Authentication
 

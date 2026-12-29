@@ -173,6 +173,9 @@ try {
   await page.getByRole('group', { name: 'mode' }).getByText('SG005').waitFor();
   await fill('mode New option', 'running, stopped');
   await press('mode Add options');
+  // Of a choice it waits for a value (35/01b).
+  await press('mode: Add alert');
+  await choose('mode Alert 1: When', 'stopped');
   await add('Queue', 'int', { read: 'admin' });
   await look('signals');
   await save();
@@ -249,7 +252,7 @@ try {
   console.log(cli('check', made));
   assert.match(
     readFileSync(join(made, 'app.yaml'), 'utf8').replaceAll(/\s+/g, ' '),
-    /when: ['"]?>=max['"]?,? for: 1m,? back: 5,? to: admin.* silent: 10m,? to: admin/,
+    /when: ['"]?>=max['"]?,? for: 1m,? back: 5,? to: admin.* silent: 10m,? to: admin.* when: stopped,? to: admin/,
   );
   assert.equal(text(made), text(wanted));
 

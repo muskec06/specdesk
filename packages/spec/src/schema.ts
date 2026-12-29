@@ -434,8 +434,9 @@ export const signalSchema = z.strictObject({
   alerts: z
     .array(
       z.strictObject({
-        /** `>80`, or `>max_temperature`: a number field of its record (D-344). */
-        when: z.string().optional(),
+        /** `>80`, or `>max_temperature`: a number field of its record (D-344); of a choice
+         * or a yes/no: the value (D-345). */
+        when: z.union([z.string(), z.boolean()]).optional(),
         /** No value for that long. */
         silent: z.union([z.string(), z.number()]).optional(),
         /** How long it has to last, and to be over; default 1m. */

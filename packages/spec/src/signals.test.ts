@@ -243,6 +243,45 @@ describe('signals in the spec (D-322)', () => {
     `);
   });
 
+  it('waits for a value of a choice or a yes/no (D-345)', () => {
+    const of = (signal: string) =>
+      loadSpec([
+        {
+          path: 'app.yaml',
+          text: `app: plant\nroles: [chief, fitter, sensor, site]\nsignals:\n  s: { of: machine, write: [sensor], ${signal} }\n`,
+        },
+        MACHINE,
+      ]);
+    const mode = 'type: select, options: [running, stopped]';
+    const fine = [
+      `${mode}, alerts: [{ when: stopped, to: chief }]`,
+      'type: bool, alerts: [{ when: false, for: 5m, to: chief }]',
+    ].map(of);
+    expect(fine.map((r) => r.diagnostics)).toEqual([[], []]);
+    expect(fine.map((r) => r.model!.app.signals![0]!.alerts![0]!.when)).toEqual([
+      'stopped',
+      'false',
+    ]);
+    const wrong = [
+      `${mode}, alerts: [{ when: stoped, to: chief }]`,
+      `${mode}, alerts: [{ when: '>1', to: chief }]`,
+      `${mode}, alerts: [{ when: stopped, back: 2, to: chief }]`,
+      'type: bool, alerts: [{ when: stopped, to: chief }]',
+      'type: text, alerts: [{ when: stopped, to: chief }]',
+      'type: int, alerts: [{ when: true, to: chief }]',
+    ].flatMap((s) => of(s).diagnostics.map((d) => `${d.code} ${d.message} | ${d.hint ?? ''}`));
+    expect(wrong).toMatchInlineSnapshot(`
+      [
+        "SG006 'stoped' is not a value of s | did you mean 'stopped'?",
+        "SG006 '>1' is not a value of s | one of running, stopped",
+        "SG006 'back' is a distance; select has none | leave it out",
+        "SG006 'stopped' is not a value of s | one of true, false",
+        "SG006 a text has no limit | a number has; use silent, or type: select",
+        "SG006 'true' is not a limit | like '>80', or '>max' of its record",
+      ]
+    `);
+  });
+
   it('warns where back looks like a value and not a distance', () => {
     const over = (alert: string) =>
       (
@@ -280,7 +319,7 @@ describe('signals in the spec (D-322)', () => {
           "SG006 an alert needs one of 'when' and 'silent' | { when: '>80', for: 1m, to: chief } or { silent: 5m, to: chief }",
         ],
         "limit": [
-          "SD012 'when' must be string, got number",
+          "SD012 invalid value for 'when'",
           "SG006 'hot' is not a limit | like '>80', or '>max' of its record",
         ],
         "none": [
@@ -298,7 +337,7 @@ describe('signals in the spec (D-322)', () => {
           "SG006 the same alert is there already | name everybody in one: to: [a, b]",
         ],
         "type": [
-          "SG006 bool has no limit | only a number has; use silent",
+          "SG006 '>1' is not a value of t | one of true, false",
         ],
         "who": [
           "SG001 'cheif' is not a role or a user link field of machine | did you mean 'chief'?",

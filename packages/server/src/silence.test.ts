@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Silencing the alerts of a record's live values over HTTP (D-345). */
+import {
+  applyMigration,
+  createPlatform,
+  createRecordService,
+  testDb,
+  toPhysical,
+  type Db,
+} from '@specdesk/core';
+import { loadSpec } from '@specdesk/spec';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createServer } from './app.js';
+
+const model = loadSpec([
+  {
+    path: 'app.yaml',
+    text: 'app: pl\nroles: [chief, clerk]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] } }\n',
+  },
+  {
+    path: 'objects/machine.yaml',
+    text: 'object: machine\nfields: { name: text }\npermissions: { chief: all, clerk: [read] }\n',
+  },
+]).model!;
+
+let db: Db;
+let app: FastifyInstance;
+let id = '';
+const token: Record<string, string> = {};
+beforeAll(async () => {
+  db = await testDb();
+  await applyMigration(db, toPhysical(model), { model });
+  const pf = createPlatform(db);
+  const [t, other] = [await pf.createTenant('T'), await pf.createTenant('O')];
+  for (const [who, role, at] of [
+    ['ann', 'chief', t],
+    ['dee', 'clerk', t],
+    ['eve', 'chief', other],
+  ] as const) {
+    const u = await pf.createUser({ email: `${who}@x.test` });
+    await pf.addMember(at.id, u.id, [role]);
+    token[who] = (await pf.issueToken(at.id, u.id, { kind: 'session' })).token;
+    if (who === 'ann') token['key'] = (await pf.issueToken(at.id, u.id, { kind: 'api_key' })).token;
+  }
+  id = (await createRecordService(db, model).insert({ tenantId: t.id }, 'machine', { name: 'A' }))
+    .id;
+  app = await createServer({ db, model });
+}, 60_000);
+afterAll(async () => {
+  await app.close();
+  await db.close();
+});
+
+const call = async (who: string, method: 'GET' | 'PUT' | 'DELETE', body?: object, of = id) => {
+  const r = await app.inject({
+    method,
+    url: `/api/v1/machine/${of}/_silence`,
+    headers: { authorization: `Bearer ${token[who]}` },
+    ...(body ? { payload: body } : {}),
+  });
+  const json = r.json<{ data?: unknown; errors?: { code: string }[] }>();
+  return [r.statusCode, json.errors?.[0]?.code ?? json.data];
+};
+
+it('is done by who is told, and seen by who reads the record', async () => {
+  const off = { muted_until: null, muted_by: null };
+  expect(await call('ann', 'GET')).toEqual([200, { ...off, told: true }]);
+  expect(await call('dee', 'GET')).toEqual([200, { ...off, told: false }]);
+  expect(await call('ann', 'PUT', { hours: 4 })).toMatchObject([200, { told: true }]);
+  expect(await call('dee', 'GET')).toMatchObject([
+    200,
+    { muted_by: { email: 'ann@x.test' }, told: false },
+  ]);
+  expect(await call('dee', 'DELETE')).toEqual([404, 'PL052']);
+  expect((await call('ann', 'PUT', { hours: 0 }))[0]).toBe(422);
+  expect((await call('ann', 'PUT', {}))[1]).toBe('PL051');
+  expect((await call('key', 'PUT', { hours: 4 }))[0]).toBe(403);
+  // Another organisation learns nothing.
+  expect(await call('eve', 'GET')).toEqual([200, null]);
+  expect(await call('eve', 'PUT', { hours: 4 })).toEqual([404, 'PL052']);
+  expect(await call('ann', 'GET', undefined, 'nope')).toEqual([200, null]);
+  expect(await call('ann', 'DELETE')).toEqual([200, { ...off, told: true }]);
+});

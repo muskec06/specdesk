@@ -4,6 +4,7 @@ export { createRecordSource } from './record-source.js';
 export { loadRepeats } from '../model/repeats.js';
 export { sayNotice } from '../model/say-error.js';
 export { periodLabel } from '../model/format.js';
+export { loadSilence } from '../model/silence.js';
 export { watchModels, type WatchModel } from '../model/watch-texts.js';
 export { alertNotice, type AlertFound } from '../model/alert-notice.js';
 export { printZpl, ZPL_DPI, type ZplDpi } from './zpl.js';

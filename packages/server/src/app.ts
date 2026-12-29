@@ -135,6 +135,7 @@ import { personalRoutes } from './personal.js';
 import { accountRoutes } from './account.js';
 import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
+import { silenceRoutes } from './silence.js';
 import { sendingRoutes } from './sendings.js';
 import { reportMailRoutes } from './report-mails.js';
 import { moveSignals } from './demo-signals.js';
@@ -1110,6 +1111,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       );
 
       repeatRoutes(api, repeats, object);
+      silenceRoutes(api, db, model, object);
 
       // One level of a tree view (faz-22/04): `under` a record, or the top of the tree.
       api.get<{ Params: { object: string; field: string } }>(

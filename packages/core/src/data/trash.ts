@@ -68,6 +68,7 @@ export async function purgeBatch(
       OR (channel = 'webhook' AND substring(body from '"record_id":"([0-9a-f-]{36})"') = ANY(${ids}::text[])))`);
     await tx.query(sql`DELETE FROM sd_core.sendings WHERE ${of}`);
     await tx.query(sql`DELETE FROM sd_core.repeats WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.signal_silence WHERE ${of}`);
     await tx.query(sql`DELETE FROM sd_core.reminders WHERE ${of}`);
     await tx.query(sql`DELETE FROM sd_core.approvals WHERE ${of}`);
     await tx.query(sql`DELETE FROM sd_core.notifications WHERE ${of}`);

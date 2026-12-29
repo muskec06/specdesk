@@ -430,7 +430,7 @@ export const CODES = {
     title: 'bad alert of a signal',
     hint: "alerts: [{ when: '>80', for: 1m, to: chief }, { silent: 5m, to: chief }]",
     explain:
-      '`alerts` of a signal tell people by a notice: `when` is a limit of a number (`>80`, or `>max_heat`: a number field of its record) that it is past for as long as `for` says (default 1m), `silent` how long no value came. `to` names roles that may read the signal, or with `of` a field of the record that links to a user. It is told once, and once when it is over: well again for as long; `back` says how far on the good side a number has to be for that.\nExample: temperature: { type: decimal, of: machine, write: [sensor], alerts: [{ when: ">80", for: 1m, back: 5, to: chief }] }',
+      '`alerts` of a signal tell people by a notice: `when` is a limit of a number (`>80`, or `>max_heat`: a number field of its record) that it is past, or the value of a choice or yes/no signal (`stopped`, `true`) that it has, for as long as `for` says (default 1m), `silent` how long no value came. `to` names roles that may read the signal, or with `of` a field of the record that links to a user. It is told once, and once when it is over: well again for as long; `back` says how far on the good side a number has to be for that.\nExample: temperature: { type: decimal, of: machine, write: [sensor], alerts: [{ when: ">80", for: 1m, back: 5, to: chief }] }',
   },
   TH001: {
     title: 'invalid theme color',

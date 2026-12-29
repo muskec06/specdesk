@@ -197,6 +197,7 @@ export function renderForm(vm: FormViewModel): string {
   if (vm.corrects) lines.push(`corrects ${vm.corrects.name}`);
   if (vm.replacedBy) lines.push(`replaced by ${vm.replacedBy.name}`);
   if (vm.locked) lines.push('locked: only transitions and corrections');
+  if (vm.silence?.silenced) lines.push(`alerts of live values: ${vm.silence.silenced}`);
   if (vm.assignments?.length)
     lines.push(
       `assigned: ${vm.assignments
@@ -227,6 +228,10 @@ export function renderForm(vm: FormViewModel): string {
   if (!actions.length) actions.push('(read only)');
   if (vm.copyHref) actions.push('copy');
   if (vm.canRepeat) actions.push('repeat');
+  if (vm.silence?.told)
+    actions.push(
+      vm.silence.silenced ? 'tell of live values again' : 'silence alerts of live values',
+    );
   if (vm.canAmend) actions.push('correct');
   lines.push(`actions: ${actions.join(', ')}`);
   for (const x of vm.approvals ?? []) lines.push(`approvals ${x.name}: ${x.text}`);

@@ -5,18 +5,12 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState } from '../components/feedback.js';
-import { DropdownMenu } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { sayProblems } from '../model/say-error.js';
 import { watchModels, type WatchModel } from '../model/watch-texts.js';
 import { useApp } from './context.js';
+import { SilenceMenu } from './silence.js';
 
-const TIMES = [
-  ['watch.hours', 4],
-  ['watch.day', 24],
-  ['watch.week', 168],
-  ['watch.month', 720],
-] as const;
 /** A first look may find a hundred. */
 const FIRST = 8;
 
@@ -96,27 +90,11 @@ export function WatchList({ items, links }: { items: WatchModel[]; links?: boole
               </p>
             </div>
             {w.open && w.told && source.silenceWatch ? (
-              <DropdownMenu
-                trigger={
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    // Not `loading`: a disabled button would lose the focus of the menu.
-                    aria-busy={busy === w.id}
-                    aria-label={`${t('watch.silence', lang)}: ${w.title}`}
-                  >
-                    {t('watch.silence', lang)}
-                  </Button>
-                }
-                items={[
-                  ...TIMES.map(([key, hours]) => ({
-                    label: t(key, lang),
-                    onSelect: () => void silence(w, hours),
-                  })),
-                  ...(w.silenced
-                    ? [{ label: t('watch.again', lang), onSelect: () => void silence(w, null) }]
-                    : []),
-                ]}
+              <SilenceMenu
+                name={w.title}
+                busy={busy === w.id}
+                silenced={!!w.silenced}
+                onPick={(hours) => void silence(w, hours)}
               />
             ) : null}
           </li>

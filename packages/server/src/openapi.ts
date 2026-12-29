@@ -332,7 +332,12 @@ function listParams(o: ObjectDef): Json[] {
 }
 
 /** `prints`: the names of the object's print views; `roll`: one is a label of its own size. */
-function objectPaths(o: ObjectDef, prints: string[], roll: boolean): [string, Json][] {
+function objectPaths(
+  o: ObjectDef,
+  prints: string[],
+  roll: boolean,
+  alerts: boolean,
+): [string, Json][] {
   const name = pascal(o.name);
   const tag = [o.name];
   const label = o.label['en'] ?? o.name;
@@ -506,6 +511,7 @@ function objectPaths(o: ObjectDef, prints: string[], roll: boolean): [string, Js
     aggregate,
     deleted,
     ...repeatPaths(o, label, tag),
+    ...(alerts ? silencePaths(o, label, tag) : []),
     ...importPaths(o, label),
     ...filePaths(o, name, label, tag),
     ...trees,
@@ -1040,6 +1046,53 @@ function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json]
           tags: tag,
           summary: 'End the rhythm; what it made stays',
           responses: { '204': { description: 'Ended' }, ...ERRORS },
+        },
+      },
+    ],
+  ];
+}
+
+/** The alerts of a record's live values (D-345), of an object that has some. */
+function silencePaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  const silence: Json = {
+    type: 'object',
+    properties: {
+      muted_until: { type: ['string', 'null'], format: 'date-time' },
+      muted_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+      told: { type: 'boolean', description: 'you are told of them and may silence them' },
+    },
+  };
+  const one = json({ type: 'object', properties: { data: silence } });
+  return [
+    [
+      `/${o.name}/{id}/_silence`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `silence_${o.name}`,
+          tags: tag,
+          summary: `Whether the alerts of a ${label} record are silenced; null: none you could know of`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { anyOf: [silence, { type: 'null' }] } },
+            }),
+            ...ERRORS,
+          },
+        },
+        put: {
+          operationId: `set_silence_${o.name}`,
+          tags: tag,
+          summary:
+            'Nobody is told of its live values for some hours (a signed-in person who is told)',
+          requestBody: bodyOf({ hours: { type: 'integer', minimum: 1, maximum: 720 } }, ['hours']),
+          responses: { '200': one, ...ERRORS },
+        },
+        delete: {
+          operationId: `end_silence_${o.name}`,
+          tags: tag,
+          summary: 'Be told of them again; what still lasts is told then',
+          responses: { '200': one, ...ERRORS },
         },
       },
     ],
@@ -3241,8 +3294,11 @@ export function toOpenApi(model: SpecModel): Json {
   const rolls = new Set(
     model.views?.flatMap((v) => (v.type === 'print' && v.paper ? [v.object] : [])),
   );
-  for (const o of objects)
-    for (const [k, v] of objectPaths(o, named('print', o.name), rolls.has(o.name))) paths[k] = v;
+  for (const o of objects) {
+    const alerts = !!model.app.signals?.some((x) => x.of === o.name && x.alerts);
+    const own = objectPaths(o, named('print', o.name), rolls.has(o.name), alerts);
+    for (const [k, v] of own) paths[k] = v;
+  }
   return {
     openapi: '3.1.0',
     info: {

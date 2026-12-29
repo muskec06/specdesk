@@ -65,6 +65,10 @@ const CodePicture = lazyPage(
   'nothing',
 );
 const SendDialog = lazyPage(() => import('./send.js').then((m) => m.SendDialog));
+const RecordSilence = lazyPage(
+  () => import('./silence.js').then((m) => m.RecordSilence),
+  'nothing',
+);
 const RepeatDialog = lazyPage(() => import('./repeat.js').then((m) => m.RepeatDialog));
 
 function ReadOnly({
@@ -984,6 +988,9 @@ export function FormPage({
           )}
         >
           <div className="flex min-w-0 flex-col gap-4">
+            {vm.id && source.silence && model.app.signals?.some((s) => s.of === object) ? (
+              <RecordSilence key={vm.id} object={object} id={vm.id} />
+            ) : null}
             <form
               id="record-form"
               onSubmit={submit}

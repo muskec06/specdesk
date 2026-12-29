@@ -223,7 +223,7 @@ describe('signals in the studio', () => {
     expect(within(alert).queryByLabelText('heat Alert 1: Told keeper')).toBeNull();
     await user.click(screen.getByLabelText('heat Alert 1: Told chief'));
     expect(await screen.findByText(/^Somebody has to be told/)).toBeTruthy();
-    // A choice has no limit: a new alert there is about silence.
+    // Of a choice it waits for a value; a new alert there is about silence.
     await user.click(screen.getByRole('button', { name: 'mode: Add alert' }));
     await waitFor(() =>
       expect(last()?.at(-1)).toEqual({
@@ -231,6 +231,14 @@ describe('signals in the studio', () => {
         set: [{ silent: '5m', to: 'chief' }],
       }),
     );
+    await user.selectOptions(screen.getByLabelText('mode Alert 1: When'), 'off');
+    await waitFor(() =>
+      expect(last()?.at(-1)).toEqual({
+        at: 'signals.mode.alerts.0',
+        set: { when: 'off', to: 'chief' },
+      }),
+    );
+    expect(screen.queryByLabelText('mode Alert 1: Over when back by')).toBeNull();
   });
 
   it('are offered to figures and charts of a page', async () => {

@@ -40,6 +40,9 @@ export const signalTimes = (s: SignalInput): { stale_after: number; every: numbe
   };
 };
 
+/** Whether an alert of this signal waits for one value (D-345), and not for a limit. */
+export const isChoice = (type: SignalType): boolean => type === 'select' || type === 'bool';
+
 const ALERT = { from: 1000, to: 7 * 86_400_000, unset: 60_000 };
 
 /** Alerts with their times in milliseconds; those of silence last as long as the silence. */
@@ -47,7 +50,7 @@ export const signalAlerts = (s: SignalInput): SignalAlert[] | undefined =>
   s.alerts?.map((a) => {
     const time = a.silent ?? a.for;
     return {
-      ...(a.when === undefined ? {} : { when: a.when.trim() }),
+      ...(a.when === undefined ? {} : { when: String(a.when).trim() }),
       for: time === undefined ? ALERT.unset : (signalTime(time) ?? 0),
       ...(a.back === undefined ? {} : { back: a.back }),
       to: [...new Set([a.to].flat())],
@@ -197,9 +200,30 @@ export function checkSignals(
           "{ when: '>80', for: 1m, to: chief } or { silent: 5m, to: chief }",
         );
       if (a.when !== undefined) {
-        if (s.type !== 'int' && s.type !== 'decimal')
-          bad('SG006', at('when'), `${s.type} has no limit`, 'only a number has; use silent');
-        else if (!parseLimit(a.when)) checkLimitField(a.when, a.to, at('when'));
+        const when = String(a.when).trim();
+        if (s.type === 'text')
+          bad(
+            'SG006',
+            at('when'),
+            'a text has no limit',
+            'a number has; use silent, or type: select',
+          );
+        else if (isChoice(s.type)) {
+          const values =
+            s.type === 'bool'
+              ? ['true', 'false']
+              : (s.options ?? []).map((x) => (typeof x === 'string' ? x : x.value));
+          // Options that are missing are said below.
+          if (values.length && !values.includes(when))
+            bad(
+              'SG006',
+              at('when'),
+              `'${when}' is not a value of ${name}`,
+              didYouMean(when, values) ?? `one of ${values.join(', ')}`,
+            );
+          if (a.back !== undefined)
+            bad('SG006', at('back'), `'back' is a distance; ${s.type} has none`, 'leave it out');
+        } else if (!parseLimit(when)) checkLimitField(when, a.to, at('when'));
       } else
         for (const k of ['for', 'back'] as const)
           if (a[k] !== undefined)
@@ -211,7 +235,7 @@ export function checkSignals(
         bad('SG004', at(k), `'${k}' of an alert must be from 1s to 7d`);
       else if (k === 'silent' && every && ms <= every)
         bad('SG004', at(k), "'silent' must be longer than 'every', or it is always silent");
-      const same = `${a.when?.replaceAll(' ', '') ?? 'silent'} ${ms}`;
+      const same = `${a.when === undefined ? 'silent' : String(a.when).replaceAll(' ', '')} ${ms}`;
       if (seen.has(same))
         bad('SG006', at(), 'the same alert is there already', 'name everybody in one: to: [a, b]');
       seen.add(same);
@@ -249,7 +273,7 @@ export function checkSignals(
 export function signalWarnings(src: SourceFile, signals: AppInput['signals']): Diagnostic[] {
   return Object.entries(signals ?? {}).flatMap(([name, s]) =>
     (s.alerts ?? []).flatMap((a, i): Diagnostic[] => {
-      const limit = a.when === undefined ? undefined : parseLimit(a.when);
+      const limit = a.when === undefined ? undefined : parseLimit(String(a.when));
       const { back } = a;
       if (!limit?.n || back === undefined || 2 * back <= Math.abs(limit.n)) return [];
       const round = (n: number) => Number(n.toFixed(6));

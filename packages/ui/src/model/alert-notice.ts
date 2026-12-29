@@ -48,6 +48,8 @@ export async function alertNotice(
 ): Promise<string> {
   const words = WORDS[lang];
   const some = hits.slice(0, NAMED);
+  // Of a choice the value is said first: "Mode: Stopped · Press 1 (for 1 min)".
+  const choice = alert.when !== undefined && (signal.type === 'select' || signal.type === 'bool');
   const titles =
     signal.of === undefined
       ? undefined
@@ -57,13 +59,18 @@ export async function alertNotice(
   const by = limitField(alert.when);
   const what = some.map(({ key, value, limit }) => {
     const name = titles?.get(`${signal.of}:${key}`) ?? key;
-    return value === undefined || (silent && !over)
+    return value === undefined || ((silent || choice) && !over)
       ? name
       : `${name}: ${valueText(signal, value, lang)}${by && limit !== undefined && !over ? `, ${words.limit} ${by.op}${limitText(signal, limit, lang)}` : ''}`;
   });
   if (hits.length > NAMED) what.push(words.more.replace('{n}', String(hits.length - NAMED)));
   const time = words.since.replace('{time}', ageText(alert.for, lang));
-  const why = silent || by ? time : `${words.limit} ${alert.when}, ${time}`;
+  const why = silent || by || choice ? time : `${words.limit} ${alert.when}, ${time}`;
   const head = over ? words.over : silent ? words.silent : words.past;
-  return `${head}: ${label(signal.label, lang)} · ${what.join('; ')}${over ? '' : ` (${why})`}`;
+  const name = label(signal.label, lang);
+  const about =
+    choice && !over
+      ? `${name}: ${valueText(signal, signal.type === 'bool' ? alert.when === 'true' : alert.when, lang)}`
+      : `${head}: ${name}`;
+  return `${about} · ${what.join('; ')}${over ? '' : ` (${why})`}`;
 }

@@ -117,6 +117,17 @@ try {
   await opened.waitFor();
   must(await page.evaluate(() => globalThis.stayed === true), 'the page was loaded anew');
 
+  step('its alerts are silenced on its page');
+  await page.getByText('Alerts of live values: you are told').waitFor();
+  await page.getByRole('button', { name: 'Silence: Alerts of live values' }).click();
+  await page.getByRole('menuitem', { name: '4 hours' }).click();
+  await page.getByText(/^Alerts of live values: Silenced by .+ until /).waitFor();
+  await page.reload();
+  await page.getByText(/^Alerts of live values: Silenced by .+ until /).waitFor();
+  await look('machine', 1280);
+  await look('machine-phone', 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   step('a filter narrows the component too');
   await page.goto(`${base}/p/home?hall=south`);
   await until('only the south', async () => {

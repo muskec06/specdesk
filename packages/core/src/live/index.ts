@@ -15,6 +15,7 @@ export {
   type SignalAlerts,
   type SignalAlertsOptions,
 } from './alerts.js';
+export { createSignalSilence, type RecordSilence, type SignalSilence } from './silence.js';
 export {
   createSignalHub,
   SIGNAL_KEYS,

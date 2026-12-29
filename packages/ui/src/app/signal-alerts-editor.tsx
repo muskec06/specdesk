@@ -11,6 +11,8 @@ import { RolePicks } from './role-picks.js';
 import type { StudioDraft } from './studio-draft.js';
 import { HEAD, RowButton, STACK } from './studio-parts.js';
 
+type Option = { value: string };
+
 export function SignalAlertsEditor({
   d,
   row,
@@ -28,6 +30,13 @@ export function SignalAlertsEditor({
 }) {
   const { lang } = useApp();
   const number = isNumber(row.settings.type);
+  const bool = row.settings.type === 'bool';
+  /** Of a choice an alert waits for a value (D-345). */
+  const choices = row.optionItems.map((o) =>
+    typeof o === 'object' ? (o as Option).value : String(o),
+  );
+  const values = bool ? ['true', 'false'] : row.settings.type === 'select' ? choices : [];
+  const says = (v: string) => (bool ? t(`studio.alert.${v as 'true' | 'false'}`, lang) : v);
   return (
     <div className="flex w-full flex-col gap-2">
       <span className={HEAD}>{t('studio.alerts', lang)}</span>
@@ -36,7 +45,7 @@ export function SignalAlertsEditor({
           `${row.name} ${t('studio.alert', lang, { n: i + 1 })}: ${what}`;
         const set = (change: Partial<typeof a>) => d.add(alertOps(row, i, { ...a, ...change }));
         const { op, of: limit } = limitParts(a.when);
-        const lasts = op ? 'for' : 'silent';
+        const lasts = a.when ? 'for' : 'silent';
         return (
           <div
             key={i}
@@ -48,13 +57,14 @@ export function SignalAlertsEditor({
               {t('studio.alert.when', lang)}
               <Choice
                 name={of(t('studio.alert.when', lang))}
-                value={op}
-                options={number ? ['>', '>=', '<', '<='] : []}
+                value={number ? op : a.when}
+                options={number ? ['>', '>=', '<', '<='] : values}
+                show={says}
                 empty={t('studio.alert.silent', lang)}
                 onChange={(v) =>
                   set(
                     v
-                      ? { when: `${v}${limit || 0}`, silent: '' }
+                      ? { when: number ? `${v}${limit || 0}` : v, silent: '' }
                       : { when: '', for: '', back: '', silent: a.for || '5m' },
                   )
                 }
@@ -78,7 +88,7 @@ export function SignalAlertsEditor({
               {t('studio.alert.for', lang)}
               <Choice
                 name={of(t('studio.alert.for', lang))}
-                value={a[lasts] || (op ? '1m' : '')}
+                value={a[lasts] || (a.when ? '1m' : '')}
                 options={ALERT_TIMES}
                 show={time}
                 onChange={(v) => set({ [lasts]: v })}

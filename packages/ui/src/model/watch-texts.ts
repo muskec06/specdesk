@@ -9,6 +9,7 @@ import { SHARE_FIELD, measureName, reportField } from './report.js';
 import type { DataSource, WatchItem } from './source.js';
 import { findView, fmtOf, inZone, loadTitles, type ViewOptions } from './views.js';
 import { AT } from './proposals.js';
+import { silencedText } from './silence.js';
 
 export interface WatchFound {
   def: ObjectDef;
@@ -92,6 +93,7 @@ export async function watchModels(
     const text = texts.get(w.id);
     const { view, measure } = placeOf(model, w) ?? {};
     if (!text || !view) return [];
+    const silenced = silencedText(w, model, opts);
     return [
       {
         id: w.id,
@@ -102,16 +104,7 @@ export async function watchModels(
         when: w.closed_at
           ? `${at(w.since)} – ${at(w.closed_at)}`
           : t('watch.since', o.lang, { at: at(w.since) }),
-        ...(w.muted_until
-          ? {
-              silenced: w.muted_by
-                ? t('watch.silencedBy', o.lang, {
-                    who: w.muted_by.name ?? w.muted_by.email,
-                    at: at(w.muted_until),
-                  })
-                : t('watch.silenced', o.lang, { at: at(w.muted_until) }),
-            }
-          : {}),
+        ...(silenced ? { silenced } : {}),
         told: w.told,
         open: !w.closed_at,
         href: `/${w.object}/views/${w.view}`,

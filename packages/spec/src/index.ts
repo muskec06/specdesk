@@ -80,6 +80,7 @@ export * from './over-time.js';
 export * from './marks.js';
 export * from './watch.js';
 export {
+  isChoice,
   signalMisfit,
   SIGNAL_TEXT_MAX,
   SIGNAL_TYPES,

@@ -10,6 +10,7 @@ import { applyMigration, toPhysical } from '../index.js';
 import { createPlatform } from '../platform/index.js';
 import { createSignalAlerts, type SignalAlerts } from './alerts.js';
 import { createSignalHub, type SignalHub } from './signals.js';
+import { createSignalSilence } from './silence.js';
 
 const { model: loaded, diagnostics } = loadSpec([
   {
@@ -26,6 +27,7 @@ signals:
       - { when: '>80', for: 1m, back: 5, to: [chief, keeper] }
       - { silent: 5m, to: fitter }
   queue: { type: int, read: [chief], write: [sensor], alerts: [{ when: '>= 9', for: 10s, to: chief }] }
+  mode: { type: select, options: [on, off], of: machine, write: [sensor], alerts: [{ when: off, for: 10s, to: chief }] }
   load: { type: int, of: machine, write: [sensor], alerts: [{ when: '>most', for: 10s, back: 5, to: [chief, keeper] }] }
 `,
   },
@@ -181,6 +183,55 @@ it('is judged by the limit of each record (D-344)', async () => {
   // Taken away: no limit, nothing to tell.
   expect(await load(30, 1000, again)).toEqual(['ann: load >most: 1=1000 of 100']);
   await load(30, 1, again);
+});
+
+it('is told of a choice, but not while somebody silenced the machine (D-345)', async () => {
+  const s = server();
+  const mode = async (seconds: number, value: string, ...keys: string[]) => {
+    for (let i = 0; i < seconds; i += 5) {
+      await s.hub.publish(
+        { tenantId: tenant },
+        keys.map((key) => ({ signal: 'mode', key, value })),
+      );
+      t += 5000;
+      await s.alerts.look(s.hub);
+    }
+    return told();
+  };
+  const silence = createSignalSilence(db, model, () => new Date(t));
+  const people = await db.query<{ id: string; who: string }>(
+    sql`SELECT id, split_part(email, '@', 1) AS who FROM sd_core.users`,
+  );
+  const as = (who: string, ...roles: string[]) => ({
+    tenantId: tenant,
+    userId: people.find((p) => p.who === who)!.id,
+    roles,
+  });
+  const [ann, bob, kim] = [as('ann', 'chief'), as('bob', 'fitter'), as('kim', 'fitter')];
+  const [one, two] = [m[0]!, m[1]!];
+  const until = (await silence.set(ann, 'machine', one, 1)).muted_until;
+  // Bob is told of the first machine as its keeper; Kim of none there, and does not see the second.
+  expect(await silence.get(bob, 'machine', one)).toMatchObject({
+    muted_until: until,
+    muted_by: { email: 'ann@x.test' },
+    told: true,
+  });
+  expect(await silence.get(as('plc', 'sensor'), 'machine', one)).toMatchObject({ told: false });
+  expect(await silence.get(kim, 'machine', two)).toBeUndefined();
+  await expect(silence.set(as('plc', 'sensor'), 'machine', one, 1)).rejects.toThrow('PL052');
+  await expect(silence.set(bob, 'machine', two, 1)).rejects.toThrow('PL052');
+  await expect(silence.set(ann, 'machine', one, 721)).rejects.toThrow('PL051');
+
+  expect(await mode(60, 'off', one, two)).toEqual(['ann: mode off: 1=off']);
+  // An hour later the first still stands: now she is told.
+  t += 3_560_000;
+  expect(await mode(60, 'off', one, two)).toEqual(['ann: mode off: 0=off']);
+  // It ends in a silence: no word, and a new one after it is told.
+  await silence.set(ann, 'machine', one, 1);
+  expect(await mode(60, 'on', one, two)).toEqual(['ann: over mode off: 1=on']);
+  expect((await silence.set(bob, 'machine', one, null)).muted_until).toBeNull();
+  expect(await mode(30, 'on', one, two)).toEqual([]);
+  expect(await mode(30, 'off', one)).toEqual(['ann: mode off: 0=off']);
 });
 
 it('is not told of a value that swings', async () => {

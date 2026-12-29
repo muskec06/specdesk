@@ -372,6 +372,8 @@ export interface FormViewModel {
   copyHref?: string;
   /** The record may come back on a rhythm (edit mode, may create; faz-23/03). */
   canRepeat?: true;
+  /** The alerts of its live values (D-345; edit mode, for the text form). */
+  silence?: { told: boolean; silenced?: string };
   /** The user may replace the record with a corrected one (edit mode, D-250). */
   canAmend?: true;
   /** The record this one corrects, and the one that took its place. */

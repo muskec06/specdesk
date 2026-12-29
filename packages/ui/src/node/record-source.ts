@@ -12,6 +12,7 @@ import {
   createProposals,
   createStandIns,
   createOpenWatches,
+  createSignalSilence,
   myApprovals,
   myWork,
   parseAggregate,
@@ -67,6 +68,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   const inbox = createInbox(db);
   const away = createStandIns(db, model);
   const watched = createOpenWatches(db, model);
+  const quiet = createSignalSilence(db, model);
   const page = (object: string, query: string, more: Pick<ListQuery, 'deleted' | 'tree'> = {}) =>
     wrap(async () => {
       const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
@@ -138,6 +140,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       }),
     watches: (object, view) => wrap(() => watched.list(ctx, { object, view })),
     silenceWatch: (id, hours) => wrap(() => watched.silence(ctx, id, hours)),
+    silence: (object, id) => wrap(async () => (await quiet.get(ctx, object, id)) ?? null),
+    setSilence: (object, id, hours) => wrap(() => quiet.set(ctx, object, id, hours)),
     work: () =>
       wrap(() =>
         myWork(ctx, {

@@ -6,6 +6,7 @@
  * values, the same in every process, so one that lags cannot tell an old story again.
  */
 import {
+  isChoice,
   limitField,
   limitOf,
   mayReadField,
@@ -142,7 +143,8 @@ export function createSignalAlerts(
   };
 
   /** Past the limit, or not far enough back from it while it is open. */
-  function bad({ rule: { alert }, value, limit }: State, opened: boolean): boolean {
+  function bad({ rule: { alert, signal }, value, limit }: State, opened: boolean): boolean {
+    if (isChoice(signal.type)) return String(value) === alert.when;
     const l = parseLimit(limitOf(alert.when!, () => limit) ?? '');
     if (!l || typeof value !== 'number') return false;
     const back = opened ? (alert.back ?? 0) : 0;
@@ -221,7 +223,19 @@ export function createSignalAlerts(
     );
     for (const r of gone)
       setOpen([r.tenant_id, r.signal, r.alert, r.key].join('\n'), r.tenant_id, false);
+    await db.query(sql`DELETE FROM sd_core.signal_silence
+      WHERE app = ${app} AND muted_until < ${new Date(now()).toISOString()}`);
     cleared = now();
+  }
+
+  /** Records whose alerts somebody silenced for now, as `idOf` begins and ends. */
+  async function silenced(): Promise<(s: State) => boolean> {
+    const rows = await db.query<{ tenant_id: string; object: string; record_id: string }>(
+      sql`SELECT tenant_id, object, record_id FROM sd_core.signal_silence
+        WHERE app = ${app} AND muted_until > ${new Date(now()).toISOString()}`,
+    );
+    const all = new Set(rows.map((r) => `${r.tenant_id}\n${r.object}\n${r.record_id}`));
+    return ({ tenant, rule, key }) => all.has(`${tenant}\n${rule.signal.of}\n${key}`);
   }
 
   async function load(): Promise<void> {
@@ -283,7 +297,10 @@ export function createSignalAlerts(
     if (!first.begins.length && !first.ends.length) return 0;
     // A process that no longer hears the others would call them silent.
     if (!(await hub.sure())) return 0;
-    const { begins, ends } = due();
+    const quiet = await silenced();
+    const { begins: all, ends } = due();
+    // They stay due: what still lasts when the silence is over is told then (D-345).
+    const begins = all.filter((d) => !quiet(d.s));
     let changed = 0;
     let failed: unknown;
     for (const [list, over] of [
@@ -300,7 +317,7 @@ export function createSignalAlerts(
           const sent = (notices.get(rule) ?? []).filter((at) => now() - at < HOUR);
           // Too many: these stay due and are told together with what comes until then.
           if (sent.length >= NOTICES.many && now() - sent.at(-1)! < NOTICES.every) continue;
-          const n = await turn(group, over);
+          const n = await turn(group, over, quiet);
           if (n) notices.set(rule, [...sent, now()]);
           changed += n;
         } catch (e) {
@@ -312,7 +329,7 @@ export function createSignalAlerts(
   }
 
   /** Alerts of one kind begin or end; the row says which of them no other process told. */
-  async function turn(group: Due[], over: boolean): Promise<number> {
+  async function turn(group: Due[], over: boolean, quiet: (s: State) => boolean): Promise<number> {
     const { rule, tenant } = group[0]!.s;
     // In one order everywhere: two processes do not wait for each other in a circle.
     group.sort((a, b) => (a.s.key < b.s.key ? -1 : 1));
@@ -335,7 +352,8 @@ export function createSignalAlerts(
       );
       const mine = new Set(rows.map((r) => r.key));
       const hits = group
-        .filter((d) => mine.has(d.s.key))
+        // One that ends in the silence ends without a word.
+        .filter((d) => mine.has(d.s.key) && !quiet(d.s))
         .map(({ s }): AlertHit => ({
           key: s.key,
           value: s.value,

@@ -808,6 +808,9 @@ export interface DataSource {
   watches?(object: string, view: string): Promise<WatchItem[]>;
   /** Nobody is told of it for some hours; null: be told again. */
   silenceWatch?(id: string, hours: number | null): Promise<unknown>;
+  /** The alerts of a record's live values (D-345); null: none the user could know of. */
+  silence?(object: string, id: string): Promise<SilenceItem | null>;
+  setSilence?(object: string, id: string, hours: number | null): Promise<SilenceItem>;
   /** Who stands in for the user and for whom they do; absent: no such setting. */
   standIn?(): Promise<StandInItems>;
   setStandIn?(input: { user: string; from: string; to: string }): Promise<StandInItems>;
@@ -928,6 +931,13 @@ export interface ReportMailItem extends ReportMailInput {
 }
 
 /** How a record comes back (faz-23/03); days are YYYY-MM-DD. */
+export interface SilenceItem {
+  muted_until: string | null;
+  muted_by: NamedUser | null;
+  /** The user is told of them, and so may silence them. */
+  told: boolean;
+}
+
 export interface RepeatInput {
   every: RepeatEvery;
   step: number;
@@ -1561,6 +1571,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async silenceWatch(id, hours) {
       const path = `/_watches/${enc(id)}/silence`;
       return hours === null ? call('DELETE', path) : call('PUT', path, { hours });
+    },
+    silence: async (object, id) =>
+      (await call<{ data: SilenceItem | null }>('GET', `/${enc(object)}/${enc(id)}/_silence`)).data,
+    async setSilence(object, id, hours) {
+      const path = `/${enc(object)}/${enc(id)}/_silence`;
+      return (
+        await (hours === null
+          ? call<{ data: SilenceItem }>('DELETE', path)
+          : call<{ data: SilenceItem }>('PUT', path, { hours }))
+      ).data;
     },
     async work() {
       return (await call<{ data: WorkItems }>('GET', '/_work')).data;

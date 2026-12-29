@@ -175,7 +175,7 @@ export const PLATFORM_CODES = {
   PL051: { title: 'silence refused', hint: 'hours: 1 to 720, or DELETE to be told again' },
   PL052: {
     title: 'nothing to silence',
-    hint: 'look at GET /_watches again; a role in `to` of the watch may silence it',
+    hint: 'look at GET /_watches again; who is told (`to` of the watch or alert) may silence it',
   },
   PL049: { title: 'not for yourself', hint: 'use your account page (/_account)' },
   PL046: {

@@ -140,6 +140,20 @@ describe('examples/workshop', () => {
     expect(silent).toMatch(
       /^No values: Temperature · \w+ \d; \w+ \d; \w+ \d; 1 more \(for 10 min\)$/,
     );
+    // A choice: the value is said first, in the language of each (35/01b).
+    const mode = model!.app.signals!.find((s) => s.name === 'mode')!;
+    for (let i = 0; i < 62; i++) {
+      alerts.heard(tenantId, mode, ids[0]!, 'stopped', now);
+      now += 5000;
+      await alerts.look({ sure: () => Promise.resolve(true) });
+    }
+    const stopped = await db.query<{ title: string }>(
+      sql`SELECT title FROM sd_core.notifications WHERE title LIKE '%: %topped%' OR title LIKE '%Durdu%' ORDER BY title`,
+    );
+    expect(stopped.map((r) => r.title)).toEqual([
+      'Durum: Durdu · Press 1 (5 dk boyunca)',
+      'Mode: Stopped · Press 1 (for 5 min)',
+    ]);
     await db.close();
   }, 60_000);
 

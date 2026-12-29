@@ -122,7 +122,7 @@ app.yaml signals: {<name>: {...}}: values that come from outside and change ofte
   of: <object>: each key is a record of it, seen by those who may read that record; without it the key is a short text of your choice
   read, write*: [roles]; read: with of by default every role that may read it, else needed; a source gets its own role that may read the object
   every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h
-  alerts: [{when: '>80', for: 1m (default), back: 5 (over at 75), to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and when it is over. In when and marks '>max_heat' is a number field of the record
+  alerts: [{when: '>80', for: 1m (default), back: 5 (over at 75), to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and when it is over. In when and marks '>max_heat' is a number field of the record; when: stopped of a select, true or false of a bool
   sample: [values] shown without a database and in a demo, never by a real server
 send: POST /api/v1/_signals {values: [{signal, key, value, at?}]} (up to 1000); newest: GET /api/v1/_signals?signal=a,b
 on a page: kpi: {signal: temperature, filter: name=Press 1, marks: {warning: ">70", danger: ">80"}} (first record of `of`; or key: <text>); chart: {signal, chart: bar | hbar (lying), many; line, one}

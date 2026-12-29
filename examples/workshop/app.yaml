@@ -27,3 +27,17 @@ signals:
     every: 2s
     stale_after: 30s
     sample: [1450, 2100, 0, 980, 2380, 720, 1600, 0, 1880, 1120, 1390, 2240] # 0: it stands still
+  mode:
+    type: select
+    label: { en: Mode, tr: Durum }
+    options:
+      - { value: running, label: { en: Running, tr: Çalışıyor } }
+      - { value: stopped, label: { en: Stopped, tr: Durdu } }
+      - { value: setup, label: { en: Being set up, tr: Ayarda } }
+    of: machine
+    write: [sensor]
+    every: 2s
+    stale_after: 30s
+    alerts:
+      - { when: stopped, for: 5m, to: chief }
+    sample: [running, running, stopped, running, setup]
