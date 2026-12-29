@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-charts-lead-on
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-34-faz-sonu.md](reports/2026-12-29-faz-34-faz-sonu.md)
+**Next step:** 03b-charts-in-reports
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-29-faz-35-ara.md](reports/2026-12-29-faz-35-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
 
 ## Phases
@@ -56,7 +56,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-limits-of-the-record](steps/faz-35/01a-limits-of-the-record.md) | done | f8e356a |
 | [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | done | 75c768e |
 | [02-small-pictures](steps/faz-35/02-small-pictures.md) | done | 093798d |
-| [03a-charts-lead-on](steps/faz-35/03a-charts-lead-on.md) | pending | |
+| [03a-charts-lead-on](steps/faz-35/03a-charts-lead-on.md) | done | 526bbaf |
 | [03b-charts-in-reports](steps/faz-35/03b-charts-in-reports.md) | pending | |
 | [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
 | [05-views-for-some](steps/faz-35/05-views-for-some.md) | pending | |
@@ -65,6 +65,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-phase-35-close](steps/faz-35/08-phase-35-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-35/03a — done (526bbaf)
+
+- What: list operators `[was]`, `[never]`, `[weekday]`, `[hour]` (spec filter.ts `LIST_OPS`, `listOpProblem`; core query.ts, conditions.ts `was`/`part`), `_steps` beside `_reached` (aggregate.ts, records.ts); `href` of each funnel step and heat cell, `stayed` of a step (ui own-charts.ts, heat.ts, funnel-chart.tsx, heat-chart.tsx).
+- Next step uses: `funnel()` and `scatter()` of model/own-charts.ts make a `ChartModel` with all of it; a report has its own model (model/report.ts `chartModel`) and `CHARTS` in spec views.ts.
+- Run: `npx vitest run packages/ui/src/node/own-charts.test.ts packages/ui/src/node/heat.test.ts`
+- Decision: D-347 (four operators of lists only; open told from ended by `final`), changes D-320.
+- Reports by weekday or hour lead to their records now as well.
+- Mended beside it: a touched dot or cell stays named when the finger is lifted, in scatter charts too.
+- Open: groups over a link lead nowhere, as lists have no filter over links.
+- The nightly `breaks` failed once on GitHub (1066 MB): its second measure was still the RSS. Both measure what is held now (131 MB at most here, limit 400; 5172 without the limits).
 
 ### faz-35/02 — done (bb7b9cf)
 
@@ -83,14 +94,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/live packages/server/src/silence.test.ts packages/ui/src/app/silence.test.tsx`
 - Decision: D-345: who is told may silence, all signals of the record together; what still lasts afterwards is told then
 - Open: signals without `of` have no record and cannot be silenced; who silenced a record is seen on its page only, not beside its value on other pages
-
-### faz-35/01a — done (f8e356a)
-
-- What: `>field` as a limit of alerts and of a signal block's marks: spec marks.ts (`limitField`, `limitOf`), core alerts.ts (`askLimits`, `judge`), records `numbers()`, ui signal-values.ts (marks of each key); `decimals` of a decimal signal; studio limit-value.tsx (`LimitValue`, `limitFields`)
-- For the next step: a rule is judged in `judge()` / `bad()` of alerts.ts, the place for values of a choice; `opened`/`due` say what is told, the place for what is muted
-- Run: `npx vitest run packages/core/src/live packages/cli/src/workshop.test.ts`
-- Decision: 01 is split into 01a and 01b (alerts for choices and yes/no, muting); D-344
-- Open: a changed limit counts within 30 s for alerts; SG007 (`back` looks like a value) does not look at limits from a field
 
 ## Tried and dropped
 - (none)
