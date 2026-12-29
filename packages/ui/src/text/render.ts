@@ -189,7 +189,7 @@ export function renderForm(vm: FormViewModel): string {
   const head =
     vm.mode === 'create'
       ? `[form ${vm.object} new] ${vm.title}`
-      : `[form ${vm.object} ${vm.title}] v${vm.version ?? '?'}`;
+      : `[form ${vm.object} ${vm.title}]${vm.number ? ` ${vm.number}` : ''} v${vm.version ?? '?'}`;
   const lines = [head];
   if (vm.copyOf)
     lines.push(

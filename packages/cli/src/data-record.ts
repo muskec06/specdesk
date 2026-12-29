@@ -29,7 +29,7 @@ import { fileStoreFor } from './serve.js';
 export const RECORD_USAGE = [
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
-  '  record: its number, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
+  '  record: its number, title, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
   '  for a server that runs (a --pglite folder is open in one program at a time)',
   '  --tenant <id> with every data command: which organisation, for a user of several',
 ];
@@ -54,6 +54,27 @@ const TYPES: Record<string, string> = {
 const typeOf = (file: string): string =>
   TYPES[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream';
 
+/** The record somebody means; a string says why it is not one. */
+async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc | string> {
+  const none = `${def.name} DA003 record ${ref} not found`;
+  if (ID.test(ref)) return (await at.get(ref)) ?? none;
+  // The n-th of the list, as `render` counts them.
+  const n = /^@([1-9]\d*)$/.exec(ref);
+  if (n) return (await at.list(`limit=1&offset=${Number(n[1]) - 1}`))[0] ?? none;
+  const value = encodeURIComponent(ref);
+  const [numbered] = await at.list(`limit=1&record_name=${value}`);
+  if (numbered) return numbered;
+  if (!def.title_field) return none;
+  // Who may not read the title is told of no record, not of the field.
+  const titled = await at.list(`limit=6&${def.title_field}=${value}`).catch((e: unknown) => {
+    if (e instanceof DataError || e instanceof ValidationError || e instanceof Refused) return [];
+    throw e;
+  });
+  if (titled.length < 2) return titled[0] ?? none;
+  const names = titled.slice(0, 5).map((d) => d.record_name);
+  return `${none.replace('not found', 'is not one alone')}\n  hint: ${names.join(', ')}${titled.length > 5 ? ', ...' : ''}`;
+}
+
 const usage = (message: string): CliResult => ({
   code: 2,
   stdout: '',
@@ -61,17 +82,11 @@ const usage = (message: string): CliResult => ({
 });
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
 
-/** The list query for a record: `@n`, the n-th of the list as `render` counts them, or its number. */
-const asked = (ref: string): string => {
-  const n = /^@([1-9]\d*)$/.exec(ref);
-  return n
-    ? `limit=1&offset=${Number(n[1]) - 1}`
-    : `limit=1&record_name=${encodeURIComponent(ref)}`;
-};
-
 /** What a command does, on a database or at a server. */
 interface Where {
-  find(ref: string): Promise<Doc | undefined>;
+  get(id: string): Promise<Doc | undefined>;
+  /** By a list query as in the address of a list. */
+  list(query: string): Promise<Doc[]>;
   transition(doc: Doc, name: string, values: Record<string, unknown>): Promise<Doc>;
   attach(doc: Doc, field: string, file: string): Promise<Doc>;
 }
@@ -104,8 +119,8 @@ function atServer(server: string, token: string, object: string): Where {
     );
   };
   return {
-    find: async (ref) =>
-      ID.test(ref) ? call<Doc>('GET', `/${ref}`) : (await call<Doc[]>('GET', `?${asked(ref)}`))[0],
+    get: (id) => call<Doc>('GET', `/${id}`),
+    list: (query) => call<Doc[]>('GET', `?${query}`),
     transition: (doc, name, values) =>
       call(
         'POST',
@@ -199,8 +214,8 @@ export async function recordCommand(
       `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
     );
   const act = async (at: Where): Promise<CliResult> => {
-    const doc = await at.find(ref);
-    if (!doc) return fail(`${object} DA003 record ${ref} not found`);
+    const doc = await find(at, def, ref);
+    if (typeof doc === 'string') return fail(doc);
     const flow = sub === 'transition' ? def.workflow : undefined;
     const state = flow && String(doc[flow.field]);
     const step = flow?.transitions.find((t) => t.name === what);
@@ -244,8 +259,8 @@ async function onDatabase(
   act: (at: Where) => Promise<CliResult>,
 ): Promise<CliResult> {
   const object = def.name;
-  const byNumber = (ref: string): ListQuery => {
-    const q = parseQuery(def, new URLSearchParams(asked(ref)));
+  const parsed = (query: string): ListQuery => {
+    const q = parseQuery(def, new URLSearchParams(query));
     if (Array.isArray(q)) throw new Refused(q.map(formatQueryIssue).join('\n'));
     return q;
   };
@@ -256,10 +271,8 @@ async function onDatabase(
     if (typeof ctx === 'string') return fail(ctx);
     const records = createRecordService(db, model, { hooks: await loadHooks(dir, model) });
     return await act({
-      find: async (ref) =>
-        ID.test(ref)
-          ? await records.get(ctx, object, ref)
-          : (await records.list(ctx, object, byNumber(ref))).rows[0],
+      get: (id) => records.get(ctx, object, id),
+      list: async (query) => (await records.list(ctx, object, parsed(query))).rows,
       transition: (doc, name, values) =>
         records.transition(ctx, object, doc.id, name, doc.version, {
           ...(Object.keys(values).length ? { values } : {}),

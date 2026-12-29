@@ -893,6 +893,7 @@ export function FormPage({
           <h1 id="form-title" className="text-xl font-semibold">
             {vm.title}
           </h1>
+          {vm.number ? <span className="text-sm text-muted">{vm.number}</span> : null}
           {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
           <span className="sd-fade-in text-sm text-muted" role="status">
             {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}

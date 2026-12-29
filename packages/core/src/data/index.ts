@@ -67,6 +67,7 @@ export {
   type WriteOptions,
 } from './validate.js';
 export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';
+export { countUnnumbered, numberRecords, type Numbered } from './number.js';
 export { readableNotices } from './notices.js';
 export {
   access,

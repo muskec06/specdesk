@@ -358,6 +358,8 @@ export interface FormViewModel {
   mode: 'create' | 'edit';
   id?: string;
   title: string;
+  /** Its number, when the title is something else. */
+  number?: string;
   version?: number;
   fields: FormField[];
   /** Issues not tied to a shown field: `target CODE message`. */
@@ -1435,6 +1437,7 @@ export function formView(
   if (doc) {
     vm.id = doc.id;
     vm.version = doc.version;
+    if (def.naming && ![doc.id, vm.title].includes(doc.record_name)) vm.number = doc.record_name;
     if (reading) vm.reading = true;
     if (formDef?.code)
       vm.drawn =

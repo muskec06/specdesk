@@ -135,9 +135,9 @@ type Row = {
   proposal: TimelineProposal | string | null;
 };
 
-/** Field changes a reader may see: fields of the current spec that are not hidden. */
+/** Field changes a reader may see: fields of the current spec that are not hidden, and the number. */
 export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
-  const shown = new Set(def.fields.filter((f) => !f.hidden).map((f) => f.name));
+  const shown = new Set(['record_name', ...def.fields.filter((f) => !f.hidden).map((f) => f.name)]);
   return Object.fromEntries(Object.entries(changes).filter(([k]) => shown.has(k)));
 }
 

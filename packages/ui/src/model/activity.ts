@@ -4,7 +4,7 @@ import { humanize, type SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
 import type { DataSource, DocLike, TimelineEvent, TimelinePage } from './source.js';
-import { fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
+import { fieldOf, fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
 
 /** One event: when, who, what, and the field changes as `Label: old → new`. */
 export interface ActivityModel {
@@ -52,7 +52,10 @@ export async function valueText(
       return (f ? formatValue(f, v, fmt, record) : String(v)) || '—';
     },
     nameOf(name: string): string {
-      const f = def.fields.find((x) => x.name === name);
+      const f =
+        name === 'record_name'
+          ? fieldOf(def, name, o.lang)
+          : def.fields.find((x) => x.name === name);
       return f ? label(f.label, o.lang) : name;
     },
   };

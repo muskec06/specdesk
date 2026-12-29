@@ -15,6 +15,8 @@ export default defineConfig({
       {
         test: {
           name: 'node',
+          // Two shards beside each other on a busy machine take three times as long as one alone.
+          testTimeout: 20_000,
           include: ['packages/*/src/**/*.test.ts', 'examples/*/src/**/*.test.ts'],
           exclude: ['packages/ui/**', '**/node_modules/**'],
         },

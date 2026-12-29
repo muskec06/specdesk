@@ -717,6 +717,11 @@ A local database is open in one program at a time. While its server runs, both t
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
 it prints the screen that the user of the key sees, with live values.
 
+A record is meant by its number, by its title when only one has it, by its id, or by `@3`, the third of its list.
+
+An object that gets `naming` later has records without a number. `specdesk db apply` says how many, and
+`specdesk db number shop order` gives them theirs, in the order they were made; the history of each says so.
+
 ## Calendars in other programs
 
 "Subscribe" on a calendar view makes an address that Google Calendar, Outlook or Apple Calendar can follow

@@ -9,6 +9,8 @@ import {
   type AuditFault,
   countBrokenChecks,
   countTaken,
+  countUnnumbered,
+  numberRecords,
   takenLine,
   createPgDb,
   createPgliteDb,
@@ -28,6 +30,7 @@ import type { CliResult } from './index.js';
 
 export const DB_USAGE = [
   'usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]',
+  '       specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)',
   '       specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '  database: --pglite <path> (local file database) or DATABASE_URL',
 ].join('\n');
@@ -74,8 +77,15 @@ export async function dbCommand(
     if (dir !== undefined) return usage('db verify takes no app directory: it reads all of them');
     return verifyHistory(parsed.values.pglite, env['DATABASE_URL']);
   }
-  if (sub !== 'plan' && sub !== 'apply') return usage(`unknown db command '${sub ?? ''}'`);
-  if (dir === undefined || extra.length) return usage(`db ${sub} needs exactly one app directory`);
+  if (sub !== 'plan' && sub !== 'apply' && sub !== 'number')
+    return usage(`unknown db command '${sub ?? ''}'`);
+  const what = sub === 'number' ? extra.shift() : undefined;
+  if (dir === undefined || extra.length || (sub === 'number' && what === undefined))
+    return usage(
+      sub === 'number'
+        ? 'db number needs an app directory and an object'
+        : `db ${sub} needs exactly one app directory`,
+    );
   const url = env['DATABASE_URL'];
   if (parsed.values.pglite === undefined && !url) {
     return usage('no database: pass --pglite <path> or set DATABASE_URL');
@@ -90,6 +100,13 @@ export async function dbCommand(
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
 
+  const def = model.objects.find((o) => o.name === what);
+  if (what !== undefined && !def) return usage(`unknown object '${what}'`);
+  if (def && def.naming === undefined)
+    return usage(
+      `${def.name} has no naming; write one as naming: "${def.name.slice(0, 3).toUpperCase()}-{#####}"`,
+    );
+
   const physical = toPhysical(model);
   const opts = { allowDestructive: parsed.values['allow-destructive'] === true };
   const db: Db =
@@ -97,6 +114,24 @@ export async function dbCommand(
       ? await createPgliteDb(parsed.values.pglite)
       : createPgDb(url!);
   try {
+    if (def) {
+      const plan = await planMigration(db, physical, opts);
+      if (planText(plan).length || plan.refused.length)
+        return usage('the database is not at this spec: db apply first');
+      const n = await numberRecords(db, model, def);
+      const range =
+        n.numbered > 1 ? `, ${n.first!} to ${n.last!}` : n.numbered ? `, ${n.first!}` : '';
+      return {
+        code: n.left ? 1 : 0,
+        stdout: [
+          `${def.name}: ${n.numbered} numbered${range}`,
+          ...(n.left
+            ? [`! ${n.left} left: a field of ${def.naming!} is empty, or the name is taken`]
+            : []),
+        ].join('\n'),
+        stderr: '',
+      };
+    }
     if (sub === 'plan') {
       const plan = await planMigration(db, physical, opts);
       const search = await planSearchIndexes(db, model, physical);
@@ -115,6 +150,7 @@ export async function dbCommand(
         ...planText(plan),
         ...(plan.search ? searchIndexText(plan.search) : []),
         ...(await brokenLines(db, model, physical)),
+        ...(await unnumbered(db, model, dir)),
         countLine(plan, 'applied'),
       ].join('\n'),
       stderr: '',
@@ -165,6 +201,19 @@ async function verifyHistory(pglite: string | undefined, url: string | undefined
   } finally {
     await db.close();
   }
+}
+
+/** Records from before `naming`: their number is their id until somebody asks for better ones. */
+async function unnumbered(db: Db, model: SpecModel, dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const def of model.objects) {
+    const n = await countUnnumbered(db, model, def);
+    if (n)
+      out.push(
+        `! ${def.name}: ${n} record${n === 1 ? ' has' : 's have'} no number; specdesk db number ${dir} ${def.name} gives them one`,
+      );
+  }
+  return out;
 }
 
 /** Records from before a rule between fields; they stay, and are refused once a value changes. */
