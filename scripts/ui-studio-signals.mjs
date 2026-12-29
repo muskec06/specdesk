@@ -192,9 +192,13 @@ try {
       ['Warning when', '70'],
     ]) {
       const fold = group.locator('details', { hasText: 'Marks' }).first();
-      if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
-      const own = `${name} Marks: ${word}`;
-      await page.getByRole('combobox', { name: own, exact: true }).selectOption('>');
+      const own = page.getByRole('combobox', { name: `${name} Marks: ${word}`, exact: true });
+      // The form is drawn anew after the change before this one, late on a busy machine: folded.
+      for (let i = 0; i < 20 && !(await own.isVisible()); i++) {
+        if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
+        await page.waitForTimeout(250);
+      }
+      await own.selectOption('>');
       await page
         .getByRole('spinbutton', { name: new RegExp(`${word}, `) })
         .nth(0)
