@@ -210,6 +210,8 @@ export interface RecordService {
     field: string,
     ids: readonly string[],
   ): Promise<Map<string, number>>;
+  /** Refuses who may not change this field of the record now, as an update of it would. */
+  changeable(ctx: Ctx, object: string, id: string, field: string): Promise<void>;
   /** Counts and sums over the rows the caller may read (D-059). */
   aggregate(ctx: Ctx, object: string, query: AggregateQuery): Promise<AggregateRow[]>;
   /**
@@ -2087,6 +2089,22 @@ export function createRecordService(
           AND id = ANY(${real}::uuid[])${rowScope(ctx, o, a)}`,
       );
       return new Set(rows.map((r) => r.id));
+    },
+
+    async changeable(ctx, object, id, field) {
+      const o = info(object);
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'update'));
+      checkId(object, id);
+      const f = o.def.fields.find((x) => x.name === field);
+      const target = `${object}.${field}`;
+      if (!f || !mayReadField(f, ctx.roles))
+        throw new DataError(target, 'DA002', `unknown field '${field}'`);
+      if (f.readonly || !mayWriteField(f, ctx.roles))
+        throw new DataError(target, 'PE001', `'${field}' cannot be set by you`);
+      const doc = await read(db, ctx, object, id, scope);
+      if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
+      if (isReplaced(doc)) throw await replacedError(db, ctx, o, doc['replaced_by']);
+      refuseLocked(ctx, o, doc);
     },
 
     async numbers(tenantId, object, field, ids) {

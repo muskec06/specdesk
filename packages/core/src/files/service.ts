@@ -13,7 +13,7 @@ import type { Ctx, Doc, RecordService } from '../data/records.js';
 import type { WriteOptions } from '../data/validate.js';
 import { uuidv7 } from '../data/uuid.js';
 import { withFiles } from './journal.js';
-import type { FileStore } from './store.js';
+import { smallKey, type FileStore } from './store.js';
 
 /** A file as uploaded: its name, MIME type and bytes. */
 export interface Upload {
@@ -43,7 +43,21 @@ export interface FileService {
     id: string,
     field: string,
     fileId?: string,
-  ): Promise<{ ref: FileRef; data: Uint8Array }>;
+    /** Its small version where there is one; `small` of the answer is the type of that. */
+    opts?: { small?: boolean },
+  ): Promise<{ ref: FileRef; data: Uint8Array; small?: string }>;
+  /**
+   * Keeps a small version of a picture beside it (D-346), from who may change the record. The
+   * first one stays: a picture never changes, so its small version does not either.
+   */
+  putSmall(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    field: string,
+    fileId: string,
+    data: Uint8Array,
+  ): Promise<void>;
   /** Takes the file out of the field and deletes it. */
   remove(ctx: Ctx, object: string, id: string, field: string, fileId?: string): Promise<Doc>;
 }
@@ -69,6 +83,17 @@ const safeName = (name: string) =>
     .replace(/[\ud800-\udbff]$/, '') || 'file';
 /** The type comes from the sender and goes into the record and a header. */
 const MIME = /^[\w.+-]{1,100}\/[\w.+-]{1,100}$/;
+
+/** 24 of them on a page are less than 2 MB. */
+export const SMALL_MAX_BYTES = 80 * 1024;
+const PICTURE = /^image\/(png|jpe?g|gif|webp|avif)$/;
+
+/** Told by the first bytes, not by the sender: it is shown in place. */
+function smallType(d: Uint8Array): string | undefined {
+  if (d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff) return 'image/jpeg';
+  const at = (from: number, to: number) => String.fromCharCode(...d.slice(from, to));
+  return at(0, 4) === 'RIFF' && at(8, 12) === 'WEBP' ? 'image/webp' : undefined;
+}
 
 /** Attachment upload, download and removal on top of the record service (D-103). */
 export function createFileService(
@@ -179,13 +204,43 @@ export function createFileService(
       );
     },
 
-    async download(ctx, object, id, field, fileId) {
+    async download(ctx, object, id, field, fileId, opts) {
       const f = attachment(object, field);
       const ref = pick(f, object, await read(ctx, object, id), fileId);
+      if (opts?.small && PICTURE.test(ref.type)) {
+        const data = await store.get(smallKey(fileKey(ctx, object, ref.id)));
+        const small = data && smallType(data);
+        if (small) return { ref, data, small };
+      }
       const data = await store.get(fileKey(ctx, object, ref.id));
       if (!data)
         throw new DataError(`${object}.${field}`, 'DA003', `file ${ref.id} is missing in storage`);
       return { ref, data };
+    },
+
+    async putSmall(ctx, object, id, field, fileId, data) {
+      const f = attachment(object, field);
+      const target = `${object}.${field}`;
+      const ref = pick(f, object, await read(ctx, object, id), fileId);
+      await records.changeable(ctx, object, id, field);
+      if (!PICTURE.test(ref.type)) throw new DataError(target, 'DA013', 'the file is no picture');
+      if (data.byteLength > SMALL_MAX_BYTES)
+        throw new DataError(
+          target,
+          'DA013',
+          `file is ${formatSize(data.byteLength)}, the limit is ${formatSize(SMALL_MAX_BYTES)}`,
+          { hint: 'make it smaller, 640 pixels are enough' },
+        );
+      if (!smallType(data))
+        throw new DataError(target, 'DA013', 'a small picture is a JPEG or WebP file');
+      const key = fileKey(ctx, object, ref.id);
+      if (await store.get(smallKey(key))) return;
+      // The picture may go while this is written; then the look at the noted files tells.
+      await store.journal?.note([key]);
+      await store.put(smallKey(key), data);
+      const doc = await records.get(ctx, object, id);
+      if (filesOf(doc?.[f.name]).some((x) => x.id === ref.id)) await store.journal?.settle([key]);
+      else await store.delete(smallKey(key));
     },
 
     async remove(ctx, object, id, field, fileId) {

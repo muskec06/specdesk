@@ -9,7 +9,7 @@ import { ident, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { isUuid } from '../data/uuid.js';
 import type { SystemJob } from '../jobs/runner.js';
-import { TAKE_OUT_FOLDER, type FileStore } from './store.js';
+import { smallKey, TAKE_OUT_FOLDER, type FileStore } from './store.js';
 
 /** An upload of an hour is over; until then its file belongs to who sends it. */
 const HOUR = 3_600_000;
@@ -20,11 +20,17 @@ export async function noteGoing(store: FileStore, keys: readonly string[]): Prom
   await store.journal?.note(keys).catch(() => undefined);
 }
 
+/** A picture never leaves its small version behind. */
+async function drop(store: FileStore, key: string): Promise<void> {
+  await store.delete(smallKey(key));
+  await store.delete(key);
+}
+
 /** Deletes files no record has. What cannot be deleted now stays noted, and goes later. */
 export async function discard(store: FileStore, keys: readonly string[]): Promise<void> {
   for (const key of keys)
     try {
-      await store.delete(key);
+      await drop(store, key);
       await store.journal?.settle([key]);
     } catch {
       // Noted: the next round of `sweepFiles` takes it.
@@ -41,10 +47,10 @@ export async function withFiles<T>(
   save: () => Promise<T>,
 ): Promise<T> {
   const add = o.add ?? [];
-  const drop = o.drop ?? [];
+  const going = o.drop ?? [];
   const added = add.map((x) => x.key);
   if (added.length) await store.journal?.note(added);
-  if (drop.length) await noteGoing(store, drop);
+  if (going.length) await noteGoing(store, going);
   let out: T;
   try {
     for (const x of add) await store.put(x.key, x.data);
@@ -53,12 +59,12 @@ export async function withFiles<T>(
     // The record may be there after all: only the database can tell, later.
     if (!maybeKept(e)) {
       await discard(store, added);
-      await store.journal?.settle(drop).catch(() => undefined);
+      await store.journal?.settle(going).catch(() => undefined);
     }
     throw e;
   }
   await store.journal?.settle(added).catch(() => undefined);
-  await discard(store, drop);
+  await discard(store, going);
   return out;
 }
 
@@ -92,7 +98,7 @@ export async function sweepFiles(db: Db, store: FileStore, before: Date): Promis
       held ||= row !== undefined;
     }
     if (!held) {
-      await store.delete(key);
+      await drop(store, key);
       gone++;
     }
     await store.journal!.settle([key]);

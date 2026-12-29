@@ -51,7 +51,7 @@ afterAll(async () => {
 
 async function call(
   as: string,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   body?: unknown,
   type?: string,
@@ -182,6 +182,43 @@ describe('attachment files', () => {
         ),
       ),
     ).toMatch(/^403 item PE001/);
+  });
+
+  it('gives a small version of a picture to who may see it, takes one from who may change it', async () => {
+    const id = await newItem('F-S');
+    const at = `/item/${id}/files/image`;
+    await call('buyer', 'POST', `${at}?name=a.png`, Buffer.from(PNG), 'image/png');
+    const doc = (await call('buyer', 'GET', `/item/${id}`)).json() as {
+      data: { image: { id: string }; version: number };
+    };
+    const small = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    const put = (as: string, body: Buffer) =>
+      call(as, 'PUT', `${at}/${doc.data.image.id}/small`, body, 'image/jpeg');
+    const whole = await call('approver', 'GET', `${at}?small=1`);
+    expect(new Uint8Array(whole.rawPayload)).toEqual(PNG);
+    expect(err(await put('approver', small))).toMatch(/^403 item PE001/);
+    expect(err(await put('other', small))).toMatch(/^404 item DA003/);
+    expect(err(await put('buyer', Buffer.from('<html>')))).toMatch(/^422 item.image DA013/);
+    expect((await put('buyer', small)).statusCode).toBe(204);
+    const got = await call('approver', 'GET', `${at}?small=1`);
+    expect([got.headers['content-type'], got.rawPayload.length]).toEqual(['image/jpeg', 4]);
+    expect(got.headers['etag']).not.toBe(whole.headers['etag']);
+    expect((await call('approver', 'GET', at)).headers['content-type']).toBe('image/png');
+    const same = (as: string) =>
+      app.inject({
+        url: `/api/v1${at}?small=1`,
+        headers: {
+          authorization: `Bearer ${tokens[as]}`,
+          'if-none-match': String(got.headers['etag']),
+        },
+      });
+    expect((await same('approver')).statusCode).toBe(304);
+    expect((await same('other')).statusCode).toBe(404);
+    // The record itself did not change.
+    const now = (await call('buyer', 'GET', `/item/${id}`)).json() as typeof doc;
+    expect(now).toEqual(doc);
+    await call('buyer', 'DELETE', at);
+    expect(store.keys().filter((k) => k.includes(doc.data.image.id))).toEqual([]);
   });
 
   it('appends to multiple fields; deleting a record keeps its files for a restore', async () => {

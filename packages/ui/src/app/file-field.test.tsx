@@ -168,6 +168,6 @@ describe('attachment field on the form', () => {
     });
     render(<App source={source} initialPath="/item/views/by_unit" />);
     const img = await screen.findByRole('img', { name: 'Preview of bolt.png' });
-    expect(img.getAttribute('src')).toBe('/files/item/i1/image');
+    expect(img.getAttribute('src')).toBe('/files/item/i1/image?small=f1');
   });
 });

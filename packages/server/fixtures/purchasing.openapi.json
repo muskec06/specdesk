@@ -8929,6 +8929,16 @@
           "item"
         ],
         "summary": "The file of a field for one file",
+        "parameters": [
+          {
+            "name": "small",
+            "in": "query",
+            "description": "with any value: the small version of a picture, if there is one yet",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The file",
@@ -9038,6 +9048,16 @@
           "item"
         ],
         "summary": "One of the files of a field",
+        "parameters": [
+          {
+            "name": "small",
+            "in": "query",
+            "description": "with any value: the small version of a picture, if there is one yet",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The file",
@@ -9091,6 +9111,76 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/{id}/files/{field}/{file}/small": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "image"
+            ]
+          }
+        },
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "small_item_picture",
+        "tags": [
+          "item"
+        ],
+        "summary": "Give a picture its small version",
+        "description": "For cards and lists: a JPEG or WebP of up to 80 KB. The browser does it for pictures uploaded or first seen there. The first one stays.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -14527,6 +14617,16 @@
           "purchase_request"
         ],
         "summary": "The file of a field for one file",
+        "parameters": [
+          {
+            "name": "small",
+            "in": "query",
+            "description": "with any value: the small version of a picture, if there is one yet",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The file",
@@ -14636,6 +14736,16 @@
           "purchase_request"
         ],
         "summary": "One of the files of a field",
+        "parameters": [
+          {
+            "name": "small",
+            "in": "query",
+            "description": "with any value: the small version of a picture, if there is one yet",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The file",
@@ -14689,6 +14799,76 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/files/{field}/{file}/small": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "attachments"
+            ]
+          }
+        },
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "small_purchase_request_picture",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Give a picture its small version",
+        "description": "For cards and lists: a JPEG or WebP of up to 80 KB. The browser does it for pictures uploaded or first seen there. The first one stays.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

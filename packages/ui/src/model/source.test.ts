@@ -78,6 +78,9 @@ describe('createHttpSource', () => {
       }),
     ).toBe('/api/v1/item?unit=kg&format=csv&columns=item_code%2Cunit&lang=tr');
     expect(s.fileUrl!('item', 'i1', 'image')).toBe('/api/v1/item/i1/files/image');
+    expect(s.fileUrl!('item', 'i1', 'image', undefined, 'f1')).toBe(
+      '/api/v1/item/i1/files/image?small=f1',
+    );
     expect(s.fileUrl!('pr', 'r1', 'attachments', 'f1')).toBe('/api/v1/pr/r1/files/attachments/f1');
     expect(s.assetUrl!('assets/logo.svg')).toBe('/_app-assets/logo.svg');
     expect(s.pdfUrl!('po', 'p1', { view: 'order_print', lang: 'tr', paper: 'A4' })).toBe(

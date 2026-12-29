@@ -915,6 +915,14 @@ function filePaths(o: ObjectDef, name: string, label: string, tag: string[]): [s
     operationId: id,
     tags: tag,
     summary,
+    parameters: [
+      {
+        name: 'small',
+        in: 'query',
+        description: 'with any value: the small version of a picture, if there is one yet',
+        schema: { type: 'string' },
+      },
+    ],
     responses: { '200': { description: 'The file', content: bytes }, ...ERRORS },
   });
   const remove = (id: string, summary: string): Json => ({
@@ -958,6 +966,25 @@ function filePaths(o: ObjectDef, name: string, label: string, tag: string[]): [s
         ],
         get: get(`download_${o.name}_file_of_many`, 'One of the files of a field'),
         delete: remove(`remove_${o.name}_file_of_many`, 'Take one of the files away'),
+      },
+    ],
+    [
+      `/${o.name}/{id}/files/{field}/{file}/small`,
+      {
+        parameters: [
+          ID_PARAM,
+          field,
+          { name: 'file', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        put: {
+          operationId: `small_${o.name}_picture`,
+          tags: tag,
+          summary: 'Give a picture its small version',
+          description:
+            'For cards and lists: a JPEG or WebP of up to 80 KB. The browser does it for pictures uploaded or first seen there. The first one stays.',
+          requestBody: { required: true, content: bytes },
+          responses: { '204': { description: 'Kept' }, ...ERRORS },
+        },
       },
     ],
   ];

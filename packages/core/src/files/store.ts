@@ -51,6 +51,9 @@ export interface FileJournal {
 export const TAKE_OUT_FOLDER = '_take_out';
 const listed = (key: string) => key.split('/')[1] !== TAKE_OUT_FOLDER;
 
+/** Where the small version of a picture is, beside the picture itself (D-346). */
+export const smallKey = (key: string): string => `${key}-small`;
+
 const KEY_RE = /^[a-z0-9-]+\/[a-z0-9_]+\/[a-z0-9-]+$/;
 
 function checkKey(key: string): string {

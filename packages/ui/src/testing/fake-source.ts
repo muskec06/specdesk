@@ -1274,8 +1274,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     pdfUrl: (object, id, o) =>
       `/pdf/${object}/${id}${o.view ? `/${o.view}` : ''}?lang=${o.lang}&paper=${o.paper}${o.zpl ? `&zpl=${o.zpl}` : ''}`,
     assetUrl: (path) => `/_app-assets/${path.replace(/^assets\//, '')}`,
-    fileUrl: (object, id, field, fileId) =>
-      `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}`,
+    fileUrl: (object, id, field, fileId, small) =>
+      `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}${small ? `?small=${small}` : ''}`,
     remove(object, id, version) {
       src.writes.push(`remove ${object} ${id} ${version}`);
       const fail = src.failures.get(id);

@@ -1127,8 +1127,13 @@ export interface AppSource extends DataSource {
   ): string;
   /** Download address of a report as an Excel file (GET /_reports/<object>/<view>?format=xlsx). */
   reportUrl?(object: string, view: string, query: string, lang: string): string;
-  /** Address of a stored file (download link, image source). */
-  fileUrl?(object: string, id: string, field: string, fileId?: string): string;
+  /**
+   * Address of a stored file (download link, image source); with `small`, the id of the picture,
+   * that of its small version (D-346).
+   */
+  fileUrl?(object: string, id: string, field: string, fileId?: string, small?: string): string;
+  /** Gives a picture its small version (PUT …/files/<field>/<file>/small). */
+  putSmall?(object: string, id: string, field: string, fileId: string, data: Blob): Promise<void>;
   /** URL of a record's PDF (GET /<object>/<id>/pdf[/<view>], D-114). */
   /** Emails the print of a record with its PDF; only where the server sends email. */
   sendRecord?(object: string, id: string, m: MessageInput): Promise<void>;
@@ -1334,19 +1339,27 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   }
 
   /** Sends the bytes of a file as the body. */
-  const sendFile = async <T>(
+  const sendRaw = (
     method: 'POST' | 'PUT',
     url: string,
     file: Blob | string,
-    target: string,
     type = (file as Blob).type,
-  ): Promise<T> => {
+  ): Promise<Response> => {
     const headers: Record<string, string> = {
       accept: 'application/json',
       'content-type': type || 'application/octet-stream',
     };
     if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
-    const res = await doFetch(url, { method, headers, credentials: 'same-origin', body: file });
+    return doFetch(url, { method, headers, credentials: 'same-origin', body: file });
+  };
+  const sendFile = async <T>(
+    method: 'POST' | 'PUT',
+    url: string,
+    file: Blob | string,
+    target: string,
+    type?: string,
+  ): Promise<T> => {
+    const res = await sendRaw(method, url, file, type);
     const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: ApiIssue[] };
     if (!res.ok || !json.data) throw refused(res, json, target);
     return json.data;
@@ -1463,8 +1476,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         .map(enc)
         .join('/')}`;
     },
-    fileUrl(object, id, field, fileId) {
-      return `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;
+    fileUrl(object, id, field, fileId, small) {
+      return `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}${small ? `?small=${enc(small)}` : ''}`;
+    },
+    async putSmall(object, id, field, fileId, data) {
+      await sendRaw(
+        'PUT',
+        `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}/${enc(fileId)}/small`,
+        data,
+      );
     },
     async remove(object, id, version) {
       const ifMatch = version === undefined ? {} : { 'if-match': `"${version}"` };

@@ -163,6 +163,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | DELETE | `/api/v1/item/{id}/files/{field}` | Take the file of a field for one file away |
 | GET | `/api/v1/item/{id}/files/{field}/{file}` | One of the files of a field |
 | DELETE | `/api/v1/item/{id}/files/{field}/{file}` | Take one of the files away |
+| PUT | `/api/v1/item/{id}/files/{field}/{file}/small` | Give a picture its small version |
 | POST | `/api/v1/item/{id}/_restore` | Bring back a deleted Item record (needs delete permission) |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
@@ -224,6 +225,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | DELETE | `/api/v1/purchase_request/{id}/files/{field}` | Take the file of a field for one file away |
 | GET | `/api/v1/purchase_request/{id}/files/{field}/{file}` | One of the files of a field |
 | DELETE | `/api/v1/purchase_request/{id}/files/{field}/{file}` | Take one of the files away |
+| PUT | `/api/v1/purchase_request/{id}/files/{field}/{file}/small` | Give a picture its small version |
 | POST | `/api/v1/purchase_request/{id}/_restore` | Bring back a deleted Purchase Request record (needs delete permission) |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |

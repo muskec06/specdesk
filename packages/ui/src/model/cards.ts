@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Records as cards (faz-32/02, D-316): what the `cards` of a list say of each record. */
-import type { CardsDef, Field, ObjectDef, SpecModel } from '@specdesk/spec/browser';
+import type { CardsDef, Field, FileRef, ObjectDef, SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DocLike } from './source.js';
@@ -28,7 +28,13 @@ export interface RecordCard {
   /** The values below, without the empty ones. */
   show: CardValue[];
   /** The first picture of the object's attachment field, or of the field named for it. */
-  image?: { object: string; id: string; field: string; file?: string };
+  image?: {
+    object: string;
+    id: string;
+    field: string;
+    file: Pick<FileRef, 'id' | 'size'>;
+    multiple: boolean;
+  };
 }
 
 /** The fields a card reads besides the columns. */
@@ -124,13 +130,14 @@ function recordCard(
     const object = far ? def.fields.find((f) => f.name === link)!.to! : def.name;
     const picture = (Array.isArray(v) ? v : [v]).find((x: { type?: string } | null | undefined) =>
       TILE_TYPES.test(x?.type ?? ''),
-    ) as { id: string } | undefined;
+    ) as FileRef | undefined;
     if (picture)
       out.image = {
         object,
         id: String(far ? doc[link] : doc['id']),
         field: far ?? at,
-        ...(Array.isArray(v) ? { file: picture.id } : {}),
+        file: { id: picture.id, size: picture.size },
+        multiple: Array.isArray(v),
       };
   }
   return out;

@@ -125,6 +125,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ui-cards, path: cards-out/, if-no-files-found: ignore }
+      - run: node scripts/ui-pictures.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-pictures, path: pictures-out/, if-no-files-found: ignore }
       - run: node scripts/ui-signals.mjs
         if: always()
       - uses: actions/upload-artifact@v4

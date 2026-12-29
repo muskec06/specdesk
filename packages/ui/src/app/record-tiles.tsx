@@ -7,6 +7,7 @@ import { Icon } from '../components/icon.js';
 import type { ListViewModel } from '../model/views.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
+import { SmallPicture } from './small-picture.js';
 
 type Row = ListViewModel['rows'][number];
 
@@ -39,7 +40,6 @@ export function RecordTiles({
         if (!card) return [];
         const head = heading(i);
         const { image, fill } = card;
-        const src = image && source.fileUrl?.(image.object, image.id, image.field, image.file);
         return [
           ...(head
             ? [
@@ -52,8 +52,8 @@ export function RecordTiles({
             key={r.id}
             className="relative flex flex-col overflow-hidden sd-card text-sm transition-shadow focus-within:ring-2 focus-within:ring-focus hover:shadow-md"
           >
-            {src ? (
-              <img src={src} alt="" loading="lazy" className="h-32 w-full object-cover" />
+            {image && pictures ? (
+              <SmallPicture {...image} alt="" className="h-32 w-full object-cover" />
             ) : pictures ? (
               // Cards side by side keep their lines level.
               <span

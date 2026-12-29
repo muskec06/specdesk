@@ -39,6 +39,9 @@ Phase 35 (in real hands, being built):
 - An alert of a choice or a yes/no signal waits for a value: `alerts: [{ when: stopped, for: 5m, to: chief }]`.
 - Who is told of a record's live values can silence that for some hours on the page of the record, which says who did and until
   when; what still lasts after it is told then. `PUT /<object>/<id>/_silence`. Platform schema 36.
+- Cards, lists, boards and forms show a small version of a picture: 24 cards with photos of 4 MB load 0.5 MB in place of 100.
+  The browser that uploads a picture makes it, or that of the first person who sees it and may change the record;
+  `?small=1` gives it by the API. Pictures and other files are sent again only when they changed.
 
 Phase 34 (rounded off):
 

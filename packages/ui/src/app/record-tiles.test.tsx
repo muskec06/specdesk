@@ -189,7 +189,13 @@ it('shows the picture of a linked record, as far as it may be read (D-337)', asy
   const lookup = vi.spyOn(s, 'lookup');
   const o = { lang: 'en' as const, roles: ['boss'] };
   const more = await loadListView(s, shop!, 'repair', '', o, 'more');
-  expect(more.rows[0]!.card!.image).toEqual({ object: 'bike', id: 'b1', field: 'more', file: 'y' });
+  expect(more.rows[0]!.card!.image).toMatchObject({
+    object: 'bike',
+    id: 'b1',
+    field: 'more',
+    file: { id: 'y' },
+    multiple: true,
+  });
   // For the whole page one request of the pictures and one of the names, not one for each card.
   expect(lookup.mock.calls.map((c) => c[0])).toEqual(['bike', 'bike']);
   const text = renderList(await loadListView(s, shop!, 'repair', '', o));

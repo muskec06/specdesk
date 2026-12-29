@@ -405,6 +405,10 @@ views:
 - `of` is a number field or a number, `of: 100`. Without a whole there is no bar; over it the text says `15 of 12 (125%)`.
 - The first picture in an attachment field of the record is on its card by itself. `picture` names another field, also one
   of a linked record: `picture: machine.photo`. Who may not read that record sees a card without a picture.
+- Cards, lists, boards and forms show a small version of a picture (640 pixels, up to 80 KB), so that a page of photos opens
+  fast on a phone; the picture itself opens from its record. The browser makes it when it uploads the picture. For one that
+  came by the API or an import, the browser of the first person who sees it and may change the record does; until then
+  the picture itself is shown. A program can send one too: `PUT /<object>/<id>/files/<field>/<file id>/small`.
 - Filters, search, groups, pages, totals and the selection are those of the list. A button turns the cards into the
   table and back; the browser remembers it for each list. `?_as=table` or `?_as=cards` in an address asks for one.
 - A phone has the same cards, without the button. A color that a column gets from `marks` is on the card too.

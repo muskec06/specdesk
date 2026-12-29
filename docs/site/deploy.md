@@ -237,7 +237,7 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
 
 - **Backup:** `specdesk admin backup <app-dir> --out app.sdbackup` writes one gzip file of
   JSON lines: the platform tables, the app's tables (one consistent snapshot) and the
-  attachment files (`--files` or `FILES_DIR`). The format is the same for PostgreSQL and
+  attachment files (`--files` or `FILES_DIR`), small versions of pictures too. The format is the same for PostgreSQL and
   PGlite, so a backup moves between them. `pg_dump` still works for whole-database copies.
 - **Scheduled backups:** with `BACKUP_DIR` set, `specdesk serve` writes the same file
   on `BACKUP_SCHEDULE` (default 02:00 UTC daily) as `<app>-YYYYMMDD-HHMMSS.sdbackup`, keeps
@@ -276,7 +276,7 @@ says what is in it:
 | `spec/` | the app: objects, views, hooks, components, pictures, and the packages it uses |
 | `records/<object>.csv`, `records/<object>.<table>.csv` | the records for people and other programs, hidden fields too, without deleted ones |
 | `comments.csv` | the comments with their author |
-| `files/<object>/<file id>/<name>` | the attachments; `missing.txt` names those the store does not have |
+| `files/<object>/<file id>/<name>` | the attachments; `missing.txt` names those the store does not have; without the small versions of pictures, which are made again |
 | `data.sdbackup` | every row as stored, with deleted records, history, the numbers of names and the people |
 
 Unpacked, the folder builds the same app with the same records in an empty database:

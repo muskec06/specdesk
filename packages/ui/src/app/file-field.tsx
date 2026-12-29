@@ -13,6 +13,7 @@ import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
 import { type DocLike } from '../model/source.js';
 import { useApp } from './context.js';
+import { offerSmall, SmallPicture } from './small-picture.js';
 import { sayProblem } from '../model/say-error.js';
 
 /** The files an attachment value holds. */
@@ -144,7 +145,11 @@ export function FileField({
       setBusy(file.name);
       setNotice(undefined);
       try {
-        onSaved(await source.uploadFile!(object, id!, field.name, file, file.name));
+        const doc = await source.uploadFile!(object, id!, field.name, file, file.name);
+        const now = filesOf(doc[field.name]).at(-1);
+        if (now)
+          await offerSmall(source, { object, id: id!, field: field.name, file: now.id }, file);
+        onSaved(doc);
         setNotice({ error: false, text: t('file.uploaded', lang, { name: file.name }) });
       } catch (e) {
         setNotice({ error: true, text: sayProblem(e, lang, model.objects) });
@@ -174,9 +179,13 @@ export function FileField({
         <ul className="flex flex-col gap-2">
           {files.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2">
-              {isImage(r) && url(r) ? (
-                <img
-                  src={url(r)}
+              {isImage(r) && id ? (
+                <SmallPicture
+                  object={object}
+                  id={id}
+                  field={field.name}
+                  file={r}
+                  multiple={field.multiple ?? false}
                   alt={t('file.preview', lang, { name: r.name })}
                   className="h-16 w-16 rounded-sm border border-border object-cover"
                 />
@@ -248,22 +257,21 @@ export function FileThumb({
   const { source } = useApp();
   const files = filesOf(value);
   const image = files.find(isImage);
-  const multiple = Array.isArray(value);
-  const src =
-    image && source.fileUrl
-      ? source.fileUrl(object, id, field, multiple ? image.id : undefined)
-      : undefined;
+  const shown = image && source.fileUrl;
   return (
     <span className="inline-flex items-center gap-2">
-      {src ? (
-        <img
-          src={src}
-          alt={t('file.preview', lang, { name: image!.name })}
+      {shown ? (
+        <SmallPicture
+          object={object}
+          id={id}
+          field={field}
+          file={image}
+          multiple={Array.isArray(value)}
+          alt={t('file.preview', lang, { name: image.name })}
           className="h-8 w-8 rounded-sm border border-border object-cover"
-          loading="lazy"
         />
       ) : null}
-      <span className={cn(src && 'sr-only')}>{text}</span>
+      <span className={cn(shown && 'sr-only')}>{text}</span>
     </span>
   );
 }
