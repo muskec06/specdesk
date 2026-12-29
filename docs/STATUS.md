@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-live-values-on-their-record
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-35-faz-sonu.md](reports/2026-12-29-faz-35-faz-sonu.md)
+**Next step:** 04-filters-over-a-link
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-29-faz-36-ara.md](reports/2026-12-29-faz-36-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
 
 ## Phases
@@ -57,13 +57,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-a-workflow-as-drawn](steps/faz-36/01-a-workflow-as-drawn.md) | done | 90653b8 |
 | [02-records-one-can-name](steps/faz-36/02-records-one-can-name.md) | done | 66f5b55 |
 | [03a-beside-a-running-server](steps/faz-36/03a-beside-a-running-server.md) | done | 7d882f7 |
-| [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | pending | |
+| [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | done | cc3117e |
 | [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | pending | |
 | [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | pending | |
 | [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | pending | |
 | [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-36/03b — done (cc3117e)
+
+- What: the page of a record shows its live values (ui model/record-signals.ts: `recordReadings`, `loadRecordSignals`; app/record-signals.tsx), in `render --text` too (`FormViewModel.signals`)
+- For the next step: nothing depends on it
+- Run: `npx vitest run packages/ui/src/app/record-signals.test.tsx packages/cli/src/data-record.test.ts`
+- Decision: none; the text of a page beside a database says nothing of live values, it does not know them
+- Left out: admin screens as text at a server
+- Note: the order of the exports in ui/node/index.ts matters: a model that reads views.ts too early stops the CLI, which only `node bin/specdesk.js` shows
 
 ### faz-36/03a — done (7d882f7)
 
@@ -80,14 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-354
 - Left out: `id` as a column of CSV (JSON has it), and "—" for a missing number in lists, which still show the id until `db number` ran
 - Tests of the node project may take 20 s: under two shards beside each other some took more than 5
-
-### faz-36/01 — done (90653b8)
-
-- What: `parseFlow` (spec flow.ts, also in spec/browser) reads `draft > send:sent > accept:accepted | decline:declined`; `scaffold workflow`, MCP `scaffold` and the studio (`newWorkflowOps(field, states, default, drawn)`) take it
-- For the next step: nothing depends on it
-- Run: `npx vitest run packages/spec/src/flow.test.ts packages/cli/src/scaffold.test.ts packages/ui/src/app/access-editor.test.tsx`
-- Decision: D-353
-- Checked: the bakery's orders come from one line, in a test
 
 ## Tried and dropped
 - (none)
