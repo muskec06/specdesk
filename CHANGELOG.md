@@ -46,6 +46,8 @@ Phase 34 (rounded off, being built):
 - `alerts` of a signal tell people by a notice, in the app and by email: `{ when: '>80', for: 1m, back: 5, to: chief }` for a
   value that stays past a limit, `{ silent: 10m, to: chief }` for a source that fell silent; once when it begins and once
   when it is over, also with several servers (SG006). The studio has it. Platform schema 35.
+- Labels with `paper` as ZPL for label printers of 203 and 300 dpi, beside the PDF: on the print page, for the chosen
+  records of a list, by `specdesk print --format zpl` and in the API (`zpl=203`). Not tried on a printer yet.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

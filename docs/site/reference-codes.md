@@ -205,6 +205,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA021 | import cannot be taken back | its records must be as the import left them; correct the ones that changed by hand |
 | DA022 | too many rows for one file | filter the list, or export it as CSV |
 | DA023 | signal value not taken | the message says what is wrong with it; specdesk schema signals |
+| DA024 | code too fine for the label printer | its bars or squares would be under what a reader takes: a printer of 300 dpi, a larger label, or a shorter text |
 
 ## IM — Import
 

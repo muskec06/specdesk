@@ -11,6 +11,7 @@ import { printViews } from '../model/print.js';
 import { sayProblems } from '../model/say-error.js';
 import { useApp } from './context.js';
 import { SheetPlaces } from './label.js';
+import { LabelOutput, useLabelOutput } from './print-output.js';
 import { save } from './save.js';
 
 export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
@@ -19,12 +20,14 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
   const [view, setView] = useState('');
   const [paper, setPaper] = useState<Paper>('A4');
   const [first, setFirst] = useState(1);
+  const [dpi, setDpi] = useLabelOutput();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[]>([]);
   const formats = printViews(model, object);
   const spec = formats.find((f) => f.name === view) ?? formats[0];
   const title = spec?.label ? label(spec.label, lang) : t('action.print', lang);
   const start = spec?.sheet ? Math.min(first, spec.sheet.columns * spec.sheet.rows) : 1;
+  const zpl = spec?.paper && dpi;
   const tooMany = ids.length > PRINT_MAX;
 
   async function run() {
@@ -36,8 +39,9 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
         lang,
         paper,
         ...(spec?.sheet ? { first: start } : {}),
+        ...(zpl ? { zpl } : {}),
       });
-      save(pdf, `${title}.pdf`);
+      save(pdf, `${title}.${zpl ? 'zpl' : 'pdf'}`);
       setOpen(false);
     } catch (e) {
       setError(sayProblems(e, lang, model.objects));
@@ -54,12 +58,19 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
         open={open}
         onOpenChange={setOpen}
         title={t('bulk.printTitle', lang, { n: ids.length })}
-        description={t(spec?.paper || spec?.sheet ? 'bulk.printLabels' : 'bulk.printPages', lang)}
+        description={t(
+          zpl
+            ? 'bulk.printZpl'
+            : spec?.paper || spec?.sheet
+              ? 'bulk.printLabels'
+              : 'bulk.printPages',
+          lang,
+        )}
         footer={
           <>
             <Button onClick={() => setOpen(false)}>{t('action.cancel', lang)}</Button>
             <Button variant="primary" loading={busy} disabled={tooMany} onClick={() => void run()}>
-              {t('print.pdf', lang)}
+              {t(zpl ? 'print.zpl' : 'print.pdf', lang)}
             </Button>
           </>
         }
@@ -77,7 +88,9 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
               </NativeSelect>
             </label>
           ) : null}
-          {spec?.paper ? null : (
+          {spec?.paper ? (
+            <LabelOutput lang={lang} dpi={dpi} onChange={setDpi} className="flex flex-col gap-1" />
+          ) : (
             <label className="flex flex-col gap-1">
               {t('print.paper', lang)}
               <NativeSelect value={paper} onChange={(e) => setPaper(e.target.value as Paper)}>

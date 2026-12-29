@@ -4,8 +4,7 @@
  * pdfkit and the DejaVu Sans font (Unicode, so Turkish prints). No browser needed.
  */
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, extname, join, relative, resolve } from 'node:path';
+import { extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
 import { createOrganisations, DataError, type PdfRenderer } from '@specdesk/core';
@@ -20,7 +19,10 @@ import {
   type PrintTable,
   type PrintViewModel,
 } from '../model/print.js';
+import { fitLine } from './fit-line.js';
+import { FONTS } from './fonts.js';
 import { createRecordSource } from './record-source.js';
+import { printZpl } from './zpl.js';
 
 export type Paper = 'A4' | 'Letter';
 export interface PdfLogo {
@@ -38,8 +40,6 @@ export interface PdfOptions {
   now?: Date;
 }
 
-const require = createRequire(import.meta.url);
-const FONTS = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
 const MARGIN = 42; // about 15 mm
 const INK = '#111111';
 const MUTED = '#555555';
@@ -134,9 +134,6 @@ function breather(): () => Promise<void> {
   };
 }
 
-/** More letters than a line of the widest label has room for; nothing longer is measured. */
-const LINE_MAX = 400;
-
 /** A label on each place, from the first free one; a sheet that is full is followed by another. */
 async function drawLabels(
   doc: PDFKit.PDFDocument,
@@ -145,19 +142,6 @@ async function drawLabels(
   o: PdfOptions,
   breathe: () => Promise<void>,
 ): Promise<void> {
-  const cut = (text: string, width: number) => {
-    const letters = [...text.slice(0, 2 * LINE_MAX)].slice(0, LINE_MAX);
-    const whole = letters.join('');
-    if (whole === text && doc.widthOfString(text) <= width) return text;
-    // The most letters that fit, by halves.
-    let [fits, not] = [0, letters.length + 1];
-    while (not - fits > 1) {
-      const n = (fits + not) >> 1;
-      if (doc.widthOfString(`${letters.slice(0, n).join('')}…`) <= width) fits = n;
-      else not = n;
-    }
-    return `${letters.slice(0, fits).join('').trimEnd()}…`;
-  };
   for (const [i, vm] of vms.entries()) {
     await breathe();
     const n = i + (o.first ?? 1) - 1;
@@ -180,7 +164,12 @@ async function drawLabels(
         .font(t.bold ? 'bold' : 'body')
         .fontSize(l.font / MM)
         .fillColor(INK)
-        .text(cut(t.text, l.text.width), l.text.x, l.text.y + k * l.line, { lineBreak: false });
+        .text(
+          fitLine(t.text, l.text.width, (s) => doc.widthOfString(s)),
+          l.text.x,
+          l.text.y + k * l.line,
+          { lineBreak: false },
+        );
     });
     doc.restore();
   }
@@ -505,6 +494,7 @@ export function createPdfRenderer(
       ? { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' }
       : await readLogo(dir, vm.company?.logo);
     const origin = publicUrl ?? o.origin;
+    if (o.zpl) return printZpl(vms, o.zpl, origin);
     return printPdf(vms, {
       paper: o.paper,
       ...(o.first ? { first: o.first } : {}),

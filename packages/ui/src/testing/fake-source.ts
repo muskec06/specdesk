@@ -1272,7 +1272,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     reportUrl: (object, view, query, lang) =>
       `/report/${object}/${view}?${query}&format=xlsx&lang=${lang}`,
     pdfUrl: (object, id, o) =>
-      `/pdf/${object}/${id}${o.view ? `/${o.view}` : ''}?lang=${o.lang}&paper=${o.paper}`,
+      `/pdf/${object}/${id}${o.view ? `/${o.view}` : ''}?lang=${o.lang}&paper=${o.paper}${o.zpl ? `&zpl=${o.zpl}` : ''}`,
     assetUrl: (path) => `/_app-assets/${path.replace(/^assets\//, '')}`,
     fileUrl: (object, id, field, fileId) =>
       `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}`,

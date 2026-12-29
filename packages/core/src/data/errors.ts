@@ -42,6 +42,10 @@ export const DATA_CODES = {
     title: 'signal value not taken',
     hint: 'the message says what is wrong with it; specdesk schema signals',
   },
+  DA024: {
+    title: 'code too fine for the label printer',
+    hint: 'its bars or squares would be under what a reader takes: a printer of 300 dpi, a larger label, or a shorter text',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

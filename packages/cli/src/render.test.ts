@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
@@ -204,6 +204,24 @@ describe('specdesk print', () => {
     const s = await run(['print', EXAMPLE, 'supplier', '@1', '--out', letter, '--paper', 'Letter']);
     expect(s.code).toBe(0);
     expect(readFileSync(letter).toString('latin1')).toContain('/MediaBox [0 0 612 792]');
+  }, 60_000);
+
+  it('writes a label as ZPL (D-341)', async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'sd-zpl-')), 'item.zpl');
+    const label = [resolve(EXAMPLE, '../inventory'), 'item', '@1', '--out', out];
+    const p = (...a: string[]) => run(['print', ...label, ...a]);
+    const r = await p('--view', 'roll', '--format', 'zpl', '--dpi', '300');
+    expect(r.stderr).toBe('');
+    expect(r.stdout).toMatch(/^wrote .*item\.zpl: item .+, ZPL 62 x 29 mm, 300 dpi$/);
+    expect(readFileSync(out, 'latin1')).toMatch(/^\^XA\^CI28\^PW732\^LL343[^]*\^BCN[^]*\^XZ\n$/);
+    expect((await p('--view', 'label', '--format', 'zpl')).stderr).toMatch(
+      /^cli --format zpl needs a print view with paper/,
+    );
+    expect((await p('--view', 'roll', '--format', 'zpl', '--dpi', '600')).stderr).toMatch(
+      /^cli unknown dpi '600'; 203 or 300/,
+    );
+    expect((await p('--dpi', '300')).stderr).toMatch(/^--dpi goes with --format zpl/);
+    expect((await p('--format', 'epl')).stderr).toMatch(/^unknown format 'epl'; pdf or zpl/);
   }, 60_000);
 
   it('refuses bad arguments', async () => {

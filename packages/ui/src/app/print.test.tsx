@@ -208,6 +208,14 @@ describe('print page', () => {
     expect(label.style.width).toBe('62mm');
     expect(document.querySelector('main style')!.textContent).toContain('size: 62mm 29mm');
     expect(screen.queryByRole('combobox', { name: 'Paper' })).toBeNull();
+    // For a label printer as ZPL (D-341), kept in this browser; a sheet stays a PDF.
+    const file = () => screen.getByRole('link', { name: /^Download/ });
+    expect(file().textContent).toBe('Download PDF');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'File' }), '300');
+    expect(file().textContent).toBe('Download ZPL');
+    expect(file().getAttribute('href')).toContain('&zpl=300');
+    expect(file().getAttribute('download')).toBe('PO-1.zpl');
+    expect(localStorage.getItem('specdesk.label-output')).toBe('300');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Format' }), 'shelf');
     await userEvent.selectOptions(
       await screen.findByRole('combobox', { name: 'First free place' }),
@@ -215,6 +223,8 @@ describe('print page', () => {
     );
     const moved = document.querySelector<HTMLElement>('[data-label]')!;
     expect([moved.style.left, moved.style.top]).toEqual(['105mm', '74.25mm']);
+    expect(screen.queryByRole('combobox', { name: 'File' })).toBeNull();
+    expect(file().getAttribute('href')).not.toContain('zpl');
   });
 
   it('has no print action while creating', async () => {

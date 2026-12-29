@@ -7,11 +7,13 @@ const WIDTHS =
     ' ',
   );
 const [TO_C, TO_B, START_B, START_C, STOP] = [99, 100, 104, 105, 106];
+/** What changes the set in a list of values, for who writes them in another language. */
+export const CODE128_SETS = { toC: TO_C, toB: TO_B, startC: START_C };
 /** Longer ones are too wide for paper: about 17 cm. */
 export const CODE128_MAX = 44;
 
 /** Values with start, check and stop; undefined: it cannot be drawn. */
-function valuesOf(text: string): number[] | undefined {
+export function code128Values(text: string): number[] | undefined {
   if (!text || text.length > CODE128_MAX || /[^ -~]/.test(text)) return undefined;
   const digits = (i: number) => /^\d*/.exec(text.slice(i))![0].length;
   // Two digits in one value, where that saves the change of the set.
@@ -46,7 +48,7 @@ const HEIGHT = 36;
 export function code128Path(
   text: string,
 ): { width: number; height: number; path: string } | undefined {
-  const values = valuesOf(text);
+  const values = code128Values(text);
   if (!values) return undefined;
   let x = QUIET;
   let path = '';

@@ -25,8 +25,8 @@ usage: specdesk <command>
   admin <command>                tenants, users, members, API keys (run for usage)
   render --text <dir> [<route>] [--as <role>] [--lang tr]
                                  print a screen as text (sample data unless --pglite --user)
-  print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter]
-                                 a record's print format as PDF (sample data unless --pglite --user)
+  print <dir> <object> <id|@n> --out <file> [--view <name>] [--format zpl [--dpi 300]] [--lang tr] [--paper Letter]
+                                 a record's print format as PDF, or ZPL for a label printer (sample data unless --pglite --user)
   jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now
   data export|import <dir> <object> [<file.csv>] --user <email>
                                  rows to CSV/JSON, or CSV into the app (run for options)
@@ -122,7 +122,7 @@ usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--t
 ## print
 
 ```text
-usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]
+usage: specdesk print <dir> <object> <id|@n> --out <file> [--view <name>] [--format zpl [--dpi 300]] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]
 ```
 
 ## data

@@ -123,6 +123,22 @@ try {
   check('its barcode is the number', got === `CODE_128 ${item.sku}`, got);
 
   await page.emulateMedia({ media: 'screen' });
+  // The same label for a label printer, as a file in its own language (D-341).
+  await page.getByRole('combobox', { name: 'File' }).selectOption('300');
+  const [roll] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download ZPL' }).click(),
+  ]);
+  const zpl = readFileSync(await roll.path(), 'latin1');
+  check(
+    'it comes as ZPL with the number in it',
+    roll.suggestedFilename().endsWith('.zpl') &&
+      /^\^XA\^CI28\^PW732\^LL343/.test(zpl) &&
+      zpl.includes(`${item.sku}^FS`) &&
+      zpl.trimEnd().endsWith('^XZ'),
+    `${roll.suggestedFilename()} ${zpl.slice(0, 200)}`,
+  );
+  await page.screenshot({ path: `${OUT}/zpl.png` });
   await page.goto(`${URL_}/item/${item.id}`);
   await qr.waitFor();
   await page.evaluate(() => (globalThis.document.documentElement.dataset.theme = 'dark'));

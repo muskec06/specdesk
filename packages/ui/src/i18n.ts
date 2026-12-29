@@ -87,6 +87,8 @@ const en = {
   'say.lockedNow': 'This record can no longer be changed.',
   'say.madeBefore': 'This was saved before.',
   'say.takenBack': 'This import was taken back before.',
+  'say.codeTooFine':
+    'The code would be too fine for this label printer. Choose 300 dpi or a larger label.',
   'say.tooManyRows': 'Too many rows for one file. Choose fewer first.',
   'say.refused': 'You may not do this.',
   'say.onlyRoles': 'Only {roles} can do this.',
@@ -610,6 +612,8 @@ const tr: Record<MessageKey, string> = {
   'say.lockedNow': 'Bu kayıt artık değiştirilemez.',
   'say.madeBefore': 'Bu daha önce kaydedildi.',
   'say.takenBack': 'Bu aktarım daha önce geri alındı.',
+  'say.codeTooFine':
+    'Kod bu etiket yazıcısı için fazla ince olurdu. 300 dpi veya daha büyük bir etiket seçin.',
   'say.tooManyRows': 'Tek dosya için çok fazla satır. Önce daha azını seçin.',
   'say.refused': 'Bunu yapma yetkiniz yok.',
   'say.onlyRoles': 'Bunu yalnızca {roles} yapabilir.',

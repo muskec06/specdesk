@@ -1123,13 +1123,13 @@ export interface AppSource extends DataSource {
   pdfUrl?(
     object: string,
     id: string,
-    o: { view?: string; lang: string; paper: string; first?: number },
+    o: { view?: string; lang: string; paper: string; first?: number; zpl?: number },
   ): string;
-  /** One PDF of several records (POST /<object>/_pdf, D-319). */
+  /** One PDF of several records (POST /<object>/_pdf, D-319), or ZPL for a label printer (D-341). */
   printMany?(
     object: string,
     ids: string[],
-    o: { view?: string; lang: string; paper: string; first?: number },
+    o: { view?: string; lang: string; paper: string; first?: number; zpl?: number },
   ): Promise<Blob>;
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
@@ -1297,7 +1297,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       ...(method === 'GET' ? { signal: reads.signal } : {}),
     }).catch(lost);
     if (res.status === 204) return undefined as T;
-    if (res.ok && res.headers.get('content-type') === 'application/pdf')
+    if (res.ok && /^application\/(pdf|zpl)$/.test(res.headers.get('content-type') ?? ''))
       return (await res.blob()) as T;
     const text = await res.text().catch(lost);
     let json: unknown;
@@ -1430,6 +1430,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     pdfUrl(object, id, o) {
       const q = new URLSearchParams({ lang: o.lang, paper: o.paper });
       if (o.first) q.set('first', String(o.first));
+      if (o.zpl) q.set('zpl', String(o.zpl));
       return `${base}/${enc(object)}/${enc(id)}/pdf${o.view ? `/${enc(o.view)}` : ''}?${q.toString()}`;
     },
     printMany: (object, ids, o) => call('POST', `/${enc(object)}/_pdf`, { ids, ...o }),

@@ -72,7 +72,15 @@ export type PdfRenderer = (
    * `origin`: the address the app was asked at, for the code of a record (D-312). `first`: the
    * first free place of a sheet of labels, from 1.
    */
-  opts: { view?: string; lang: string; paper: 'A4' | 'Letter'; origin?: string; first?: number },
+  opts: {
+    view?: string;
+    lang: string;
+    paper: 'A4' | 'Letter';
+    origin?: string;
+    first?: number;
+    /** For a label printer of so many dots an inch, instead of a PDF (D-341); needs `paper`. */
+    zpl?: 203 | 300;
+  },
 ) => Promise<Uint8Array | undefined>;
 
 /**

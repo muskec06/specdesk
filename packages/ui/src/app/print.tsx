@@ -16,6 +16,7 @@ import { cn } from '../cn.js';
 import { labelPaper, type Paper } from '../model/label.js';
 import { CodePicture } from './code-picture.js';
 import { LabelPage } from './label.js';
+import { LabelOutput, useLabelOutput } from './print-output.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 
@@ -51,6 +52,7 @@ export function PrintPage() {
   const [lang, setLang] = useState<Lang>(appLang);
   const [paper, setPaper] = useState<Paper>('A4');
   const [first, setFirst] = useState(1);
+  const [dpi, setDpi] = useLabelOutput();
   const def = model.objects.find((o) => o.name === object);
 
   // Paper is white: the print page ignores the dark theme while it is open.
@@ -84,6 +86,7 @@ export function PrintPage() {
 
   const labels = q.data?.label;
   const page = labels && labelPaper(labels, paper);
+  const zpl = labels && 'paper' in labels && dpi;
   let body;
   if (q.isError)
     body = (
@@ -164,6 +167,14 @@ export function PrintPage() {
             ))}
           </select>
         </label>
+        {labels && 'paper' in labels && source.pdfUrl ? (
+          <LabelOutput
+            lang={lang}
+            dpi={dpi}
+            onChange={setDpi}
+            className="flex items-center gap-1 text-sm"
+          />
+        ) : null}
         {q.data && source.pdfUrl ? (
           <Button asChild size="sm" variant="secondary" className="ml-auto">
             <a
@@ -172,10 +183,11 @@ export function PrintPage() {
                 lang,
                 paper,
                 ...(first > 1 && page?.places[first - 1] ? { first } : {}),
+                ...(zpl ? { zpl } : {}),
               })}
-              download={`${q.data.recordName}.pdf`}
+              download={`${q.data.recordName}.${zpl ? 'zpl' : 'pdf'}`}
             >
-              {t('print.pdf', lang)}
+              {t(zpl ? 'print.zpl' : 'print.pdf', lang)}
             </a>
           </Button>
         ) : null}

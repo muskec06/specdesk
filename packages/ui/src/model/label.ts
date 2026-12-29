@@ -6,6 +6,7 @@
 import {
   PRINT_MAX,
   SHEET_PAPER,
+  type CodeKind,
   sheetPlaces,
   type SheetDef,
   type PaperSize,
@@ -25,7 +26,7 @@ export interface LabelLayout {
   line: number;
   text: Box;
   lines: { text: string; bold?: true }[];
-  code?: Box & { shape: CodeShape };
+  code?: Box & { kind: CodeKind; shape: CodeShape };
   /** Lines there was no room for. */
   cut: string[];
   /** The code would be too small for a reader. */
@@ -39,7 +40,7 @@ const SMALLEST = 5;
 const LETTER = 0.7;
 const SHORTEST = 14;
 /** Narrowest module readers and label printers manage, in millimetres. */
-const MODULE = { qr: 0.25, code128: 0.17 };
+export const MODULE = { qr: 0.25, code128: 0.17 };
 
 const fieldsOf = (vm: PrintViewModel) => [...vm.header, ...vm.sections.flatMap((x) => x.items)];
 
@@ -93,7 +94,7 @@ export function labelLayout(vm: PrintViewModel, size: PaperSize, origin?: string
         text.height -= side + 1;
       }
     }
-    if (!codeCut) code = { ...box, shape };
+    if (!codeCut) code = { ...box, kind: drawn.kind, shape };
   }
   const all = linesOf(vm);
   // By the label and what its view lists, not by the words: one size on the whole sheet.

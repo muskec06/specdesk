@@ -153,6 +153,14 @@ shelf: { type: print, header: [sku], code: qr, sheet: { columns: 3, rows: 8, mar
   that is partly used, choose the first free place. In the API it is `POST /<object>/_pdf` with
   `{ids, view, lang, paper, first}`.
 - In the printer's window choose the size of the label and 100 %: "fit to page" moves the labels.
+- A label with `paper` also comes as **ZPL**, the language of label printers: choose **Label printer, 203 or 300 dpi**
+  on the print page or when printing several, and send the file to the printer as it is (its raw port, or a queue that
+  changes nothing). The printer draws texts and codes itself, so each bar is a whole number of dots wide. Lines and
+  cuts are those of the PDF. Letters its font may lack (Cyrillic, Greek, Arabic …) are sent as pictures. A code too fine
+  for the printer is refused (DA024). `specdesk print <app> item @1 --view roll --format zpl --dpi 300 --out label.zpl`;
+  in the API `zpl=203` or `zpl=300` beside `lang`.
+- This was made from the published language and read back by a renderer in the tests. **It was not tried on a printer**:
+  print one and read its code before you print a roll.
 
 `draft: [draft, pending]` on a `print` view names states of the workflow in which DRAFT (TASLAK) stands across every
 page: on the print page, on paper and in the PDF, so in every email that carries it. A reason of the app is a condition:

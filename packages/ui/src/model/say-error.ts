@@ -369,6 +369,7 @@ const RULES: Record<string, Rule[]> = {
   ],
   DA022: always('say.tooManyRows'),
   DA023: always('say.notAllowed'),
+  DA024: always('say.codeTooFine'),
   IM001: [[/^no field '([^]*)' in /, say('say.column', 'v')], ...always('say.columnSkip')],
   IM002: always('say.columnSkip'),
   IM003: [

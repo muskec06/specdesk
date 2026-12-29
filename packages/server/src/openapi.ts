@@ -331,8 +331,8 @@ function listParams(o: ObjectDef): Json[] {
   return params;
 }
 
-/** `prints`: the names of the object's print views. */
-function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
+/** `prints`: the names of the object's print views; `roll`: one is a label of its own size. */
+function objectPaths(o: ObjectDef, prints: string[], roll: boolean): [string, Json][] {
   const name = pascal(o.name);
   const tag = [o.name];
   const label = o.label['en'] ?? o.name;
@@ -353,11 +353,25 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
         description: 'First free place on a sheet of labels',
         schema: { type: 'integer', minimum: 1 },
       },
+      ...(roll
+        ? [
+            {
+              name: 'zpl',
+              in: 'query',
+              required: false,
+              description: 'ZPL for a label printer of so many dots an inch, instead of a PDF',
+              schema: { enum: [203, 300] },
+            },
+          ]
+        : []),
     ],
     responses: {
       '200': {
-        description: 'PDF file',
-        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+        description: roll ? 'PDF file, or ZPL' : 'PDF file',
+        content: {
+          'application/pdf': { schema: { type: 'string', format: 'binary' } },
+          ...(roll ? { 'application/zpl': { schema: { type: 'string' } } } : {}),
+        },
       },
       ...ERRORS,
     },
@@ -624,6 +638,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
                     lang: { enum: ['en', 'tr'] },
                     paper: { enum: ['A4', 'Letter'] },
                     first: { type: 'integer', minimum: 1 },
+                    ...(roll ? { zpl: { enum: [203, 300] } } : {}),
                   },
                 },
               },
@@ -3222,8 +3237,12 @@ export function toOpenApi(model: SpecModel): Json {
       .filter((v) => v.type === type && (object === undefined || v.object === object))
       .map((v) => v.name);
   if (named('report').length) Object.assign(paths, REPORT_PATHS);
+  /** Objects with a label of its own size, which a label printer takes. */
+  const rolls = new Set(
+    model.views?.flatMap((v) => (v.type === 'print' && v.paper ? [v.object] : [])),
+  );
   for (const o of objects)
-    for (const [k, v] of objectPaths(o, named('print', o.name))) paths[k] = v;
+    for (const [k, v] of objectPaths(o, named('print', o.name), rolls.has(o.name))) paths[k] = v;
   return {
     openapi: '3.1.0',
     info: {

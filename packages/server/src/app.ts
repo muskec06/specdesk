@@ -1197,10 +1197,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         /** What to print, checked: the object, its view, language and paper. */
         const printing = (
           name: string,
-          o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown },
+          o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown; zpl?: unknown },
         ) => {
           const def = object(name);
-          const { view, lang = 'en', paper = 'A4', first } = o;
+          const { view, lang = 'en', paper = 'A4', first, zpl } = o;
           const spec = model.views?.find(
             (v) => v.type === 'print' && v.object === def.name && (!view || v.name === view),
           );
@@ -1224,6 +1224,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
                 sheet ? `a place from 1 to ${places}` : 'this print is no sheet of labels',
               );
           }
+          if (zpl !== undefined && zpl !== 203 && zpl !== 300)
+            throw new ApiError('zpl', 'AP001', 'dots an inch of the label printer: 203 or 300');
+          if (zpl && !(spec?.type === 'print' && spec.paper))
+            throw new ApiError('zpl', 'AP001', 'only for a print view with paper: {width, height}');
           return {
             def,
             opts: {
@@ -1231,15 +1235,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               lang,
               paper: paper as 'A4' | 'Letter',
               ...(first === undefined ? {} : { first: Number(first) }),
+              ...(zpl === undefined ? {} : { zpl: zpl as 203 | 300 }),
             },
           };
         };
-        const sendPdf = (reply: FastifyReply, bytes: Uint8Array, name: string) =>
+        const sendPrint = (reply: FastifyReply, bytes: Uint8Array, name: string, zpl?: number) =>
           reply
-            .type('application/pdf')
+            .type(zpl ? 'application/zpl' : 'application/pdf')
             .header(
               'content-disposition',
-              `inline; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}`,
+              `${zpl ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(`${name}.${zpl ? 'zpl' : 'pdf'}`)}`,
             )
             .header('x-content-type-options', 'nosniff')
             .header('cache-control', 'private, no-store')
@@ -1248,22 +1253,23 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const printPdf = async (
           req: FastifyRequest<{
             Params: { object: string; id: string; view?: string };
-            Querystring: { lang?: string; paper?: string; first?: string };
+            Querystring: { lang?: string; paper?: string; first?: string; zpl?: string };
           }>,
           reply: FastifyReply,
         ) => {
-          const { lang, paper, first } = req.query;
+          const { lang, paper, first, zpl } = req.query;
           const { def, opts: o } = printing(req.params.object, {
             view: req.params.view,
             lang,
             paper,
             ...(first === undefined ? {} : { first: Number(first) }),
+            ...(zpl === undefined ? {} : { zpl: Number(zpl) }),
           });
           const doc = await records.get(req.ctx, def.name, req.params.id);
           if (!doc) throw notFound(def.name, req.params.id);
           const bytes = await pdf(db, req.ctx, def.name, doc.id, { ...o, origin: origin(req) });
           if (!bytes) throw notFound(def.name, req.params.id);
-          return sendPdf(reply, bytes, String(doc.record_name ?? doc.id));
+          return sendPrint(reply, bytes, String(doc.record_name ?? doc.id), o.zpl);
         };
         // The chosen records of a list as one PDF (D-319). A POST for the length of the list only.
         api.post<{ Params: { object: string } }>('/:object/_pdf', async (req, reply) => {
@@ -1285,7 +1291,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             origin: origin(req),
           });
           if (!bytes) throw notFound(def.name, String(ids[0]));
-          return sendPdf(reply, bytes, def.name);
+          return sendPrint(reply, bytes, def.name, o.zpl);
         });
         api.get('/:object/:id/pdf', printPdf);
         api.get('/:object/:id/pdf/:view', printPdf);

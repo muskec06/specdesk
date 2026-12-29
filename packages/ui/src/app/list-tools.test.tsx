@@ -173,6 +173,34 @@ describe('printing the chosen records (faz-32/05)', () => {
     ]);
     expect(URL.createObjectURL).toHaveBeenCalledOnce();
   });
+
+  it('asks for ZPL where the label printer is chosen (D-341)', async () => {
+    const roll = { object: 'item', name: 'roll', type: 'print', paper: { width: 62, height: 29 } };
+    const empty = { header: [], sections: [], tables: [], totals: [] };
+    const source = fakeSource({
+      model: { ...model, views: [{ ...roll, ...empty } as unknown as ViewDef] },
+      roles: ['buyer'],
+      signedIn: true,
+      records: { item: items() },
+    });
+    const asked: unknown[] = [];
+    source.printMany = (...a) => {
+      asked.push(a[2]);
+      return Promise.resolve(new Blob(['^XA']));
+    };
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    render(<App source={source} initialPath="/item" />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await select('Bolt');
+    await userEvent.click(await screen.findByRole('button', { name: 'Print' }));
+    const box = await screen.findByRole('dialog', { name: 'Print 1 record' });
+    await userEvent.selectOptions(within(box).getByRole('combobox', { name: 'File' }), '203');
+    await userEvent.click(within(box).getByRole('button', { name: 'Download ZPL' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(asked).toEqual([{ view: 'roll', lang: 'en', paper: 'A4', zpl: 203 }]);
+    localStorage.removeItem('specdesk.label-output');
+  });
 });
 
 describe('bulk actions', () => {

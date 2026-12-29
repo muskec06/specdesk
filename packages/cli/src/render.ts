@@ -119,6 +119,8 @@ import {
   renderViews,
   pdfPageCount,
   printPdf,
+  printZpl,
+  ZPL_DPI,
   readLogo,
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
@@ -225,6 +227,7 @@ export async function renderCommand(
         server: { type: 'string' },
         pdf: { type: 'string' },
         paper: { type: 'string' },
+        zpl: { type: 'string' },
       },
     });
   } catch (e) {
@@ -236,6 +239,8 @@ export async function renderCommand(
     return usage('pass --text (or --pdf <file> on a print route)');
   const paper = v.paper ?? 'A4';
   if (paper !== 'A4' && paper !== 'Letter') return usage(`unknown paper '${paper}'; A4 or Letter`);
+  const zpl = ZPL_DPI.find((n) => String(n) === v.zpl);
+  if (v.zpl !== undefined && !zpl) return usage(`unknown dpi '${v.zpl}'; ${ZPL_DPI.join(' or ')}`);
   if (dir === undefined || extra.length) return usage('render needs <dir> and one <route>');
   const lang = v.lang ?? 'en';
   if (lang !== 'en' && lang !== 'tr') return usage(`unknown language '${lang}'`);
@@ -570,6 +575,15 @@ export async function renderCommand(
       }
       const vm = recordId ? await loadPrintView(source, model, object, recordId, pv, o) : undefined;
       if (!vm) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+      if (zpl && v.pdf !== undefined) {
+        if (!vm.label || !('paper' in vm.label))
+          return usage('--format zpl needs a print view with paper: {width, height}');
+        const bytes = await printZpl([vm], zpl, env['PUBLIC_URL']?.replace(/\/+$/, ''));
+        await writeFile(v.pdf, bytes);
+        const { width, height } = vm.label.paper;
+        const out = `wrote ${v.pdf}: ${object} ${vm.recordName}, ZPL ${width} x ${height} mm, ${zpl} dpi`;
+        return { code: 0, stdout: out, stderr: '' };
+      }
       if (v.pdf !== undefined) {
         const own = vm.company?.ownLogo
           ? await createOrganisations(db).logo(ctx.tenantId!)
@@ -657,9 +671,9 @@ export async function renderCommand(
 }
 
 export const PRINT_USAGE =
-  'usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]';
+  'usage: specdesk print <dir> <object> <id|@n> --out <file> [--view <name>] [--format zpl [--dpi 300]] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]';
 
-/** `specdesk print`: a record's print format as a PDF file (D-113); `render --pdf` underneath. */
+/** `specdesk print`: a record's print format as a PDF file (D-113) or ZPL (D-341); `render --pdf` underneath. */
 export async function printCommand(
   args: readonly string[],
   env: Record<string, string | undefined> = process.env,
@@ -672,6 +686,8 @@ export async function printCommand(
       options: {
         out: { type: 'string' },
         view: { type: 'string' },
+        format: { type: 'string' },
+        dpi: { type: 'string' },
         pglite: { type: 'string' },
         user: { type: 'string' },
         tenant: { type: 'string' },
@@ -689,9 +705,16 @@ export async function printCommand(
   }
   const { values: v, positionals: p } = parsed;
   if (p.length !== 3 || !v.out) return { code: 2, stdout: '', stderr: PRINT_USAGE };
+  const wrong =
+    v.format !== undefined && !['pdf', 'zpl'].includes(v.format)
+      ? `unknown format '${v.format}'; pdf or zpl`
+      : v.dpi !== undefined && v.format !== 'zpl'
+        ? '--dpi goes with --format zpl'
+        : undefined;
+  if (wrong) return { code: 2, stdout: '', stderr: `${wrong}\n${PRINT_USAGE}` };
   const [dir, object, id] = p as [string, string, string];
   const route = `/${object}/${id}/print${v.view ? `/${v.view}` : ''}`;
-  const pass: string[] = [];
+  const pass: string[] = v.format === 'zpl' ? ['--zpl', v.dpi ?? '203'] : [];
   for (const k of ['pglite', 'user', 'tenant', 'as', 'lang', 'paper'] as const)
     if (v[k] !== undefined) pass.push(`--${k}`, v[k]);
   return renderCommand([dir, route, '--pdf', v.out, ...pass], env);
