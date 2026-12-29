@@ -68,6 +68,8 @@ import {
   createLiveHub,
   createSignalAlerts,
   createSignalHub,
+  REPORT_FORMATS,
+  type ReportFormat,
   rowTexts,
   type LiveHub,
   limitedRows,
@@ -187,7 +189,7 @@ export interface ServerOptions {
   takeOut?: Pick<TakeOutOptions, 'app' | 'specdesk'>;
   /** Renders print formats as PDF (D-113); `GET /<object>/<id>/pdf` and hook attachPdf are off when unset. */
   pdf?: PdfRenderer;
-  /** A report as an Excel file; `GET /_reports/<object>/<view>?format=xlsx` is off when unset. */
+  /** A report as a file; `GET /_reports/<object>/<view>?format=xlsx|pdf` is off when unset. */
   reportFile?: ReportFile;
   /** The app's `assets/` folder (company logo, D-111), served at /_app-assets/; off when unset. */
   assetsDir?: string;
@@ -306,12 +308,12 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 /** A Fastify app serving one app spec as a REST API (D-032). */
 /** The file of an import, alone or with the fields and options chosen for its columns and cells. */
 const XLSX = XLSX_TYPE;
-/** Makes the Excel file of a report with the rights of `ctx`. */
+/** Makes the file of a report with the rights of `ctx`. */
 export type ReportFile = (
   db: Db,
   ctx: Ctx,
   report: { object: string; view: string; query: string },
-  lang: string | null,
+  o: { format: ReportFormat; lang: string | null; paper?: 'A4' | 'Letter' },
 ) => Promise<Buffer>;
 const EXPORT_TYPES: Record<ExportFormat, string> = {
   csv: 'text/csv; charset=utf-8',
@@ -1055,22 +1057,26 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           const { object: o, view } = req.params;
           const format = query.get('format');
           if (format === null) return { data: await report(req.ctx, o, view, query) };
-          if (format !== 'xlsx' || !opts.reportFile)
+          const kind = REPORT_FORMATS.find((x) => x === format);
+          if (!kind || !opts.reportFile)
             throw new ApiError('format', 'AP001', `a report has no format '${format}'`);
           const lang = query.get('lang');
-          for (const k of ['format', 'lang']) query.delete(k);
+          const paper = query.get('paper') ?? 'A4';
+          if (paper !== 'A4' && paper !== 'Letter')
+            throw new ApiError('paper', 'AP001', 'paper is A4 or Letter');
+          for (const k of ['format', 'lang', 'paper']) query.delete(k);
           // Refuses a wrong one with a status, before the file is made.
           await report(req.ctx, o, view, query);
           const file = await opts.reportFile(
             db,
             req.ctx,
             { object: o, view, query: query.toString() },
-            lang,
+            { format: kind, lang, paper },
           );
           const stamp = localDate(new Date(), model.app.timezone);
           return reply
-            .header('content-type', XLSX)
-            .header('content-disposition', `attachment; filename="${o}-${view}-${stamp}.xlsx"`)
+            .header('content-type', kind === 'pdf' ? 'application/pdf' : XLSX)
+            .header('content-disposition', `attachment; filename="${o}-${view}-${stamp}.${kind}"`)
             .header('cache-control', 'no-store')
             .send(file);
         },

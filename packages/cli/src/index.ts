@@ -67,7 +67,7 @@ export const USAGE = [
   '                                 what upgrading the database would change; changes nothing',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
   '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
-  '                                 print a screen as text (sample data unless --pglite --user)',
+  '                                 print a screen as text (sample data unless --pglite --user); a report with --pdf <file>',
   '  print <dir> <object> <id|@n> --out <file> [--view <name>] [--format zpl [--dpi 300]] [--lang tr] [--paper Letter]',
   "                                 a record's print format as PDF, or ZPL for a label printer (sample data unless --pglite --user)",
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',

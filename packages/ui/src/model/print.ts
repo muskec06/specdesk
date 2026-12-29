@@ -18,7 +18,7 @@ import { label, t, type Lang } from '../i18n.js';
 import { recordCode, type CodeModel } from './codes.js';
 import { matches } from './filters.js';
 import { formatValue, recordTitle } from './format.js';
-import type { DataSource, DocLike } from './source.js';
+import type { DataSource, DocLike, Organisation } from './source.js';
 import {
   fieldOf,
   findView,
@@ -113,6 +113,27 @@ export function defaultPrint(def: ObjectDef): PrintViewDef {
   };
 }
 
+/** Who stands at the top of a paper. */
+export function companyOf(
+  model: SpecModel,
+  org: Organisation | undefined,
+  lang: Lang,
+): PrintViewModel['company'] {
+  // What the organisation filled in stands in for the app's `company` as a whole: an address of
+  // somebody else beside its name would be worse than none.
+  if (org?.filled)
+    return {
+      name: org.name,
+      ...(org.address ? { address: org.address } : {}),
+      ...(org.logo ? { ownLogo: org.logo } : {}),
+      foot: [
+        ...(org.tax_no ? [t('organisation.taxNo', lang, { no: org.tax_no })] : []),
+        ...[org.phone, org.email, org.website].filter((x) => x !== null),
+      ],
+    };
+  return model.app.company ? { ...model.app.company } : undefined;
+}
+
 /**
  * The print document of record `id` with print view `view` (undefined: the object's first print
  * view, else the default format). Undefined when the record is not found or hidden.
@@ -198,19 +219,8 @@ export async function loadPrintView(
   // No room for the company on a label.
   if (vm.label) return vm;
   const org = await source.organisation?.();
-  // What the organisation filled in stands in for the app's `company` as a whole: an address of
-  // somebody else beside its name would be worse than none.
-  if (org?.filled)
-    vm.company = {
-      name: org.name,
-      ...(org.address ? { address: org.address } : {}),
-      ...(org.logo ? { ownLogo: org.logo } : {}),
-      foot: [
-        ...(org.tax_no ? [t('organisation.taxNo', o.lang, { no: org.tax_no })] : []),
-        ...[org.phone, org.email, org.website].filter((x) => x !== null),
-      ],
-    };
-  else if (model.app.company) vm.company = { ...model.app.company };
+  const company = companyOf(model, org, o.lang);
+  if (company) vm.company = company;
   if (spec.footer)
     vm.footer = label(spec.footer, o.lang).replace(COMPANY_TEXT, (_, key: string) => {
       const from: Partial<Record<string, string | null>> = org?.filled

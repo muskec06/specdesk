@@ -4348,7 +4348,15 @@
                   },
                   "attach": {
                     "type": "boolean",
-                    "description": "with the report as an Excel file"
+                    "description": "with the report as a file"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "xlsx",
+                      "pdf"
+                    ],
+                    "description": "which file; else xlsx"
                   }
                 }
               }
@@ -5872,7 +5880,7 @@
           "reports"
         ],
         "summary": "A report view of the app, over the rows the caller may read",
-        "description": "Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file when the host makes them.",
+        "description": "Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file, `format=pdf` with a paper, when the host makes them.",
         "parameters": [
           {
             "name": "object",
@@ -5895,7 +5903,8 @@
             "in": "query",
             "schema": {
               "enum": [
-                "xlsx"
+                "xlsx",
+                "pdf"
               ]
             }
           },
@@ -5907,6 +5916,17 @@
               "enum": [
                 "en",
                 "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "description": "With format=pdf",
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
               ]
             }
           }

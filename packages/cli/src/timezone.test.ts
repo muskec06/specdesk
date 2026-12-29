@@ -178,7 +178,7 @@ it('emails at 05:00 there, also after the time zone was changed', async () => {
   await alignReportMails(db, model.app, NOW);
   const [mail] = await inUtc.list(boss);
   expect(new Date(mail!.next_run_at).toISOString()).toBe('2026-12-24T02:00:00.000Z');
-  const build = reportBuilder(db, () => model);
+  const build = reportBuilder(db, () => model, '.');
   const at = new Date('2026-12-24T02:00:05Z');
   expect(await queueReportMails(db, model.app, build, at)).toBe(1);
   expect(await queueReportMails(db, model.app, build, at)).toBe(0);

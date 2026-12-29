@@ -5,7 +5,7 @@ import type { ChartModel } from '../model/dashboard.js';
 import { MemoryRouter, useLocation } from 'react-router';
 import { Chart } from './charts.js';
 import { partColors, seriesColor } from './colors.js';
-import { stepOf } from './heat-chart.js';
+import { stepOf } from '../model/heat.js';
 import { stackColors } from './stack-chart.js';
 import { tidyNumber } from './widgets.js';
 

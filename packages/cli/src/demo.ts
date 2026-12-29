@@ -25,6 +25,7 @@ import { existsSync } from 'node:fs';
 import { packageAssets } from './package-assets.js';
 import { join, resolve } from 'node:path';
 import { alertWords } from './alert-words.js';
+import { reportFile } from './report-mails.js';
 import type { ServeConfig } from './config.js';
 import type { Serving } from './serve.js';
 
@@ -103,6 +104,7 @@ export async function serveDemo(
       hooks,
       files: data.files,
       pdf: createPdfRenderer(model, dir, config.publicUrl),
+      reportFile: reportFile(() => model, dir),
       alertWords: alertWords(model),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,

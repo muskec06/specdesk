@@ -197,3 +197,13 @@ export async function heatChart(
     ),
   };
 }
+
+/** Shades of a heat map, on the screen and on paper. */
+export const SHADES = 5;
+
+/** Which shade a value has: the lowest value has the first, the highest the last. */
+export function stepOf(value: number, heat: NonNullable<ChartModel['heat']>): number {
+  const span = heat.to - heat.from;
+  if (span <= 0) return value ? SHADES - 1 : 0;
+  return Math.max(0, Math.ceil(((value - heat.from) / span) * SHADES) - 1);
+}

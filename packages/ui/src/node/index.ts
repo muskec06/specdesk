@@ -34,6 +34,7 @@ export { loadTree, type TreeLevel, type TreeNode } from '../model/tree.js';
 export { loadReportView, type ReportViewModel } from '../model/report.js';
 export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from '../model/print.js';
 export {
+  companyLogo,
   createPdfRenderer,
   pdfPageCount,
   printPdf,
@@ -42,6 +43,7 @@ export {
   type PdfLogo,
   type PdfOptions,
 } from './pdf.js';
+export { reportPaper, reportPdf, type ReportPaper } from './report-pdf.js';
 export {
   CALENDAR_LIMIT,
   addDays,

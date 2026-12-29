@@ -332,6 +332,14 @@ views:
 - On a form they stand among the other fields, nobody types them, and they change as soon as another record is picked.
 - Measures and filters read the record's own fields only, so such a group leads to no list of its records.
 
+### A report on paper
+
+"Export" on a report gives a PDF of what is on the screen: the filters in words, the chart, the groups with their subtotals
+and marks, the total, and at the top the company as on prints. It stands upright where its columns fit, else across the page.
+What is wider than a page comes in parts that repeat the first columns; a number is never cut or wrapped. The API has it
+(`GET /api/v1/_reports/<object>/<view>?format=pdf&lang=tr&paper=Letter`), the command line
+(`specdesk render <dir> /<object>/views/<report> --pdf <file>`), and [reports by email](email.md#reports-by-email) bring it along.
+
 ### A group across
 
 `columns` names the one of a report's groups that goes across, so that categories go down and months across:
@@ -353,7 +361,7 @@ sales:
   of more than 31 months, days or years shows only those with records.
 - Dates go from old to new; `sort: -<the date>` turns them round. Options go in their order, names by the alphabet.
   `sort` by a measure puts the rows in the order of their totals.
-- A cell, a row and a month lead to their records. The Excel file, the CSV file and the email have the same table, and
+- A cell, a row and a month lead to their records. The PDF, the Excel file, the CSV file and the email have the same table, and
   on a phone the first column stays in view.
 
 A list with `group_by` stands in groups, each under a heading with its number of records:

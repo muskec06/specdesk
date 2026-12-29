@@ -1,45 +1,69 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Builds a report email with the rights its person has now (faz-21/03). */
-import type { BuildReport, Ctx, Db } from '@specdesk/core';
+import type { BuildReport, Ctx, Db, ReportFormat } from '@specdesk/core';
 import type { ReportFile } from '@specdesk/server';
 import { localDate, modelFor, type SpecModel } from '@specdesk/spec';
 import {
   SourceError,
+  companyLogo,
   createRecordSource,
   loadReportView,
   reportMail,
+  reportPaper,
+  reportPdf,
   reportSheet,
+  type ReportViewModel,
 } from '@specdesk/ui/node';
 
 const langOf = (spec: SpecModel, wanted: string | null) =>
   (wanted ?? spec.app.languages?.[0] ?? 'en') === 'tr' ? 'tr' : 'en';
 
-const load = (
+type Wanted = { object: string; view: string; query: string };
+
+/** A report as its reader sees it, and its files. */
+async function loadFor(
   db: Db,
+  dir: string,
   spec: SpecModel,
   ctx: Ctx,
-  m: { object: string; view: string; query: string },
+  m: Wanted,
   lang: 'en' | 'tr',
   now: Date,
-) =>
-  loadReportView(createRecordSource(db, spec, ctx, now), spec, m.object, m.view, m.query, {
+): Promise<{
+  vm: ReportViewModel;
+  file: (format: ReportFormat, paper?: 'A4' | 'Letter') => Promise<Buffer>;
+}> {
+  const source = createRecordSource(db, spec, ctx, now);
+  const o = {
     lang,
     now,
-    ...(ctx.userId ? { userId: ctx.userId } : {}),
+    userId: ctx.userId ?? '',
     roles: [...(ctx.roles ?? [])],
-  });
+  };
+  const vm = await loadReportView(source, spec, m.object, m.view, m.query, o);
+  return {
+    vm,
+    file: async (format, paper) => {
+      if (format === 'xlsx') return reportSheet(vm, lang);
+      const page = await reportPaper(source, spec, vm, o);
+      const logo = await companyLogo(db, dir, ctx.tenantId, page.company);
+      return reportPdf(page, { ...(paper ? { paper } : {}), ...(logo ? { logo } : {}), now });
+    },
+  };
+}
 
-/** The download of a report as an Excel file (faz-25/01b). */
-export function reportFile(model: () => SpecModel): ReportFile {
-  return async (db, ctx, report, wanted) => {
+/** The download of a report as an Excel file (faz-25/01b) or a PDF (faz-36/05). */
+export function reportFile(model: () => SpecModel, dir: string): ReportFile {
+  return async (db, ctx, report, o) => {
     const spec = modelFor(model(), ctx.roles);
-    const lang = langOf(spec, wanted);
-    return reportSheet(await load(db, spec, ctx, report, lang, new Date()), lang);
+    const lang = langOf(spec, o.lang);
+    const { file } = await loadFor(db, dir, spec, ctx, report, lang, new Date());
+    return file(o.format, o.paper);
   };
 }
 
 /** `model` is read at each run: the studio can change it while the server runs. */
-export function reportBuilder(db: Db, model: () => SpecModel): BuildReport {
+export function reportBuilder(db: Db, model: () => SpecModel, dir: string): BuildReport {
   return async (ctx, m, wanted, now) => {
     const spec = modelFor(model(), ctx.roles);
     const lang = langOf(spec, wanted);
@@ -48,14 +72,15 @@ export function reportBuilder(db: Db, model: () => SpecModel): BuildReport {
     );
     if (gone) return { problem: `no report '${m.view}' on ${m.object}` };
     try {
-      const vm = await load(db, spec, ctx, m, lang, now);
+      const { vm, file } = await loadFor(db, dir, spec, ctx, m, lang, now);
       const app = spec.app.label;
       const mail = reportMail(vm, { lang, app: app?.[lang] ?? app?.['en'] ?? spec.app.name });
       if (!m.attach || mail.empty) return mail;
+      const format = m.format ?? 'xlsx';
       const day = localDate(now, spec.app.timezone);
       return {
         ...mail,
-        file: { name: `${m.object}-${m.view}-${day}.xlsx`, content: await reportSheet(vm, lang) },
+        file: { name: `${m.object}-${m.view}-${day}.${format}`, content: await file(format) },
       };
     } catch (e) {
       // Refused with a reason: the person sees it. Anything else is a failure to try again.

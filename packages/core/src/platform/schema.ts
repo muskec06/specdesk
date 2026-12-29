@@ -267,6 +267,8 @@ ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS html text;
 ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS file bytea;
 ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS file_name text;
 ALTER TABLE sd_core.report_mails ADD COLUMN IF NOT EXISTS attach boolean NOT NULL DEFAULT false;
+ALTER TABLE sd_core.report_mails ADD COLUMN IF NOT EXISTS format text NOT NULL DEFAULT 'xlsx'
+  CHECK (format IN ('xlsx', 'pdf'));
 CREATE TABLE IF NOT EXISTS sd_core.repeats (
   id uuid PRIMARY KEY,
   tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
@@ -513,10 +515,10 @@ CREATE TABLE IF NOT EXISTS sd_core.history_checks (
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
  * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04); 29: files with everything of an organisation (faz-26/05b);
- * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a); 33: one of them silenced for a time (faz-31/07b); 34: chained history (faz-32/08); 35: alerts of signals (faz-34/06); 36: those of one record silenced for a time (faz-35/01b); 37: what the nightly look at the history found (faz-35/07). Raise it with every change to
+ * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01); 32: numbers past their limit (faz-31/07a); 33: one of them silenced for a time (faz-31/07b); 34: chained history (faz-32/08); 35: alerts of signals (faz-34/06); 36: those of one record silenced for a time (faz-35/01b); 37: what the nightly look at the history found (faz-35/07); 38: the kind of file of a report email (faz-36/05). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 37;
+export const PLATFORM_SCHEMA_VERSION = 38;
 
 /** The platform schema whose history is chained; what is older gets its chain on the way in. */
 export const CHAINED_SINCE = 34;

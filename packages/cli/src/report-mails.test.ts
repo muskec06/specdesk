@@ -72,7 +72,7 @@ beforeAll(async () => {
     db,
     model,
     emailOutbox: true,
-    reportFile: reportFile(() => model),
+    reportFile: reportFile(() => model, '.'),
     logLevel: 'silent',
   });
   for (const who of ['boss', 'rep']) {
@@ -116,7 +116,7 @@ const queue = (now: Date, m = model) =>
   queueReportMails(
     db,
     m.app,
-    reportBuilder(db, () => m),
+    reportBuilder(db, () => m, '.'),
     now,
   );
 async function sent(): Promise<MailMessage[]> {
@@ -165,7 +165,12 @@ it('downloads a report as an Excel file with numbers, a total and only the rows 
   ]);
   expect([...rows[4]!.numbers]).toEqual([1, 2]);
   expect(readXlsx((await get('rep', 'format=xlsx')).rawPayload).rows).toHaveLength(4);
-  expect((await get('boss', 'format=pdf')).statusCode).toBe(400);
+  const pdf = await get('boss', 'format=pdf&lang=tr&paper=Letter');
+  expect(pdf.headers['content-type']).toBe('application/pdf');
+  expect(pdf.headers['content-disposition']).toMatch(/deal-by_region-\d{4}-\d\d-\d\d\.pdf/);
+  expect(pdf.rawPayload.toString('latin1')).toContain('/MediaBox [0 0 612 792]');
+  expect((await get('boss', 'format=pdf&paper=A3')).statusCode).toBe(400);
+  expect((await get('boss', 'format=doc')).statusCode).toBe(400);
   expect((await get('boss', 'format=xlsx&nope=1')).statusCode).toBe(422);
 });
 
@@ -181,7 +186,19 @@ it('attaches the Excel file when asked to, and keeps it no longer than the email
   expect(readXlsx(files[0]!.content).rows.at(-1)!.cells).toEqual(['Total', '2', '107.5']);
   const left = await db.query(sql`SELECT id FROM sd_core.outbox WHERE file IS NOT NULL`);
   expect(left).toEqual([]);
-  expect((await mails().list(boss)).map((m) => m.attach)).toEqual([true, true]);
+  expect((await mails().list(boss)).map((m) => [m.attach, m.format])).toEqual([
+    [true, 'xlsx'],
+    [true, 'xlsx'],
+  ]);
+});
+
+it('attaches a PDF when that was asked for (faz-36/05)', async () => {
+  await mails().save(boss, { ...daily, attach: true });
+  await mails().save(boss, { ...daily, attach: true, format: 'pdf' });
+  expect(await queue(at('2026-12-24'))).toBe(1);
+  const [file] = (await sent()).flatMap((m) => m.attachments ?? []);
+  expect(file!.filename).toBe('deal-by_region-2026-12-24.pdf');
+  expect(file!.content.subarray(0, 5).toString()).toBe('%PDF-');
 });
 
 it('sends one email for several missed days, and none twice', async () => {
@@ -243,7 +260,7 @@ it('sends nothing to who left or may not read it any more, and says why a report
 it('tries one again that failed, without holding up the others', async () => {
   await mails().save(boss, daily);
   await mails().save(rep, daily);
-  const build = reportBuilder(db, () => model);
+  const build = reportBuilder(db, () => model, '.');
   const now = at('2026-12-24');
   const broken = queueReportMails(
     db,

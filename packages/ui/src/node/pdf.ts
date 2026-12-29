@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import { createOrganisations, DataError, type PdfRenderer } from '@specdesk/core';
+import { createOrganisations, DataError, type Db, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
 import { codeShape, codeSize, type CodeModel } from '../model/codes.js';
 import { t } from '../i18n-more.js';
@@ -40,9 +40,9 @@ export interface PdfOptions {
   now?: Date;
 }
 
-const MARGIN = 42; // about 15 mm
-const INK = '#111111';
-const MUTED = '#555555';
+export const MARGIN = 42; // about 15 mm
+export const INK = '#111111';
+export const MUTED = '#555555';
 const RULE = '#bbbbbb';
 const PAD = 4; // vertical cell padding
 const HPAD = 6; // horizontal cell padding
@@ -71,6 +71,18 @@ export async function readLogo(
   } catch {
     return undefined;
   }
+}
+
+/** The logo the organisation uploaded, else the one of the app. */
+export async function companyLogo(
+  db: Db,
+  dir: string,
+  tenantId: string,
+  company: PrintViewModel['company'],
+): Promise<PdfLogo | undefined> {
+  const own = company?.ownLogo ? await createOrganisations(db).logo(tenantId) : undefined;
+  if (own) return { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' };
+  return readLogo(dir, company?.logo);
 }
 
 /** Width and height of an SVG from its attributes or viewBox. */
@@ -104,15 +116,7 @@ export async function printPdf(
       CreationDate: o.now ?? new Date(),
     },
   });
-  const chunks: Buffer[] = [];
-  doc.on('data', (c: Buffer) => chunks.push(c));
-  const done = new Promise<Buffer>((ok, fail) => {
-    doc.on('end', () => ok(Buffer.concat(chunks)));
-    doc.on('error', fail);
-  });
-
-  doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
-  doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
+  const done = collect(doc);
   const breathe = breather();
   if (label) await drawLabels(doc, all, label.places, o, breathe);
   else
@@ -124,8 +128,20 @@ export async function printPdf(
   return done;
 }
 
+/** The bytes of a document once it has ended; its fonts are registered. */
+export function collect(doc: PDFKit.PDFDocument): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  doc.on('data', (c: Buffer) => chunks.push(c));
+  doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
+  doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
+  return new Promise<Buffer>((ok, fail) => {
+    doc.on('end', () => ok(Buffer.concat(chunks)));
+    doc.on('error', fail);
+  });
+}
+
 /** Drawing is work without a pause: lets the other requests of the server through now and then. */
-function breather(): () => Promise<void> {
+export function breather(): () => Promise<void> {
   let last = performance.now();
   return async () => {
     if (performance.now() - last < 20) return;
@@ -175,6 +191,49 @@ async function drawLabels(
   }
 }
 
+/** Name and address of the company on the left, its logo on the right, a line below. */
+export function drawCompany(
+  doc: PDFKit.PDFDocument,
+  company: { name: string; address?: string },
+  logo?: PdfLogo,
+): void {
+  const left = MARGIN;
+  const right = doc.page.width - MARGIN;
+  const width = right - left;
+  const font = (name: 'body' | 'bold', size: number, color = INK) =>
+    doc.font(name).fontSize(size).fillColor(color);
+  const top = doc.y;
+  font('bold', 12).text(company.name, left, top, { width: width * 0.6 });
+  if (company.address) font('body', 9, MUTED).text(company.address, { width: width * 0.6 });
+  let logoBottom = top;
+  if (logo) {
+    const boxW = 160;
+    const boxH = 30;
+    if (logo.type === 'svg') {
+      const svg = logo.data.toString('utf8');
+      const [w, h] = svgSize(svg);
+      const scale = Math.min(boxW / w, boxH / h);
+      SVGtoPDF(doc, svg, right - w * scale, top, {
+        width: w * scale,
+        height: h * scale,
+        fontCallback: () => 'body',
+      });
+      logoBottom = top + h * scale;
+    } else {
+      // A picture that cannot be drawn must not keep the document from being printed.
+      try {
+        doc.image(logo.data, right - boxW, top, { fit: [boxW, boxH], align: 'right' });
+        logoBottom = top + boxH;
+      } catch {
+        doc.x = left;
+      }
+    }
+  }
+  doc.y = Math.max(doc.y, logoBottom) + 8;
+  doc.moveTo(left, doc.y).lineTo(right, doc.y).lineWidth(0.6).strokeColor(RULE).stroke();
+  doc.y += 12;
+}
+
 /** One record on as many pages as it takes. */
 async function drawPages(
   doc: PDFKit.PDFDocument,
@@ -199,39 +258,7 @@ async function drawPages(
   const font = (name: 'body' | 'bold', size: number, color = INK) =>
     doc.font(name).fontSize(size).fillColor(color);
 
-  // Company block: name and address on the left, logo on the right.
-  if (vm.company) {
-    const top = doc.y;
-    font('bold', 12).text(vm.company.name, left, top, { width: width * 0.6 });
-    if (vm.company.address) font('body', 9, MUTED).text(vm.company.address, { width: width * 0.6 });
-    let logoBottom = top;
-    if (o.logo) {
-      const boxW = 160;
-      const boxH = 30;
-      if (o.logo.type === 'svg') {
-        const svg = o.logo.data.toString('utf8');
-        const [w, h] = svgSize(svg);
-        const scale = Math.min(boxW / w, boxH / h);
-        SVGtoPDF(doc, svg, right - w * scale, top, {
-          width: w * scale,
-          height: h * scale,
-          fontCallback: () => 'body',
-        });
-        logoBottom = top + h * scale;
-      } else {
-        // A picture that cannot be drawn must not keep the document from being printed.
-        try {
-          doc.image(o.logo.data, right - boxW, top, { fit: [boxW, boxH], align: 'right' });
-          logoBottom = top + boxH;
-        } catch {
-          doc.x = left;
-        }
-      }
-    }
-    doc.y = Math.max(doc.y, logoBottom) + 8;
-    rule(doc.y);
-    doc.y += 12;
-  }
+  if (vm.company) drawCompany(doc, vm.company, o.logo);
 
   /** Draws a code, at most `room` wide; undefined where it cannot be drawn. */
   const code = (c: CodeModel, x: (w: number) => number, y: number, room: number) => {
@@ -434,22 +461,43 @@ async function drawPages(
     doc.switchToPage(p);
     doc.page.margins.bottom = 0;
     if (vm.draft) mark(t('print.draft', vm.lang));
-    const y = doc.page.height - MARGIN + 14;
-    if (vm.company?.foot?.length)
-      font('body', 7, MUTED).text(vm.company.foot.join('  ·  '), left, y + 13, {
+    drawFoot(doc, vm.recordName, [p - start + 1, range.count - start], vm.lang, vm.company?.foot);
+  }
+}
+
+/** What it is and the page number in the bottom margin, with what the company wants there. */
+export function drawFoot(
+  doc: PDFKit.PDFDocument,
+  name: string,
+  [n, total]: [number, number],
+  lang: Lang,
+  foot: string[] = [],
+): void {
+  const width = doc.page.width - 2 * MARGIN;
+  const y = doc.page.height - MARGIN + 14;
+  if (foot.length)
+    doc
+      .font('body')
+      .fontSize(7)
+      .fillColor(MUTED)
+      .text(foot.join('  ·  '), MARGIN, y + 13, {
         width,
         height: 9,
         align: 'center',
         ellipsis: true,
       });
-    font('body', 8, MUTED).text(vm.recordName, left, y, { width: width / 2, lineBreak: false });
-    font('body', 8, MUTED).text(
-      t('print.page', vm.lang, { n: p - start + 1, total: range.count - start }),
-      left + width / 2,
-      y,
-      { width: width / 2, align: 'right', lineBreak: false },
-    );
-  }
+  doc.font('body').fontSize(8).fillColor(MUTED);
+  const page = t('print.page', lang, { n, total });
+  const side = doc.widthOfString(page);
+  doc.text(
+    fitLine(name, width - side - 12, (x) => doc.widthOfString(x)),
+    MARGIN,
+    y,
+    {
+      lineBreak: false,
+    },
+  );
+  doc.text(page, MARGIN + width - side, y, { lineBreak: false });
 }
 
 /** Number of pages in a PDF made by printPdf (tests, CLI summary). */
@@ -489,10 +537,7 @@ export function createPdfRenderer(
     }
     const vm = vms[0];
     if (!vm) return undefined;
-    const own = vm.company?.ownLogo ? await createOrganisations(db).logo(ctx.tenantId) : undefined;
-    const logo: PdfLogo | undefined = own
-      ? { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' }
-      : await readLogo(dir, vm.company?.logo);
+    const logo = await companyLogo(db, dir, ctx.tenantId, vm.company);
     const origin = publicUrl ?? o.origin;
     if (o.zpl) return printZpl(vms, o.zpl, origin);
     return printPdf(vms, {

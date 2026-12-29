@@ -57,6 +57,19 @@ describe('serve --demo (D-123)', () => {
       const list = await call('GET', '/supplier', { token });
       expect(list.body.data).toHaveLength(12);
 
+      const base = lines[0]!.split(' on ')[1]!.replace(/\/api\/v1.*$/, '');
+      for (const [format, start] of [
+        ['pdf', '%PDF'],
+        ['xlsx', 'PK'],
+      ]) {
+        const file = await fetch(
+          `${base}/api/v1/_reports/purchase_order/spend?format=${format}&lang=tr`,
+          { headers: { authorization: `Bearer ${token}` } },
+        );
+        expect(file.status).toBe(200);
+        expect((await file.text()).startsWith(start!)).toBe(true);
+      }
+
       const bad = await call('POST', '/_demo/login', { body: { role: 'root' } });
       expect(bad.status).toBe(400);
       expect(bad.body.errors[0].message).toBe(

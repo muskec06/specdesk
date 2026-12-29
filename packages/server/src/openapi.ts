@@ -2347,7 +2347,8 @@ const NOTIFICATION_PATHS: Json = {
           query: { type: 'string', description: 'filters, as in the report address' },
           every: { type: 'string', enum: ['day', 'week', 'month'] },
           skip_empty: { type: 'boolean', description: 'no email when it has no rows' },
-          attach: { type: 'boolean', description: 'with the report as an Excel file' },
+          attach: { type: 'boolean', description: 'with the report as a file' },
+          format: { type: 'string', enum: ['xlsx', 'pdf'], description: 'which file; else xlsx' },
         },
         ['object', 'view', 'every'],
       ),
@@ -2707,7 +2708,7 @@ const REPORT_PATHS: Json = {
       tags: ['reports'],
       summary: 'A report view of the app, over the rows the caller may read',
       description:
-        'Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file when the host makes them.',
+        'Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file, `format=pdf` with a paper, when the host makes them.',
       parameters: [
         ...['object', 'view'].map((name) => ({
           name,
@@ -2715,8 +2716,14 @@ const REPORT_PATHS: Json = {
           required: true,
           schema: { type: 'string' },
         })),
-        { name: 'format', in: 'query', schema: { enum: ['xlsx'] } },
+        { name: 'format', in: 'query', schema: { enum: ['xlsx', 'pdf'] } },
         { name: 'lang', in: 'query', description: 'With format', schema: { enum: ['en', 'tr'] } },
+        {
+          name: 'paper',
+          in: 'query',
+          description: 'With format=pdf',
+          schema: { enum: ['A4', 'Letter'] },
+        },
       ],
       responses: {
         '200': {

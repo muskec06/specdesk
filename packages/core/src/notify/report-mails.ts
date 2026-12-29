@@ -20,6 +20,9 @@ export const REPORT_MAILS_MAX = 20;
 const CRON = { day: '0 5 * * *', week: '0 5 * * 1', month: '0 5 1 * *' } as const;
 /** What it needs of an app. */
 type AppRef = Pick<AppDef, 'name' | 'timezone'>;
+/** The files a report comes as. */
+export const REPORT_FORMATS = ['xlsx', 'pdf'] as const;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
 export type ReportEvery = keyof typeof CRON;
 export const REPORT_EVERY = Object.keys(CRON) as ReportEvery[];
 
@@ -31,8 +34,10 @@ export type ReportMailInput = {
   every: ReportEvery;
   /** No email when the report has no rows. */
   skip_empty: boolean;
-  /** With the report as an Excel file (faz-25/01b). */
+  /** With the report as a file (faz-25/01b). */
   attach?: boolean;
+  /** Which file (faz-36/05); Excel when not given. */
+  format?: ReportFormat;
 };
 
 export type ReportMail = ReportMailInput & {
@@ -45,7 +50,7 @@ export type ReportMail = ReportMailInput & {
 
 const following = (every: ReportEvery, now: Date, zone?: string) =>
   nextRun(parseCron(CRON[every]), now, zone).toISOString();
-const COLS = sql`id, object, view, query, every, skip_empty, attach, next_run_at,
+const COLS = sql`id, object, view, query, every, skip_empty, attach, format, next_run_at,
   last_sent_at, problem`;
 
 /** A person's own report emails. The caller checks that the report can be read. */
@@ -71,6 +76,7 @@ export function createReportMails(
         const next = following(i.every, clock(), timezone);
         const [changed] = await tx.query<ReportMail>(sql`UPDATE sd_core.report_mails
           SET every = ${i.every}, skip_empty = ${i.skip_empty}, attach = ${i.attach ?? false},
+            format = ${i.format ?? 'xlsx'},
             next_run_at = ${next}, problem = NULL
           WHERE ${mine(ctx)} AND object = ${i.object} AND view = ${i.view} AND query = ${i.query}
           RETURNING ${COLS}`);
@@ -81,9 +87,11 @@ export function createReportMails(
         if (n!.n >= REPORT_MAILS_MAX)
           throw new PlatformError('report', 'PL035', `${REPORT_MAILS_MAX} report emails at most`);
         const [r] = await tx.query<ReportMail>(sql`INSERT INTO sd_core.report_mails
-          (id, tenant_id, user_id, app, object, view, query, every, skip_empty, attach, next_run_at)
+          (id, tenant_id, user_id, app, object, view, query, every, skip_empty, attach, format,
+            next_run_at)
           VALUES (${uuidv7()}, ${ctx.tenantId}, ${ctx.userId!}, ${app}, ${i.object}, ${i.view},
-            ${i.query}, ${i.every}, ${i.skip_empty}, ${i.attach ?? false}, ${next}) RETURNING ${COLS}`);
+            ${i.query}, ${i.every}, ${i.skip_empty}, ${i.attach ?? false}, ${i.format ?? 'xlsx'},
+            ${next}) RETURNING ${COLS}`);
         return r!;
       }),
 

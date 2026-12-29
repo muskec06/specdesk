@@ -27,7 +27,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<
-    Partial<Pick<ReportMailInput, 'every' | 'skip_empty' | 'attach'>>
+    Partial<Pick<ReportMailInput, 'every' | 'skip_empty' | 'attach' | 'format'>>
   >({});
   const key = ['report-mails'];
   const q = useQuery({ queryKey: key, queryFn: () => source.reportMails!(), enabled: open });
@@ -38,6 +38,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
     every: mine?.every ?? 'week',
     skip_empty: mine?.skip_empty ?? false,
     attach: mine?.attach ?? false,
+    format: mine?.format ?? 'xlsx',
     ...draft,
   };
   const done = () => {
@@ -108,12 +109,22 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
             />
             {t('reportMail.skip', lang)}
           </label>
-          <label className="flex items-center gap-2 touch:min-h-11">
-            <Checkbox
-              checked={now.attach}
-              onCheckedChange={(on) => setDraft({ ...draft, attach: on })}
-            />
-            {t('reportMail.attach', lang)}
+          <label className="flex flex-col gap-1">
+            {t('reportMail.file', lang)}
+            <NativeSelect
+              value={now.attach ? now.format : ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  attach: e.target.value !== '',
+                  format: e.target.value === 'pdf' ? 'pdf' : 'xlsx',
+                })
+              }
+            >
+              <option value="">{t('reportMail.noFile', lang)}</option>
+              <option value="pdf">{t('export.pdf', lang)}</option>
+              <option value="xlsx">{t('export.xlsx', lang)}</option>
+            </NativeSelect>
           </label>
           {error ? (
             <p role="alert" className="text-danger">

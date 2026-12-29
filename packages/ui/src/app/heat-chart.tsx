@@ -5,10 +5,10 @@ import { useNavigate } from 'react-router';
 import { type Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { ChartModel } from '../model/dashboard.js';
+import { SHADES, stepOf } from '../model/heat.js';
 import { fit, useWidth } from './charts.js';
 import { PartsTable } from './stack-chart.js';
 
-const SHADES = 5;
 /**
  * One hue away from the surface, in even steps of lightness: the palest stands 2:1 on the surface
  * in both themes (`--sd-heat-from`), the last is the accent.
@@ -18,13 +18,6 @@ const shade = (step: number) =>
 /** Black or white, whichever is read better on a shade of any accent; browsers without it keep the text color. */
 const ink = (step: number) =>
   `color(from ${shade(step)} srgb-linear ${Array(3).fill(`clamp(0, (0.18 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 1)`).join(' ')})`;
-
-/** Which shade a value has: the lowest value has the first, the highest the last. */
-export function stepOf(value: number, heat: NonNullable<ChartModel['heat']>): number {
-  const span = heat.to - heat.from;
-  if (span <= 0) return value ? SHADES - 1 : 0;
-  return Math.max(0, Math.ceil(((value - heat.from) / span) * SHADES) - 1);
-}
 
 const ROW = 24;
 const HEAD = 18;

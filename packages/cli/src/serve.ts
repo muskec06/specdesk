@@ -236,7 +236,7 @@ export async function serveCommand(
       files,
       takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
       pdf: createPdfRenderer(served, dir, config.publicUrl),
-      reportFile: reportFile(() => served),
+      reportFile: reportFile(() => served, dir),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       queryTimeout: config.queryTimeout,
@@ -342,7 +342,7 @@ export async function serveCommand(
             reportMailsJob(
               workDb,
               model.app,
-              reportBuilder(workDb, () => served),
+              reportBuilder(workDb, () => served, dir),
             ),
           ]
         : []),

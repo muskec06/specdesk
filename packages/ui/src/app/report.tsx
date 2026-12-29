@@ -100,6 +100,10 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
                 ...(source.reportUrl
                   ? [
                       {
+                        label: t('export.pdf', lang),
+                        href: source.reportUrl(object, view, query, lang, 'pdf'),
+                      },
+                      {
                         label: t('export.xlsx', lang),
                         href: source.reportUrl(object, view, query, lang),
                       },

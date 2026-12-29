@@ -170,7 +170,7 @@ describe('specdesk render --text', () => {
   it('explains bad arguments and routes', async () => {
     const r = (...a: string[]) => run(['render', ...a]);
     expect((await r(EXAMPLE, '/')).stderr).toMatch(
-      /^cli pass --text \(or --pdf <file> on a print route\)/,
+      /^cli pass --text \(or --pdf <file> on a print route or a report\)/,
     );
     expect((await r('--text', EXAMPLE, '/nothing')).stderr).toMatch(
       /^cli unknown object 'nothing'/,

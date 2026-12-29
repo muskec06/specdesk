@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { formatValue } from '../model/format.js';
 import { useZone } from './zone.js';
-import { can, nearOrFar, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import { can, searchFields, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Fragment,
@@ -19,10 +18,9 @@ import { DropdownMenu } from '../components/overlays.js';
 import { Badge, EmptyState, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { label, t, type Lang } from '../i18n.js';
+import { label, t } from '../i18n.js';
 import {
   assignedToMe,
-  dynamicText,
   farFilterFields,
   filterableFields,
   pageQuery,
@@ -37,11 +35,10 @@ import {
   type Filter,
   withDefaults,
 } from '../model/filters.js';
+import { filterTargets, filterText } from '../model/filter-text.js';
 import { type ViewColumn } from '../model/source.js';
 import {
   AS,
-  fieldAt,
-  fieldOf,
   copyHref,
   findView,
   listQuery,
@@ -65,7 +62,6 @@ import { RecordCards } from './record-cards.js';
 import { CardFoot, ListFoot, SumCells } from './sums.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
-import { partLabel } from '../model/cross.js';
 import { SavedFilters } from './list-tools.js';
 import { sayProblems } from '../model/say-error.js';
 
@@ -84,56 +80,19 @@ const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.I
 
 type Row = ListViewModel['rows'][number];
 
-/** A day without a time: on a datetime it means the whole day (D-246). */
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = 'UTC'): string {
-  if (f.op === 'null') return '';
-  if (f.op === 'weekday' || f.op === 'hour') {
-    const { op } = f;
-    return f.value
-      .split(',')
-      .map((v) => partLabel(v, op, lang))
-      .join(', ');
-  }
-  if (field?.type === 'bool') return t(f.value === 'true' ? 'value.yes' : 'value.no', lang);
-  if (field?.options) {
-    return f.value
-      .split(',')
-      .map((v) => {
-        const o = field.options?.find((x) => x.value === v);
-        return o ? label(o.label, lang) : v;
-      })
-      .join(', ');
-  }
-  return f.value
-    .split(',')
-    .map((v) =>
-      field?.type === 'datetime' && !DAY.test(v) && !Number.isNaN(Date.parse(v))
-        ? formatValue(field, v, { lang, timeZone })
-        : field?.type === 'datetime' && DAY.test(v)
-          ? formatValue({ ...field, type: 'date' }, v, { lang })
-          : dynamicText(v, lang),
-    )
-    .join(', ');
-}
-
-/** The names of the records filters ask for, by id: a tile of a page opens a list with them. */
-function useFilterNames(def: ObjectDef, filters: Filter[]): Map<string, string> {
+/** The names of the records filters ask for: a tile of a page opens a list with them. */
+function useFilterNames(
+  def: ObjectDef,
+  filters: Filter[],
+): ReadonlyMap<string, string> | undefined {
   const { source, model, lang } = useApp();
-  const targets = new Map<string, Set<string>>();
-  for (const f of filters) {
-    const to = f.field === 'id' ? def.name : fieldAt(model, def, f.field, lang).to;
-    if (f.op !== 'eq' || !to || f.value.startsWith('$')) continue;
-    targets.set(to, (targets.get(to) ?? new Set()).add(f.value));
-  }
+  const targets = filterTargets(model, def, filters, lang);
   const key = [...targets].map(([to, ids]) => `${to}:${[...ids].join()}`);
-  const found = useQuery({
+  return useQuery({
     queryKey: ['filter-names', key],
     enabled: key.length > 0,
     queryFn: () => loadTitles(source, model, targets),
   }).data;
-  return new Map([...(found ?? [])].map(([k, title]) => [k.slice(k.indexOf(':') + 1), title]));
 }
 
 /**
@@ -225,17 +184,7 @@ export function FilterBar({
       role="group"
     >
       {filters.map((f, i) => {
-        const fd = nearOrFar(model.objects, def, f.field);
-        const name = label(
-          (f.field === 'id' ? def : (fd ?? fieldOf(def, f.field, lang))).label,
-          lang,
-        );
-        const chip =
-          f.field === 'replaced_by' && f.op === 'null'
-            ? t(f.value === 'false' ? 'amend.only' : 'amend.without', lang)
-            : f.op === 'null'
-              ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
-              : `${name} ${t(`op.${f.op}`, lang)} ${names.get(f.value) ?? valueText(fd, f, lang, zone)}`;
+        const chip = filterText(model, def, f, names, { lang, timeZone: zone });
         return (
           <span
             key={`${i}-${f.field}`}

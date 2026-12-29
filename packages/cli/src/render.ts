@@ -124,6 +124,10 @@ import {
   renderViews,
   pdfPageCount,
   printPdf,
+  reportPaper,
+  reportPdf,
+  companyLogo,
+  type PrintViewModel,
   printZpl,
   ZPL_DPI,
   readLogo,
@@ -272,7 +276,7 @@ export async function renderCommand(
   const { values: v } = parsed;
   const [dir, route = '/', ...extra] = parsed.positionals;
   if (!v.text && v.pdf === undefined)
-    return usage('pass --text (or --pdf <file> on a print route)');
+    return usage('pass --text (or --pdf <file> on a print route or a report)');
   const paper = v.paper ?? 'A4';
   if (paper !== 'A4' && paper !== 'Letter') return usage(`unknown paper '${paper}'; A4 or Letter`);
   const zpl = ZPL_DPI.find((n) => String(n) === v.zpl);
@@ -434,8 +438,12 @@ export async function renderCommand(
     const detail = viewName ? more[1] : undefined;
     const print = !viewName && ['print', 'send', 'email'].includes(more[0] ?? '');
     if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
-    if (v.pdf !== undefined && more[0] !== 'print')
-      return usage('--pdf needs a print route /<object>/<id>/print');
+    const onReport = !!viewName && findView(model, object!, viewName)?.type === 'report';
+    if (v.pdf !== undefined && more[0] !== 'print' && (!onReport || zpl))
+      return usage('--pdf needs a print route /<object>/<id>/print, or a report');
+    /** The logo at the top of a paper; a running server keeps the one of its organisation. */
+    const logoOf = (company: PrintViewModel['company']) =>
+      server ? readLogo(dir, company?.logo) : companyLogo(db, dir, ctx.tenantId!, company);
     /** The form of `new`, `@n` (n-th record in default order), a record id or its number. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
       const recordId = ref === 'new' ? undefined : await idOf(ref);
@@ -652,16 +660,7 @@ export async function renderCommand(
         return { code: 0, stdout: out, stderr: '' };
       }
       if (v.pdf !== undefined) {
-        const own =
-          vm.company?.ownLogo && !server
-            ? await createOrganisations(db).logo(ctx.tenantId!)
-            : undefined;
-        const logo = own
-          ? {
-              data: own.data,
-              type: own.type === 'image/png' ? ('png' as const) : ('jpeg' as const),
-            }
-          : await readLogo(dir, vm.company?.logo);
+        const logo = await logoOf(vm.company);
         const pdf = await printPdf(vm, {
           paper,
           ...(logo ? { logo } : {}),
@@ -690,6 +689,15 @@ export async function renderCommand(
       if (view.type === 'report') {
         if (detail) return usage(`unknown route '${route}'`);
         const vm = await loadReportView(source, model, object, viewName, query, o);
+        if (v.pdf !== undefined) {
+          const page = await reportPaper(source, model, vm, o);
+          const logo = await logoOf(page.company);
+          const pdf = await reportPdf(page, { paper, ...(logo ? { logo } : {}), now });
+          await writeFile(v.pdf, pdf);
+          const kb = Math.ceil(pdf.length / 1024);
+          const out = `wrote ${v.pdf}: ${vm.title}, ${pdfPageCount(pdf)} page(s), ${kb} KB`;
+          return { code: 0, stdout: out, stderr: '' };
+        }
         const watched =
           view.measures.some((m) => m.watch) && source.watches
             ? await watchModels(source, model, await source.watches(object, viewName), o)

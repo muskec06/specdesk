@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 37 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 38 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -44,6 +44,10 @@ Phase 36 (the first hour, being built):
   `machine.hall=north`, with the reader's rights on both. Bars, cells and rows grouped so lead to their records, and the
   filter bar offers the fields over a link that the view shows.
 - **Add filter** takes a yes/no field as it stands; until now Apply did nothing before the choice was changed.
+- A report is a PDF too: filters in words, chart, groups with subtotals, marks, the company at the top; across the page or in
+  parts when it is wide. From **Export**, `GET /_reports/<object>/<view>?format=pdf`, `render --pdf`, and in reports by email
+  (`format: pdf`). Platform schema 38.
+- A demo (`serve --demo`) gives the files of reports; until now their Excel file was refused there.
 
 Phase 35 (in real hands):
 
@@ -793,6 +797,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 35 | 0.3.0 (Phase 34) | alerts of signals |
 | 36 | 0.3.0 (Phase 35) | alerts of a record silenced |
 | 37 | 0.3.0 (Phase 35) | what the nightly look at the history found |
+| 38 | 0.3.0 (Phase 36) | the kind of file of a report email |
 
 ## 0.1.0 — 2026-12-15
 

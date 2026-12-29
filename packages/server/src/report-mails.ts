@@ -2,8 +2,10 @@
 /** A person's own report emails (faz-21/03); the routes exist only with a mail server. */
 import {
   REPORT_EVERY,
+  REPORT_FORMATS,
   type Ctx,
   type ReportEvery,
+  type ReportFormat,
   type ReportMailInput,
   type ReportMails,
 } from '@specdesk/core';
@@ -33,6 +35,9 @@ export function reportMailRoutes(
     };
     if (!REPORT_EVERY.includes(b['every'] as ReportEvery))
       throw new ApiError('every', 'AP001', `every must be one of ${REPORT_EVERY.join(', ')}`);
+    const format = (b['format'] ?? 'xlsx') as ReportFormat;
+    if (!REPORT_FORMATS.includes(format))
+      throw new ApiError('format', 'AP001', `format must be one of ${REPORT_FORMATS.join(', ')}`);
     for (const k of ['skip_empty', 'attach'])
       if (typeof (b[k] ?? false) !== 'boolean')
         throw new ApiError(k, 'AP001', `${k} must be true or false`);
@@ -43,6 +48,7 @@ export function reportMailRoutes(
       every: b['every'] as ReportEvery,
       skip_empty: b['skip_empty'] === true,
       attach: b['attach'] === true,
+      format,
     };
     await run(ctx, input.object, input.view, new URLSearchParams(input.query));
     return { data: await mails.save(ctx, input) };
