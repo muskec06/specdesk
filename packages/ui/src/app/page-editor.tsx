@@ -17,6 +17,7 @@ import {
   BLOCK_SETTINGS,
   blockTakes,
   LIVE_CHARTS,
+  isBars,
   marksOps,
   sourceOf,
   sourceSwitchOps,
@@ -546,7 +547,8 @@ function BlockSetting({
           name={label}
           marks={block.marks}
           bar={false}
-          fields={limitFields(about, lang)}
+          peers={isBars(block.settings['chart'])}
+          fields={block.settings['signal'] ? limitFields(about, lang) : []}
           onChange={(m) => ed.add(marksOps(block, m))}
         />
       );

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { parseMeasure, yearGroup } from '@specdesk/spec/browser';
+import { parseMeasure, yearGroup, type Marks } from '@specdesk/spec/browser';
 import { Button } from '../components/button.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
@@ -28,6 +28,10 @@ import { MeasureEditor } from './measure-editor.js';
 import { FieldList } from './field-list.js';
 import { SortEditor } from './sort-editor.js';
 import { HEAD, RowButton, STACK, useFieldName } from './studio-parts.js';
+
+/** Without a limit there is nothing to be told of (VW020). */
+const canWatch = (m: Marks | undefined): boolean =>
+  !!(m?.danger ?? m?.warning ?? m?.below_peers ?? m?.above_peers);
 
 /** Groups, measures, sort, filter, totals and chart of a report view (Phase 8/06b). */
 export function ReportEditor({
@@ -224,14 +228,13 @@ export function ReportEditor({
                 onChange={(marks) => {
                   const next = { ...x };
                   delete next.marks;
-                  // Without a limit there is nothing to be told of (VW020).
-                  if (!marks?.danger && !marks?.warning) delete next.watch;
+                  if (!canWatch(marks)) delete next.watch;
                   measures(
                     m.map((y, j) => (j === i ? { ...next, ...(marks ? { marks } : {}) } : y)),
                   );
                 }}
               />
-              {x.marks?.danger || x.marks?.warning ? (
+              {canWatch(x.marks) ? (
                 <WatchEditor
                   name={t('studio.measureFn', lang, { n })}
                   watch={x.watch}

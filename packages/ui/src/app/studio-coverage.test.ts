@@ -157,7 +157,7 @@ const EDITED = new Set([
     under(`block.${k}`, BLOCK_SETTINGS[k]),
   ),
   ...under('block.kpi.marks', ['danger', 'warning', 'success']),
-  ...under('block.chart.marks', ['danger', 'warning', 'success']),
+  ...under('block.chart.marks', ['danger', 'warning', 'success', 'below_peers', 'above_peers']),
   ...under('block.links', ['label', 'to']),
   ...under('block.attention.from', [
     'object',

@@ -76,13 +76,15 @@ function SignalBars({ b, card }: { b: SignalModel; card: string }) {
   const { lang } = useApp();
   const rows = useReadings(b);
   const old = oldLine(rows, lang);
+  const c = signalChart(b, rows, lang);
   return (
     <section className={card} aria-label={b.label}>
       <h2 className="mb-2 text-sm font-semibold">{b.label}</h2>
-      <Chart c={signalChart(b, rows, lang)} lang={lang} />
+      <Chart c={c} lang={lang} />
       <p className="min-h-4 truncate text-xs text-muted" title={old}>
         {old}
       </p>
+      {c.note ? <p className="text-xs text-muted">{c.note}</p> : null}
       {b.left ? (
         <p className="text-xs text-muted">{more('signal.left', lang, { n: b.left })}</p>
       ) : null}

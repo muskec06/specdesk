@@ -71,6 +71,33 @@ export const medianOf = (values: readonly number[]): number => {
   return v.length % 2 ? v[mid]! : (v[mid - 1]! + v[mid]!) / 2;
 };
 
+/** The medians of the pools that hold enough numbers to compare; those without a value do not count. */
+export function peerMedians(
+  cells: readonly { value: number | null; pool: string }[],
+): Map<string, number> {
+  const pools = new Map<string, number[]>();
+  for (const { value, pool } of cells)
+    if (value !== null) pools.set(pool, [...(pools.get(pool) ?? []), value]);
+  const medians = new Map<string, number>();
+  for (const [pool, values] of pools)
+    if (values.length >= PEERS_LEAST) medians.set(pool, medianOf(values));
+  return medians;
+}
+
+/**
+ * Which rows of a report are peers: those of the same column of a cross table, else with two
+ * groups those under the same first one, else all.
+ */
+export function peerPool(
+  view: { group_by: readonly { field: string }[]; columns?: string | undefined },
+  keys: readonly (string | null)[],
+): string {
+  const across =
+    view.columns === undefined ? -1 : view.group_by.findIndex((g) => g.field === view.columns);
+  if (across >= 0) return JSON.stringify(keys[across] ?? null);
+  return view.group_by.length > 1 ? JSON.stringify(keys[0]) : '';
+}
+
 /** On which side a number stands out from the median of its peers; undefined: on none. */
 export function unlikePeers(
   marks: Marks,

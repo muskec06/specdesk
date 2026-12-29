@@ -610,7 +610,7 @@ export const CODES = {
     title: 'watch that cannot work',
     hint: "marks: { danger: '<10' }, watch: { to: <a role that reads the whole report> }",
     explain:
-      "`watch` on a measure of a report tells the roles in `to` when a row passes its warning or danger limit. The number is counted once for everybody, so these roles have to read every record of the report, the records its groups link to and all its fields. `for` (30m, 2h, 3d) waits until it has lasted that long, `back` says how far on the good side it has to be before it is over.\nExample: {measure: 'sum:qty', marks: {danger: '<10'}, watch: {to: buyer, for: 2h, back: 5}}",
+      "`watch` on a measure of a report tells the roles in `to` when a row passes its warning or danger limit, or stands out from the others (above_peers, below_peers). The number is counted once for everybody, so these roles have to read every record of the report, the records its groups link to and all its fields. `for` (30m, 2h, 3d) waits until it has lasted that long, `back` says how far on the good side it has to be before it is over.\nExample: {measure: 'sum:qty', marks: {danger: '<10'}, watch: {to: buyer, for: 2h, back: 5}}",
   },
   VW021: {
     title: 'code of a record cannot be used',

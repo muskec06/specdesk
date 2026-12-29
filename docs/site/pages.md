@@ -263,6 +263,22 @@ no such row. The options of a select keep their own order unless `limit` is set,
 
 In the API, `_top=10` gives the largest groups of the first measure, the rest together with `others: true`.
 
+### Bars that stand out
+
+`marks` of a `bar` or `hbar` chart color a bar and put a sign before its number, with the limits of
+[reports](concepts.md#marks-what-is-out-of-line):
+
+```yaml
+- chart: { object: weighing, chart: hbar, group: cellar, measure: 'avg:loss', marks: { above_peers: 20%, danger: '>9' } }
+- chart: { signal: temperature, chart: bar, marks: { above_peers: 20% } }
+```
+
+- `above_peers` and `below_peers` compare each bar with the median of all of them, also of those the chart does not show.
+  A line below says what it is. Fewer than five, or more than 200, are not compared, and the line says that.
+- Of a [signal](signals.md) the bars on the page are compared as they are now; a value that is old is neither marked nor
+  counted.
+- Not with `stack` or `beside`, whose colors mean the parts.
+
 ## Heat maps
 
 `chart: heat` shows two groups at once: `group` in rows, `stack` in columns, and the more there is in a cell, the more of

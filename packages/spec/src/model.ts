@@ -633,6 +633,8 @@ export type Block =
       running?: true;
       /** A second line: the same months a year before. */
       before?: 'year';
+      /** Of bars that are not made of parts (D-349). */
+      marks?: Marks;
     })
   /** `kpi` or `chart` with `signal` (D-322): what a value from outside is now. */
   | (BlockBase & {

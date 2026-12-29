@@ -147,6 +147,8 @@ const marks = z.strictObject({
 /** In a report a number has others beside it to be compared with (D-338). */
 const peers = z.string().regex(PEERS).optional();
 const reportMarks = marks.extend({ below_peers: peers, above_peers: peers });
+/** Of the bars of a page: how long a bar is says the rest. */
+const chartMarks = reportMarks.omit({ bar: true });
 /** Who is told when a number passes its limit (D-310). */
 const watch = z.strictObject({
   to: z.union([z.string(), z.array(z.string()).min(1)]),
@@ -354,6 +356,7 @@ export const BLOCK_SCHEMAS = {
     measure: z.string().optional(),
     filter: query.optional(),
     ...overTime,
+    marks: chartMarks.optional(),
   }),
   list: z.strictObject({
     ...blockCommon,
@@ -1488,10 +1491,11 @@ function checkReport(
         bad('running', `running adds up: '${one.measure}' does not`, 'use count or sum:<field>');
     }
     const own = typeof m === 'string' ? undefined : m.marks;
-    if (running && (own?.below_peers ?? own?.above_peers))
+    const stands = peersKey(own);
+    if (running && stands)
       src.diag(
         'VW019',
-        [...at, 'measures', i, 'marks', own?.below_peers ? 'below_peers' : 'above_peers'],
+        [...at, 'measures', i, 'marks', stands],
         'a running total grows by itself: its first and last numbers are no peers',
         { hint: 'compare the measure without running' },
       );
@@ -1717,6 +1721,10 @@ function listCards(
   };
 }
 
+/** The first of the two marks that compare with the numbers beside it. */
+const peersKey = (m: Marks | undefined) =>
+  m?.below_peers ? 'below_peers' : m?.above_peers ? 'above_peers' : undefined;
+
 /** The marks as given; VW019 where two limits contradict each other. */
 function marksOf(src: SourceFile, at: PathSeg[], raw: Marks | undefined): { marks?: Marks } {
   if (!raw) return {};
@@ -1743,13 +1751,10 @@ function watchOf(
   m: { marks?: Marks | undefined; watch?: z.infer<typeof watch> | undefined },
 ): { watch?: Watch } {
   if (!m.watch) return {};
-  if (!m.marks?.danger && !m.marks?.warning)
+  if (!m.marks?.danger && !m.marks?.warning && !peersKey(m.marks))
     src.diag('VW020', [...at, 'watch'], 'watch needs a limit that means warning or danger', {
       key: true,
-      hint:
-        (m.marks?.above_peers ?? m.marks?.below_peers)
-          ? "what stands out from the others cannot be watched; a fixed limit can: marks: { danger: '<10' }"
-          : "add marks: { danger: '<10' } to the measure",
+      hint: "add marks: { danger: '<10' } or { below_peers: 20% } to the measure",
     });
   const { to, back } = m.watch;
   const minutes = m.watch.for === undefined ? undefined : watchMinutes(m.watch.for);
@@ -2222,6 +2227,15 @@ export const SIGNAL_BLOCKS = {
     chart: z.enum(['bar', 'hbar', 'line']),
     /** Of a line. */
     key: z.string().min(1).max(200).optional(),
+    marks: z
+      .strictObject({
+        danger: ownLimit,
+        warning: ownLimit,
+        success: ownLimit,
+        below_peers: peers,
+        above_peers: peers,
+      })
+      .optional(),
     /** Of bars: this many keys, 20 unless said. */
     limit: z.number().int().min(1).max(50).optional(),
   }),
@@ -2272,6 +2286,11 @@ function checkSignalBlock(
       });
   }
   const one = show === 'number' || show === 'line';
+  const stands = peersKey(o.marks as Marks | undefined);
+  if (one && stands)
+    src.diag('VW019', [...p, 'marks', stands], 'a line has one key: there is nothing beside it', {
+      hint: 'chart: bar or hbar shows many; or give a fixed limit',
+    });
   if (one && (fields ? (o.key === undefined) === (o.filter === undefined) : o.key === undefined))
     bad(
       o.key === undefined ? undefined : 'key',
@@ -2478,6 +2497,16 @@ function checkBlock(
     out['field'] = field;
     return out as unknown as Block;
   }
+  if (o['marks'] !== undefined) {
+    const parts = o['stack'] === undefined ? 'beside' : 'stack';
+    const why =
+      o['chart'] !== 'bar' && o['chart'] !== 'hbar'
+        ? `marks go with bars, not with chart: ${String(o['chart'])}`
+        : o[parts] !== undefined
+          ? `marks color a whole bar, and ${parts} colors its parts`
+          : undefined;
+    if (why) src.diag('VW004', [...p, 'marks'], why, { hint: 'use chart: bar or hbar alone' });
+  }
   if (kind === 'chart') {
     const own = checkOwnShape(src, p, o, fields);
     if (own === null) return undefined;
@@ -2526,7 +2555,10 @@ function checkBlock(
             what: `'by${o['by'] === 'hour' ? ": hour' needs a datetime" : "' needs a date"} field`,
           },
     );
-  if (kind === 'chart') checkParts(src, p, o, out['measure'] as string, fields, objects, timed);
+  if (kind === 'chart') {
+    checkParts(src, p, o, out['measure'] as string, fields, objects, timed);
+    Object.assign(out, marksOf(src, [...p, 'marks'], o['marks'] as Marks | undefined));
+  }
   if (
     kind === 'list' &&
     o['view'] !== undefined &&

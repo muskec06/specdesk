@@ -85,6 +85,7 @@ blocks:
 - Filters of the page narrow the records of `of` as they do in other blocks.
 - `marks` are limits as in [reports and lists](pages.md): a sign stands before the number, so color never says it alone.
   With `of` a limit may be a number field of the record too: `marks: { danger: '>max_temperature' }`.
+  Bars also take `above_peers: 20%`: [what stands out](pages.md#bars-that-stand-out) from the others now.
 - A value older than `stale_after` is pale and says how old it is; one that never came is `—`.
 - They are drawn anew at most once a second. A line has the points since the page was opened, at most 300.
 - Where a proxy lets no stream through, the page asks every 10 seconds.

@@ -3,7 +3,7 @@
  * A notice when a number passes its limit (D-310): what one look at a value changes. Pure; the
  * job keeps the state between two looks.
  */
-import { parseLimit, withinLimit, type Marks } from './marks.js';
+import { parseLimit, unlikePeers, withinLimit, type Marks } from './marks.js';
 
 /** What opens a notice; the worse one last. */
 export const WATCH_TONES = ['warning', 'danger'] as const;
@@ -47,9 +47,16 @@ function toneOf(
   value: number | null,
   open: WatchTone | undefined,
   back: number,
+  median: number | undefined,
 ): WatchTone | undefined {
   if (value === null) return undefined;
+  /** It stands out from its peers, or would if it were that much farther from their median. */
+  const unlike = (more: number) =>
+    median !== undefined &&
+    (unlikePeers({ below_peers: marks.below_peers ?? '' }, value - more, median) ??
+      unlikePeers({ above_peers: marks.above_peers ?? '' }, value + more, median)) !== undefined;
   return WATCH_TONES.findLast((tone) => {
+    if (tone === 'warning' && (unlike(0) || (open && unlike(back)))) return true;
     const l = parseLimit(marks[tone] ?? '');
     if (!l) return false;
     return (
@@ -60,8 +67,11 @@ function toneOf(
 }
 
 /** The worst limit a number is past now, whatever was told of it. */
-export const pastLimit = (marks: Marks, value: number | null): WatchTone | undefined =>
-  toneOf(marks, value, undefined, 0);
+export const pastLimit = (
+  marks: Marks,
+  value: number | null,
+  median?: number,
+): WatchTone | undefined => toneOf(marks, value, undefined, 0, median);
 
 export function watchStep(
   marks: Marks,
@@ -69,9 +79,11 @@ export function watchStep(
   before: WatchState | undefined,
   value: number | null,
   now: Date,
+  /** Of its peers, where `marks` compare with them and they are enough (D-349). */
+  median?: number,
 ): WatchStep {
   const open = before?.open;
-  const tone = toneOf(marks, value, open, watch.back ?? 0);
+  const tone = toneOf(marks, value, open, watch.back ?? 0, median);
   if (!tone) return {};
   const since: WatchState['since'] = {};
   for (const t of WATCH_TONES) if (rank(t) <= rank(tone)) since[t] = before?.since[t] ?? now;

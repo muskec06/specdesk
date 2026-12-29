@@ -499,10 +499,11 @@ measures:
 - The bar shows how much of the largest number of its measure a cell is.
 - `below_peers: 20%` and `above_peers: 20%` need no fixed limit: they warn (`!`) about a number that far or farther from
   the median of its peers, for example the weakest of the shops. Peers are the numbers of the same column; with two groups
-  those under the same first group; in a cross table those of the same column of it. Fewer than five say nothing, and a
+  those under the same first group; in a cross table those of the same column of it. Fewer than five say nothing, and the
+  note under the report says so; a
   group without a value is neither marked nor counted. The report says what it compared with, on the screen, in Excel, in
   the PDF and in emails; each marked number has its median as a tip. A report that was cut short compares nothing.
-  Reports only, and not beside `running`.
+  They work on the [bars of a page](pages.md#bars-that-stand-out) too, and not beside `running`.
 - `check` refuses limits that contradict each other (VW019): a warning inside a danger, or a number good and bad at once.
 
 A list marks its number columns in the same way, by the name of the column:
@@ -546,6 +547,9 @@ stock:
   told again when the time is over and it is still past its limit, or at once when a warning becomes a danger.
 - The number is counted once for all, so `check` takes only roles that read every record of the report and all its fields
   (VW020).
+- `marks: { above_peers: 20% }` can be watched as well: a warning when a row begins to stand out from the others, over when
+  it no longer does, with `back` in the unit of the number. “Warning: Losses · Cellar 3: 6 (20% or more above the median)”.
+  The median moves with every row, so a row can stand out because the others changed.
 - A row that is not there has no number: an item without any movement is not low. With more than 1000 rows only those that
   are shown are watched.
 

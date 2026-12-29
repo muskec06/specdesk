@@ -47,6 +47,9 @@ Phase 35 (in real hands, being built):
   `status[never]=won`, `created_at[weekday]=1` and `created_at[hour]=09`.
 - A report draws `chart: funnel` and `chart: scatter` too, over its records and the reader's filter. Their numbers are on a
   second sheet of the Excel file, the steps in the email as well; the studio has the settings.
+- Bars on a page take `marks`: limits, and `above_peers: 20%` for what stands out from the others, of records and of live
+  values. `watch` of a report takes them too: people are told once when a row begins to stand out. Fewer than five values are
+  not compared, and the report or chart says so.
 
 Phase 34 (rounded off):
 

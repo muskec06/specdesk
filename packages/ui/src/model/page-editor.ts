@@ -187,10 +187,12 @@ export function chartTakes(chart: string | undefined, key: string): boolean {
 }
 
 /** Settings only a block of a signal has, and those it shares with a block of records (faz-33/04b). */
-const LIVE = ['signal', 'key', 'marks'];
+const LIVE = ['signal', 'key'];
 const SHARED = ['label', 'filter', 'span', 'span_md', 'card'];
 /** Charts that show signals. */
 export const LIVE_CHARTS = ['bar', 'hbar', 'line'];
+
+export const isBars = (chart: string | undefined): boolean => chart === 'bar' || chart === 'hbar';
 
 /** Whether a block with these settings has the setting `key`. */
 export function blockTakes(
@@ -200,6 +202,8 @@ export function blockTakes(
   signal?: Pick<SignalDef, 'of' | 'type'>,
 ): boolean {
   if (kind !== 'kpi' && kind !== 'chart') return true;
+  if (key === 'marks' && !settings['signal'])
+    return isBars(settings['chart']) && !settings['stack'] && !settings['beside'];
   if (!settings['signal'])
     return !LIVE.includes(key) && (kind === 'kpi' || chartTakes(settings['chart'], key));
   const one = kind === 'kpi' || settings['chart'] === 'line';

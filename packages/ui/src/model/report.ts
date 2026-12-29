@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
 import { markPeers, marksFor, signed, type Mark } from './marks.js';
+import { peersNote } from './peers.js';
 import { measureText } from './measure-label.js';
 import {
   addPeriods,
@@ -519,20 +520,11 @@ export async function loadReportView(
         marks,
         (x) => numberText(p.m, x),
       );
-      if (medians.size) {
-        const far = (['below_peers', 'above_peers'] as const).flatMap((k) =>
-          p.marks[k] ? t(`report.${k}`, o.lang, { by: p.marks[k] }) : [],
-        );
+      if (vm.rows.length) {
         const [only] = medians.values();
         const of = inGroups ? 'ofGroup' : vm.cross ? 'ofColumn' : 'ofAll';
-        vm.note = [
-          vm.note,
-          t(`report.${of}`, o.lang, {
-            what: measures[p.m]!.label,
-            far: far.join(t('report.or', o.lang)),
-            median: numberText(p.m, only!),
-          }),
-        ]
+        const median = only === undefined ? undefined : numberText(p.m, only);
+        vm.note = [vm.note, peersNote(p.marks, measures[p.m]!.label, of, median, o.lang)]
           .filter(Boolean)
           .join(' · ');
       }

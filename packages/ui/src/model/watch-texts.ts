@@ -6,6 +6,7 @@ import { t } from '../i18n-more.js';
 import { groupName } from './cross.js';
 import { formatValue, percentText } from './format.js';
 import { SHARE_FIELD, measureName, reportField } from './report.js';
+import { limitWords } from './peers.js';
 import type { DataSource, WatchItem } from './source.js';
 import { findView, fmtOf, inZone, loadTitles, type ViewOptions } from './views.js';
 import { AT } from './proposals.js';
@@ -100,7 +101,7 @@ export async function watchModels(
         tone: w.tone,
         name: text.name,
         title: `${label(view.label, o.lang)} · ${text.name}`,
-        value: `${text.value} (${t('watch.limit', o.lang)} ${measure?.marks?.[w.tone] ?? ''})`,
+        value: `${text.value} (${limitWords(measure?.marks, w.tone, w.value, o.lang)})`,
         when: w.closed_at
           ? `${at(w.since)} – ${at(w.closed_at)}`
           : t('watch.since', o.lang, { at: at(w.since) }),

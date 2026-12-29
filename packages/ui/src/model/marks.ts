@@ -3,8 +3,7 @@
 import {
   markOf,
   MARK_SIGNS,
-  medianOf,
-  PEERS_LEAST,
+  peerMedians,
   unlikePeers,
   type Marks,
   type MarkTone,
@@ -37,13 +36,8 @@ export function markPeers(
   cells: { value: number | null; pool: string }[],
   out: (Mark | undefined)[],
   text: (median: number) => string,
+  medians = peerMedians(cells),
 ): Map<string, number> {
-  const pools = new Map<string, number[]>();
-  for (const { value, pool } of cells)
-    if (value !== null) pools.set(pool, [...(pools.get(pool) ?? []), value]);
-  const medians = new Map<string, number>();
-  for (const [pool, values] of pools)
-    if (values.length >= PEERS_LEAST) medians.set(pool, medianOf(values));
   cells.forEach(({ value, pool }, i) => {
     const median = medians.get(pool);
     const tone = out[i]?.tone;

@@ -127,6 +127,9 @@ export interface KpiModel {
   href: string;
 }
 
+/** The server gives no more groups than this (AGGREGATE_GROUPS). */
+const MOST_GROUPS = 200;
+
 export interface ChartPoint {
   key: string | null;
   /** All groups after the first ones together (`limit`); it cannot be chosen. */
@@ -721,6 +724,30 @@ async function chart(
       };
     }),
   };
+  if (b.marks) {
+    const { markBars, hasPeers } = await import('./peers.js');
+    const num = (r: AggregateRow) =>
+      r.others || r.values[0] === null || r.values[0] === undefined ? null : Number(r.values[0]);
+    // The first ten say nothing of what is usual: the median is that of all.
+    const all =
+      hasPeers(b.marks) && top !== undefined && counted.length >= top
+        ? await source.aggregate(
+            b.object,
+            q
+              .split('&')
+              .filter((x) => !x.startsWith('_top='))
+              .join('&'),
+          )
+        : rows;
+    markBars(
+      out,
+      b.marks,
+      rows.map(num),
+      (x) => formatValue(field, String(x), fmt) || '0',
+      o.lang,
+      { all: all.length < MOST_GROUPS ? all.map(num) : null },
+    );
+  }
   return stacks
     ? stacks.withParts(source, model, b, o, out, counted, (v) => formatValue(field, v, fmt) || '0')
     : out;

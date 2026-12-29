@@ -37,6 +37,27 @@ describe('a watched number', () => {
     // A short peak at the end of a long warning is a warning.
     expect(looks(both, { for: 20 }, [15, 15, 9, 9, 9])).toBe('..W-D');
   });
+  it('goes by the median of the others, on both sides', () => {
+    const marks: Marks = { below_peers: '20%', above_peers: '50%', danger: '>200' };
+    const step = (value: number, open?: 'warning', median: number | undefined = 100) =>
+      watchStep(
+        marks,
+        { back: 5 },
+        open && { since: { warning: new Date(START) }, open },
+        value,
+        new Date(START),
+        median,
+      );
+    expect(step(80).tell).toBe('warning');
+    expect(step(81).tell).toBeUndefined();
+    expect(step(150).tell).toBe('warning');
+    expect(step(201).tell).toBe('danger');
+    // `back` counts here too, and only for what is open.
+    expect(step(84, 'warning').state?.open).toBe('warning');
+    expect(step(86, 'warning').state).toBeUndefined();
+    expect(step(146, 'warning').state?.open).toBe('warning');
+    expect(step(80, 'warning', NaN).state).toBeUndefined();
+  });
   it('reads a time', () => {
     expect(['30m', '2h', '3d', '0m', '2w', ''].map(watchMinutes)).toEqual([
       30,
@@ -94,9 +115,8 @@ describe('the check of a watch', () => {
       ['VW020', 7, message],
     ]);
   });
-  it('says that peers cannot be watched', () => {
-    const [d] = check(at('{ to: boss }', '{ above_peers: 20% }')).diagnostics;
-    expect(d!.hint).toMatch(/what stands out from the others cannot be watched/);
+  it('takes what stands out from the others (D-349)', () => {
+    expect(check(at('{ to: boss }', '{ above_peers: 20% }')).diagnostics).toEqual([]);
   });
   it('lets a role that reads only some items be told by day', () => {
     expect(check(at('{ to: clerk }'), 'day').diagnostics).toEqual([]);

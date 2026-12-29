@@ -6,6 +6,8 @@
  */
 import {
   pastLimit,
+  peerMedians,
+  peerPool,
   reportColumns,
   watchStep,
   type ObjectDef,
@@ -130,6 +132,15 @@ export async function lookAtWatches(
     values: Map<string, number | string | null>,
     truncated: boolean,
   ): Promise<number> {
+    const peers = !!(marks.below_peers ?? marks.above_peers);
+    const num = (v: number | string | null | undefined) =>
+      v === null || v === undefined ? null : Number(v);
+    const poolOf = (key: string) => peerPool(view, JSON.parse(key) as (string | null)[]);
+    // Of a report that is cut the others are not known (D-338).
+    const medians: Map<string, number> =
+      peers && !truncated
+        ? peerMedians([...values].map(([key, v]) => ({ value: num(v), pool: poolOf(key) })))
+        : new Map();
     const name = watchName(measure);
     const rows = await tx.query<Row>(sql`SELECT id, key, tone, warning_since, danger_since,
         muted_until
@@ -143,6 +154,9 @@ export async function lookAtWatches(
       // Of a report that is cut a row that is missing may still be there.
       if (!values.has(key) && truncated) continue;
       const raw = values.get(key) ?? null;
+      const median = peers ? medians.get(poolOf(key)) : undefined;
+      // Nor whether what stood out still does.
+      if (peers && truncated && row && !pastLimit(marks, num(raw))) continue;
       const before: WatchState | undefined = row && {
         since: {
           ...(row.warning_since ? { warning: new Date(row.warning_since) } : {}),
@@ -150,13 +164,7 @@ export async function lookAtWatches(
         },
         ...(row.tone ? { open: row.tone } : {}),
       };
-      const { state, tell } = watchStep(
-        marks,
-        watch,
-        before,
-        raw === null ? null : Number(raw),
-        now,
-      );
+      const { state, tell } = watchStep(marks, watch, before, num(raw), now, median);
       if (!state) {
         if (row?.tone)
           await tx.query(sql`UPDATE sd_core.watches SET closed_at = ${at} WHERE id = ${row.id}`);
@@ -169,7 +177,7 @@ export async function lookAtWatches(
       // A silenced one is told again when it gets worse, or when the time is over and it is
       // still past its limit.
       const over = row?.muted_until && (tell || new Date(row.muted_until) <= now);
-      const say = tell ?? (over ? pastLimit(marks, raw === null ? null : Number(raw)) : undefined);
+      const say = tell ?? (over ? pastLimit(marks, num(raw), median) : undefined);
       if (row)
         await tx.query(sql`UPDATE sd_core.watches SET tone = ${tone}, value = ${String(raw)},
           warning_since = ${warning}, danger_since = ${danger},

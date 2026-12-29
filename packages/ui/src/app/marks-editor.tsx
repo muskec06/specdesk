@@ -76,7 +76,9 @@ export function MarksEditor({
             </span>
           );
         })}
-        {(peers ? (['below_peers', 'above_peers'] as const) : []).map((key) => {
+        {(['below_peers', 'above_peers'] as const).map((key) => {
+          // One that has no place here can still be taken away.
+          if (!peers && !marks[key]) return null;
           const word = t(`studio.mark.${key}`, lang);
           const now = marks[key]?.replace(/ ?%$/, '') ?? '';
           return (

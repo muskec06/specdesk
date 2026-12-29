@@ -588,8 +588,9 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
               { field: 'key', label: c.groupLabel, type: 'text', align: 'left' },
               { field: 'value', label: c.measureLabel, type: 'decimal', align: 'right' },
             ],
-            rows.map((r) => [r.label, say(r)]),
+            rows.map((r, i) => [r.label, `${c.points[i]!.text}${r.old ? ` (${r.old})` : ''}`]),
           ),
+          ...(c.note ? [`(${c.note})`] : []),
         );
       if (b.left) lines.push(`(${b.left} more not shown)`);
       break;

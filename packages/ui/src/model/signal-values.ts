@@ -21,7 +21,7 @@ import { t as more } from '../i18n-more.js';
 import type { SignalNow } from './components.js';
 import { cell, type Cell, type ChartModel } from './dashboard.js';
 import { fixedPlaces, formatValue, recordTitle } from './format.js';
-import { signed } from './marks.js';
+import { markBars } from './peers.js';
 import type { KeptValue, Watched } from './signals.js';
 import type { DataSource, SignalValue } from './source.js';
 import { objectDef, type ViewOptions } from './views.js';
@@ -291,7 +291,7 @@ function shared(names: readonly string[]): number {
 /** Bars of what is known now; a sign stands before a number past its limit. */
 export function signalChart(m: SignalModel, rows: readonly Reading[], lang: Lang): ChartModel {
   const skip = shared(rows.map((r) => r.label));
-  return {
+  const out: ChartModel = {
     kind: 'chart',
     span: m.span,
     spanMd: m.spanMd,
@@ -306,11 +306,20 @@ export function signalChart(m: SignalModel, rows: readonly Reading[], lang: Lang
       label: r.label,
       ...(skip ? { axis: r.label.split(' ').slice(skip).join(' ') } : {}),
       value: typeof r.value === 'number' ? r.value : 0,
-      text: signed(r.text, r.tone ? { tone: r.tone } : undefined),
-      ...(r.tone ? { mark: r.tone } : {}),
+      text: r.text,
       ...(r.old ? { old: true as const } : {}),
     })),
   };
+  markBars(
+    out,
+    m.marks ?? {},
+    // What is old says nothing of what is usual now.
+    rows.map((r) => (typeof r.value === 'number' && !r.old ? r.value : null)),
+    (x) => valueText(m.def, x, lang),
+    lang,
+    { own: rows.map((r) => (r.tone ? { tone: r.tone } : undefined)) },
+  );
+  return out;
 }
 
 /** Which of several are old, in one line; undefined: none. */

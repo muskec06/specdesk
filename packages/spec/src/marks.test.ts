@@ -85,6 +85,36 @@ views:
     ]);
   });
 
+  const page = (chart: string) =>
+    loadSpec([
+      {
+        path: 'app.yaml',
+        text: 'app: shop\nroles: [office]\ncurrency: EUR\nsignals: { heat: { type: decimal, of: bill, write: [office] } }\n',
+      },
+      {
+        path: 'objects/bill.yaml',
+        text: 'object: bill\nfields: { shop: text, kind: text, paid: money }\npermissions: { office: all }\n',
+      },
+      {
+        path: 'views/_app.yaml',
+        text: `pages:\n  home:\n    type: dashboard\n    blocks:\n      - chart: { ${chart}, marks: { below_peers: 20%, danger: '<5' } }\n`,
+      },
+    ]).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+  it('stand on the bars of a page (D-349)', () => {
+    const bills = "object: bill, group: shop, measure: 'sum:paid'";
+    expect(page(`${bills}, chart: hbar`)).toEqual([]);
+    expect(page('signal: heat, chart: bar')).toEqual([]);
+    expect(page(`${bills}, chart: donut`)).toEqual([
+      '5 VW004 marks go with bars, not with chart: donut',
+    ]);
+    expect(page(`${bills}, chart: bar, beside: kind`)).toEqual([
+      '5 VW004 marks color a whole bar, and beside colors its parts',
+    ]);
+    expect(page('signal: heat, chart: line, filter: shop=a')).toEqual([
+      '5 VW019 a line has one key: there is nothing beside it',
+    ]);
+  });
+
   const list = (columns: string, marks: string) =>
     loadSpec([
       { path: 'app.yaml', text: 'app: shop\nroles: [office, guest]\ncurrency: EUR\n' },
