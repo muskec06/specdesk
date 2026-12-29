@@ -42,6 +42,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { GROUP_TYPES, NUMBER_TYPES, sortKeys, sortText } from '../model/view-editor.js';
+import { limitFields } from './limit-value.js';
 import { MarksEditor } from './marks-editor.js';
 import { Sources } from './attention-editor.js';
 import { Choice } from './choice.js';
@@ -545,6 +546,7 @@ function BlockSetting({
           name={label}
           marks={block.marks}
           bar={false}
+          fields={limitFields(about, lang)}
           onChange={(m) => ed.add(marksOps(block, m))}
         />
       );

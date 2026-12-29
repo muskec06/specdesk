@@ -13,6 +13,7 @@ export const SIGNAL_KINDS = ['decimal', 'int', 'bool', 'select', 'text'] as cons
 export const SIGNAL_SETTINGS = [
   'type',
   'unit',
+  'decimals',
   'of',
   'write',
   'read',
@@ -149,10 +150,12 @@ export function signalOps(
   if (!v) return [{ at, remove: true }];
   if (key === 'sample') return [{ at, set: list(v).map((x) => sampleOf(row.settings.type, x)) }];
   if (many) return [{ at, set: list(v) }];
+  if (key === 'decimals') return [{ at, set: Number(v) }];
   if (key !== 'type') return [{ at, set: v }];
   // What the new type does not take would only be refused.
   const gone = [
     ...(row.settings.unit && !isNumber(v) ? ['unit'] : []),
+    ...(row.settings.decimals && v !== 'decimal' ? ['decimals'] : []),
     ...(row.optionItems.length ? ['options'] : []),
     // A limit is of a number; silence is of all.
     ...(!isNumber(v) && row.alerts.some((a) => a.when) ? ['alerts'] : []),

@@ -28,7 +28,8 @@ export function demoValue(def: SignalDef, i: number, ms: number): SignalValue {
   const span = Math.max(...all) - Math.min(...all) || Math.abs(at);
   // Two waves of different length, so that it does not look like one.
   const swing = 0.7 * Math.sin(ms / 9000 + i * 1.7) + 0.3 * Math.sin(ms / 2300 + i);
-  const places = def.type === 'int' ? 0 : Math.min(6, Math.max(...all.map(digits)));
+  const places =
+    def.type === 'int' ? 0 : (def.decimals ?? Math.min(6, Math.max(...all.map(digits))));
   const v = Number((at + span * 0.12 * swing).toFixed(places));
   // What is never below zero in the samples is not here either.
   return at > 0 ? Math.max(0, v) : v;

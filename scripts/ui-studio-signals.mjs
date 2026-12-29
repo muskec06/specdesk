@@ -31,7 +31,7 @@ const axeSource = readFileSync(
 
 const MACHINE = `object: machine
 title_field: name
-fields: { name: { type: text, required: true }, hall: { type: select, options: [north, south] } }
+fields: { name: { type: text, required: true }, hall: { type: select, options: [north, south] }, max: { type: int, label: Max, sample: [75] } }
 permissions: { admin: all, sensor: [read] }
 `;
 const write = (name, app, page) => {
@@ -46,7 +46,7 @@ const MARKS = "marks: { danger: '>80', warning: '>70' }";
 const wanted = write(
   'wanted',
   `signals:
-  temperature: { type: decimal, unit: °C, of: machine, write: [sensor], stale_after: 5s, sample: [61.5, 72.5, 88] }
+  temperature: { type: decimal, unit: °C, decimals: 1, of: machine, write: [sensor], stale_after: 5s, sample: [61.5, 72.5, 88] }
   mode: { type: select, options: [running, stopped], of: machine, write: [sensor] }
   queue: { type: int, read: [admin], write: [sensor] }
 `,
@@ -161,6 +161,8 @@ try {
   await choose('temperature Alert 1: When', '>=');
   await fill('temperature Alert 1: Limit', '80');
   await leave();
+  await choose('temperature Alert 1: Limit: from', 'max');
+  await choose('temperature Decimal places', '1');
   await fill('temperature Alert 1: Over when back by', '5');
   await leave();
   await press('temperature: Add alert');
@@ -247,7 +249,7 @@ try {
   console.log(cli('check', made));
   assert.match(
     readFileSync(join(made, 'app.yaml'), 'utf8').replaceAll(/\s+/g, ' '),
-    /when: ['"]?>=80['"]?,? for: 1m,? back: 5,? to: admin.* silent: 10m,? to: admin/,
+    /when: ['"]?>=max['"]?,? for: 1m,? back: 5,? to: admin.* silent: 10m,? to: admin/,
   );
   assert.equal(text(made), text(wanted));
 

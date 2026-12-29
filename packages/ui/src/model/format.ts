@@ -31,6 +31,10 @@ function number(value: unknown, lang: Lang, o: Intl.NumberFormatOptions): string
   return nf(lang, o).format(v as unknown as number);
 }
 
+/** A number with always as many places. */
+export const fixedPlaces = (value: number, places: number, lang: Lang): string =>
+  number(value, lang, { minimumFractionDigits: places, maximumFractionDigits: places });
+
 const amount = (value: unknown, lang: Lang, currency: string | undefined): string =>
   currency
     ? number(value, lang, { style: 'currency', currency })

@@ -203,6 +203,13 @@ export interface RecordService {
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
   /** Of these ids, those of records the caller may read. */
   readable(ctx: Ctx, object: string, ids: readonly string[]): Promise<Set<string>>;
+  /** One number field of these records, for the server itself: no rights are asked. */
+  numbers(
+    tenantId: string,
+    object: string,
+    field: string,
+    ids: readonly string[],
+  ): Promise<Map<string, number>>;
   /** Counts and sums over the rows the caller may read (D-059). */
   aggregate(ctx: Ctx, object: string, query: AggregateQuery): Promise<AggregateRow[]>;
   /**
@@ -2080,6 +2087,15 @@ export function createRecordService(
           AND id = ANY(${real}::uuid[])${rowScope(ctx, o, a)}`,
       );
       return new Set(rows.map((r) => r.id));
+    },
+
+    async numbers(tenantId, object, field, ids) {
+      const rows = await db.query<{ id: string; n: string | number }>(
+        sql`SELECT id, ${ident(field)} AS n FROM ${ref(info(object).table)}
+          WHERE tenant_id = ${tenantId} AND deleted_at IS NULL AND ${ident(field)} IS NOT NULL
+          AND id = ANY(${ids.filter(isUuid)}::uuid[])`,
+      );
+      return new Map(rows.map((r) => [r.id, Number(r.n)]));
     },
 
     async list(ctx, object, query = {}) {

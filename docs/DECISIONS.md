@@ -82,3 +82,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-344 | 2026-12-29 | faz-35/01a | A limit of an alert or a mark of a signal may name a number field of its record (`>max_temperature`); none in the record, no limit. The server reads the limits by one query at most every 30 s, new keys at the next look, never as a value comes. Roles told must read the field; for a person told by a link the notice leaves the limit out. `decimals` only shows, it does not round what is kept or judged | Each machine has its own limit, and values come far more often than limits change |

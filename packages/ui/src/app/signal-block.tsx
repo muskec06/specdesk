@@ -8,13 +8,13 @@ import { MARK_SIGNS } from '@specdesk/spec/browser';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
-import { formatValue } from '../model/format.js';
 import { LOCALES, t } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import {
   oldLine,
   readings,
   signalChart,
+  valueText,
   watchOf,
   type Reading,
   type SignalModel,
@@ -109,8 +109,7 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
     setPoints((p) => (p.length && p.at(-1)!.at >= at ? p : [...p, { at, value }].slice(-POINTS)));
   }, [at, value]);
 
-  const say = (v: number) =>
-    [formatValue({ ...LINE, type: b.def.type }, v, { lang }), b.def.unit].filter(Boolean).join(' ');
+  const say = (v: number) => valueText(b.def, v, lang);
   const clock = (ms: number) =>
     new Intl.DateTimeFormat(LOCALES[lang], { timeStyle: 'medium', timeZone }).format(ms);
   const low = Math.min(...points.map((p) => p.value));
@@ -197,16 +196,6 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
     </section>
   );
 }
-
-const LINE = {
-  name: 'value',
-  label: { en: 'Value' },
-  required: false,
-  readonly: true,
-  hidden: false,
-  unique: false,
-  index: false,
-};
 
 export function SignalBlock({ b, card }: { b: SignalModel; card: string }) {
   // Another key is another line.

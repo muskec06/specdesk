@@ -325,11 +325,13 @@ const PLAIN_INPUTS: Record<string, number> = {
   'studio.tsx': 2,
   'report-editor.tsx': 1,
   // The number of a limit.
-  'marks-editor.tsx': 2,
+  'limit-value.tsx': 1,
+  // What stands out from its peers.
+  'marks-editor.tsx': 1,
   // The name of a live value and what is typed about it (one for unit, samples, description).
   'signals-editor.tsx': 3,
-  // The number of a limit and how far back it is over.
-  'signal-alerts-editor.tsx': 2,
+  // How far back it is over.
+  'signal-alerts-editor.tsx': 1,
   'view-editor.tsx': 6,
   'view-forms.tsx': 3,
 };
@@ -338,7 +340,9 @@ describe('text forms in the studio (faz-21/05)', () => {
   const inputs = readdirSync(import.meta.dirname)
     .filter(
       (f) =>
-        /^(studio|studio-draft|new-fields|link-rows|form-extras|view-forms)\.tsx$/.test(f) ||
+        /^(studio|studio-draft|new-fields|link-rows|form-extras|view-forms|limit-value)\.tsx$/.test(
+          f,
+        ) ||
         f.endsWith('-editor.tsx') ||
         f.endsWith('-list.tsx'),
     )

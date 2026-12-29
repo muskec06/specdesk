@@ -32,6 +32,23 @@ export function parseLimit(text: string): Limit | undefined {
   return m ? { above: m[1] === '>', equal: m[2] === '=', n: Number(m[3]) } : undefined;
 }
 
+/** `>max_temperature`: the limit is a number field of the record a live value is of (D-344). */
+export const FIELD_LIMIT = /^([<>]=?) ?([a-z][a-z0-9_]*)$/;
+export function limitField(text: string | undefined): { op: string; field: string } | undefined {
+  const m = FIELD_LIMIT.exec(text?.trim() ?? '');
+  return m ? { op: m[1]!, field: m[2]! } : undefined;
+}
+
+/** A limit with the number of a record in place of its field; undefined: it has none. */
+export function limitOf(text: string, value: (field: string) => unknown): string | undefined {
+  const f = limitField(text);
+  if (!f) return text;
+  const v = value(f.field);
+  const n = v === null || v === undefined || v === '' ? NaN : Number(v);
+  // As many places as a limit may have; a record may hold more.
+  return Number.isFinite(n) ? `${f.op}${Number(n.toFixed(6))}` : undefined;
+}
+
 export const withinLimit = (l: Limit, x: number) =>
   (l.equal && x === l.n) || (l.above ? x > l.n : x < l.n);
 

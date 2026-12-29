@@ -10,6 +10,7 @@ signals:
   temperature:
     type: decimal # int, decimal, bool, select (with options) or text
     unit: °C
+    decimals: 1 # always as many places shown; what comes is kept as it is
     of: machine # each key is a machine
     write: [sensor]
     every: 5s
@@ -43,6 +44,8 @@ temperature:
 
 - `when` is a limit of a number that it has to be past for as long as `for` says (default 1m, from 1s to 7d). `silent` is how
   long no value came. An alert has one of the two; there may be several, such as one for the boss after an hour.
+- `when: '>max_temperature'` takes the limit from a number field of the record, so that each machine has its own. A record
+  without one has no limit. Roles that are told must be able to read the field. A changed limit counts within half a minute.
 - It is told once when it begins and once when it is over: when it has been well again for just as long. With `back: 5` well
   means 75 or less here: it is a distance, not a value (SG007 warns). A value that swings around its limit faster than that
   tells nobody twice.
@@ -76,6 +79,7 @@ blocks:
   by the names of the records (at most `limit`, 20 unless said), or of a signal without `of` whatever keys there are.
 - Filters of the page narrow the records of `of` as they do in other blocks.
 - `marks` are limits as in [reports and lists](pages.md): a sign stands before the number, so color never says it alone.
+  With `of` a limit may be a number field of the record too: `marks: { danger: '>max_temperature' }`.
 - A value older than `stale_after` is pale and says how old it is; one that never came is `—`.
 - They are drawn anew at most once a second. A line has the points since the page was opened, at most 300.
 - Where a proxy lets no stream through, the page asks every 10 seconds.

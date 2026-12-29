@@ -29,7 +29,15 @@ import {
   parsePagePeriod,
 } from './page-filter.js';
 import { parseWith } from './issues.js';
-import { LIMIT, limitClash, PEERS, type Marks } from './marks.js';
+import {
+  FIELD_LIMIT,
+  LIMIT,
+  limitClash,
+  limitField,
+  MARK_TONES,
+  PEERS,
+  type Marks,
+} from './marks.js';
 import { WATCH_FOR, watchMinutes, type Watch } from './watch.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -2163,12 +2171,18 @@ function attentionBlock(
   };
 }
 
+/** Of a live value: a number, or a number field of its record (D-344). */
+const ownLimit = z
+  .string()
+  .regex(new RegExp(`${LIMIT.source}|${FIELD_LIMIT.source}`))
+  .optional();
+
 /** `kpi` and `chart` with `signal` (D-322): the value of now instead of records. */
 const signalBlock = {
   ...blockCommon,
   signal: name,
   filter: query.optional(),
-  marks: marks.omit({ bar: true }).optional(),
+  marks: z.strictObject({ danger: ownLimit, warning: ownLimit, success: ownLimit }).optional(),
 };
 export const SIGNAL_BLOCKS = {
   kpi: z.strictObject({ ...signalBlock, key: z.string().min(1).max(200).optional() }),
@@ -2215,6 +2229,17 @@ function checkSignalBlock(
   if (fields) checkQuery(src, [...p, 'filter'], o.filter, 'filter', fields);
   else if (o.filter !== undefined)
     bad('filter', `${o.signal} is of no object, so there is nothing to filter`, 'key: <text>');
+  for (const tone of MARK_TONES) {
+    const by = limitField((o.marks as Marks | undefined)?.[tone]);
+    if (!by) continue;
+    if (!fields)
+      bad('marks', `${o.signal} is of no object, so '${by.field}' is no limit`, "a number: '>80'");
+    else
+      fieldRef(src, [...p, 'marks', tone], by.field, fields, {
+        types: ['int', 'decimal'],
+        what: 'a limit is a number field of the record',
+      });
+  }
   const one = show === 'number' || show === 'line';
   if (one && (fields ? (o.key === undefined) === (o.filter === undefined) : o.key === undefined))
     bad(

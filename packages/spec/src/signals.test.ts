@@ -210,6 +210,39 @@ describe('signals in the spec (D-322)', () => {
     expect(modelFor(model!, ['chief']).app.signals![0]).not.toHaveProperty('alerts');
   });
 
+  it('takes a limit from a field of the record (D-344)', () => {
+    const plant = (signal: string, fields = 'max: int, top: { type: decimal, read: [fitter] }') =>
+      loadSpec([
+        {
+          path: 'app.yaml',
+          text: `app: plant\nroles: [chief, fitter, sensor, site]\nsignals:\n  ${signal}\n`,
+        },
+        { path: MACHINE.path, text: MACHINE.text.replace('name: text', `name: text, ${fields}`) },
+      ]);
+    const heat = (alert: string, more = 'of: machine') =>
+      plant(`heat: { type: decimal, decimals: 1, ${more}, write: [sensor], alerts: [${alert}] }`);
+    const fine = heat(`{ when: '>max', back: 5, to: chief }`);
+    expect([fine.diagnostics, fine.warnings]).toEqual([[], undefined]);
+    expect(fine.model!.app.signals![0]).toMatchObject({ decimals: 1, alerts: [{ when: '>max' }] });
+    const wrong = (r: ReturnType<typeof plant>) =>
+      r.diagnostics.map((d) => `${d.code} ${d.message} | ${d.hint ?? ''}`);
+    expect([
+      ...wrong(heat(`{ when: '>maxi', to: chief }`)),
+      ...wrong(heat(`{ when: '>name', to: chief }`)),
+      ...wrong(heat(`{ when: '>top', to: chief }`)),
+      ...wrong(heat(`{ when: '>max', to: chief }`, 'read: [chief]')),
+      ...wrong(plant(`n: { type: int, decimals: 1, of: machine, write: [sensor] }`)),
+    ]).toMatchInlineSnapshot(`
+      [
+        "SG006 'maxi' is not a number field of machine | did you mean 'max'?",
+        "SG006 'name' is not a number field of machine | fields: max, top",
+        "SG003 role chief is told of heat but may not read top | ",
+        "SG006 heat is of no object, so 'max' is no limit | like '>80'",
+        "SG005 int has no decimals | type: decimal has",
+      ]
+    `);
+  });
+
   it('warns where back looks like a value and not a distance', () => {
     const over = (alert: string) =>
       (
@@ -248,7 +281,7 @@ describe('signals in the spec (D-322)', () => {
         ],
         "limit": [
           "SD012 'when' must be string, got number",
-          "SG006 'hot' is not a limit | like '>80' or '<=5'",
+          "SG006 'hot' is not a limit | like '>80', or '>max' of its record",
         ],
         "none": [
           "SG006 an alert needs one of 'when' and 'silent' | { when: '>80', for: 1m, to: chief } or { silent: 5m, to: chief }",

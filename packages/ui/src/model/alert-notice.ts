@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The title of a notice about live values (D-340), in one language. Server only. */
-import type { SignalAlert, SignalDef, SpecModel } from '@specdesk/spec/browser';
+import {
+  limitField,
+  type SignalAlert,
+  type SignalDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
-import { ageText, valueText } from './signal-values.js';
+import { ageText, limitText, valueText } from './signal-values.js';
 import type { DataSource } from './source.js';
 import { loadTitles } from './views.js';
 
 export interface AlertFound {
   signal: SignalDef;
   alert: SignalAlert;
-  hits: { key: string; value?: string | number | boolean }[];
+  hits: { key: string; value?: string | number | boolean; limit?: number }[];
   over: boolean;
 }
 
@@ -48,15 +53,17 @@ export async function alertNotice(
       ? undefined
       : await loadTitles(source, model, new Map([[signal.of, new Set(some.map((h) => h.key))]]));
   const silent = alert.when === undefined;
-  const what = some.map(({ key, value }) => {
+  // A limit of the record stands beside its value, one for all at the end.
+  const by = limitField(alert.when);
+  const what = some.map(({ key, value, limit }) => {
     const name = titles?.get(`${signal.of}:${key}`) ?? key;
     return value === undefined || (silent && !over)
       ? name
-      : `${name}: ${valueText(signal, value, lang)}`;
+      : `${name}: ${valueText(signal, value, lang)}${by && limit !== undefined && !over ? `, ${words.limit} ${by.op}${limitText(signal, limit, lang)}` : ''}`;
   });
   if (hits.length > NAMED) what.push(words.more.replace('{n}', String(hits.length - NAMED)));
   const time = words.since.replace('{time}', ageText(alert.for, lang));
-  const why = silent ? time : `${words.limit} ${alert.when}, ${time}`;
+  const why = silent || by ? time : `${words.limit} ${alert.when}, ${time}`;
   const head = over ? words.over : silent ? words.silent : words.past;
   return `${head}: ${label(signal.label, lang)} · ${what.join('; ')}${over ? '' : ` (${why})`}`;
 }

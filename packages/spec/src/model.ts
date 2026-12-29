@@ -238,6 +238,8 @@ export interface SignalDef {
   label: I18nText;
   description?: string;
   unit?: string;
+  /** Places shown of a decimal. */
+  decimals?: number;
   options?: NonNullable<Field['options']>;
   /** Each key is a record of this object, for those who may read it; unset = a free text. */
   of?: string;
@@ -252,7 +254,7 @@ export interface SignalDef {
 
 /** Who is told of a value past its limit, or of one that no longer comes (D-340). */
 export interface SignalAlert {
-  /** A limit like `>80`; without it the alert is about silence. */
+  /** A limit like `>80`, or `>max_temperature` of the record; without it the alert is about silence. */
   when?: string;
   /** Milliseconds it has to last, and to be well again before it is over. */
   for: number;

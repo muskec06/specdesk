@@ -3,6 +3,7 @@
 import { readsOf } from './checks.js';
 import { parseGroupBy } from './far.js';
 import { filterTerms } from './filter.js';
+import { limitField } from './marks.js';
 import { can } from './permissions.js';
 import { parseMeasure, parseSides } from './measure.js';
 import type {
@@ -274,6 +275,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       delete plain.stack;
       delete plain.beside;
       return plain;
+    }
+    if (b.kind === 'signal' && b.marks) {
+      // A limit they may not read is no mark for them, and its name is not told.
+      const seen = Object.entries(b.marks).filter(([, m]) => !n.no(limitField(String(m))?.field));
+      return { ...b, marks: Object.fromEntries(seen) };
     }
     return reduce(b.object, b, ['fields' as keyof Block]);
   };

@@ -418,6 +418,8 @@ export const signalSchema = z.strictObject({
   description: z.string().optional(),
   /** Shown after a number: °C, km/h. */
   unit: z.string().min(1).max(20).optional(),
+  /** Places shown of a decimal, always as many; what comes is kept as it is. */
+  decimals: z.number().int().min(0).max(6).optional(),
   options: z.array(option).min(1).optional(),
   /** Each key is a record of this object; without it a short free text. */
   of: name.optional(),
@@ -432,7 +434,7 @@ export const signalSchema = z.strictObject({
   alerts: z
     .array(
       z.strictObject({
-        /** `>80`: of a number. */
+        /** `>80`, or `>max_temperature`: a number field of its record (D-344). */
         when: z.string().optional(),
         /** No value for that long. */
         silent: z.union([z.string(), z.number()]).optional(),

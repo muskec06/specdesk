@@ -31,6 +31,12 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 35 (in real hands, being built):
+
+- The limit of a live value may be a number field of its record: `alerts: [{ when: '>max_temperature', to: chief }]` and
+  `marks: { danger: '>max_temperature' }`. Each machine is judged by its own; one without a limit has none. The notice says
+  the limit of each. `decimals: 1` of a decimal signal shows always as many places. The studio has both.
+
 Phase 34 (rounded off):
 
 - `draft` of a print view takes a condition too: `draft: { states: [open], where: 'total[gt]=300&checked=false' }`. One of

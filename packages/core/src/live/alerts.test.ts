@@ -26,12 +26,13 @@ signals:
       - { when: '>80', for: 1m, back: 5, to: [chief, keeper] }
       - { silent: 5m, to: fitter }
   queue: { type: int, read: [chief], write: [sensor], alerts: [{ when: '>= 9', for: 10s, to: chief }] }
+  load: { type: int, of: machine, write: [sensor], alerts: [{ when: '>most', for: 10s, back: 5, to: [chief, keeper] }] }
 `,
   },
   {
     path: 'objects/machine.yaml',
     text: `object: machine
-fields: { name: text, hall: text, keeper: { type: link, to: user } }
+fields: { name: text, hall: text, most: { type: decimal, read: [chief] }, keeper: { type: link, to: user } }
 permissions:
   chief: all
   fitter: { ops: [read], where: hall=a }
@@ -60,7 +61,10 @@ const server = (on: Db = db): Server => {
     now,
     say: (_tx, { signal, alert, hits, over }) =>
       `${over ? 'over ' : ''}${signal.name} ${alert.when ?? 'silent'}: ${hits
-        .map((h) => `${m.includes(h.key) ? m.indexOf(h.key) : h.key}=${h.value}`)
+        .map(
+          (h) =>
+            `${m.includes(h.key) ? m.indexOf(h.key) : h.key}=${h.value}${h.limit === undefined ? '' : ` of ${h.limit}`}`,
+        )
         .join(' ')}`,
   });
   const hub = createSignalHub(on, model, records, { batchMs: 5, now, onValue: alerts.heard });
@@ -142,6 +146,41 @@ it('is told once when it lasts, and once when it is over', async () => {
   expect(await told()).toEqual(['ann: over heat >80: 0=70', 'bob: over heat >80: 0=70']);
   await run([s], 120, [m[0]!, 81]);
   expect(await told()).toHaveLength(2);
+});
+
+it('is judged by the limit of each record (D-344)', async () => {
+  const most = async (i: number, value: number | null) => {
+    const { version } = (await records.get({ tenantId: tenant }, 'machine', m[i]!))!;
+    await records.update({ tenantId: tenant }, 'machine', m[i]!, { most: value, version });
+  };
+  await most(0, 50);
+  await most(1, 80.5);
+  const s = server();
+  const load = async (seconds: number, value: number, on = s) => {
+    for (let i = 0; i < seconds; i += 5) {
+      await send(on, 'load', ...m.map((key): [string, number] => [key, value]));
+      t += 5000;
+      await on.alerts.look(on.hub);
+    }
+    return told();
+  };
+  // The third has none. Bob keeps the first machine and may not read its limit; Kim may not see the second.
+  expect(await load(30, 60)).toEqual(['ann: load >most: 0=60 of 50', 'bob: load >most: 0=60']);
+  expect(await load(30, 90)).toEqual(['ann: load >most: 1=90 of 80.5']);
+  // Back by five of its own limit: 46 is not, 77 of the second neither.
+  expect(await load(30, 77)).toEqual([]);
+  // A limit somebody changes counts within half a minute, a restart in between or not.
+  await most(1, 100);
+  expect(await load(60, 77)).toEqual(['ann: over load >most: 1=77 of 100']);
+  await most(0, null);
+  const again = server();
+  expect(await load(60, 77, again)).toEqual([
+    'ann: over load >most: 0=77',
+    'bob: over load >most: 0=77',
+  ]);
+  // Taken away: no limit, nothing to tell.
+  expect(await load(30, 1000, again)).toEqual(['ann: load >most: 1=1000 of 100']);
+  await load(30, 1, again);
 });
 
 it('is not told of a value that swings', async () => {

@@ -8,7 +8,7 @@ import type { ParsedObject } from './load.js';
 import type { SignalAlert } from './model.js';
 import type { AppInput, SignalInput } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
-import { parseLimit } from './marks.js';
+import { limitField, parseLimit } from './marks.js';
 import { didYouMean } from './util.js';
 
 export const SIGNAL_TYPES = ['int', 'decimal', 'bool', 'select', 'text'] as const;
@@ -154,6 +154,38 @@ export function checkSignals(
     const people = (o?.fields ?? [])
       .filter((f) => f.def.type === 'link' && f.def.to === 'user')
       .map((f) => f.name);
+    /** `>max_temperature`: whoever is told reads the limit too. */
+    const checkLimitField = (when: string, to: string | string[], path: PathSeg[]) => {
+      const by = limitField(when);
+      if (!by)
+        return bad(
+          'SG006',
+          path,
+          `'${when}' is not a limit`,
+          "like '>80', or '>max' of its record",
+        );
+      const numbers = (o?.fields ?? []).filter((f) => ['int', 'decimal'].includes(f.def.type));
+      const f = numbers.find((x) => x.name === by.field);
+      if (!f) {
+        if (s.of !== undefined && !o) return; // said above
+        return bad(
+          'SG006',
+          path,
+          o
+            ? `'${by.field}' is not a number field of ${s.of}`
+            : `${name} is of no object, so '${by.field}' is no limit`,
+          didYouMean(
+            by.field,
+            numbers.map((x) => x.name),
+          ) ?? (numbers.length ? `fields: ${numbers.map((x) => x.name).join(', ')}` : "like '>80'"),
+        );
+      }
+      const hidden = [to]
+        .flat()
+        .find((r) => f.def.read && roles.includes(r) && !f.def.read.includes(r));
+      if (hidden)
+        bad('SG003', path, `role ${hidden} is told of ${name} but may not read ${by.field}`);
+    };
     const seen = new Set<string>();
     s.alerts?.forEach((a, i) => {
       const at = (...path: PathSeg[]) => ['alerts', i, ...path];
@@ -167,8 +199,7 @@ export function checkSignals(
       if (a.when !== undefined) {
         if (s.type !== 'int' && s.type !== 'decimal')
           bad('SG006', at('when'), `${s.type} has no limit`, 'only a number has; use silent');
-        else if (!parseLimit(a.when))
-          bad('SG006', at('when'), `'${a.when}' is not a limit`, "like '>80' or '<=5'");
+        else if (!parseLimit(a.when)) checkLimitField(a.when, a.to, at('when'));
       } else
         for (const k of ['for', 'back'] as const)
           if (a[k] !== undefined)
@@ -202,6 +233,8 @@ export function checkSignals(
     if (s.type === 'select' && !s.options)
       bad('SG005', ['type'], 'a select needs options', 'options: [<value>, ...]');
     if (s.type !== 'select' && s.options) bad('SG005', ['options'], `${s.type} has no options`);
+    if (s.decimals !== undefined && s.type !== 'decimal')
+      bad('SG005', ['decimals'], `${s.type} has no decimals`, 'type: decimal has');
     if (s.unit !== undefined && s.type !== 'int' && s.type !== 'decimal')
       bad('SG005', ['unit'], `${s.type} has no unit`);
     if (s.type !== 'select' || s.options)

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Studio: who is told of a live value past its limit, or of silence (D-340). */
-import { parseLimit } from '@specdesk/spec/browser';
 import { Button } from '../components/button.js';
 import { Input } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { ALERT_TIMES, alertOps, isNumber, type SignalRow } from '../model/signal-editor.js';
 import { Choice } from './choice.js';
 import { useApp } from './context.js';
+import { limitParts, LimitValue, type LimitField } from './limit-value.js';
 import { RolePicks } from './role-picks.js';
 import type { StudioDraft } from './studio-draft.js';
 import { HEAD, RowButton, STACK } from './studio-parts.js';
@@ -15,12 +15,15 @@ export function SignalAlertsEditor({
   d,
   row,
   people,
+  limits,
   time,
 }: {
   d: StudioDraft;
   row: SignalRow;
   /** Roles, then fields of the record that name a person. */
   people: readonly string[];
+  /** Fields of the record that can be a limit. */
+  limits: readonly LimitField[];
   time: (v: string) => string;
 }) {
   const { lang } = useApp();
@@ -32,8 +35,7 @@ export function SignalAlertsEditor({
         const of = (what: string) =>
           `${row.name} ${t('studio.alert', lang, { n: i + 1 })}: ${what}`;
         const set = (change: Partial<typeof a>) => d.add(alertOps(row, i, { ...a, ...change }));
-        const l = parseLimit(a.when);
-        const op = l ? `${l.above ? '>' : '<'}${l.equal ? '=' : ''}` : '';
+        const { op, of: limit } = limitParts(a.when);
         const lasts = op ? 'for' : 'silent';
         return (
           <div
@@ -52,41 +54,38 @@ export function SignalAlertsEditor({
                 onChange={(v) =>
                   set(
                     v
-                      ? { when: `${v}${l?.n ?? 0}`, silent: '' }
+                      ? { when: `${v}${limit || 0}`, silent: '' }
                       : { when: '', for: '', back: '', silent: a.for || '5m' },
                   )
                 }
                 className="w-auto min-w-36"
               />
             </label>
-            {l ? (
-              <label className={STACK}>
+            {op ? (
+              <div className={STACK}>
                 {t('studio.alert.limit', lang)}
-                <Input
-                  type="number"
-                  step="any"
-                  aria-label={of(t('studio.alert.limit', lang))}
-                  defaultValue={l.n}
-                  className="w-28"
-                  onBlur={(e) => {
-                    const when = `${op}${e.target.value}`;
-                    if (parseLimit(when) && when !== `${op}${l.n}`) set({ when });
-                  }}
-                />
-              </label>
+                <span className="flex items-center gap-2">
+                  <LimitValue
+                    name={of(t('studio.alert.limit', lang))}
+                    of={limit}
+                    fields={limits}
+                    onChange={(v) => set({ when: `${op}${v}` })}
+                  />
+                </span>
+              </div>
             ) : null}
             <label className={STACK}>
               {t('studio.alert.for', lang)}
               <Choice
                 name={of(t('studio.alert.for', lang))}
-                value={a[lasts] || (l ? '1m' : '')}
+                value={a[lasts] || (op ? '1m' : '')}
                 options={ALERT_TIMES}
                 show={time}
                 onChange={(v) => set({ [lasts]: v })}
                 className="w-auto min-w-28"
               />
             </label>
-            {l ? (
+            {op ? (
               <label className={STACK}>
                 {t('studio.watchBack', lang)}
                 <Input

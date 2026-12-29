@@ -101,7 +101,16 @@ describe('examples/workshop', () => {
     const records = createRecordService(db, model!);
     const ids: string[] = [];
     for (const name of ['Press 1', 'Press 2', 'Saw 1', 'Saw 2'])
-      ids.push((await records.insert({ tenantId }, 'machine', { name, hall: 'north' })).id);
+      ids.push(
+        (
+          await records.insert({ tenantId }, 'machine', {
+            name,
+            hall: 'north',
+            // Each machine is judged by its own limit (35/01a).
+            max_temperature: name === 'Press 2' ? 90 : 80,
+          })
+        ).id,
+      );
     let now = Date.UTC(2027, 4, 20, 9);
     const alerts = createSignalAlerts(db, model!, { now: () => now, say: alertWords(model!) });
     const heat = model!.app.signals!.find((s) => s.name === 'temperature')!;
@@ -118,13 +127,13 @@ describe('examples/workshop', () => {
       return rows.map((r) => r.title);
     };
     expect(await run(55, 83.2, [ids[0]!])).toEqual([]);
-    expect(await run(300, 83.2, [ids[0]!])).toEqual([
-      'Limit passed: Temperature · Press 1: 83.2 °C (limit >80, for 1 min)',
-      'Sınır aşıldı: Sıcaklık · Press 1: 83,2 °C (sınır >80, 1 dk boyunca)',
+    expect(await run(300, 83.2, ids.slice(0, 2))).toEqual([
+      'Limit passed: Temperature · Press 1: 83.2 °C, limit >80 °C (for 1 min)',
+      'Sınır aşıldı: Sıcaklık · Press 1: 83,2 °C, sınır >80 °C (1 dk boyunca)',
     ]);
     expect(await run(120, 71, ids)).toEqual([
-      'All well again: Temperature · Press 1: 71 °C',
-      'Yeniden normal: Sıcaklık · Press 1: 71 °C',
+      'All well again: Temperature · Press 1: 71.0 °C',
+      'Yeniden normal: Sıcaklık · Press 1: 71,0 °C',
     ]);
     now += 11 * 60_000;
     const [silent] = await run(5, 71, []);

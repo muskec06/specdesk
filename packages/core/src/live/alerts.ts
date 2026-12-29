@@ -6,6 +6,9 @@
  * values, the same in every process, so one that lags cannot tell an old story again.
  */
 import {
+  limitField,
+  limitOf,
+  mayReadField,
   parseLimit,
   withinLimit,
   type ObjectDef,
@@ -21,6 +24,8 @@ import { createNotifier, type Notifier } from '../notify/notify.js';
 import { SIGNAL_KEYS, type SignalHub } from './signals.js';
 
 const EVERY_MS = 5000;
+/** A limit somebody changed counts after that at the latest. */
+const LIMITS_MS = 30_000;
 const HOUR = 3_600_000;
 /** How long a row is kept: one that is open and that nobody touched, and one that is over. */
 const KEPT = { open: 90 * 24 * HOUR, over: HOUR };
@@ -34,6 +39,8 @@ export interface AlertHit {
   key: string;
   /** The newest value; undefined when this process has none. */
   value?: SignalValue;
+  /** The limit of this record, where the alert names a field for it and the reader may see it. */
+  limit?: number;
 }
 export interface AlertNews {
   /** As the person who is told: names are read with their rights. */
@@ -76,6 +83,8 @@ interface Rule {
   alert: SignalAlert;
   /** In the table; other limits or times are another alert. */
   name: string;
+  /** The field of the record that holds the limit (D-344). */
+  field?: string;
 }
 interface State {
   rule: Rule;
@@ -86,6 +95,8 @@ interface State {
   last: number;
   since?: number;
   well?: number;
+  /** Of its record; null: it has none, unset: not asked yet. */
+  limit?: number | null;
 }
 
 export function createSignalAlerts(
@@ -104,6 +115,7 @@ export function createSignalAlerts(
         signal,
         alert,
         name: `${alert.when?.replaceAll(' ', '') ?? 'silent'} ${alert.for}`,
+        ...(limitField(alert.when) ? { field: limitField(alert.when)!.field } : {}),
       })),
     ]),
   );
@@ -112,6 +124,9 @@ export function createSignalAlerts(
   const states = new Map<string, State>();
   /** Told and not over, by organisation; from the table, also of processes before this one. */
   const open = new Map<string, Set<string>>();
+  const numbers = createRecordService(db, model);
+  /** When the limits of all records of an object were read. */
+  const asked = new Map<string, number>();
   let loaded = false;
   let cleared = 0;
   /** When notices of an alert went out in the last hour. */
@@ -127,8 +142,8 @@ export function createSignalAlerts(
   };
 
   /** Past the limit, or not far enough back from it while it is open. */
-  function bad({ alert }: Rule, value: SignalValue, opened: boolean): boolean {
-    const l = parseLimit(alert.when!);
+  function bad({ rule: { alert }, value, limit }: State, opened: boolean): boolean {
+    const l = parseLimit(limitOf(alert.when!, () => limit) ?? '');
     if (!l || typeof value !== 'number') return false;
     const back = opened ? (alert.back ?? 0) : 0;
     return (
@@ -154,12 +169,43 @@ export function createSignalAlerts(
       else states.set(id, (s = { rule, tenant, key, value, last: at }));
       if (gap) delete s.since;
       if (gap) delete s.well;
-      if (rule.alert.when !== undefined && bad(rule, value, isOpen(id, tenant))) {
-        s.since ??= at;
-        delete s.well;
-      } else {
-        s.well ??= at;
-        delete s.since;
+      judge(s, isOpen(id, tenant));
+    }
+  }
+
+  function judge(s: State, opened: boolean): void {
+    // What its record allows is asked with the next look.
+    if (s.rule.field && s.limit === undefined) return;
+    if (s.rule.alert.when !== undefined && bad(s, opened)) {
+      s.since ??= s.last;
+      delete s.well;
+    } else {
+      s.well ??= s.last;
+      delete s.since;
+    }
+  }
+
+  /** Reads the limits of the records: of new ones at once, of all of them now and then. */
+  async function askLimits(): Promise<void> {
+    const groups = new Map<string, [id: string, s: State][]>();
+    for (const [id, s] of states) {
+      if (!s.rule.field) continue;
+      const at = `${s.tenant}\n${s.rule.signal.of!}\n${s.rule.field}`;
+      groups.set(at, [...(groups.get(at) ?? []), [id, s]]);
+    }
+    for (const [at, all] of groups) {
+      const full = now() - (asked.get(at) ?? 0) >= LIMITS_MS;
+      const some = full ? all : all.filter(([, s]) => s.limit === undefined);
+      if (!some.length) continue;
+      const [, { tenant, rule }] = some[0]!;
+      const keys = [...new Set(some.map(([, s]) => s.key))];
+      const found = await numbers.numbers(tenant, rule.signal.of!, rule.field!, keys);
+      if (full) asked.set(at, now());
+      for (const [id, s] of some) {
+        const limit = found.get(s.key) ?? null;
+        if (limit === s.limit) continue;
+        s.limit = limit;
+        judge(s, isOpen(id, s.tenant));
       }
     }
   }
@@ -194,7 +240,7 @@ export function createSignalAlerts(
   function opened(id: string, tenant: string, on: boolean): void {
     setOpen(id, tenant, on);
     const s = states.get(id);
-    if (on && s && s.rule.alert.when !== undefined && bad(s.rule, s.value, true)) delete s.well;
+    if (on && s && s.rule.alert.when !== undefined && bad(s, true)) delete s.well;
   }
 
   interface Due {
@@ -232,6 +278,7 @@ export function createSignalAlerts(
     if (!any) return 0;
     await clear();
     if (!loaded) await load();
+    await askLimits();
     const first = due();
     if (!first.begins.length && !first.ends.length) return 0;
     // A process that no longer hears the others would call them silent.
@@ -289,7 +336,11 @@ export function createSignalAlerts(
       const mine = new Set(rows.map((r) => r.key));
       const hits = group
         .filter((d) => mine.has(d.s.key))
-        .map((d): AlertHit => ({ key: d.s.key, value: d.s.value }));
+        .map(({ s }): AlertHit => ({
+          key: s.key,
+          value: s.value,
+          ...(typeof s.limit === 'number' ? { limit: s.limit } : {}),
+        }));
       if (hits.length) await tell(tx, tenant, rule, hits, over);
       const left = await tx.query<{ key: string }>(sql`SELECT key FROM sd_core.signal_alerts
         WHERE ${what} AND over_at IS NULL AND key = ANY(${keys}::text[])`);
@@ -345,7 +396,11 @@ export function createSignalAlerts(
           def.name,
           theirs.map((h) => h.key),
         ));
-      const found = seen ? theirs.filter((h) => seen.has(h.key)) : theirs;
+      const by = limitField(alert.when);
+      const field = by && def?.fields.find((f) => f.name === by.field);
+      const found = (seen ? theirs.filter((h) => seen.has(h.key)) : theirs).map((h) =>
+        field && !mayReadField(field, p.roles) ? { key: h.key, value: h.value! } : h,
+      );
       if (!found.length) continue;
       const title = await say(tx, { ctx, signal, alert, hits: found, over }, p.lang ?? undefined);
       const one = found.length === 1 ? found[0]!.key : undefined;

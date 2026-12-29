@@ -1674,6 +1674,7 @@ const canonicalSignal = (name: string, s: SignalInput, objects: ParsedObject[]):
   label: i18n(s.label, name),
   ...(s.description !== undefined ? { description: s.description } : {}),
   ...(s.unit !== undefined ? { unit: s.unit } : {}),
+  ...(s.decimals !== undefined ? { decimals: s.decimals } : {}),
   ...(s.options ? { options: canonicalOptions(s.options) } : {}),
   ...(s.of !== undefined ? { of: s.of } : {}),
   read: [...signalReaders(s, objects)],

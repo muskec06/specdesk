@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { MARK_TONES, parseLimit, PEERS, type Marks } from '@specdesk/spec/browser';
+import { MARK_TONES, PEERS, type Marks } from '@specdesk/spec/browser';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { useApp } from './context.js';
+import { limitParts, LimitValue, type LimitField } from './limit-value.js';
 import { HEAD, useFieldName } from './studio-parts.js';
 
 /** Limits of a number and its bar (D-298). */
@@ -12,6 +13,7 @@ export function MarksEditor({
   marks = {},
   bar = true,
   peers = false,
+  fields = [],
   onChange,
 }: {
   name: string;
@@ -22,6 +24,8 @@ export function MarksEditor({
   bar?: boolean;
   /** Whether others stand beside it that it can be compared with (D-338). */
   peers?: boolean;
+  /** Fields of its record that can be a limit (D-344). */
+  fields?: readonly LimitField[];
   onChange: (marks: Marks | undefined) => void;
 }) {
   const { lang } = useApp();
@@ -41,8 +45,7 @@ export function MarksEditor({
       </summary>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
         {MARK_TONES.map((tone) => {
-          const l = parseLimit(marks[tone] ?? '');
-          const op = l ? `${l.above ? '>' : '<'}${l.equal ? '=' : ''}` : '';
+          const { op, of } = limitParts(marks[tone]);
           const word = t(`studio.mark.${tone}`, lang);
           return (
             <span key={tone} className="flex items-center gap-2">
@@ -52,7 +55,7 @@ export function MarksEditor({
                 className="w-auto min-w-20"
                 value={op}
                 onChange={(e) =>
-                  set({ [tone]: e.target.value ? `${e.target.value}${l?.n ?? 0}` : undefined })
+                  set({ [tone]: e.target.value ? `${e.target.value}${of || 0}` : undefined })
                 }
               >
                 <option value="">—</option>
@@ -62,18 +65,12 @@ export function MarksEditor({
                   </option>
                 ))}
               </NativeSelect>
-              {l ? (
-                <Input
-                  key={l.n}
-                  aria-label={`${name}: ${word}, ${t('studio.markLimit', lang)}`}
-                  type="number"
-                  step="any"
-                  defaultValue={l.n}
-                  className="w-28"
-                  onBlur={(e) => {
-                    const next = `${op}${e.target.value}`;
-                    if (parseLimit(next) && next !== `${op}${l.n}`) set({ [tone]: next });
-                  }}
+              {op ? (
+                <LimitValue
+                  name={`${name}: ${word}, ${t('studio.markLimit', lang)}`}
+                  of={of}
+                  fields={fields}
+                  onChange={(v) => set({ [tone]: `${op}${v}` })}
                 />
               ) : null}
             </span>

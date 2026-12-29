@@ -47,6 +47,36 @@ describe('kpi and chart with signal (faz-33/04)', () => {
     expect(mine.map((b) => b.kind === 'signal' && b.signal)).toEqual(['queue', 'queue']);
   });
 
+  it('take a limit from a field of the record, for those who may read it (D-344)', () => {
+    const plant = (marks: string) =>
+      loadSpec([
+        {
+          path: 'app.yaml',
+          text: 'app: plant\nroles: [chief, guest]\nsignals: { heat: { type: int, of: machine, write: [chief] } }\n',
+        },
+        {
+          path: 'objects/machine.yaml',
+          text: 'object: machine\nfields: { name: text, max: { type: int, read: [chief] } }\npermissions: { chief: all, guest: [read] }\n',
+        },
+        {
+          path: 'views/_app.yaml',
+          text: `pages: { home: { type: dashboard, blocks: [{ chart: { signal: heat, chart: bar, marks: ${marks} } }] } }\n`,
+        },
+      ]);
+    const { model, diagnostics } = plant("{ danger: '>max', warning: '>70' }");
+    expect(diagnostics).toEqual([]);
+    const seen = (role: string) => modelFor(model!, [role]).pages![0]!.blocks[0];
+    expect(seen('chief')).toMatchObject({ marks: { danger: '>max', warning: '>70' } });
+    expect(JSON.stringify(seen('guest'))).not.toContain('max');
+    expect(seen('guest')).toMatchObject({ marks: { warning: '>70' } });
+    const wrong = (marks: string) => plant(marks).diagnostics.map((d) => `${d.code} ${d.message}`);
+    expect(wrong("{ danger: '>mix' }")).toEqual(["VW002 unknown field 'mix'"]);
+    expect(wrong("{ danger: '>name' }")[0]).toMatch(/^VW003 'name' is text; a limit is a number/);
+    expect(says("kpi: { signal: queue, key: a, marks: { danger: '>max' } }")[0]).toMatch(
+      /^VW004 queue is of no object, so 'max' is no limit/,
+    );
+  });
+
   it('say what is wrong', () => {
     expect(says('kpi: { signal: hea, key: x }')[0]).toMatch(/^VW001 unknown signal 'hea' .*heat/);
     expect(says('kpi: { signal: heat }')).toEqual([

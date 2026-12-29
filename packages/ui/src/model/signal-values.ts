@@ -5,6 +5,9 @@
  */
 import {
   currentOnly,
+  limitField,
+  limitOf,
+  MARK_TONES,
   markOf,
   type Block,
   type Field,
@@ -17,7 +20,7 @@ import { label, type Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { SignalNow } from './components.js';
 import { cell, type Cell, type ChartModel } from './dashboard.js';
-import { formatValue, recordTitle } from './format.js';
+import { fixedPlaces, formatValue, recordTitle } from './format.js';
 import { signed } from './marks.js';
 import type { KeptValue, Watched } from './signals.js';
 import type { DataSource, SignalValue } from './source.js';
@@ -29,6 +32,8 @@ export interface SignalKey {
   key: string;
   label: string;
   href?: string;
+  /** The limits of its record, where the block names a field for them (D-344). */
+  marks?: Marks;
 }
 export interface SignalModel extends Cell {
   kind: 'signal';
@@ -98,6 +103,7 @@ export async function loadSignalBlock(
   };
   if (b.object !== undefined) {
     const of = objectDef(model, b.object);
+    const own = MARK_TONES.some((tone) => limitField(b.marks?.[tone]));
     const filter = b.key === undefined ? currentOnly(of, b.filter ?? '') : `id=${b.key}`;
     const { rows, total } = await source.list(
       b.object,
@@ -109,6 +115,7 @@ export async function loadSignalBlock(
       key: r.id,
       label: recordTitle(of, r),
       href: `/${b.object!}/${r.id}`,
+      ...(b.marks && own ? { marks: marksOfRecord(b.marks, r) } : {}),
     }));
     if (!one && total > rows.length) out.left = total - rows.length;
   } else if (b.key !== undefined) out.keys = [{ key: b.key, label: b.key }];
@@ -173,10 +180,30 @@ export function signalsNow(
     );
 }
 
+/** Limits with the numbers of a record; one it does not have, or that is hidden, is left out. */
+const marksOfRecord = (marks: Marks, r: object): Marks =>
+  Object.fromEntries(
+    MARK_TONES.flatMap((tone) => {
+      const text = marks[tone] && limitOf(marks[tone], (f) => (r as Record<string, unknown>)[f]);
+      return text ? [[tone, text]] : [];
+    }),
+  );
+
 /** A value with its unit. */
 export function valueText(def: SignalDef, value: unknown, lang: Lang): string {
-  const text = formatValue(field(def), value, { lang });
+  // Always as many places: a number that changes does not jump to and fro.
+  const text =
+    def.decimals !== undefined && typeof value === 'number'
+      ? fixedPlaces(value, def.decimals, lang)
+      : formatValue(field(def), value, { lang });
   return def.unit ? `${text} ${def.unit}` : text;
+}
+
+/** A limit beside a value: with all its places, or 75.5 would read as 76. */
+export function limitText(def: SignalDef, limit: number, lang: Lang): string {
+  const plain: SignalDef = { ...def, type: 'decimal' };
+  delete plain.decimals;
+  return valueText(plain, limit, lang);
 }
 
 const field = (def: SignalDef): Field => ({
@@ -234,11 +261,11 @@ export function readings(
       // By name, so that they keep their places.
       .sort((a, b) => a.label.localeCompare(b.label, lang, { numeric: true }))
       .slice(0, m.limit);
-  return keys.map((k) => {
+  return keys.map(({ marks, ...k }) => {
     const v = get(k.key);
     if (!v) return { ...k, text: '—', old: more('signal.none', lang) };
     const age = now - v.since;
-    const tone = typeof v.value === 'number' ? markOf(m.marks, v.value) : undefined;
+    const tone = typeof v.value === 'number' ? markOf(marks ?? m.marks, v.value) : undefined;
     return {
       ...k,
       text: valueText(m.def, v.value, lang),

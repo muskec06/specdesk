@@ -36,7 +36,7 @@ const model = loadSpec([
   { path: 'app.yaml', text: APP },
   {
     path: 'objects/machine.yaml',
-    text: 'object: machine\nfields: { name: text }\npermissions: { chief: all, sensor: [read] }\n',
+    text: 'object: machine\nfields: { name: text, most: { type: int, label: Most } }\npermissions: { chief: all, sensor: [read] }\n',
   },
   { path: 'views/_app.yaml', text: PAGE },
 ]).model!;
@@ -201,6 +201,17 @@ describe('signals in the studio', () => {
         { at: 'signals.heat.alerts.0', set: { when: '>85', for: '2m', to: 'chief' } },
       ]),
     );
+    // Or a number field of the record (35/01a).
+    await user.selectOptions(screen.getByLabelText('heat Alert 1: Limit: from'), 'Most');
+    await waitFor(() =>
+      expect(last()?.at(-1)).toEqual({
+        at: 'signals.heat.alerts.0',
+        set: { when: '>most', for: '2m', to: 'chief' },
+      }),
+    );
+    expect(screen.queryByLabelText('heat Alert 1: Limit')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('heat Decimal places'), '1');
+    await waitFor(() => expect(last()?.at(-1)).toEqual({ at: 'signals.heat.decimals', set: 1 }));
     await user.selectOptions(screen.getByLabelText('heat Alert 1: When'), 'No values come');
     await waitFor(() =>
       expect(last()?.at(-1)).toEqual({
@@ -243,7 +254,7 @@ describe('signals in the studio', () => {
     expect(
       [...within(chart).getByLabelText<HTMLSelectElement>('Block 3 (Chart) Chart').options].length,
     ).toBe(3);
-    const limit = within(first).getByLabelText(/Critical when, /);
+    const limit = within(first).getByLabelText(/Critical when, limit$/);
     await user.clear(limit);
     await user.type(limit, '90');
     await user.tab();
