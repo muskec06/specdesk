@@ -1,4 +1,18 @@
-# faz-34: handoff notes
+# Phase 34 — Rounded off (done)
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-room](../steps/faz-34/01-room.md) | done | 253018e |
+| [02-draft-by-condition](../steps/faz-34/02-draft-by-condition.md) | done | 837c6ac |
+| [03-picture-of-a-linked-record](../steps/faz-34/03-picture-of-a-linked-record.md) | done | ef5b7b7 |
+| [04-lower-than-its-peers](../steps/faz-34/04-lower-than-its-peers.md) | done | 4622b04 |
+| [05-components-go-places](../steps/faz-34/05-components-go-places.md) | done | bbae9cb |
+| [06-a-value-tells-somebody](../steps/faz-34/06-a-value-tells-somebody.md) | done | 895ca7c |
+| [07-label-printers](../steps/faz-34/07-label-printers.md) | done | eb4852f |
+| [08-answers-nobody-reads](../steps/faz-34/08-answers-nobody-reads.md) | done | 563cdf6 |
+| [09-phase-34-close](../steps/faz-34/09-phase-34-close.md) | done | 3a3190e |
+
+## Handoff notes
 
 ### faz-34/01 — done (253018e)
 
@@ -42,3 +56,13 @@
 - Run: `node scripts/ui-workshop.mjs` (click, keyboard, way back)
 - Decision: D-339
 - Text of `schema views`: 5181 of 5195 characters, so 34/06 has to put its words into the topic `signals` (37 left there) or make room first
+
+### faz-34/06 — done (895ca7c)
+
+- There is: `alerts` of a signal (`when`+`for`+`back` or `silent`, `to`) in spec signals.ts (`signalAlerts`, SG006); core live/alerts.ts (`createSignalAlerts`: `heard`, `look`, `start`), `hub.sure()` and `onValue` in live/signals.ts; table `sd_core.signal_alerts` (schema 35); words in ui model/alert-notice.ts and cli alert-words.ts; studio app/signal-alerts-editor.tsx
+- For the next step: nothing special; a server option for words of a notice is `alertWords`
+- Run: `npx vitest run packages/core/src/live/alerts.test.ts`
+- Decision: D-340 (whoever writes the row first tells; no job, no lease)
+- Tried by hand: two servers on PostgreSQL, values sent to both in turn: one notice after 66 s, one when it was over
+- `ui-signals` counted the two drawings of a page that opens; it starts to count after them now
+- Open: a limit is a fixed number (not `max_temperature` of the machine); no alert for a choice or yes/no; no muting; silence of a source nobody heard since all servers started is not told

@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 09-phase-34-close
+**Next step:** 01-limits-of-the-record
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-34-ara-2.md](reports/2026-12-29-faz-34-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33
+**Last report:** [reports/2026-12-29-faz-34-faz-sonu.md](reports/2026-12-29-faz-34-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
 
 ## Phases
 
@@ -46,23 +46,32 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 31 | From what is there | done |
 | 32 | At a glance | done |
 | 33 | Live values | done |
-| 34 | Rounded off | active |
+| 34 | Rounded off | done |
+| 35 | In real hands | active |
 
-## Phase 34 — Rounded off
+## Phase 35 — In real hands
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-room](steps/faz-34/01-room.md) | done | 253018e |
-| [02-draft-by-condition](steps/faz-34/02-draft-by-condition.md) | done | 837c6ac |
-| [03-picture-of-a-linked-record](steps/faz-34/03-picture-of-a-linked-record.md) | done | ef5b7b7 |
-| [04-lower-than-its-peers](steps/faz-34/04-lower-than-its-peers.md) | done | 4622b04 |
-| [05-components-go-places](steps/faz-34/05-components-go-places.md) | done | bbae9cb |
-| [06-a-value-tells-somebody](steps/faz-34/06-a-value-tells-somebody.md) | done | 895ca7c |
-| [07-label-printers](steps/faz-34/07-label-printers.md) | done | eb4852f |
-| [08-answers-nobody-reads](steps/faz-34/08-answers-nobody-reads.md) | done | 563cdf6 |
-| [09-phase-34-close](steps/faz-34/09-phase-34-close.md) | pending | |
+| [01-limits-of-the-record](steps/faz-35/01-limits-of-the-record.md) | pending | |
+| [02-small-pictures](steps/faz-35/02-small-pictures.md) | pending | |
+| [03-charts-lead-on](steps/faz-35/03-charts-lead-on.md) | pending | |
+| [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
+| [05-views-for-some](steps/faz-35/05-views-for-some.md) | pending | |
+| [06-from-the-command-line](steps/faz-35/06-from-the-command-line.md) | pending | |
+| [07-a-history-that-tells](steps/faz-35/07-a-history-that-tells.md) | pending | |
+| [08-phase-35-close](steps/faz-35/08-phase-35-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-34/09 — done (3a3190e)
+
+- What: core db/pglite-lock.ts (`lockFolder`, `FolderInUse`), alerts.ts (gathers past twelve notices an hour, `clear` every hour), server answers.ts (gone clients, bodies that do not come, what counts for an organisation), exports counted by size, SG007; eval `cold-rooms`; docs/steps/faz-35
+- For the next step: `signalAlerts` and `signalMisfit` in spec signals.ts, `bad` in core live/alerts.ts are where a limit of the record goes in; the schema text of signals is at 1608 of 1610 characters, make room first
+- Run: `npx vitest run packages/core/src/db/pglite-lock.test.ts packages/server/src/answers.test.ts`
+- Decision: D-343
+- Checked: gate and all cases of scripts/breaks.mjs; `serve` and `db verify` on one folder: the second is refused
+- Open: notices are counted for each server process; a demo is one person for the limits; the crew of an app can open a report by its address (35/05)
 
 ### faz-34/08 — done (6a49fc5)
 
@@ -81,16 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-341
 - Checked: a small ZPL reader in the tests finds every text and code of the PDF's layout at both dpi (bars and QR read by ZXing); the browser downloads it (scripts/ui-codes.mjs)
 - Open: not tried on a printer; its own font 0 is taken to be no wider than DejaVu; a sheet of labels stays PDF; no sending to a printer. The label of the acceptance run is not in the repo: a repair job like it stands in the tests, `examples/inventory` for the example
-
-### faz-34/06 — done (895ca7c)
-
-- There is: `alerts` of a signal (`when`+`for`+`back` or `silent`, `to`) in spec signals.ts (`signalAlerts`, SG006); core live/alerts.ts (`createSignalAlerts`: `heard`, `look`, `start`), `hub.sure()` and `onValue` in live/signals.ts; table `sd_core.signal_alerts` (schema 35); words in ui model/alert-notice.ts and cli alert-words.ts; studio app/signal-alerts-editor.tsx
-- For the next step: nothing special; a server option for words of a notice is `alertWords`
-- Run: `npx vitest run packages/core/src/live/alerts.test.ts`
-- Decision: D-340 (whoever writes the row first tells; no job, no lease)
-- Tried by hand: two servers on PostgreSQL, values sent to both in turn: one notice after 66 s, one when it was over
-- `ui-signals` counted the two drawings of a page that opens; it starts to count after them now
-- Open: a limit is a fixed number (not `max_temperature` of the machine); no alert for a choice or yes/no; no muting; silence of a source nobody heard since all servers started is not told
 
 ## Tried and dropped
 - (none)
