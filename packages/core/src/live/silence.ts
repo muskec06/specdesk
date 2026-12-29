@@ -2,6 +2,7 @@
 /** Silencing the alerts of one record's live values for some hours (D-345). */
 import type { SignalAlert, SpecModel } from '@specdesk/spec';
 import { SILENCE_HOURS } from '../data/open-watches.js';
+import { DataError } from '../data/errors.js';
 import { createRecordService, type Ctx } from '../data/records.js';
 import type { Named } from '../data/stand-ins.js';
 import { isUuid } from '../data/uuid.js';
@@ -18,7 +19,7 @@ export interface RecordSilence {
 }
 
 export interface SignalSilence {
-  /** For who may read the record; undefined: it has no alerts the caller could know of. */
+  /** For who may read the record (else DA003); undefined: it has no alerts the caller could know of. */
   get(ctx: Ctx, object: string, id: string): Promise<RecordSilence | undefined>;
   /** For some hours from now; null: be told again. */
   set(ctx: Ctx, object: string, id: string, hours: number | null): Promise<RecordSilence>;
@@ -33,12 +34,13 @@ export function createSignalSilence(
   const records = createRecordService(db, model);
 
   async function get(ctx: Ctx, object: string, id: string): Promise<RecordSilence | undefined> {
+    if (!isUuid(id) || !(await records.readable(ctx, object, [id])).has(id))
+      throw new DataError(object, 'DA003', `record ${id} not found`);
     const signals = (model.app.signals ?? []).filter(
       (s) =>
         s.of === object && s.alerts && (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))),
     );
-    if (!signals.length || !isUuid(id) || !(await records.readable(ctx, object, [id])).has(id))
-      return undefined;
+    if (!signals.length) return undefined;
     const fields = model.objects.find((o) => o.name === object)!.fields.map((f) => f.name);
     const to = signals.flatMap((s) => s.alerts!.flatMap((a: SignalAlert) => a.to));
     let told = !ctx.roles || to.some((r) => !fields.includes(r) && ctx.roles!.includes(r));

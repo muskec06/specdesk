@@ -13,7 +13,10 @@ import { routesOf } from './testing.js';
 
 /** What the examples do not use. */
 const WHOLE = loadSpec([
-  { path: 'app.yaml', text: 'app: whole\nroles: [clerk]\n' },
+  {
+    path: 'app.yaml',
+    text: "app: whole\nroles: [clerk]\nsignals: { heat: { type: int, of: place, write: [clerk], alerts: [{ when: '>1', to: clerk }] } }\n",
+  },
   {
     path: 'objects/place.yaml',
     text: `object: place

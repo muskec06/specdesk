@@ -77,8 +77,8 @@ it('is done by who is told, and seen by who reads the record', async () => {
   expect((await call('ann', 'PUT', {}))[1]).toBe('PL051');
   expect((await call('key', 'PUT', { hours: 4 }))[0]).toBe(403);
   // Another organisation learns nothing.
-  expect(await call('eve', 'GET')).toEqual([200, null]);
-  expect(await call('eve', 'PUT', { hours: 4 })).toEqual([404, 'PL052']);
-  expect(await call('ann', 'GET', undefined, 'nope')).toEqual([200, null]);
+  expect(await call('eve', 'GET')).toEqual([404, 'DA003']);
+  expect(await call('eve', 'PUT', { hours: 4 })).toEqual([404, 'DA003']);
+  expect(await call('ann', 'GET', undefined, 'nope')).toEqual([404, 'DA003']);
   expect(await call('ann', 'DELETE')).toEqual([200, { ...off, told: true }]);
 });

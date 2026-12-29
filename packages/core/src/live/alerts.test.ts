@@ -217,9 +217,9 @@ it('is told of a choice, but not while somebody silenced the machine (D-345)', a
     told: true,
   });
   expect(await silence.get(as('plc', 'sensor'), 'machine', one)).toMatchObject({ told: false });
-  expect(await silence.get(kim, 'machine', two)).toBeUndefined();
+  await expect(silence.get(kim, 'machine', two)).rejects.toThrow('DA003');
   await expect(silence.set(as('plc', 'sensor'), 'machine', one, 1)).rejects.toThrow('PL052');
-  await expect(silence.set(bob, 'machine', two, 1)).rejects.toThrow('PL052');
+  await expect(silence.set(bob, 'machine', two, 1)).rejects.toThrow('DA003');
   await expect(silence.set(ann, 'machine', one, 721)).rejects.toThrow('PL051');
 
   expect(await mode(60, 'off', one, two)).toEqual(['ann: mode off: 1=off']);
