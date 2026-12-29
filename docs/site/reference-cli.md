@@ -116,7 +116,7 @@ usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--mi
 ## render
 
 ```text
-usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--server <url>] [--as <role>] [--lang en|tr]
+usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>] | --server <url>] [--as <role>] [--lang en|tr]
 ```
 
 ## print
@@ -140,6 +140,10 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   each object whole or not at all; a row that was moved before is not moved again
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
+       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
+       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
+  record: its number or id; in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
+  for a server that runs (a --pglite folder is open in one program at a time)
 ```
 
 ## i18n

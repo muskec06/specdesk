@@ -10,6 +10,7 @@ import { t } from '../i18n-more.js';
 import { ORGANISATION_FIELDS, organisationView } from '../model/organisation.js';
 import { SourceError, type Organisation, type OrganisationText } from '../model/source.js';
 import { useApp } from './context.js';
+import { HistoryCheck } from './history-check.js';
 import { TakeOut } from './take-out.js';
 import { sayProblem } from '../model/say-error.js';
 
@@ -170,6 +171,7 @@ export function OrganisationPage() {
           {problem('logo')}
         </section>
       ) : null}
+      {source.historyCheck ? <HistoryCheck /> : null}
       {source.takeOut ? <TakeOut api={source.takeOut} /> : null}
     </section>
   );

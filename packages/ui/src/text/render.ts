@@ -12,6 +12,7 @@ import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { AccountViewModel } from '../model/account.js';
+import type { HistoryCheckModel } from '../model/history-check.js';
 import type { OrganisationViewModel } from '../model/organisation.js';
 import type { MessageDraft } from '../model/send.js';
 import type { PeopleViewModel } from '../model/people.js';
@@ -935,11 +936,19 @@ export function renderAccount(vm: AccountViewModel): string {
 }
 
 /** The details of the organisation (faz-25/04). */
-export function renderOrganisation(vm: OrganisationViewModel): string {
+export function renderOrganisation(vm: OrganisationViewModel, history?: HistoryCheckModel): string {
   return [
     `[organisation] ${vm.title}`,
     ...vm.rows.map((r) => `${r.label}: ${r.text.replace(/\n/g, ', ') || '—'}`),
     `logo: ${vm.logo ? 'yes' : 'none'}`,
+    ...(history
+      ? [
+          `[history] ${history.title}`,
+          `${history.bad ? '!! ' : ''}${history.text}`,
+          ...history.rows.map((r) => `- ${r.name} · ${r.what}`),
+          ...(history.more ? [history.more] : []),
+        ]
+      : []),
     'actions: save, choose logo',
   ].join('\n');
 }

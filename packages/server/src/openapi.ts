@@ -1814,6 +1814,15 @@ const AUTH_PATHS: Json = {
       responses: { '204': { description: 'Gone' }, ...ERRORS },
     },
   },
+  '/_admin/history': {
+    get: {
+      operationId: 'history_check',
+      tags: ['auth'],
+      summary:
+        'What the nightly look at the history of records found: when, how many histories, which do not fit (at most 200); null before the first look (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
   '/_admin/keeping': {
     get: {
       operationId: 'keeping_times',

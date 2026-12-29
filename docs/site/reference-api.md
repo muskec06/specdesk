@@ -66,6 +66,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | POST | `/api/v1/_admin/take-out/{id}/ticket` | A ticket that opens the file once within a minute, for the password (admin role) |
 | GET | `/api/v1/_admin/take-out/{id}/file` | The file (ZIP); only for the admin who asked, with a ticket |
 | DELETE | `/api/v1/_admin/take-out/{id}` | Delete the file, or stop making it (admin role) |
+| GET | `/api/v1/_admin/history` | What the nightly look at the history of records found: when, how many histories, which do not fit (at most 200); null before the first look (admin role) |
 | GET | `/api/v1/_admin/keeping` | Keeping times of the spec (`keep`) with the records that would go (admin role) |
 | PUT | `/api/v1/_admin/keeping/{object}` | Turn the keeping time of an object on or off (admin role) |
 | GET | `/api/v1/_admin/emails` | Emails to people outside that the spec sends by itself (`emails`) (admin role) |

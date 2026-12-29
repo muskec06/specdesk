@@ -60,15 +60,15 @@ reserved field names: id, tenant_id, created_at, updated_at, created_by, updated
 
 ```text
 views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others: /<object>/views/<name>
-  list: label, columns, sort, filter, page_size, group_by, marks, edit, totals, strip, cards
-  form: label, layout, rules, related, code
-  kanban: label, group_by*, color_by, card, filter, limits
-  calendar: label, date_field*, end_field, color_by, show, filter
-  master_detail: label, columns, sort, filter
-  tree: label, parent*, columns, sort, filter
-  gantt: label, start*, end*, group_by, color_by, filter
-  report: label, filter, group_by, columns, measures, sort, totals, chart, steps, x, y
-  print: label, title, header, sections, tables, totals, footer, code, draft, paper, sheet, send
+  list: label, roles, columns, sort, filter, page_size, group_by, marks, edit, totals, strip, cards
+  form: label, roles, layout, rules, related, code
+  kanban: label, roles, group_by*, color_by, card, filter, limits
+  calendar: label, roles, date_field*, end_field, color_by, show, filter
+  master_detail: label, roles, columns, sort, filter
+  tree: label, roles, parent*, columns, sort, filter
+  gantt: label, roles, start*, end*, group_by, color_by, filter
+  report: label, roles, filter, group_by, columns, measures, sort, totals, chart, steps, x, y
+  print: label, roles, title, header, sections, tables, totals, footer, code, draft, paper, sheet, send
   columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; not in filter or sort)
   list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
   list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, picture: <attachment, also machine.photo>, show: [..]}: opens as cards
@@ -79,7 +79,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   report group_by: [<field> | <date>:<unit, weekday, hour> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger: '>1000', bar: true, below_peers|above_peers: 20%} (peers: the median), watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record
-  blocks: one kind key, settings inside: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down, running, before} | chart: {object, chart: bar|hbar|line|donut|heat|funnel|scatter (hbar: by size, limit; heat: group × stack, dates in stack as created_at:hour; funnel: how many reached each state, steps: [states]; scatter: x, y number fields; both no group, reports too), group: field, by: unit if a date, or weekday|hour, stack|beside: second field (count|sum), measure, running: true (adds up from 1 January), before: year; both: line by month|quarter} | kpi|chart with signal: live values (schema signals) | list: {object, view, filter, sort, limit} | links: [{label, to}]
+  blocks: one kind key, settings inside: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down, running, before} | chart: {object, chart: bar|hbar|line|donut|heat|funnel|scatter (hbar: by size, limit; heat: group × stack, dates in stack as created_at:hour; funnel: how many reached each state, steps: [states]; scatter: x, y number fields; both no group, reports too), group: field, by: unit if a date, or weekday|hour, stack|beside: second field (count|sum), measure, marks (of bars, as in a report), running (adds up from 1 January), before: year; both: line by month|quarter} | kpi|chart with signal: live values (schema signals) | list: {object, view, filter, sort, limit} | links: [{label, to}]
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before) | activity: {object, limit} | status: {object, field, filter}: counts per value | attention: {from: [{object, where, why, tone: warning|danger, sort, show} | {object, report: <one with watch>} | {object, approvals: true}], limit}: what needs somebody
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}
@@ -125,6 +125,6 @@ app.yaml signals: {<name>: {...}}: values that come from outside and change ofte
   alerts: [{when: '>80', for: 1m (default), back: 5 (over at 75), to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and when it is over. In when and marks '>max_heat' is a number field of the record; when: stopped of a select, true or false of a bool
   sample: [values] shown without a database and in a demo, never by a real server
 send: POST /api/v1/_signals {values: [{signal, key, value, at?}]} (up to 1000); newest: GET /api/v1/_signals?signal=a,b
-on a page: kpi: {signal: temperature, filter: name=Press 1, marks: {warning: ">70", danger: ">80"}} (first record of `of`; or key: <text>); chart: {signal, chart: bar | hbar (lying), many; line, one}
+on a page: kpi: {signal: temperature, filter: name=Press 1, marks: {warning: ">70", danger: ">80"}} (first record of `of`; or key: <text>); chart: {signal, chart: bar | hbar (lying), many, marks: {above_peers: 20%} too; line, one}
 example: signals: {temperature: {type: decimal, unit: °C, of: machine, write: [sensor], every: 5s, sample: [21.5, 22]}}
 ```

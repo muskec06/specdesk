@@ -56,6 +56,9 @@ Phase 35 (in real hands, being built):
 - `specdesk data transition` and `specdesk data attach` do a step of a record and put a file on it, with the rights of
   `--user`. They and `render --text` also work against a running server alone: `--server <url>` with an API key in
   `SPECDESK_TOKEN`, no database. The MCP tool `objects` names the errors of a spec.
+- Every night the server looks whether somebody changed the history of records in the database itself. Admins get a notice
+  when something new does not fit, and see on the organisation screen when it was looked at last and which records it is.
+  `GET /_admin/history`. Platform schema 37.
 
 Phase 34 (rounded off):
 
@@ -772,6 +775,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 34 | 0.3.0 (Phase 32) | chained history |
 | 35 | 0.3.0 (Phase 34) | alerts of signals |
 | 36 | 0.3.0 (Phase 35) | alerts of a record silenced |
+| 37 | 0.3.0 (Phase 35) | what the nightly look at the history found |
 
 ## 0.1.0 — 2026-12-15
 

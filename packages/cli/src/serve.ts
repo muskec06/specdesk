@@ -26,6 +26,7 @@ import {
   drainWebhooks,
   remindersJob,
   watchesJob,
+  historyJob,
   writeDueEmails,
   repeatsJob,
   assignmentReminders,
@@ -47,7 +48,7 @@ import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import { noticeWords } from './notice-words.js';
 import { alertWords } from './alert-words.js';
-import { watchWords } from './watch-words.js';
+import { historyWords, watchWords } from './watch-words.js';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
@@ -327,6 +328,13 @@ export async function serveCommand(
       watchesJob(workDb, () => served, {
         notifier: notifier(),
         say: watchWords(() => served),
+      }),
+      // Was the history changed in the database itself (faz-35/07).
+      historyJob(workDb, model.app.name, {
+        notifier: notifier(),
+        say: historyWords(() => served),
+        onFound: (n) =>
+          console.error(`history: ${n} record(s) changed in the database; run specdesk db verify`),
       }),
       // Reports people asked for by email (faz-21/03).
       ...(config.mail

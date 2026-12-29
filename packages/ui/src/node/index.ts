@@ -10,6 +10,7 @@ export { watchModels, type WatchModel } from '../model/watch-texts.js';
 export { alertNotice, type AlertFound } from '../model/alert-notice.js';
 export { printZpl, ZPL_DPI, type ZplDpi } from './zpl.js';
 export { watchNotice } from '../model/watch-notice.js';
+export { historyCheckView, historyNotice } from '../model/history-check.js';
 export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';

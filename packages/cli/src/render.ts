@@ -78,6 +78,7 @@ import {
   renderMessage,
   accountView,
   organisationView,
+  historyCheckView,
   renderAccount,
   renderOrganisation,
   renderPeople,
@@ -483,7 +484,10 @@ export async function renderCommand(
     }
     if (object === 'admin' && id === 'organisation' && !more.length) {
       const own = await createOrganisations(db).get(ctx.tenantId!);
-      return { code: 0, stdout: renderOrganisation(organisationView(own, lang)), stderr: '' };
+      const found = await source.historyCheck!();
+      const history = await historyCheckView(source, model, found, lang);
+      const vm = organisationView(own, lang);
+      return { code: 0, stdout: renderOrganisation(vm, history), stderr: '' };
     }
     if (object === '_account' && id === undefined) {
       const step = createSecondStep(db, { issuer: model.app.name });

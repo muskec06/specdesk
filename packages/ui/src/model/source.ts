@@ -253,6 +253,20 @@ export interface EmailRulesSource {
   set(object: string, name: string, on: boolean, key: string): Promise<EmailRules>;
 }
 
+/** What the nightly look at the history found (GET /_admin/history, D-352). */
+export interface HistoryCheckState {
+  checked_at: string;
+  records: number;
+  misfits: number;
+  /** The oldest ones, at most 200. */
+  found: {
+    object: string;
+    record_id: string;
+    fault: 'changed' | 'gone' | 'added' | 'end';
+    at: string | null;
+  }[];
+}
+
 /** What is stored about somebody (faz-26/03); admins only. */
 export interface PersonalSource {
   /** The marked fields per object. */
@@ -818,6 +832,8 @@ export interface DataSource {
   /** Replaces a closed record with a corrected one (D-250); returns the new record. */
   amend?(object: string, id: string, version: number): Promise<DocLike>;
   history(object: string, id: string): Promise<AuditEntry[]>;
+  /** Admins only; null before the first look. */
+  historyCheck?(): Promise<HistoryCheckState | null>;
   /** Comments of a record, oldest first (faz-15/01b); absent: no comments panel. */
   comments?(object: string, id: string): Promise<CommentItem[]>;
   addComment?(object: string, id: string, body: string): Promise<CommentItem>;
@@ -1517,6 +1533,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async amend(object, id, version) {
       const url = `/${enc(object)}/${enc(id)}/_amend`;
       return (await call<{ data: DocLike }>('POST', url, { version })).data;
+    },
+    async historyCheck() {
+      return (await call<{ data: HistoryCheckState | null }>('GET', '/_admin/history')).data;
     },
     async history(object, id) {
       return (await call<{ data: AuditEntry[] }>('GET', `/${enc(object)}/${enc(id)}/history`)).data;

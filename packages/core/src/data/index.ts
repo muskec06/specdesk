@@ -231,3 +231,12 @@ export {
   type KeepingRow,
   type KeepingRule,
 } from './keeping.js';
+export {
+  checkHistories,
+  HISTORY_JOB,
+  historyJob,
+  lastHistoryCheck,
+  type HistoryCheck,
+  type HistoryMisfit,
+  type SayHistory,
+} from './history-check.js';

@@ -61,6 +61,7 @@ export const ORGANISATION_TABLES = [
 export const ORGANISATION_LEFT_OUT = [
   'calendar_feeds',
   'email_rules',
+  'history_checks',
   'job_runs',
   'jobs',
   'keeping',

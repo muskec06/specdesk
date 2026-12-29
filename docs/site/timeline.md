@@ -42,6 +42,8 @@ of the entry before it, and the number of entries of each record is kept as well
 added or exchanged entry does not fit any more.
 
 - The record says so above its activity, and which entry is the first that does not fit.
+- Every night the server looks at all of them. The admins get a notice when something new does not fit, once, and the
+  organisation screen (`/admin/organisation`, `GET /api/v1/_admin/history`) says when it was looked at last and names the records.
 - `specdesk db verify` reads the histories of the whole database, those of people and settings too, names
   the first entry of each that does not fit, and ends with exit code 1. Half a million entries take about
   5 seconds.

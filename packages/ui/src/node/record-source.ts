@@ -13,6 +13,7 @@ import {
   createStandIns,
   createOpenWatches,
   createSignalSilence,
+  lastHistoryCheck,
   myApprovals,
   myWork,
   parseAggregate,
@@ -87,6 +88,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       };
     });
   return {
+    historyCheck: () =>
+      wrap(async () => (await lastHistoryCheck(db, ctx.tenantId, model.app.name)) ?? null),
     organisation: () => wrap(() => createOrganisations(db).get(ctx.tenantId)),
     list: (object, query = '') => page(object, query),
     deleted: (object, query = '') => page(object, query, { deleted: true }),

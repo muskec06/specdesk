@@ -281,6 +281,15 @@ export function tamperedText(
   bad: NonNullable<TimelinePage['tampered']>,
   o: ViewOptions,
 ): string {
+  return t('activity.tampered', o.lang, { what: faultText(model, bad, o) });
+}
+
+/** What does not fit in a history, as part of a sentence. */
+export function faultText(
+  model: SpecModel,
+  bad: Pick<NonNullable<TimelinePage['tampered']>, 'fault' | 'at'>,
+  o: Pick<ViewOptions, 'lang'>,
+): string {
   const at = bad.at ? formatValue(AT, bad.at, fmtOf(model, o, new Map())) : '—';
-  return t('activity.tampered', o.lang, { what: t(`activity.fault.${bad.fault}`, o.lang, { at }) });
+  return t(`activity.fault.${bad.fault}`, o.lang, { at });
 }

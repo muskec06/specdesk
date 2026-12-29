@@ -128,6 +128,7 @@ import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
 import { emailRuleRoutes } from './email-rules.js';
+import { historyCheckRoutes } from './history-check.js';
 import { keepingRoutes } from './keeping.js';
 import { confirmRoutes, createConfirm, needConfirmed } from './confirm.js';
 import { takeOutRoutes } from './take-outs.js';
@@ -783,6 +784,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         createEraser(db, model, opts.files),
         opts.demo !== undefined,
       );
+      historyCheckRoutes(api, db, model.app.name);
       keepingRoutes(api, createKeeping(db, model, opts.files), opts.demo !== undefined);
       emailRuleRoutes(
         api,

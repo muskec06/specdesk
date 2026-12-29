@@ -262,8 +262,8 @@ docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /ap
 ### Was the history changed?
 
 `specdesk db verify` (with `--pglite <path>` or `DATABASE_URL`) tells whether somebody changed the history
-of records in the database itself; run it once a week, and after a restore. It only reads, and exits with
-1 when something does not fit. See [Activity timeline](timeline.md#when-somebody-changes-it-in-the-database).
+of records in the database itself; run it after a restore. It only reads, and exits with 1 when something
+does not fit. The server looks by itself every night at 02:41 on the clock of the app, and tells the admins. See [Activity timeline](timeline.md#when-somebody-changes-it-in-the-database).
 
 ### Taking an organisation out
 

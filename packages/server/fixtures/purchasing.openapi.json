@@ -1954,6 +1954,42 @@
         }
       }
     },
+    "/_admin/history": {
+      "get": {
+        "operationId": "history_check",
+        "tags": [
+          "auth"
+        ],
+        "summary": "What the nightly look at the history of records found: when, how many histories, which do not fit (at most 200); null before the first look (admin role)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/_admin/keeping": {
       "get": {
         "operationId": "keeping_times",

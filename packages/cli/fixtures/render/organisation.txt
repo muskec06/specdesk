@@ -6,4 +6,6 @@ Phone: —
 Email: —
 Website: —
 logo: none
+[history] History of the records
+Every night it is checked whether somebody changed the history in the database, outside of the app. This has not happened yet.
 actions: save, choose logo

@@ -134,6 +134,18 @@ const en = {
   'organisation.logo': 'Logo',
   'organisation.chooseLogo': 'Choose a logo',
   'organisation.removeLogo': 'Remove logo',
+  'historyCheck.title': 'History of the records',
+  'historyCheck.never':
+    'Every night it is checked whether somebody changed the history in the database, outside of the app. This has not happened yet.',
+  'historyCheck.fits':
+    'Checked on {when}: nobody changed the history in the database. {n} records.',
+  'historyCheck.bad':
+    'Checked on {when}: the history of {n} {n|record|records} was changed in the database, outside of the app. {all} records were checked.',
+  'historyCheck.more': 'and {n} more',
+  'historyCheck.people': 'Person',
+  'historyCheck.organisation': 'Organisation',
+  'historyCheck.notice':
+    'The history of {n} {n|record|records} was changed in the database, outside of the app',
   'organisation.logoHint': 'PNG or JPEG, 512 KB at most. It is saved as soon as you choose it.',
   'organisation.saved': 'Saved.',
   'people.title': 'People',
@@ -593,6 +605,17 @@ const tr: Record<MoreKey, string> = {
   'organisation.logo': 'Logo',
   'organisation.chooseLogo': 'Logo seç',
   'organisation.removeLogo': 'Logoyu kaldır',
+  'historyCheck.title': 'Kayıtların geçmişi',
+  'historyCheck.never':
+    'Geçmişin uygulamanın dışından, veritabanında değiştirilip değiştirilmediğine her gece bakılır. Henüz bakılmadı.',
+  'historyCheck.fits':
+    '{when} tarihinde bakıldı: geçmişi veritabanında değiştiren olmamış. {n} kayıt.',
+  'historyCheck.bad':
+    '{when} tarihinde bakıldı: {n} kaydın geçmişi uygulamanın dışından, veritabanında değiştirilmiş. {all} kayda bakıldı.',
+  'historyCheck.more': 've {n} tane daha',
+  'historyCheck.people': 'Kişi',
+  'historyCheck.organisation': 'Kuruluş',
+  'historyCheck.notice': '{n} kaydın geçmişi uygulamanın dışından, veritabanında değiştirilmiş',
   'organisation.logoHint': 'PNG veya JPEG, en çok 512 KB. Seçtiğiniz anda kaydedilir.',
   'organisation.saved': 'Kaydedildi.',
   'people.title': 'Kişiler',
