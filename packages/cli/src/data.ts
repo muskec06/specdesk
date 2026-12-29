@@ -27,6 +27,7 @@ import {
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
+import { RECORD_USAGE, recordCommand } from './data-record.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
@@ -42,6 +43,7 @@ export const DATA_USAGE = [
   '  each object whole or not at all; a row that was moved before is not moved again',
   '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
   '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
+  ...RECORD_USAGE,
 ].join('\n');
 
 const usage = (message: string): CliResult => ({
@@ -51,11 +53,13 @@ const usage = (message: string): CliResult => ({
 });
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
 
-/** `specdesk data export` (D-105). */
+/** `specdesk data export`, `import` and `seed` (D-105); the rest is in data-record.ts. */
 export async function dataCommand(
   args: readonly string[],
   env: Record<string, string | undefined> = process.env,
 ): Promise<CliResult> {
+  if (args[0] === 'transition' || args[0] === 'attach')
+    return recordCommand(args[0], args.slice(1), env);
   let parsed;
   try {
     parsed = parseArgs({

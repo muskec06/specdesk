@@ -90,9 +90,10 @@ describe('render --text of signals (faz-33/04)', () => {
     expect((await renderCommand([...args, url], {})).stderr).toMatch(
       /needs an API key in SPECDESK/,
     );
-    expect(
-      (await renderCommand(['--text', app, '/p/home', '--server', url], { SPECDESK_TOKEN: 'x' }))
-        .stderr,
-    ).toMatch(/records come from its database/);
+    // Without a user all of it comes from the server, which does not know this key.
+    const all = await renderCommand(['--text', app, '/p/home', '--server', url], {
+      SPECDESK_TOKEN: 'x',
+    });
+    expect(all.stdout).toContain('AU001 token is bad');
   }, 60_000);
 });

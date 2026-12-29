@@ -89,8 +89,8 @@ blocks:
 - A value older than `stale_after` is pale and says how old it is; one that never came is `—`.
 - They are drawn anew at most once a second. A line has the points since the page was opened, at most 300.
 - Where a proxy lets no stream through, the page asks every 10 seconds.
-- `specdesk render --text` shows `sample`. With a database, `--server <address>` and an API key in `SPECDESK_TOKEN` it shows
-  what that server has now.
+- `specdesk render --text` shows `sample`. With `--server <address>` and an API key in
+  `SPECDESK_TOKEN` it shows what that server has now: its records and its values, as the user of the key sees them.
 
 ## In a component of the app
 

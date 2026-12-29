@@ -36,6 +36,7 @@ import {
 import { loadComponents } from './components.js';
 import {
   SourceError,
+  createHttpSource,
   createRecordSource,
   formStart,
   loadFormView,
@@ -130,7 +131,7 @@ import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
 export const RENDER_USAGE =
-  'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--server <url>] [--as <role>] [--lang en|tr]';
+  'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>] | --server <url>] [--as <role>] [--lang en|tr]';
 
 const usage = (message: string, hint = RENDER_USAGE.replace('usage: ', '')): CliResult => ({
   code: 2,
@@ -185,6 +186,37 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
     if (last) await inbox.markRead(ctx, last.id);
   }
   return { db, ctx: { tenantId: tenant.id, userId: user.id, roles: model.app.roles } };
+}
+
+/** Stands where a command has no database: nothing may ask it. */
+const NO_DB: Db = {
+  query: () => Promise.reject(new Error('no database')),
+  transaction: () => Promise.reject(new Error('no database')),
+  close: () => Promise.resolve(),
+} as unknown as Db;
+
+/** A running server as the source of a screen, and who the key is. */
+function httpServer(server: string, token: string) {
+  const baseUrl = `${server.replace(/\/+$/, '')}/api/v1`;
+  return {
+    source: createHttpSource({ baseUrl, token }),
+    async who(): Promise<Ctx> {
+      const lost = (message: string) =>
+        new SourceError(0, [{ target: server, code: 'HTTP', message }]);
+      const res = await fetch(`${baseUrl}/_auth/me`, {
+        headers: { authorization: `Bearer ${token}` },
+      }).catch(() => {
+        throw lost('no answer');
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        data?: { user: { id: string }; tenant_id: string; roles: string[] };
+        errors?: { target: string; code: string; message: string }[];
+      };
+      if (body.errors) throw new SourceError(res.status, body.errors);
+      if (!body.data) throw lost(`answered ${res.status}`);
+      return { tenantId: body.data.tenant_id, userId: body.data.user.id, roles: body.data.roles };
+    },
+  };
 }
 
 /** The values a running server has now; they are in its memory, not in the database. */
@@ -247,12 +279,16 @@ export async function renderCommand(
   if (lang !== 'en' && lang !== 'tr') return usage(`unknown language '${lang}'`);
   const url = env['DATABASE_URL'];
   const real = v.pglite !== undefined || !!url;
-  if (real && !v.user) return usage('with a database, pass --user <email>');
+  /** Records and all from a running server, by its API (D-351). */
+  const remote = v.server !== undefined && !v.user && v.pglite === undefined;
+  if (real && !remote && !v.user) return usage('with a database, pass --user <email>');
   if (v.server !== undefined) {
     const hint =
-      'DATABASE_URL=.. SPECDESK_TOKEN=<API key> specdesk render --text <dir> <route> --user <email> --server http://localhost:3000';
-    if (!real)
-      return usage('--server tells values of signals; the records come from its database', hint);
+      'SPECDESK_TOKEN=<API key> specdesk render --text <dir> <route> --server http://localhost:3000';
+    if (!remote && !real)
+      return usage('--user goes with a database; the server knows the user by the key', hint);
+    if (remote && v.as !== undefined)
+      return usage('--as goes with a database; the key of somebody with that role shows it', hint);
     if (!/^https?:\/\/[^/]/.test(v.server)) return usage(`'${v.server}' is not an address`, hint);
     if (!env['SPECDESK_TOKEN']) return usage('--server needs an API key in SPECDESK_TOKEN', hint);
   }
@@ -345,7 +381,18 @@ export async function renderCommand(
   let db: Db;
   let ctx: Ctx;
   let now = new Date();
-  if (real) {
+  const server = remote ? httpServer(v.server!, env['SPECDESK_TOKEN']!) : undefined;
+  if (server) {
+    if (/^\/(admin|_account)(\/|$)/.test(route.split('?')[0]!))
+      return usage(`${route} is read from the database, not by --server`);
+    db = NO_DB;
+    try {
+      ctx = await server.who();
+    } catch (e) {
+      if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };
+      throw e;
+    }
+  } else if (real) {
     db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
     await ensurePlatformSchema(db);
     const pf = createPlatform(db);
@@ -371,9 +418,11 @@ export async function renderCommand(
 
   const spec = model;
   try {
-    const source = createRecordSource(db, spec, ctx, now);
-    if (v.server !== undefined) source.signals = signalsOf(v.server, env['SPECDESK_TOKEN']!);
-    else if (!real) source.signals = sampleSignals(spec, source.list.bind(source), () => now);
+    const source = server?.source ?? createRecordSource(db, spec, ctx, now);
+    if (v.server !== undefined && !server)
+      source.signals = signalsOf(v.server, env['SPECDESK_TOKEN']!);
+    else if (!real && !server)
+      source.signals = sampleSignals(spec, source.list.bind(source), () => now);
     const model = modelFor(spec, ctx.roles);
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
@@ -588,9 +637,10 @@ export async function renderCommand(
         return { code: 0, stdout: out, stderr: '' };
       }
       if (v.pdf !== undefined) {
-        const own = vm.company?.ownLogo
-          ? await createOrganisations(db).logo(ctx.tenantId!)
-          : undefined;
+        const own =
+          vm.company?.ownLogo && !server
+            ? await createOrganisations(db).logo(ctx.tenantId!)
+            : undefined;
         const logo = own
           ? {
               data: own.data,

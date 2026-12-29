@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * `specdesk data transition` and `data attach` (faz-35/06, D-351): one step or one file of a
+ * record, with the rights of a user of the database or of an API key at a running server.
+ */
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, extname } from 'node:path';
+import { parseArgs } from 'node:util';
+import {
+  createFileService,
+  createPgDb,
+  createPgliteDb,
+  createPlatform,
+  createRecordService,
+  DataError,
+  ensurePlatformSchema,
+  formatQueryIssue,
+  loadHooks,
+  parseQuery,
+  ValidationError,
+  type Ctx,
+  type Doc,
+  type ListQuery,
+} from '@specdesk/core';
+import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import type { CliResult } from './index.js';
+import { fileStoreFor } from './serve.js';
+
+export const RECORD_USAGE = [
+  '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
+  '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
+  '  record: its number or id; in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
+  '  for a server that runs (a --pglite folder is open in one program at a time)',
+];
+
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const TYPES: Record<string, string> = {
+  avif: 'image/avif',
+  csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  json: 'application/json',
+  pdf: 'application/pdf',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  txt: 'text/plain',
+  webp: 'image/webp',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  zip: 'application/zip',
+};
+const typeOf = (file: string): string =>
+  TYPES[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream';
+
+const usage = (message: string): CliResult => ({
+  code: 2,
+  stdout: '',
+  stderr: `data: ${message}\nusage:\n${RECORD_USAGE.join('\n')}`,
+});
+const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
+
+/** What a command does, on a database or at a server. */
+interface Where {
+  find(ref: string): Promise<Doc | undefined>;
+  transition(doc: Doc, name: string, values: Record<string, unknown>): Promise<Doc>;
+  attach(doc: Doc, field: string, file: string): Promise<Doc>;
+}
+
+class Refused extends Error {}
+
+function atServer(server: string, token: string, object: string): Where {
+  const base = `${server.replace(/\/+$/, '')}/api/v1/${encodeURIComponent(object)}`;
+  const call = async <T>(
+    method: string,
+    path: string,
+    body?: string | Uint8Array<ArrayBuffer>,
+    type = '',
+  ) => {
+    const res = await fetch(`${base}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, ...(type ? { 'content-type': type } : {}) },
+      ...(body === undefined ? {} : { body }),
+    }).catch(() => {
+      throw new Refused(`no answer from ${server}`);
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      data?: T;
+      errors?: { target: string; code: string; message: string }[];
+    };
+    if (res.ok && json.data !== undefined) return json.data;
+    throw new Refused(
+      json.errors?.map((e) => `${e.target} ${e.code} ${e.message}`).join('\n') ??
+        `${server} answered ${res.status}`,
+    );
+  };
+  return {
+    find: async (ref) =>
+      ID.test(ref)
+        ? call<Doc>('GET', `/${ref}`)
+        : (await call<Doc[]>('GET', `?limit=1&record_name=${encodeURIComponent(ref)}`))[0],
+    transition: (doc, name, values) =>
+      call(
+        'POST',
+        `/${doc.id}/_transition/${encodeURIComponent(name)}`,
+        JSON.stringify({
+          version: doc.version,
+          ...(Object.keys(values).length ? { values } : {}),
+        }),
+        'application/json',
+      ),
+    attach: (doc, field, file) =>
+      call(
+        'POST',
+        `/${doc.id}/files/${encodeURIComponent(field)}?name=${encodeURIComponent(basename(file))}`,
+        new Uint8Array(readFileSync(file)),
+        typeOf(file),
+      ),
+  };
+}
+
+/** What the record says after it: its number, and the state it is in. */
+const said = (def: ObjectDef, doc: Doc): string => {
+  const state = def.workflow && doc[def.workflow.field];
+  return `${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`;
+};
+
+export async function recordCommand(
+  sub: 'transition' | 'attach',
+  args: readonly string[],
+  env: Record<string, string | undefined>,
+): Promise<CliResult> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: {
+        pglite: { type: 'string' },
+        user: { type: 'string' },
+        values: { type: 'string' },
+        files: { type: 'string' },
+        server: { type: 'string' },
+      },
+    });
+  } catch (e) {
+    return usage((e as Error).message.split('\n')[0]!);
+  }
+  const { values: v, positionals } = parsed;
+  const [dir, object, ref, what, file, ...extra] = positionals;
+  if (!dir || !object || !ref || !what || extra.length || (sub === 'attach') !== !!file)
+    return usage(
+      sub === 'attach'
+        ? 'data attach needs <dir> <object> <record> <field> <file>'
+        : 'data transition needs <dir> <object> <record> <transition>',
+    );
+  if (sub === 'attach' && v.values !== undefined)
+    return usage('--values goes with data transition');
+  if (sub === 'transition' && v.files !== undefined) return usage('--files goes with data attach');
+  let values: Record<string, unknown> = {};
+  if (v.values !== undefined) {
+    try {
+      const x: unknown = JSON.parse(v.values);
+      if (typeof x !== 'object' || x === null || Array.isArray(x)) throw new Error();
+      values = x as Record<string, unknown>;
+    } catch {
+      return usage(`--values takes an object in JSON: '{"reason":"broken"}'`);
+    }
+  }
+  if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
+  const url = env['DATABASE_URL'];
+  const token = env['SPECDESK_TOKEN'];
+  if (v.server !== undefined) {
+    if (!/^https?:\/\/[^/]/.test(v.server)) return usage(`'${v.server}' is not an address`);
+    if (!token) return usage('--server needs an API key in SPECDESK_TOKEN');
+    if (v.user ?? v.pglite ?? v.files)
+      return usage('the server knows the user by the key, and has the database and the files');
+  } else if (!v.user) return usage(`pass --user <email>: data ${sub} acts as that user`);
+  else if (v.pglite === undefined && !url)
+    return usage('no database: pass --pglite <path>, set DATABASE_URL or pass --server <url>');
+
+  const { model, diagnostics } = await loadSpecDir(dir);
+  if (!model) {
+    const lines = diagnostics.map(formatDiagnostic);
+    lines.push(`spec has ${diagnostics.length} error(s); run specdesk check`);
+    return { code: 1, stdout: lines.join('\n'), stderr: '' };
+  }
+  const def = model.objects.find((o) => o.name === object);
+  if (!def)
+    return fail(
+      `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
+    );
+  const act = async (at: Where): Promise<CliResult> => {
+    const doc = await at.find(ref);
+    if (!doc) return fail(`${object} DA003 record ${ref} not found`);
+    const now =
+      sub === 'attach' ? await at.attach(doc, what, file!) : await at.transition(doc, what, values);
+    const line = said(def, now);
+    return {
+      code: 0,
+      stdout: sub === 'attach' ? `attached ${basename(file!)} to ${what} of ${line}` : line,
+      stderr: '',
+    };
+  };
+  try {
+    return v.server !== undefined
+      ? await act(atServer(v.server, token!, object))
+      : await onDatabase(dir, model, def, { ...v, files: v.files ?? env['FILES_DIR'] }, url, act);
+  } catch (e) {
+    if (e instanceof DataError || e instanceof ValidationError) return fail(e.format());
+    if (e instanceof Refused) return fail(e.message);
+    throw e;
+  }
+}
+
+async function onDatabase(
+  dir: string,
+  model: SpecModel,
+  def: ObjectDef,
+  v: { pglite?: string | undefined; user?: string | undefined; files?: string | undefined },
+  url: string | undefined,
+  act: (at: Where) => Promise<CliResult>,
+): Promise<CliResult> {
+  const object = def.name;
+  const byNumber = (ref: string): ListQuery => {
+    const q = parseQuery(def, new URLSearchParams({ record_name: ref, limit: '1' }));
+    if (Array.isArray(q)) throw new Refused(q.map(formatQueryIssue).join('\n'));
+    return q;
+  };
+  const db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
+  try {
+    await ensurePlatformSchema(db);
+    const pf = createPlatform(db);
+    const user = await pf.findUserByEmail(v.user!);
+    const tenant = user ? (await pf.tenantsOf(user.id))[0] : undefined;
+    if (!user || !tenant)
+      return fail(
+        `user PL004 no user '${v.user!}' with a tenant\n  hint: create it with specdesk admin`,
+      );
+    const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    const records = createRecordService(db, model, { hooks: await loadHooks(dir, model) });
+    return await act({
+      find: async (ref) =>
+        ID.test(ref)
+          ? await records.get(ctx, object, ref)
+          : (await records.list(ctx, object, byNumber(ref))).rows[0],
+      transition: (doc, name, values) =>
+        records.transition(ctx, object, doc.id, name, doc.version, {
+          ...(Object.keys(values).length ? { values } : {}),
+        }),
+      attach: (doc, field, file) =>
+        createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
+          ctx,
+          object,
+          doc.id,
+          field,
+          {
+            name: basename(file),
+            type: typeOf(file),
+            data: readFileSync(file),
+          },
+        ),
+    });
+  } finally {
+    await db.close();
+  }
+}

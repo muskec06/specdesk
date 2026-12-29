@@ -53,6 +53,9 @@ Phase 35 (in real hands, being built):
 - `roles` on a view (a report, a board, a print, a second list): for others it is in no menu, tab or link, and its address and
   files say that there is no such view. It hides no data; `check` names roles that could never see it (VW024). The studio has
   it. PDFs and sending go by it too.
+- `specdesk data transition` and `specdesk data attach` do a step of a record and put a file on it, with the rights of
+  `--user`. They and `render --text` also work against a running server alone: `--server <url>` with an API key in
+  `SPECDESK_TOKEN`, no database. The MCP tool `objects` names the errors of a spec.
 
 Phase 34 (rounded off):
 

@@ -696,6 +696,19 @@ is written: rules, hooks and rights hold as for a form.
 "Export" writes the list as it is filtered, as Excel or CSV (`GET /<object>?format=xlsx`). In Excel amounts
 and days are numbers and dates, times stand on the app's clock, and an import reads the file back.
 
+## From the command line
+
+What a person does on a record, a script or an agent does with the same rights and the same rules:
+
+```bash
+specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@example.com --pglite .data/shop
+specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
+```
+
+A local database is open in one program at a time. While its server runs, both take `--server http://localhost:3000` in
+place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
+it prints the screen that the user of the key sees, with live values.
+
 ## Calendars in other programs
 
 "Subscribe" on a calendar view makes an address that Google Calendar, Outlook or Apple Calendar can follow

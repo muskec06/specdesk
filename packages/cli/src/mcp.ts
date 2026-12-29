@@ -10,6 +10,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   HOOK_EVENTS,
+  formatDiagnostic,
   loadSpecDir,
   type Field,
   type ObjectDef,
@@ -96,6 +97,9 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   return lines.join('\n');
 }
 
+/** Errors of a spec that `objects` names; the first ones often make the others. */
+const ERRORS_NAMED = 5;
+
 /** `objects` tool text: one line per object, or the detail of one. */
 export function objectsText(model: SpecModel, name?: string): CliResult {
   if (!name)
@@ -176,7 +180,11 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
         return text({
           code: 1,
           stdout: '',
-          stderr: `mcp spec has ${diagnostics.length} error(s)\n  hint: call check`,
+          stderr: [
+            `mcp spec has ${diagnostics.length} error(s)`,
+            ...diagnostics.slice(0, ERRORS_NAMED).map(formatDiagnostic),
+            ...(diagnostics.length > ERRORS_NAMED ? ['  hint: check names them all'] : []),
+          ].join('\n'),
         });
       return text(objectsText(model, object));
     },

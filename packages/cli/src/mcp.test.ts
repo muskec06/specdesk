@@ -106,7 +106,8 @@ describe('specdesk mcp (read tools)', () => {
     expect((check as Out).isError).toBe(true);
     expect(textOf(check)).toMatch(/:\d+ [A-Z]{2}\d{3} /);
     const objects = await c.callTool({ name: 'objects', arguments: {} });
-    expect(textOf(objects)).toMatch(/hint: call check/);
+    // The errors themselves, where and what (faz-35/06).
+    expect(textOf(objects)).toMatch(/^mcp spec has \d+ error\(s\)\n\S+:\d+ [A-Z]{2}\d{3} /);
     await c.close();
   });
 
