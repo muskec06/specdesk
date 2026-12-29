@@ -212,7 +212,11 @@ const CASES = {
       sweep,
       `require('node:v8').setFlagsFromString('--expose_gc');
       const gc = require('node:vm').runInNewContext('gc');
-      process.on('SIGUSR2', () => (gc(), gc()));`,
+      process.on('SIGUSR2', () => {
+        gc(), gc();
+        const m = process.memoryUsage();
+        console.error('HELD ' + (m.heapUsed + m.external + m.arrayBuffers));
+      });`,
     );
     const s = await serve('unread', { NODE_OPTIONS: `--require=${sweep}` });
     await s.call('POST', '/paper', { title: 'first' });
@@ -229,12 +233,15 @@ const CASES = {
     // Warm: what the process keeps after its first large answers is not what waits. One after the
     // other, or this would already be the crowd that is measured.
     for (let i = 0; i < 20; i++) await s.call('GET', `/paper?${path(i)}`);
-    const kept = async () => {
+    // Of the process as a whole the system may see 500 MB more or less: pages not given back yet.
+    const held = async () => {
+      const seen = s.log.length;
       s.child.kill('SIGUSR2');
-      await new Promise((r) => setTimeout(r, 2000));
-      return memory();
+      const line = await until('its memory', () => /HELD (\d+)/.exec(s.log.slice(seen).join('')));
+      return Number(line[1]) / 1024 / 1024;
     };
-    const before = await kept();
+    const held0 = await held();
+    const before = memory();
     let most = 0;
     const ask = (what) => {
       const c = connect(PORT, '127.0.0.1');
@@ -251,9 +258,9 @@ const CASES = {
       await new Promise((r) => setTimeout(r, 200));
       most = Math.max(most, memory());
     }
-    const [waits, peak] = [(await kept()) - before, most - before].map(Math.round);
+    const [waits, peak] = [(await held()) - held0, most - before].map(Math.round);
     console.log(
-      `   ${waits} MB more than ${Math.round(before)} MB while they wait, ${peak} at most`,
+      `   ${waits} MB more than ${Math.round(held0)} MB held while they wait, ${peak} at most`,
     );
     // Without limits: 4200 MB, for as long as they stay.
     check('150 that read nothing leave the memory', waits < 200, `${waits} MB`);
