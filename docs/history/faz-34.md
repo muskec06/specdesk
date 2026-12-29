@@ -66,3 +66,12 @@
 - Tried by hand: two servers on PostgreSQL, values sent to both in turn: one notice after 66 s, one when it was over
 - `ui-signals` counted the two drawings of a page that opens; it starts to count after them now
 - Open: a limit is a fixed number (not `max_temperature` of the machine); no alert for a choice or yes/no; no muting; silence of a source nobody heard since all servers started is not told
+
+### faz-34/07 — done (eb4852f)
+
+- What: packages/ui/src/node/zpl.ts (`printZpl(vms, 203 | 300, origin?)`), bitmap.ts (letters as dots), fit-line.ts (one cut for PDF and ZPL); `zpl` on the PDF routes, for hooks (`PdfRenderer`) and in `source.pdfUrl`/`printMany`; app/print-output.tsx (choice of the file, kept in the browser); DA024
+- For the next step: nothing of this is needed; an answer that nobody reads is `statement_timeout` and the send buffer of the API
+- Run: `specdesk print examples/inventory item @1 --view roll --format zpl --out label.zpl`
+- Decision: D-341
+- Checked: a small ZPL reader in the tests finds every text and code of the PDF's layout at both dpi (bars and QR read by ZXing); the browser downloads it (scripts/ui-codes.mjs)
+- Open: not tried on a printer; its own font 0 is taken to be no wider than DejaVu; a sheet of labels stays PDF; no sending to a printer. The label of the acceptance run is not in the repo: a repair job like it stands in the tests, `examples/inventory` for the example
