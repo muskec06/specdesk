@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-charts-in-reports
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-35-ara.md](reports/2026-12-29-faz-35-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
+**Next step:** 03b-live-values-on-their-record
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-29-faz-35-faz-sonu.md](reports/2026-12-29-faz-35-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
 
 ## Phases
 
@@ -47,53 +47,47 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 32 | At a glance | done |
 | 33 | Live values | done |
 | 34 | Rounded off | done |
-| 35 | In real hands | active |
+| 35 | In real hands | done |
+| 36 | The first hour | active |
 
-## Phase 35 — In real hands
+## Phase 36 — The first hour
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-limits-of-the-record](steps/faz-35/01a-limits-of-the-record.md) | done | f8e356a |
-| [01b-alerts-to-live-with](steps/faz-35/01b-alerts-to-live-with.md) | done | 75c768e |
-| [02-small-pictures](steps/faz-35/02-small-pictures.md) | done | 093798d |
-| [03a-charts-lead-on](steps/faz-35/03a-charts-lead-on.md) | done | 526bbaf |
-| [03b-charts-in-reports](steps/faz-35/03b-charts-in-reports.md) | pending | |
-| [04-peers-on-pages](steps/faz-35/04-peers-on-pages.md) | pending | |
-| [05-views-for-some](steps/faz-35/05-views-for-some.md) | pending | |
-| [06-from-the-command-line](steps/faz-35/06-from-the-command-line.md) | pending | |
-| [07-a-history-that-tells](steps/faz-35/07-a-history-that-tells.md) | pending | |
-| [08-phase-35-close](steps/faz-35/08-phase-35-close.md) | pending | |
+| [01-a-workflow-as-drawn](steps/faz-36/01-a-workflow-as-drawn.md) | done | 90653b8 |
+| [02-records-one-can-name](steps/faz-36/02-records-one-can-name.md) | done | 66f5b55 |
+| [03a-beside-a-running-server](steps/faz-36/03a-beside-a-running-server.md) | done | 7d882f7 |
+| [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | pending | |
+| [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | pending | |
+| [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | pending | |
+| [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | pending | |
+| [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
 
 ## Latest handoff notes
 
-### faz-35/03a — done (526bbaf)
+### faz-36/03a — done (7d882f7)
 
-- What: list operators `[was]`, `[never]`, `[weekday]`, `[hour]` (spec filter.ts `LIST_OPS`, `listOpProblem`; core query.ts, conditions.ts `was`/`part`), `_steps` beside `_reached` (aggregate.ts, records.ts); `href` of each funnel step and heat cell, `stayed` of a step (ui own-charts.ts, heat.ts, funnel-chart.tsx, heat-chart.tsx).
-- Next step uses: `funnel()` and `scatter()` of model/own-charts.ts make a `ChartModel` with all of it; a report has its own model (model/report.ts `chartModel`) and `CHARTS` in spec views.ts.
-- Run: `npx vitest run packages/ui/src/node/own-charts.test.ts packages/ui/src/node/heat.test.ts`
-- Decision: D-347 (four operators of lists only; open told from ended by `final`), changes D-320.
-- Reports by weekday or hour lead to their records now as well.
-- Mended beside it: a touched dot or cell stays named when the finger is lifted, in scatter charts too.
-- Open: groups over a link lead nowhere, as lists have no filter over links.
-- The nightly `breaks` failed once on GitHub (1066 MB): its second measure was still the RSS. Both measure what is held now (131 MB at most here, limit 400; 5172 without the limits).
+- What: `data export --server`, `data send <dir> <signal> <record> <value> --server` (cli data-server.ts)
+- For the next step: 03b shows the live values on the page of their record; `signalsOf` in cli render.ts asks a server for them, `readings` in ui signal-values.ts words them
+- Run: `npx vitest run packages/cli/src/data-record.test.ts`
+- Decision: none; import and seed stay at the database
 
-### faz-35/02 — done (bb7b9cf)
+### faz-36/02 — done (66f5b55)
 
-- What: `packages/ui/src/app/small-picture.tsx` (`SmallPicture`, `offerSmall`) makes and shows the small version; core `files/service.ts` (`putSmall`, `download` with `small`), `smallKey` in `store.ts`, `records.changeable`; `PUT …/files/<field>/<file id>/small`, `GET …?small=1`.
-- Next step uses: `<SmallPicture object id field file multiple alt className>` for any picture of a record.
-- Run: `node scripts/ui-pictures.mjs` (24 cards with photos of 4 MB on a phone: 100 MB before, 0.51 MB now).
-- Decision: D-346 (the browser makes it, no library; first one stays; not in the take-out of an organisation).
-- Files are sent with an ETag now: a picture is loaded again only when it changed.
-- Open: pictures that only readers see stay large until somebody who may change the record looks; dashboards' image and gallery blocks show the picture itself.
-- The `unread` case of `scripts/breaks.mjs` failed by chance: it now measures what the process holds (96 MB; 5168 without the limits), not its RSS.
+- What: `db number <dir> <object>` (core data/number.ts: `numberRecords`, `countUnnumbered`); a title stands for a record in `data transition`/`attach` (`find` in cli data-record.ts); `FormViewModel.number` beside the title; changes of `record_name` in the history
+- For the next step: `find(at, def, ref)` and `atServer` are exported for other commands
+- Run: `npx vitest run packages/cli/src/number.test.ts packages/cli/src/data-record.test.ts`
+- Decision: D-354
+- Left out: `id` as a column of CSV (JSON has it), and "—" for a missing number in lists, which still show the id until `db number` ran
+- Tests of the node project may take 20 s: under two shards beside each other some took more than 5
 
-### faz-35/01b — done (75c768e)
+### faz-36/01 — done (90653b8)
 
-- What: `when: stopped` of a select or bool signal (spec signals.ts `isChoice`, core alerts.ts `bad`, notice says the value first); silencing the alerts of a record: core live/silence.ts (`createSignalSilence`), table `sd_core.signal_silence` (schema 36), `/<object>/<id>/_silence`, ui app/silence.tsx (`RecordSilence`, `SilenceMenu` shared with watches), model/silence.ts
-- For the next step: nothing of this is needed for 02 (small pictures)
-- Run: `npx vitest run packages/core/src/live packages/server/src/silence.test.ts packages/ui/src/app/silence.test.tsx`
-- Decision: D-345: who is told may silence, all signals of the record together; what still lasts afterwards is told then
-- Open: signals without `of` have no record and cannot be silenced; who silenced a record is seen on its page only, not beside its value on other pages
+- What: `parseFlow` (spec flow.ts, also in spec/browser) reads `draft > send:sent > accept:accepted | decline:declined`; `scaffold workflow`, MCP `scaffold` and the studio (`newWorkflowOps(field, states, default, drawn)`) take it
+- For the next step: nothing depends on it
+- Run: `npx vitest run packages/spec/src/flow.test.ts packages/cli/src/scaffold.test.ts packages/ui/src/app/access-editor.test.tsx`
+- Decision: D-353
+- Checked: the bakery's orders come from one line, in a test
 
 ## Tried and dropped
 - (none)
