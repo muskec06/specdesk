@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ConnectionFault, HookError, memoryStore, testDb, type Db } from '@specdesk/core';
+import {
+  ConnectionFault,
+  HookError,
+  memoryStore,
+  testDb,
+  TimeLimitFault,
+  type Db,
+} from '@specdesk/core';
 import { loadSpec } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { createServer } from './app.js';
@@ -15,6 +22,7 @@ describe('faults of the machines (faz-32/09)', () => {
       [new ConnectionFault(gone), 503, 'AP503', /nothing was saved/],
       [new ConnectionFault(gone, true), 503, 'AP503', /look whether it is there/],
       [full(), 507, 'AP507', /no room/],
+      [new TimeLimitFault(30_000, gone), 504, 'AP504', /too long.*nothing was saved/],
       [new HookError('h', 'o', 'after_save', full()), 507, 'AP507', /no room/],
     ];
     for (const [e, status, code, says] of cases) {

@@ -115,6 +115,7 @@ const en = {
   'say.unreachable': 'The server cannot be reached. Try again in a moment.',
   'say.noRoom':
     'The server has no room left, so this was not saved. Tell whoever looks after the app.',
+  'say.tookLong': 'This took too long and was stopped. Ask for less: a filter or a shorter period.',
   'say.wait': 'Too much at once. Wait a little and try again.',
   'say.signedOut': 'You are signed out. Sign in again.',
   'say.signIn': 'The email address or the password is wrong.',
@@ -639,6 +640,8 @@ const tr: Record<MessageKey, string> = {
     'Sunucuda bir sorun oluştu. Tekrar deneyin; sürerse uygulamaya bakan kişiye haber verin.',
   'say.unreachable': 'Sunucuya ulaşılamıyor. Birazdan tekrar deneyin.',
   'say.noRoom': 'Sunucuda yer kalmadı, bu kaydedilmedi. Uygulamaya bakan kişiye haber verin.',
+  'say.tookLong':
+    'Bu çok uzun sürdü ve durduruldu. Daha azını isteyin: bir filtre veya daha kısa bir dönem.',
   'say.wait': 'Bir anda çok fazla istek. Biraz bekleyip tekrar deneyin.',
   'say.signedOut': 'Oturumunuz kapandı. Yeniden giriş yapın.',
   'say.signIn': 'E-posta adresi ya da parola yanlış.',

@@ -20,6 +20,8 @@ export interface ServeConfig {
   logLevel: LogLevel;
   /** Trust X-Forwarded-* headers (true, false, a hop count or a list of addresses). */
   trustProxy: boolean | number | string;
+  /** Milliseconds a query of a request may take (D-342); 0: no limit. */
+  queryTimeout: number;
   /** Email sender (faz-11/01); off when SMTP_URL is unset. */
   mail?: MailConfig;
   /** Emails that go by themselves, per organisation and hour (faz-28/01). */
@@ -69,6 +71,12 @@ export const SETTINGS: readonly Setting[] = [
   { env: 'FILES_DIR', flag: '--files', default: '<pglite>.files or ./files', about: 'attachments' },
   { env: 'PUBLIC_URL', default: '-', about: 'public address; https makes cookies Secure' },
   { env: 'LOG_LEVEL', default: 'info in production, else warn', about: LOG_LEVELS.join('|') },
+  {
+    env: 'QUERY_TIMEOUT',
+    default: '30',
+    about:
+      'seconds a query of a request may take, ten times that for reports and exports (0: no limit)',
+  },
   { env: 'TRUST_PROXY', default: 'false', about: 'true, a hop count or addresses' },
   {
     env: 'SMTP_URL',
@@ -164,6 +172,10 @@ export function serveConfig(
   const trustProxy =
     tp === '' || tp === 'false' ? false : tp === 'true' ? true : /^\d+$/.test(tp) ? Number(tp) : tp;
 
+  const seconds = pick(undefined, 'QUERY_TIMEOUT') ?? '30';
+  if (!/^\d{1,4}$/.test(seconds))
+    return { error: `invalid QUERY_TIMEOUT '${seconds}' (seconds; 0 for no limit)` };
+
   const smtpUrl = pick(undefined, 'SMTP_URL');
   const from = pick(undefined, 'MAIL_FROM');
   if (smtpUrl !== undefined && !/^smtps?:\/\/[^\s/]+/.test(smtpUrl))
@@ -245,6 +257,7 @@ export function serveConfig(
     ...(publicUrl !== undefined ? { publicUrl: publicUrl.replace(/\/+$/, '') } : {}),
     logLevel: level,
     trustProxy,
+    queryTimeout: Number(seconds) * 1000,
     ...(smtpUrl !== undefined ? { mail: { url: smtpUrl, from: from! } } : {}),
     emailsPerHour: Number(perHour),
     ...(env['WEBHOOK_ALLOW_PRIVATE'] === 'true' ? { webhookAllowPrivate: true } : {}),
@@ -297,6 +310,7 @@ export function configText(c: ServeConfig): string {
     ['PUBLIC_URL', c.publicUrl ?? '-'],
     ['LOG_LEVEL', c.logLevel],
     ['TRUST_PROXY', String(c.trustProxy)],
+    ['QUERY_TIMEOUT', String(c.queryTimeout / 1000)],
     ['SMTP_URL', c.mail ? redactUrl(c.mail.url) : '-'],
     ['MAIL_FROM', c.mail?.from ?? '-'],
     ['EMAILS_PER_HOUR', String(c.emailsPerHour)],

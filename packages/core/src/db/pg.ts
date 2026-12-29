@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import pg from 'pg';
-import { ConnectionFault, lostConnection } from './faults.js';
+import { ConnectionFault, TimeLimitFault, lostConnection } from './faults.js';
 import type { Sql } from './sql.js';
+import { timeLimit } from './time-limit.js';
 import {
   TYPE_PARSERS,
   checkChannel,
@@ -42,8 +43,12 @@ export const pgTypes = {
 };
 
 /** An error of the client: a lost connection in words, anything else as it is. */
-const told = (e: unknown) =>
-  e instanceof ConnectionFault || !lostConnection(e) ? e : new ConnectionFault(e);
+const told = (e: unknown) => {
+  if (e instanceof ConnectionFault) return e;
+  if (lostConnection(e)) return new ConnectionFault(e);
+  const ms = timeLimit();
+  return ms && (e as { code?: unknown })?.code === '57014' ? new TimeLimitFault(ms, e) : e;
+};
 const tell = (e: unknown) => Promise.reject(told(e));
 const nothing = (): void => undefined;
 
@@ -61,6 +66,50 @@ export function createPgDb(source: string | PgPoolLike): Db {
   // pool drops it by itself; the next query gets a new one or tells that there is none.
   pool.on?.('error', nothing);
 
+  /** Limits of the connections that have one; the others keep that of the server. */
+  const limits = new WeakMap<PgPooledClient, number>();
+  let limited = false;
+  /** A connection with the limit of the work that asks for it. */
+  const take = async (): Promise<PgPooledClient> => {
+    const ms = timeLimit();
+    if (ms) limited = true;
+    const conn = await pool.connect().catch(tell);
+    // In our hands the pool does not listen; the query that is under way tells of it.
+    conn.on?.('error', nothing);
+    if ((limits.get(conn) ?? 0) === ms) return conn;
+    try {
+      // Before a transaction, never in one: a ROLLBACK would take it back.
+      await conn.query(ms ? `SET statement_timeout = ${ms}` : 'RESET statement_timeout');
+      limits.set(conn, ms);
+      return conn;
+    } catch (e) {
+      conn.release(e as Error);
+      throw told(e);
+    }
+  };
+  const give = (conn: PgPooledClient, broken?: Error) => {
+    // A broken connection does not go back to the others; it may still say so once more.
+    if (!broken) conn.off?.('error', nothing);
+    conn.release(broken);
+  };
+  /** One statement on any connection. */
+  const alone: PgClientLike = {
+    async query(text, values) {
+      // Who never sets a limit, as the command line, pays nothing for it.
+      if (!limited && !timeLimit()) return pool.query(text, values);
+      const conn = await take();
+      let broken: Error | undefined;
+      try {
+        return await conn.query(text, values);
+      } catch (e) {
+        if (lostConnection(e)) broken = e as Error;
+        throw e;
+      } finally {
+        give(conn, broken);
+      }
+    },
+  };
+
   const runner = (client: PgClientLike, depth: number, inTx: boolean): Db => ({
     async query<R extends Row = Row>(q: Sql): Promise<R[]> {
       const res = await client.query(q.text, [...q.values]).catch(tell);
@@ -77,9 +126,7 @@ export function createPgDb(source: string | PgPoolLike): Db {
           () => fn(runner(client, depth + 1, true)),
         );
       }
-      const conn = await pool.connect().catch(tell);
-      // In our hands the pool does not listen; the query that is under way tells of it.
-      conn.on?.('error', nothing);
+      const conn = await take();
       let broken: Error | undefined;
       try {
         await conn.query('BEGIN').catch(tell);
@@ -93,16 +140,14 @@ export function createPgDb(source: string | PgPoolLike): Db {
         await conn.query('ROLLBACK').catch((lost: Error) => (broken = lost));
         throw e;
       } finally {
-        // A broken connection does not go back to the others; it may still say so once more.
-        if (!broken) conn.off?.('error', nothing);
-        conn.release(broken);
+        give(conn, broken);
       }
     },
     close: inTx ? closeInTx : () => pool.end(),
   });
 
   return {
-    ...runner(pool, 0, false),
+    ...runner(alone, 0, false),
     listen: (channel, on, back) => listenOn(pool, checkChannel(channel), on, back),
     stats: () => ({
       total: pool.totalCount ?? 0,

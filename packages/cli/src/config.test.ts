@@ -12,6 +12,7 @@ describe('serve settings (D-119)', () => {
       host: '127.0.0.1',
       logLevel: 'warn',
       trustProxy: false,
+      queryTimeout: 30_000,
       emailsPerHour: 100,
       passwordLogin: true,
     });
@@ -32,6 +33,7 @@ describe('serve settings (D-119)', () => {
       publicUrl: 'https://erp.example.com',
       logLevel: 'info',
       trustProxy: 1,
+      queryTimeout: 30_000,
       emailsPerHour: 100,
       passwordLogin: true,
     });
@@ -167,6 +169,7 @@ describe('serve settings (D-119)', () => {
       'PUBLIC_URL   -',
       'LOG_LEVEL    warn',
       'TRUST_PROXY  false',
+      'QUERY_TIMEOUT 30',
       'SMTP_URL     -',
       'MAIL_FROM    -',
       'EMAILS_PER_HOUR 100',

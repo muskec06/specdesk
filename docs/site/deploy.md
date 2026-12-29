@@ -17,6 +17,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `SPECDESK_PACKAGES` | | `-` (image: `/opt/specdesk/packages-apps`) | more folders searched for app packages by name, a path list ([Packages](packages.md)) |
 | `DEMO_RESET_MINUTES` | `--demo` | `60` | demo mode only: minutes between data resets; `0` never resets |
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
+| `QUERY_TIMEOUT` | – | `30` | seconds a query of a request may take on PostgreSQL; reports, exports, prints and imports have ten times that; `0` is no limit |
 | `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends notification emails ([Email](email.md)) |
 | `MAIL_FROM` | – | – | sender address, required with `SMTP_URL` |
 | `EMAILS_PER_HOUR` | – | `100` | [emails that go by themselves](email.md#emails-that-go-by-themselves), for each organisation; the others wait |
@@ -201,6 +202,8 @@ backup; run them again. The nightly tests cut, kill and fill for real (`scripts/
 | What happens | What people see | `GET /api/v1/_health` | What to do |
 | --- | --- | --- | --- |
 | The database does not answer | "The server cannot be reached", 503 `AP503`; drafts stay on the device | 503, `status: down`, `database: unreachable` | Start the database; the server goes on by itself |
+| A query takes longer than `QUERY_TIMEOUT` | "This took too long", 504 `AP504`; nothing is saved | as before | A filter or an index; else raise the limit |
+| Somebody asks for much and does not read it | 429 `AP009` for that person from 32 MB of unread answers on (an organisation: 128 MB) | as before | Read them, or ask for less at once |
 | The disk of the database is full | They can read; saves answer 507 `AP507` | 200, `status: limited`, `database: no room` | Make room; the next save works, health follows in a few seconds |
 | The disk of the files is full, or `FILES_DIR` cannot be written | Records are saved, files are not (`AP507`) | 200, `status: limited`, `files: no room` or `not writable` | Make room or mend the rights |
 
@@ -211,6 +214,8 @@ backup; run them again. The nightly tests cut, kill and fill for real (`scripts/
   so that a proxy does not take the app away from people who can still read.
 - The log has each of them with its cause (`"level":50`), and the `status` label of
   `specdesk_http_requests_total` counts them.
+- A connection that has an answer and takes nothing of it for a minute is ended, also a download that was paused. A
+  proxy in front reads for its clients, so its own limits hold for them.
 - When the connection is lost while the database confirms a save, nobody can tell whether it was kept;
   the message says so. A changed record cannot be saved twice (its version differs); look for a new one
   before you send it again.

@@ -346,9 +346,11 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP006 | upload too large | send a smaller file |
 | AP007 | form not accepted | the server log says why; a visitor is told only about the fields asked |
 | AP008 | too many forms sent | wait as long as Retry-After says |
+| AP009 | answers wait to be read | read the answers under way first, or ask for less at once (limit=) |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
 | AP503 | the database does not answer | send it again in a moment; GET /api/v1/_health tells when it is back |
+| AP504 | the database needed too long | ask for less: filter, a shorter period, fewer columns; QUERY_TIMEOUT sets the limit |
 | AP507 | no room left on a disk | nothing was saved; whoever runs the server makes room (GET /api/v1/_health says where) |
 
 ## ST — Studio

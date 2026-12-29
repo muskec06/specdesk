@@ -117,6 +117,11 @@ export const API_CODES = {
     title: 'form not accepted',
     hint: 'the server log says why; a visitor is told only about the fields asked',
   },
+  AP009: {
+    status: 429,
+    title: 'answers wait to be read',
+    hint: 'read the answers under way first, or ask for less at once (limit=)',
+  },
   AP008: { status: 429, title: 'too many forms sent', hint: 'wait as long as Retry-After says' },
   ST001: {
     status: 400,
@@ -154,6 +159,11 @@ export const API_CODES = {
     status: 503,
     title: 'the database does not answer',
     hint: 'send it again in a moment; GET /api/v1/_health tells when it is back',
+  },
+  AP504: {
+    status: 504,
+    title: 'the database needed too long',
+    hint: 'ask for less: filter, a shorter period, fewer columns; QUERY_TIMEOUT sets the limit',
   },
   AP507: {
     status: 507,
@@ -267,6 +277,14 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
     );
   if (fault === 'room')
     return toHttp(new ApiError('server', 'AP507', 'no room left on the server; nothing was saved'));
+  if (fault === 'time')
+    return toHttp(
+      new ApiError(
+        'server',
+        'AP504',
+        'the database needed too long and was stopped; nothing was saved',
+      ),
+    );
   if (e instanceof ValidationError) {
     return {
       status: 422,

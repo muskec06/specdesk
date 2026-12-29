@@ -70,7 +70,10 @@ import {
   createSignalHub,
   rowTexts,
   type LiveHub,
+  limitedRows,
+  withTimeLimit,
 } from '@specdesk/core';
+import { Answers, holding, PARTS, type AnswerLimits } from './answers.js';
 import {
   DEFAULT_MAX_FILE_SIZE,
   localDate,
@@ -162,6 +165,10 @@ export interface ServerOptions {
   version?: string;
   /** Demo mode (D-123): one-click demo sign-in, write limit, upload cap, no keys. */
   demo?: DemoOptions;
+  /** Milliseconds a statement of a request may take, ten times that for reports; 0: no limit (D-342). */
+  queryTimeout?: number;
+  /** Answers on their way to those who do not read them (D-342). */
+  answers?: Partial<AnswerLimits>;
   /** Login failure limiter; one per server by default. */
   limiter?: LoginLimiter;
   /** Per-key request limiter (faz-11/03b); one per server by default. */
@@ -347,6 +354,19 @@ function importBody(
   };
 }
 
+/** Milliseconds a statement of a request may take, and how many times that for the long ones. */
+const QUERY_MS = 30_000;
+const LONG = 10;
+
+/** Work that people wait for: reports, exports, prints, imports, take-outs, the studio. */
+function takesLong(req: FastifyRequest): boolean {
+  const route = req.routeOptions.url?.slice(API_PREFIX.length) ?? '';
+  return (
+    /^\/_(reports|admin|studio|proposals)\b|\/_(aggregate|imports|pdf)\b|\/pdf\b/.test(route) ||
+    (route === '/:object' && (req.query as Record<string, unknown>)['format'] !== undefined)
+  );
+}
+
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { model, tracer } = opts;
   const db = tracer ? tracer.wrapDb(opts.db) : opts.db;
@@ -480,6 +500,18 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   }
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-request-id', req.id);
+  });
+  // The time a statement may take (D-342). Reading a body loses the async context: set it again.
+  const queryMs = opts.queryTimeout ?? QUERY_MS;
+  const limitOf = (req: FastifyRequest) => queryMs * (takesLong(req) ? LONG : 1);
+  const limitTime = (req: FastifyRequest, _reply: FastifyReply, done: () => void) =>
+    withTimeLimit(limitOf(req), done);
+  app.addHook('onRequest', limitTime);
+  app.addHook('preValidation', limitTime);
+  const answers = new Answers(opts.answers);
+  app.addHook('onSend', async (req, reply, payload) => {
+    answers.watch(req, reply);
+    return payload;
   });
   if (opts.metrics) {
     const requests = new RequestMetrics();
@@ -699,6 +731,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           req.routeOptions.url !== `${API_PREFIX}/_live/ticket`
         )
           throw new ApiError('token', 'AU012', 'an agent key may not change data directly');
+      });
+      // Nobody is asked for in the public routes: their answers are small.
+      const shared = opts.demo !== undefined;
+      api.addHook('onRequest', async (req, reply) => {
+        // A live stream is no answer to wait for; it has limits of its own.
+        if (req.routeOptions.url !== `${API_PREFIX}/_live`) await answers.turn(req, reply, shared);
+      });
+      api.addHook('onSend', async (req, reply, payload) => {
+        answers.send(req, reply, shared, payload);
+        return payload;
       });
       if (opts.demo)
         demoRoutes(
@@ -1124,9 +1166,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const stream = Readable.from(
           (async function* () {
             if (!head.done) yield head.value;
-            yield* rows;
+            yield* limitedRows(limitOf(req), rows);
           })(),
         );
+        holding(stream, PARTS.rows);
         const stamp = localDate(new Date(), def.timezone);
         return reply
           .header('content-type', EXPORT_TYPES[format as ExportFormat])

@@ -11,6 +11,7 @@ import { Buffer } from 'node:buffer';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { chmodSync, utimesSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createPgDb, sql } from '../packages/core/dist/index.js';
@@ -202,6 +203,115 @@ const papers = async (db) =>
   (await rows(db, sql`SELECT count(*)::int AS n FROM app_breaks.paper`))[0].n;
 
 const CASES = {
+  /** Many ask for the largest answers and read nothing (faz-34/08). */
+  async unread() {
+    await fresh('unread');
+    const s = await serve('unread');
+    await s.call('POST', '/paper', { title: 'first' });
+    // 500 rows of 16 KB: eight megabytes an answer. The system takes four of a connection itself.
+    await rows(
+      'unread',
+      sql`INSERT INTO app_breaks.paper (id, tenant_id, record_name, title, note)
+        SELECT gen_random_uuid(), tenant_id, 'P-' || i, 'n' || i, repeat('abcdefgh', 2048)
+        FROM app_breaks.paper, generate_series(1, 3000) i`,
+    );
+    const memory = () =>
+      Number(/VmRSS:\s+(\d+)/.exec(readFileSync(`/proc/${s.child.pid}/status`, 'utf8'))[1]) / 1024;
+    const path = (i) => (i % 3 ? 'limit=500' : `format=${i % 2 ? 'csv' : 'json'}`);
+    // Warm: what the process keeps after its first large answers is not what waits. One after the
+    // other, or this would already be the crowd that is measured.
+    for (let i = 0; i < 20; i++) await s.call('GET', `/paper?${path(i)}`);
+    const before = memory();
+    let most = 0;
+    const ask = (what) => {
+      const c = connect(PORT, '127.0.0.1');
+      c.on('error', () => undefined);
+      c.write(
+        `GET /api/v1/paper?${what} HTTP/1.1\r\nhost: x\r\nauthorization: Bearer ${s.token}\r\n\r\n`,
+      );
+      c.pause();
+      return c;
+    };
+    const all = Array.from({ length: 150 }, (_, i) => ask(path(i)));
+    const from = Date.now();
+    while (Date.now() - from < 12_000) {
+      await new Promise((r) => setTimeout(r, 200));
+      most = Math.max(most, memory());
+    }
+    const [waits, peak] = [memory() - before, most - before].map(Math.round);
+    console.log(
+      `   ${waits} MB more than ${Math.round(before)} MB while they wait, ${peak} at most`,
+    );
+    // Without limits: 4200 MB, for as long as they stay.
+    check('150 that read nothing leave the memory', waits < 200, `${waits} MB`);
+    // The work of eight at once comes and goes, garbage included: 500 MB, by when it is collected.
+    check('nor does their work fill it', peak < 800, `${peak} MB`);
+    const next = await Promise.all(
+      Array.from({ length: 20 }, () => s.call('GET', '/paper?limit=500')),
+    );
+    check(
+      'more are refused in words',
+      next.some((r) => r.status === 429 && r.code === 'AP009'),
+      next.map((r) => r.status).join(),
+    );
+    check('the server goes on', !s.dead, s.log.slice(-3).join(''));
+    // Nobody read for a while: their connections end, and the person is served again.
+    const ok = await until(
+      'an answer',
+      async () => (await s.call('GET', '/paper?limit=500')).status === 200,
+      90_000,
+    ).catch(() => false);
+    check('their connections end after a minute', ok);
+    for (const c of all) c.destroy();
+    const whole = await fetch(`${api}/paper?format=csv`, {
+      headers: { authorization: `Bearer ${s.token}` },
+    }).then((r) => r.text());
+    check(
+      'an export that is read is whole',
+      whole.trim().split('\n').length === 3002,
+      whole.length,
+    );
+  },
+
+  /** A query that takes too long is stopped, and that is said (faz-34/08). */
+  async slow() {
+    await fresh('slow');
+    const s = await serve('slow', { QUERY_TIMEOUT: '1' });
+    const p = (await s.call('POST', '/paper', { title: 'a' })).data;
+    const own = createPgDb(url('slow'));
+    try {
+      await own.transaction(async (tx) => {
+        await tx.exec('LOCK TABLE app_breaks.paper IN ACCESS EXCLUSIVE MODE');
+        const t0 = Date.now();
+        const [list, save] = await Promise.all([
+          s.call('GET', '/paper'),
+          s.call('PATCH', `/paper/${p.id}`, { title: 'b', version: p.version }),
+        ]);
+        const ms = Date.now() - t0;
+        check(
+          'a list that waits is stopped',
+          list.status === 504 && list.code === 'AP504',
+          list.code,
+        );
+        check('a save too', save.status === 504 && save.code === 'AP504', save.code);
+        check('after the time that was set', ms > 900 && ms < 4000, `${ms} ms`);
+      });
+      const now = (await s.call('GET', `/paper/${p.id}`)).data;
+      check('nothing of it was saved', now.title === 'a' && now.version === p.version, now.title);
+      // An export has ten times that: it waits, and goes on when the lock is gone.
+      let csv;
+      await own.transaction(async (tx) => {
+        await tx.exec('LOCK TABLE app_breaks.paper IN ACCESS EXCLUSIVE MODE');
+        csv = s.call('GET', '/paper?format=csv');
+        await new Promise((r) => setTimeout(r, 2500));
+      });
+      check('an export has longer', (await csv).status === 200, (await csv).code);
+    } finally {
+      await own.close();
+    }
+    check('the server goes on', !s.dead, s.log.slice(-3).join(''));
+  },
+
   async signals() {
     await fresh('sig');
     const a = await serve('sig');

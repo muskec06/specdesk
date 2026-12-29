@@ -238,6 +238,7 @@ export async function serveCommand(
       reportFile: reportFile(() => served),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
+      queryTimeout: config.queryTimeout,
       emailOutbox: config.mail !== undefined,
       noticeWords: noticeWords(served),
       alertWords: alertWords(served),

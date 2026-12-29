@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What the machines under the app do to it: a connection that is lost, a disk that is full. */
 
-export type FaultKind = 'connection' | 'room';
+export type FaultKind = 'connection' | 'room' | 'time';
 
 /** The database is not there, or went away in the middle. */
 export class ConnectionFault extends Error {
@@ -17,6 +17,17 @@ export class ConnectionFault extends Error {
     );
     this.name = 'ConnectionFault';
     this.unsure = unsure;
+  }
+}
+
+/** The database stopped a statement that took longer than its work may (see time-limit.ts). */
+export class TimeLimitFault extends Error {
+  constructor(
+    readonly ms: number,
+    cause: unknown,
+  ) {
+    super(`the database needed more than ${Math.round(ms / 1000)} s`, { cause });
+    this.name = 'TimeLimitFault';
   }
 }
 
@@ -67,6 +78,7 @@ export function databaseFull(e: unknown): boolean {
 export function faultOf(e: unknown): FaultKind | undefined {
   for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++) {
     if (at instanceof ConnectionFault) return 'connection';
+    if (at instanceof TimeLimitFault) return 'time';
     const { code } = at as { code?: unknown };
     // The last two are what the system says of a disk or of someone's share of it.
     if (fullDatabase(at) || code === 'ENOSPC' || code === 'EDQUOT') return 'room';

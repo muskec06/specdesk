@@ -106,6 +106,7 @@ export async function serveDemo(
       alertWords: alertWords(model),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
+      queryTimeout: config.queryTimeout,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       demo: { tenantId: data.tenantId, users: data.users, resetsAt: () => nextReset },
       ...(opts.version ? { version: opts.version } : {}),

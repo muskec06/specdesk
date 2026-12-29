@@ -48,6 +48,10 @@ Phase 34 (rounded off, being built):
   when it is over, also with several servers (SG006). The studio has it. Platform schema 35.
 - Labels with `paper` as ZPL for label printers of 203 and 300 dpi, beside the PDF: on the print page, for the chosen
   records of a list, by `specdesk print --format zpl` and in the API (`zpl=203`). Not tried on a printer yet.
+- Who asks for much and reads nothing cannot fill the memory: 32 MB of answers wait for a person and 128 MB for an
+  organisation, then 429 `AP009`; a connection that takes nothing for a minute is ended; eight requests of a person are
+  answered at once, the others wait for their turn. A query of a request may take 30 s on PostgreSQL (`QUERY_TIMEOUT`),
+  ten times that for reports, exports, prints and imports; then 504 `AP504`.
 - Rules of a form compare numbers as the database does: `total=300` also meets an amount kept as `300.0000`.
 
 Phase 33 (live values):

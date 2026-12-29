@@ -451,6 +451,8 @@ const RULES: Record<string, Rule[]> = {
   AP008: words.wait,
   AP500: words.server,
   AP501: words.server,
+  AP009: words.wait,
+  AP504: always('say.tookLong'),
   AP503: always('say.unreachable'),
   AP507: always('say.noRoom'),
   PL001: always('say.anAddress'),

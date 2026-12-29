@@ -142,7 +142,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     if (e instanceof NewerDatabaseError) return { code: 1, stdout: '', stderr: e.message };
     // Nor for what the machines do: a database that is not there, a full disk.
     const fault = faultOf(e);
-    if (fault === 'connection') return { code: 1, stdout: '', stderr: (e as Error).message };
+    if (fault === 'connection' || fault === 'time')
+      return { code: 1, stdout: '', stderr: (e as Error).message };
     if (fault === 'room')
       return {
         code: 1,

@@ -670,6 +670,8 @@ export class SourceError extends Error {
 
   /** No answer from the app: no network, or a proxy without a server behind it. */
   get unreachable(): boolean {
+    // The app itself says 504 of a query that took too long: asking again would not help.
+    if (this.issues[0]?.code === 'AP504') return false;
     return this.status === 0 || (this.status >= 502 && this.status <= 504);
   }
 
