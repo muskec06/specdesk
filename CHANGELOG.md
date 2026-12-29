@@ -731,6 +731,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 32 | 0.3.0 (Phase 31) | numbers past their limit |
 | 33 | 0.3.0 (Phase 31) | silencing one of them |
 | 34 | 0.3.0 (Phase 32) | chained history |
+| 35 | 0.3.0 (Phase 34) | alerts of signals |
 
 ## 0.1.0 — 2026-12-15
 

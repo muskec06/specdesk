@@ -192,6 +192,8 @@ try {
   await until('a temperature', async () =>
     /[\d.]+ °C/.test(await tile(`Temperature · ${name(1)}`)),
   );
+  // The value the page came with and the first of the stream may stand close together.
+  await page.waitForTimeout(1500);
   const seen = new Set();
   // By the clock: looking takes time too, more of it on a busy machine.
   for (const end = Date.now() + 4000; Date.now() < end;) {
