@@ -186,6 +186,12 @@ Make its key with a role that is in `write`:
 specdesk admin integration add <tenant-id> hall-sensors --roles sensor
 ```
 
+To try it, or from a shell script, the command line sends one value; a record is meant by its number or title:
+
+```sh
+SPECDESK_TOKEN=sdk_… specdesk data send . temperature "Lathe 3" 21.5 --server http://localhost:3000
+```
+
 ## Reading them
 
 ```http

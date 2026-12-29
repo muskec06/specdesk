@@ -37,6 +37,8 @@ Phase 36 (the first hour, being built):
   `name:state` names the step. The plain list is a chain as before, and the answer says so. The studio takes the same line.
 - `specdesk db number <dir> <object>`: numbers for the records from before `naming`, in the order they were made; `db apply` says
   when there are some. The page of a record shows its number beside the title. `data transition` and `data attach` take a title.
+- `specdesk data export --server <url>` and `specdesk data send <dir> <signal> <record> <value> --server <url>`: rows out of a
+  running server and a live value to it, with an API key.
 
 Phase 35 (in real hands):
 

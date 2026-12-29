@@ -715,7 +715,8 @@ specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --
 
 A local database is open in one program at a time. While its server runs, both take `--server http://localhost:3000` in
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
-it prints the screen that the user of the key sees, with live values.
+it prints the screen that the user of the key sees, with live values. And so does
+`specdesk data export`.
 
 A record is meant by its number, by its title when only one has it, by its id, or by `@3`, the third of its list.
 

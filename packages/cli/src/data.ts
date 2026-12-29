@@ -28,11 +28,13 @@ import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { RECORD_USAGE, recordCommand } from './data-record.js';
+import { badServer, exportFromServer, sendCommand } from './data-server.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
   'usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]',
   '         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
+  '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
@@ -84,16 +86,15 @@ export async function dataCommand(
         'dry-run': { type: 'boolean' },
         count: { type: 'string' },
         pool: { type: 'string' },
+        server: { type: 'string' },
       },
     });
   } catch (e) {
-    const text = (e as Error).message.split('\n')[0]!;
-    return usage(
-      text.startsWith("Unknown option '--server'")
-        ? "--server goes with data transition and data attach; export and import read the server's database"
-        : text,
-    );
+    return usage((e as Error).message.split('\n')[0]!);
   }
+  const token = env['SPECDESK_TOKEN'];
+  if (parsed.positionals[0] === 'send')
+    return sendCommand(parsed.positionals.slice(1), parsed.values.server, token);
   const [sub, dir, object, ...extra] = parsed.positionals;
   if (sub !== 'export' && sub !== 'import' && sub !== 'seed')
     return usage(`unknown data command '${sub ?? ''}'`);
@@ -125,6 +126,22 @@ export async function dataCommand(
   if (!(EXPORT_FORMATS as readonly string[]).includes(format))
     return usage(`unknown format '${format}'`);
   if (format === 'xlsx' && !v.out) return usage('data export --format xlsx needs --out <file>');
+  if (v.server !== undefined) {
+    if (sub !== 'export')
+      return usage(`data ${sub} works on the database, not at a server; --server goes with export`);
+    if (v.user ?? v.tenant ?? v.pglite)
+      return usage('the server knows the user by the key, and has the database');
+    const bad = badServer(v.server, token);
+    if (bad) return usage(bad);
+    return exportFromServer(v.server, token!, object!, {
+      filter: v.filter ?? '',
+      format,
+      names: v.names === true,
+      lang: v.lang ?? 'en',
+      ...(v.columns ? { columns: v.columns } : {}),
+      ...(v.out ? { out: v.out } : {}),
+    });
+  }
   if (!v.user) return usage(`pass --user <email>: the ${sub} acts as that user`);
   const url = env['DATABASE_URL'];
   if (v.pglite === undefined && !url)

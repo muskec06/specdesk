@@ -28,6 +28,7 @@ import { fileStoreFor } from './serve.js';
 
 export const RECORD_USAGE = [
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
+  '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
   '  record: its number, title, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
   '  for a server that runs (a --pglite folder is open in one program at a time)',
@@ -55,7 +56,7 @@ const typeOf = (file: string): string =>
   TYPES[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream';
 
 /** The record somebody means; a string says why it is not one. */
-async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc | string> {
+export async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc | string> {
   const none = `${def.name} DA003 record ${ref} not found`;
   if (ID.test(ref)) return (await at.get(ref)) ?? none;
   // The n-th of the list, as `render` counts them.
@@ -83,7 +84,7 @@ const usage = (message: string): CliResult => ({
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
 
 /** What a command does, on a database or at a server. */
-interface Where {
+export interface Where {
   get(id: string): Promise<Doc | undefined>;
   /** By a list query as in the address of a list. */
   list(query: string): Promise<Doc[]>;
@@ -91,9 +92,9 @@ interface Where {
   attach(doc: Doc, field: string, file: string): Promise<Doc>;
 }
 
-class Refused extends Error {}
+export class Refused extends Error {}
 
-function atServer(server: string, token: string, object: string): Where {
+export function atServer(server: string, token: string, object: string): Where {
   const base = `${server.replace(/\/+$/, '')}/api/v1/${encodeURIComponent(object)}`;
   const call = async <T>(
     method: string,

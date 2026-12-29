@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** One step and one file of a record from the command line, and screens of a server (faz-35/06). */
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createPgliteDb, createPlatform, createRecordService, memoryStore } from '@specdesk/core';
@@ -132,6 +132,31 @@ it('does the same at a running server, and shows its screens', async () => {
     expect(
       (await dataCommand(['attach', APP, 'machine', machine, 'photo', png, ...at], env)).stdout,
     ).toMatch(/^attached lathe.png/);
+
+    // Rows out of the server, and a live value to it (faz-36/03a).
+    const rows = (...more: string[]) =>
+      dataCommand(['export', APP, 'machine', ...at, ...more], env);
+    const json = JSON.parse((await rows('--format', 'json')).stdout) as { id: string }[];
+    expect(json.map((r) => r.id)).toEqual([machine]);
+    expect((await rows('--names', '--columns', 'name', '--filter', 'name=Mill')).stdout).toBe(
+      '\ufeffrecord_name,name',
+    );
+    const out = join(tmp, 'machines.xlsx');
+    expect((await rows('--format', 'xlsx', '--out', out)).stdout).toMatch(/^wrote .*bytes\)$/);
+    expect(readFileSync(out).subarray(0, 2).toString()).toBe('PK');
+    expect((await rows('--columns', 'nope')).stderr).toMatch(/DA002/);
+    expect((await rows('--user', 'cy@x.test')).stderr).toMatch(/knows the user by the key/);
+    const send = async (value: string, who = 'wil@x.test', of = 'Lathe') =>
+      dataCommand(['send', APP, 'temperature', of, value, ...at], {
+        SPECDESK_TOKEN: await key(who),
+      });
+    expect(await send('71.5')).toMatchObject({
+      code: 0,
+      stdout: 'temperature of machine Lathe is 71.5',
+    });
+    expect((await send('warm')).stderr).toMatch(/^values/);
+    expect((await send('70', 'cy@x.test')).code).toBe(1);
+    expect((await send('70', 'wil@x.test', 'Mill')).stderr).toMatch(/DA003/);
 
     const show = (route: string, e = env, ...more: string[]) =>
       renderCommand(['--text', APP, route, ...at, ...more], e);

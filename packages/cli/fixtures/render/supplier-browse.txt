@@ -8,7 +8,7 @@
 actions: new
 selection: set active
 
-[form supplier Baltic Paper Co.] v1
+[form supplier Baltic Paper Co.] SUP-00003 v1
 Name*: Baltic Paper Co.
 Tax ID: DE129273398
 Email: alpha3@example.com

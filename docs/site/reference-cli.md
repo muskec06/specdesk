@@ -18,6 +18,7 @@ usage: specdesk <command>
   package new|check <dir>        start or check a package (objects, views, hooks to reuse)
   add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check
   db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
+  db number <dir> <object> [--pglite <path>]   (numbers for records from before naming)
   db verify [--pglite <path>]   (was the history changed in the database itself?)
                                  migrate a database to the spec (or DATABASE_URL)
   upgrade <dir> --check [--pglite <path>]
@@ -54,6 +55,7 @@ usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]
   --from-db: one object per table of a PostgreSQL database, which is only read
        specdesk scaffold hook <dir> <object> <event> <name>
        specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
+  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined"
        specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]
 ```
 
@@ -70,6 +72,7 @@ usage: specdesk package new <dir> [--name <name>]   start a package (specdesk.ya
 
 ```text
 usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]
+       specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)
        specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)
   database: --pglite <path> (local file database) or DATABASE_URL
 ```
@@ -130,6 +133,7 @@ usage: specdesk print <dir> <object> <id|@n> --out <file> [--view <name>] [--for
 ```text
 usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]
          [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]
+         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
        specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]
@@ -141,8 +145,9 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
+       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
-  record: its number, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
+  record: its number, title, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
   for a server that runs (a --pglite folder is open in one program at a time)
   --tenant <id> with every data command: which organisation, for a user of several
 ```
