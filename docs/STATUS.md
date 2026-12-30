@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-a-workflow-drawn-again
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-silence-one-of-many
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-37-ara.md](reports/2026-12-30-faz-37-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
@@ -59,11 +59,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | done | 1afceb8 |
 | [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | done | 909d851 |
 | [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | done | 311cdba |
-| [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | pending | |
+| [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | done | ac646fb |
 | [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | pending | |
 | [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/05 — done (ac646fb)
+
+- What: `redrawWorkflow`, `workflowLine` (spec redraw.ts): the line of a workflow, and what another line changes, as patch ops and in words (added, changed, gone).
+- `scaffold workflow <dir> <object>` prints the line of a workflow that is there; with `--states` it changes it (`redraw` in cli scaffold.ts), over MCP too. The studio has the line above the transitions (`Redraw` in access-editor.tsx, `redrawOps`).
+- MG014: records with an option that goes are counted (`countLeft`, core migrate/left.ts) by `db plan` and `db apply`, for every select.
+- For the next step: nothing here is needed by 06 (silence one of many).
+- Run: `npx vitest run packages/spec/src/redraw.test.ts packages/core/src/migrate/left.test.ts packages/cli/src/scaffold.test.ts`
+- Decision: D-363 (extends D-353).
+- Open: views, emails and pages that name a state that goes are reported by `check`, not changed; options that go from a multiselect are still refused by the database without a number.
 
 ### faz-37/04 — done (f115bbb)
 
@@ -83,16 +93,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-361
 - Checked: the script of the acceptance run works at a running server without curl; an export of three currencies read back changes nothing
 - Left out: moving a database and seeding at a server; an update from the command line that changes nothing still makes a version
-
-### faz-37/02 — done (1afceb8)
-
-- What: `footer` and `sign` of a report (spec `footerOf`; `ReportViewModel.footer/sign`; `reportPdf` keeps them with the last line of the table); `app.paper` is the paper wherever none was chosen; `renderReport` has a `Total: <group>` line for each group with a subtotal; a `list` block is headed by the label of its view; both settings in the studio
-- For the next step: `footText` (ui print.ts) fills `{company.*}`; the paper is `o.paper ?? model.app.paper ?? 'A4'`
-- Run: `npx vitest run packages/cli/src/report-pdf.test.ts`
-- Decision: D-360
-- Checked: 28 to 45 rows, with and without a total: the lines to sign always share a page with the last line of the table
-- Mended: the long test of 37/01 ran out of its 20 seconds on CI (main was red from c5a76ca until this push; c5a76ca itself was pushed with three tests that expected the old words); it has 60 now
-- Left out: subtotals in CSV and Excel; a paper of its own for one report
 
 ## Tried and dropped
 - (none)

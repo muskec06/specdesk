@@ -8,3 +8,13 @@
 - Decision: D-359
 - Checked: a lift service without a label (packages/cli/fixtures/lifts) is Turkish on nine screens after one export and import
 - Left out: titles of notices and texts of emails (one text for all), names of roles, texts of packages
+
+### faz-37/02 — done (1afceb8)
+
+- What: `footer` and `sign` of a report (spec `footerOf`; `ReportViewModel.footer/sign`; `reportPdf` keeps them with the last line of the table); `app.paper` is the paper wherever none was chosen; `renderReport` has a `Total: <group>` line for each group with a subtotal; a `list` block is headed by the label of its view; both settings in the studio
+- For the next step: `footText` (ui print.ts) fills `{company.*}`; the paper is `o.paper ?? model.app.paper ?? 'A4'`
+- Run: `npx vitest run packages/cli/src/report-pdf.test.ts`
+- Decision: D-360
+- Checked: 28 to 45 rows, with and without a total: the lines to sign always share a page with the last line of the table
+- Mended: the long test of 37/01 ran out of its 20 seconds on CI (main was red from c5a76ca until this push; c5a76ca itself was pushed with three tests that expected the old words); it has 60 now
+- Left out: subtotals in CSV and Excel; a paper of its own for one report
