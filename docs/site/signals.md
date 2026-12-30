@@ -61,9 +61,11 @@ temperature:
   The page says who did and until when. Nobody is told then of any of its signals, not even that it is well again. What still
   lasts when the silence is over is told then, unless it was told before. Over the API it is `PUT /<object>/<id>/_silence
   {"hours": 4}`, for a signed-in person only.
-- A signal without `of` is silenced on the page that shows it, for as long: a figure or a line its key, bars all keys that
-  they show then. Who is told of one of its alerts by role may do it, and silences all of them; who reads it sees beside the value who did and until when.
+- A signal without `of` is silenced on the page that shows it, for as long: a figure or a line its key, bars one of their
+  keys, chosen first, or all they show then. Who is told of one of its alerts by role may do it, and silences all of them; who reads it sees beside the value who did and until when.
   Over the API: `GET /_silences` and `PUT /_silences/<signal> {"keys": ["counter-1"], "hours": 4}`, `null` to be told again.
+- A block about records says too which of them are silenced, by whom and until when (`Press: Silenced by Ann until …`), to who
+  may read the record; it is done on the page of the record. `GET /_silences` lists those records under their signal, by id.
 - It is a notice and no more: no record is made and nothing is switched off. What is kept is for a person to decide.
 
 ## In the studio
@@ -87,6 +89,7 @@ blocks:
 
 - A `kpi` and a `line` show one key: `key`, or with `of` the first record that `filter` finds. `bar` and `hbar` show many,
   by the names of the records (at most `limit`, 20 unless said), or of a signal without `of` whatever keys there are.
+  Where the one key has no value, `render --text` names those there are; the studio offers them to choose from.
 - Filters of the page narrow the records of `of` as they do in other blocks.
 - `marks` are limits as in [reports and lists](pages.md): a sign stands before the number, so color never says it alone.
   With `of` a limit may be a number field of the record too: `marks: { danger: '>max_temperature' }`.

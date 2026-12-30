@@ -3,7 +3,9 @@ import { humanize, type SignalDef } from '@specdesk/spec/browser';
 import { useObjectNames } from './new-fields.js';
 import { studioName } from '../model/studio-names.js';
 import { CARD, Fold, HEAD, Setting } from './studio-parts.js';
-import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useId, useState, type ReactNode } from 'react';
+import { keysThere } from '../model/silence.js';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
@@ -525,6 +527,15 @@ function BlockSetting({
     </Setting>
   );
   switch (key) {
+    case 'key':
+      return setting(
+        <KeyInput
+          name={label}
+          value={value}
+          signal={block.settings['signal'] ?? ''}
+          onSet={onSet}
+        />,
+      );
     case 'links':
       return (
         <LinkRows
@@ -761,6 +772,54 @@ function BlockSetting({
         className={key === 'label' || key === 'description' ? 'w-56' : 'w-32'}
       />
     ),
+  );
+}
+
+/** The key of a live value: typed, or one of those there are (faz-37/06). */
+function KeyInput({
+  name,
+  value,
+  signal,
+  onSet,
+}: {
+  name: string;
+  value: string;
+  signal: string;
+  onSet: (value: string) => void;
+}) {
+  const { source, lang } = useApp();
+  const id = useId();
+  const { data = [] } = useQuery({
+    queryKey: ['signal-keys', signal],
+    // A signal of the draft is not known to the server yet: then there are none to choose.
+    queryFn: () => keysThere(source, signal).catch(() => []),
+    enabled: signal !== '',
+  });
+  const some = data.slice(0, 5);
+  return (
+    <>
+      <Input
+        aria-label={name}
+        defaultValue={value}
+        list={data.length ? id : undefined}
+        onBlur={(e) => onSet(e.target.value)}
+        className="w-32"
+      />
+      {data.length ? (
+        <datalist id={id}>
+          {data.map((k) => (
+            <option key={k} value={k} />
+          ))}
+        </datalist>
+      ) : null}
+      {some.length && !data.includes(value) ? (
+        <span className="text-xs text-muted">
+          {t('studio.keysThere', lang, {
+            keys: some.join(', ') + (data.length > some.length ? ', …' : ''),
+          })}
+        </span>
+      ) : null}
+    </>
   );
 }
 

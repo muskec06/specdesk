@@ -60,6 +60,10 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
 
 export interface MenuItem {
   label: string;
+  /** Where two may have the same label. */
+  id?: string;
+  /** Opens a menu of its own. */
+  items?: MenuItem[];
   onSelect?: () => void;
   /** A file to download. */
   href?: string;
@@ -69,35 +73,58 @@ export interface MenuItem {
   disabled?: boolean;
 }
 
+const MENU =
+  'sd-pop-in z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[10rem] overflow-y-auto rounded-sd-sm border border-border bg-surface p-1 shadow-lg';
+const MENU_ITEM =
+  'cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:flex touch:min-h-11 touch:items-center data-[highlighted]:bg-surface-2';
+
+function MenuItems({ items }: { items: MenuItem[] }) {
+  return items.map((i) =>
+    i.items ? (
+      <MenuPrimitive.Sub key={i.id ?? i.label}>
+        <MenuPrimitive.SubTrigger
+          className={cn(MENU_ITEM, 'flex items-center gap-2 data-[state=open]:bg-surface-2')}
+        >
+          <span className="min-w-0 max-w-56 flex-1 truncate" title={i.label}>
+            {i.label}
+          </span>
+          <span aria-hidden className="text-muted">
+            ›
+          </span>
+        </MenuPrimitive.SubTrigger>
+        <MenuPrimitive.Portal>
+          <MenuPrimitive.SubContent className={MENU} collisionPadding={8}>
+            <MenuItems items={i.items} />
+          </MenuPrimitive.SubContent>
+        </MenuPrimitive.Portal>
+      </MenuPrimitive.Sub>
+    ) : (
+      <MenuPrimitive.Item
+        key={i.id ?? i.label}
+        {...(i.onSelect ? { onSelect: i.onSelect } : {})}
+        {...(i.href ? { asChild: true } : {})}
+        {...(i.disabled ? { disabled: true } : {})}
+        className={cn('block', MENU_ITEM, i.danger && 'text-danger')}
+      >
+        {i.href ? (
+          <a href={i.href} download={i.download ?? true}>
+            {i.label}
+          </a>
+        ) : (
+          i.label
+        )}
+      </MenuPrimitive.Item>
+    ),
+  );
+}
+
 export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items: MenuItem[] }) {
   return (
     <MenuPrimitive.Root>
       <MenuPrimitive.Trigger asChild>{trigger}</MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
-        <MenuPrimitive.Content
-          align="end"
-          className="sd-pop-in z-50 min-w-[10rem] rounded-sd-sm border border-border bg-surface p-1 shadow-lg"
-        >
-          {items.map((i) => (
-            <MenuPrimitive.Item
-              key={i.label}
-              {...(i.onSelect ? { onSelect: i.onSelect } : {})}
-              {...(i.href ? { asChild: true } : {})}
-              {...(i.disabled ? { disabled: true } : {})}
-              className={cn(
-                'block cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:flex touch:min-h-11 touch:items-center data-[highlighted]:bg-surface-2',
-                i.danger && 'text-danger',
-              )}
-            >
-              {i.href ? (
-                <a href={i.href} download={i.download ?? true}>
-                  {i.label}
-                </a>
-              ) : (
-                i.label
-              )}
-            </MenuPrimitive.Item>
-          ))}
+        <MenuPrimitive.Content align="end" collisionPadding={8} className={MENU}>
+          <MenuItems items={items} />
         </MenuPrimitive.Content>
       </MenuPrimitive.Portal>
     </MenuPrimitive.Root>

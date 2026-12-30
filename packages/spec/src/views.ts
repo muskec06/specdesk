@@ -710,6 +710,7 @@ export function parseViews(
   const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'hidden', 'pages']);
   if (!def) return out;
   const linked = new Set<string>();
+  const keys = namedKeys(def.pages);
   const pages: PageDef[] = [];
   const pageNames = new Set(Object.keys(def.pages ?? {}));
   for (const [pname, raw] of Object.entries(def.pages ?? {})) {
@@ -730,6 +731,7 @@ export function parseViews(
       components,
       linked,
       signals,
+      keys,
     };
     checkRoles(app.src, at, p.roles, roles);
     const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
@@ -1876,8 +1878,22 @@ interface BlockCtx {
   pages: Set<string>;
   components: Map<string, ComponentInfo>;
   signals: Record<string, { type: string; of?: string | undefined }>;
+  /** The keys the pages name of each signal, for a block that names none. */
+  keys: Map<string, Set<string>>;
   /** Pages some link leads to, filled while links are checked. */
   linked: Set<string>;
+}
+
+/** `key` beside `signal`, wherever it stands in the pages as written. */
+function namedKeys(raw: unknown, out = new Map<string, Set<string>>()): Map<string, Set<string>> {
+  if (Array.isArray(raw)) for (const x of raw) namedKeys(x, out);
+  else if (isPlainObject(raw)) {
+    const { signal, key } = raw;
+    if (typeof signal === 'string' && typeof key === 'string')
+      out.set(signal, (out.get(signal) ?? new Set()).add(key));
+    for (const x of Object.values(raw)) namedKeys(x, out);
+  }
+  return out;
 }
 
 /** Blocks of a page, section or tab on a grid of `columns`; `depth` 1 = inside a group. */
@@ -2367,7 +2383,11 @@ function checkSignalBlock(
       o.key === undefined
         ? `which value of ${o.signal}? it has one for each ${s.of ?? 'key'}`
         : 'key and filter: one says it',
-      s.of ? 'filter: name=<..> (the first that matches), or key: <id>' : 'key: <text>',
+      s.of
+        ? 'filter: name=<..> (the first that matches), or key: <id>'
+        : o.key === undefined && ctx.keys.has(o.signal)
+          ? `key: <text>; shown elsewhere: ${[...ctx.keys.get(o.signal)!].slice(0, 8).join(', ')}`
+          : 'key: <text>, as its source names it',
     );
   else if (one && fields && o.key !== undefined && !/^[0-9a-f-]{36}$/i.test(o.key))
     bad('key', `'${o.key}' is not the id of a ${s.of!}`, 'filter: name=<..> finds it by a field');

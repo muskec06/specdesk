@@ -4,7 +4,7 @@ import type { SignalAlert, SpecModel } from '@specdesk/spec';
 import { SILENCE_HOURS } from '../data/open-watches.js';
 import { DataError } from '../data/errors.js';
 import { createRecordService, type Ctx } from '../data/records.js';
-import { withinLimits } from '../data/permissions.js';
+import { access, withinLimits } from '../data/permissions.js';
 import { goodKey } from './signals.js';
 import type { Named } from '../data/stand-ins.js';
 import { isUuid } from '../data/uuid.js';
@@ -25,7 +25,10 @@ export interface SignalSilence {
   get(ctx: Ctx, object: string, id: string): Promise<RecordSilence | undefined>;
   /** For some hours from now; null: be told again. */
   set(ctx: Ctx, object: string, id: string, hours: number | null): Promise<RecordSilence>;
-  /** Signals without `of` that have alerts and that the caller may read. */
+  /**
+   * Signals that have alerts and that the caller may read; of one with `of` the records they may
+   * read (D-364), which are silenced one by one on their page.
+   */
   keys(ctx: Ctx): Promise<KeySilence[]>;
   /** The alerts of these keys of one such signal; null: be told again. */
   setKeys(
@@ -36,10 +39,10 @@ export interface SignalSilence {
   ): Promise<KeySilence>;
 }
 
-/** A signal without a record: whoever sends it names its keys. */
+/** What is silent of a signal; a key is what the source names it, with `of` the id of a record. */
 export interface KeySilence {
   signal: string;
-  /** The caller is told of it, and so may silence it. */
+  /** The caller is told of it, and so may silence its keys; never with `of`. */
   told: boolean;
   silenced: { key: string; muted_until: string; muted_by: Named | null }[];
 }
@@ -47,6 +50,19 @@ export interface KeySilence {
 const KEYS_AT_ONCE = 200;
 /** Silenced keys of one signal at most, whoever asks for more. */
 const KEYS_MAX = 5000;
+
+type Row = {
+  key: string;
+  muted_until: Date | string;
+  id: string | null;
+  email: string;
+  full_name: string | null;
+};
+const item = (r: Row): KeySilence['silenced'][number] => ({
+  key: r.key,
+  muted_until: new Date(r.muted_until).toISOString(),
+  muted_by: r.id ? { id: r.id, email: r.email, name: r.full_name } : null,
+});
 
 export function createSignalSilence(
   db: Db,
@@ -107,14 +123,9 @@ export function createSignalSilence(
         withinLimits(ctx, s.name, 'read'),
     );
     if (!signals.length) return [];
-    const rows = await db.query<{
-      signal: string;
-      key: string;
-      muted_until: Date | string;
-      id: string | null;
-      email: string;
-      full_name: string | null;
-    }>(sql`SELECT s.signal, s.key, s.muted_until, u.id, u.email, u.full_name
+    const rows = await db.query<
+      Row & { signal: string }
+    >(sql`SELECT s.signal, s.key, s.muted_until, u.id, u.email, u.full_name
       FROM sd_core.signal_key_silence s LEFT JOIN sd_core.users u ON u.id = s.muted_by
       WHERE s.tenant_id = ${ctx.tenantId} AND s.app = ${app}
         AND s.signal = ANY(${signals.map((s) => s.name)}::text[])
@@ -122,19 +133,47 @@ export function createSignalSilence(
     return signals.map((s) => ({
       signal: s.name,
       told: !ctx.roles || s.alerts!.some((a) => a.to.some((r) => ctx.roles!.includes(r))),
-      silenced: rows
-        .filter((r) => r.signal === s.name)
-        .map((r) => ({
-          key: r.key,
-          muted_until: new Date(r.muted_until).toISOString(),
-          muted_by: r.id ? { id: r.id, email: r.email, name: r.full_name } : null,
-        })),
+      silenced: rows.filter((r) => r.signal === s.name).map(item),
+    }));
+  }
+
+  /** Records whose alerts are silent, of the signals the caller may read. */
+  async function ofRecords(ctx: Ctx): Promise<KeySilence[]> {
+    const signals = (model.app.signals ?? []).filter(
+      (s) =>
+        s.of &&
+        s.alerts &&
+        (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))) &&
+        withinLimits(ctx, s.of, 'read') &&
+        access(
+          model.objects.find((o) => o.name === s.of)!,
+          ctx.roles,
+          'read',
+        ) !== 'none',
+    );
+    if (!signals.length) return [];
+    const rows = await db.query<Row & { object: string }>(sql`SELECT s.object, s.record_id AS key,
+        s.muted_until, u.id, u.email, u.full_name
+      FROM sd_core.signal_silence s LEFT JOIN sd_core.users u ON u.id = s.muted_by
+      WHERE s.tenant_id = ${ctx.tenantId} AND s.app = ${app}
+        AND s.object = ANY(${[...new Set(signals.map((s) => s.of!))]}::text[])
+        AND s.muted_until > ${clock().toISOString()}
+      ORDER BY s.muted_until DESC LIMIT ${KEYS_MAX}`);
+    const seen = new Map<string, Set<string>>();
+    for (const object of new Set(rows.map((r) => r.object))) {
+      const ids = rows.filter((r) => r.object === object).map((r) => r.key);
+      seen.set(object, await records.readable(ctx, object, ids));
+    }
+    return signals.map((s) => ({
+      signal: s.name,
+      told: false,
+      silenced: rows.filter((r) => r.object === s.of && seen.get(r.object)!.has(r.key)).map(item),
     }));
   }
 
   return {
     get,
-    keys: (ctx) => keys(ctx),
+    keys: async (ctx) => [...(await keys(ctx)), ...(await ofRecords(ctx))],
     async setKeys(ctx, signal, list, hours) {
       checked(hours);
       if (!(await keys(ctx, signal))[0]?.told)

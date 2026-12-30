@@ -112,14 +112,26 @@ it('is done for a key without a record too (D-357)', async () => {
   expect(await ask('ann', { hours: 4 })).toEqual([422, 'PL051']);
   const silenced = [{ key: 'desk', muted_by: { email: 'ann@x.test' } }];
   expect(await ask('ann', body)).toMatchObject([200, { told: true, silenced }]);
-  expect(await ask('dee')).toMatchObject([200, [{ signal: 'queue', told: false, silenced }]]);
+  const heat = { signal: 'heat', told: false, silenced: [] };
+  expect(await ask('dee')).toMatchObject([200, [{ signal: 'queue', told: false, silenced }, heat]]);
   // Another organisation has a queue of its own.
-  expect(await ask('eve')).toEqual([200, [{ signal: 'queue', told: true, silenced: [] }]]);
+  expect(await ask('eve')).toEqual([200, [{ signal: 'queue', told: true, silenced: [] }, heat]]);
   expect(await ask('eve', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
-  expect(await ask('dee')).toMatchObject([200, [{ silenced }]]);
+  expect(await ask('dee')).toMatchObject([200, [{ silenced }, heat]]);
   expect(await ask('ann', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
   // Nor does a key made for something else, as with `GET /_signals`.
-  expect(await ask('narrow')).toEqual([200, []]);
+  expect(await ask('narrow')).toEqual([200, [heat]]);
+
+  // Of a record it is told too, to who reads the record (D-364).
+  expect((await call('ann', 'PUT', { hours: 4 }))[0]).toBe(200);
+  const mine = { ...heat, silenced: [{ key: id, muted_by: { email: 'ann@x.test' } }] };
+  for (const who of ['ann', 'dee', 'key', 'narrow']) {
+    const [, list] = (await ask(who)) as [number, { signal: string }[]];
+    expect(list.filter((x) => x.signal === 'heat')).toMatchObject([mine]);
+  }
+  expect(await ask('eve')).toMatchObject([200, [{}, heat]]);
+  await call('ann', 'DELETE');
+  expect(await ask('dee')).toMatchObject([200, [{}, heat]]);
 });
 
 it('its notice can be read by who may read the value', async () => {

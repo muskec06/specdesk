@@ -14,8 +14,8 @@ export function silenceRoutes(
   object: (name: string) => ObjectDef,
 ): void {
   const silence = createSignalSilence(db, model);
-  // Signals without a record: by the names their source gave (D-357).
-  if (model.app.signals?.some((s) => !s.of)) {
+  // By the names their source gave (D-357); of records it is only told which (D-364).
+  if (model.app.signals?.length) {
     api.get('/_silences', async (req) => ({ data: await silence.keys(req.ctx) }));
     api.put<{ Params: { signal: string } }>('/_silences/:signal', async (req) => {
       signedIn(req, 'signal', 'who is told of live values');

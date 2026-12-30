@@ -82,6 +82,15 @@ describe('kpi and chart with signal (faz-33/04)', () => {
     expect(says('kpi: { signal: heat }')).toEqual([
       'VW004 which value of heat? it has one for each machine (filter: name=<..> (the first that matches), or key: <id>)',
     ]);
+    expect(says('kpi: { signal: queue }')).toEqual([
+      'VW004 which value of queue? it has one for each key (key: <text>, as its source names it)',
+    ]);
+    const named = load(
+      'kpi: { signal: queue }',
+      'section: { label: More, blocks: [{ kpi: { signal: queue, key: gate } }] }',
+      'chart: { signal: queue, chart: line, key: desk }',
+    ).diagnostics;
+    expect(named.map((d) => d.hint)).toEqual(['key: <text>; shown elsewhere: gate, desk']);
     expect(says('kpi: { signal: heat, key: Press }')[0]).toMatch(/'Press' is not the id of a mach/);
     expect(says('kpi: { signal: heat, filter: nam=x }')[0]).toMatch(/nam/);
     expect(says('kpi: { signal: queue, key: a, filter: x=1 }')[0]).toMatch(/is of no object/);

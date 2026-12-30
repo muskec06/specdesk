@@ -32,9 +32,9 @@ writeFileSync(
 label: Plant
 roles: [chief, sensor]
 signals:
-  temperature: { type: decimal, unit: °C, of: machine, write: [sensor], every: 250ms, stale_after: 5s }
+  temperature: { type: decimal, unit: °C, of: machine, write: [sensor], every: 250ms, stale_after: 5s, alerts: [{ when: '>1000', to: chief }] }
   mode: { type: select, options: [running, stopped], of: machine, write: [sensor], stale_after: 5s }
-  queue: { type: int, read: [chief], write: [sensor], every: 250ms, stale_after: 5s }
+  queue: { type: int, read: [chief], write: [sensor], every: 250ms, stale_after: 5s, alerts: [{ when: '>1000', to: chief }] }
 `,
 );
 writeFileSync(
@@ -218,6 +218,32 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await look('now-phone', 390);
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  step('one of the bars is silenced');
+  // With the mouse from menu to menu, and on a phone with a finger's width.
+  for (const [width, key, time] of [
+    [1280, 'gate', '4 hours'],
+    [390, 'counter', '1 day'],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.getByRole('button', { name: 'Silence: Queue', exact: true }).click();
+    await page.getByRole('menuitem', { name: key }).click();
+    const pick = page.getByRole('menuitem', { name: time });
+    await pick.waitFor();
+    await page.screenshot({ path: `${out}/silence-${width}.png` });
+    await pick.click();
+    await until(`${key} is silent`, async () =>
+      new RegExp(`(^|\\n)${key}: Silenced by `).test(await text()),
+    );
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  must((await api('PUT', `/machine/${ids[2]}/_silence`, { hours: 4 })).status === 200, 'a record');
+  await page.reload();
+  // Its two charts of twelve machines say so, and nothing about the others.
+  await until(
+    'the silent record',
+    async () => ((await text()).match(/Press \S+: Silenced by /g) ?? []).length === 2,
+  );
 
   step('a filter of the page narrows them');
   await page.goto(`${base}/p/now?hall=south`);

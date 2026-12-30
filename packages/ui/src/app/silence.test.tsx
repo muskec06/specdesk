@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { loadSpec } from '@specdesk/spec';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { KeySilenceItem, SignalValue, SilenceItem } from '../model/source.js';
@@ -119,17 +119,78 @@ it('is done on a page for keys without a record, beside their value (D-357)', as
   // The tile says it, and the bars name the key; the line of the other key does not.
   await screen.findByText(/^Silenced by Ann until May 20, 2099/);
   await screen.findByText(/^desk: Silenced by Ann until May 20, 2099/);
-  await user.click(await button('Queue'));
-  await user.click(await screen.findByRole('menuitem', { name: '1 week' }));
+  const choose = async (key: string, time: string) => {
+    await user.click(await button('Queue'));
+    await user.click(await screen.findByRole('menuitem', { name: key }));
+    // No way of the mouse from menu to menu: without sizes it closes here (scripts/ui-signals.mjs has it).
+    fireEvent.click(await screen.findByRole('menuitem', { name: time }));
+  };
+  await choose('All shown here', '1 week');
   await screen.findByText(/^desk, gate: Silenced by Ann/);
   await user.click(await button('Queue · gate'));
   await user.click(await screen.findByRole('menuitem', { name: 'Tell again' }));
   await screen.findByText(/^desk: Silenced by Ann/);
+  // One of the bars, and it alone is told of again (faz-37/06).
+  await choose('gate', '4 hours');
+  await screen.findByText(/^desk, gate: Silenced by Ann/);
+  await choose('desk', 'Tell again');
+  await screen.findByText(/^gate: Silenced by Ann/);
   expect(asked).toEqual([
     ['queue', ['desk'], 24],
     ['queue', ['desk', 'gate'], 168],
     ['queue', ['gate'], null],
+    ['queue', ['gate'], 4],
+    ['queue', ['desk'], null],
   ]);
   // A machine has a page for it.
   expect(screen.queryByRole('button', { name: /Heat/ })).toBeNull();
+});
+
+it('says beside ten bars of records which one is silent (faz-37/06)', async () => {
+  const machines = Array.from({ length: 10 }, (_, i) => ({
+    id: `m${i}`,
+    record_name: `M-${i}`,
+    version: 1,
+    name: `Press ${i}`,
+  }));
+  const { model: bars } = loadSpec([
+    {
+      path: 'app.yaml',
+      text: 'app: plant\nroles: [chief]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] } }\n',
+    },
+    {
+      path: 'objects/machine.yaml',
+      text: 'object: machine\ntitle_field: name\nfields: { name: text }\npermissions: { chief: all }\n',
+    },
+    {
+      path: 'views/_app.yaml',
+      text: 'pages: { home: { type: dashboard, blocks: [{ chart: { signal: heat, chart: hbar } }] } }\n',
+    },
+  ]);
+  const src = fakeSource({
+    model: bars!,
+    roles: ['chief'],
+    signedIn: true,
+    records: { machine: machines },
+  });
+  src.keySilences = () =>
+    Promise.resolve([
+      {
+        signal: 'heat',
+        told: false,
+        silenced: [
+          {
+            key: 'm7',
+            muted_until: '2099-05-20T09:00:00.000Z',
+            muted_by: { id: 'u2', email: 'ann@x.test', name: 'Ann' },
+          },
+          { key: 'gone', muted_until: '2099-05-20T09:00:00.000Z', muted_by: null },
+        ],
+      },
+    ]);
+  render(<App source={src} initialPath="/p/home" />);
+  await screen.findByText(/^Press 7: Silenced by Ann until May 20, 2099/);
+  expect(screen.getAllByText(/Silenced/)).toHaveLength(1);
+  // It is done on the page of the record, which its bar leads to.
+  expect(screen.queryByRole('button', { name: /^Silence/ })).toBeNull();
 });

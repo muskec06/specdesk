@@ -49,6 +49,10 @@ Phase 37 (to the last mile, being built):
   conditions and notices of the steps that stay and lists what goes. The studio shows the same line and takes a changed one.
 - `db plan` tells how many records have an option that goes, such as a state taken out of a workflow (MG014); until now
   `db apply` failed on the rule of the database, without a number.
+- Of bars of live values one key can be silenced, chosen from the menu, or all. Until now it was always all of them.
+- A block about records says which of them are silenced, by whom and until when. `GET /_silences` tells of them too.
+- A figure whose `key` has no value names the keys there are, in `render --text`; the page editor offers them as a choice, and
+  `check` names those other blocks show where one has none.
 - `$week`, `$month`, `$quarter`, `$year` in filters: the first day of the period, `$month-1` that of the month before.
 - `paper: Letter` in app.yaml: the paper of prints, reports and the PDFs of emails, where nobody chose another.
 - The text form of a report has the subtotals of its groups, as the screen and the PDF have.

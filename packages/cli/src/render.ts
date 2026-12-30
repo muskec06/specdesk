@@ -89,8 +89,7 @@ import {
   loadDeleted,
   loadRepeats,
   loadRecordSignals,
-  hasKeySilence,
-  keySilence,
+  fillSilence,
   loadSilence,
   renderDeleted,
   renderRepeats,
@@ -608,12 +607,8 @@ export async function renderCommand(
         }
       }
       const vm = await loadDashboard(source, model, page, o, asked.toString());
-      const keyed = vm.blocks.filter((b) => b.kind === 'signal' && hasKeySilence(source, b));
-      const quiet = keyed.length ? await source.keySilences!() : [];
-      for (const b of keyed) {
-        const s = b.kind === 'signal' && keySilence(quiet, b, model, o);
-        if (s) b.silence = s;
-      }
+      const live = vm.blocks.flatMap((b) => (b.kind === 'signal' ? [b] : []));
+      await fillSilence(source, model, live, o);
       return { code: 0, stdout: renderDashboard(vm, { now, lang }), stderr: '' };
     }
     if (!model.objects.some((d) => d.name === object)) {

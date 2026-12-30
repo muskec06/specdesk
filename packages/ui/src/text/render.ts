@@ -583,7 +583,9 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
       const quiet = () => {
         if (b.silence) lines.push(...b.silence.lines);
         if (b.silence?.told)
-          lines.push(`(alerts: silence${b.silence.lines.length ? ', tell again' : ''})`);
+          lines.push(
+            `(alerts: silence${b.show === 'number' || b.show === 'line' ? '' : ' one or all'}${b.silence.lines.length ? ', tell again' : ''})`,
+          );
       };
       const say = (r: Reading) =>
         `${signed(r.text, r.tone ? { tone: r.tone } : undefined)}${r.old ? ` (${r.old})` : ''}`;
@@ -592,6 +594,10 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
         if (b.show === 'number') lines.push(`# ${b.label}: ${text}`);
         else
           lines.push(`## ${b.label} (line)`, `now: ${text}`, '(points since the page was opened)');
+        if (b.there?.length)
+          lines.push(
+            `(keys there are: ${b.there.slice(0, 8).join(', ')}${b.there.length > 8 ? ', …' : ''})`,
+          );
         quiet();
         break;
       }

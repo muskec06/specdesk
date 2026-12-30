@@ -2922,13 +2922,17 @@ const KEY_SILENCE: Json = {
   type: 'object',
   properties: {
     signal: { type: 'string' },
-    told: { type: 'boolean', description: 'you are told of it and may silence it' },
+    told: {
+      type: 'boolean',
+      description:
+        'you are told of it and may silence its keys; false with `of`: a record is silenced at `/<object>/{id}/_silence`',
+    },
     silenced: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
-          key: { type: 'string' },
+          key: { type: 'string', description: 'with `of` the id of the record' },
           muted_until: { type: 'string', format: 'date-time' },
           muted_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
         },
@@ -2936,13 +2940,13 @@ const KEY_SILENCE: Json = {
     },
   },
 };
-/** Of an app that has signals without `of` (D-357). */
+/** Of an app that has signals (D-357, D-364). */
 const KEY_SILENCE_PATHS: Json = {
   '/_silences': {
     get: {
       operationId: 'list_silences',
       tags: ['signals'],
-      summary: 'Signals without a record that have alerts, and the keys nobody is told of now',
+      summary: 'Signals that have alerts, and the keys and records nobody is told of now',
       responses: {
         '200': json({
           type: 'object',
@@ -3405,7 +3409,7 @@ export function toOpenApi(model: SpecModel): Json {
   Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
   if (model.app.forms) Object.assign(paths, FORM_PATHS);
   if (model.app.signals) Object.assign(paths, SIGNAL_PATHS);
-  if (model.app.signals?.some((s) => !s.of)) Object.assign(paths, KEY_SILENCE_PATHS);
+  if (model.app.signals?.length) Object.assign(paths, KEY_SILENCE_PATHS);
   const named = (type: string, object?: string) =>
     (model.views ?? [])
       .filter((v) => v.type === type && (object === undefined || v.object === object))

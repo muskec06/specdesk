@@ -84,6 +84,8 @@ describe('render --text of signals (faz-33/04)', () => {
     const got = await renderCommand([...args, `${url}/`], { SPECDESK_TOKEN: 'sdk_x' });
     expect(got.stdout).toContain('# Queue · desk: !! 1,200 (1 min ago)');
     expect(got.stdout).toContain('# Queue · door: — (no value yet)');
+    // The key may be a slip: which there are.
+    expect(got.stdout).toContain('(keys there are: desk)');
     expect(new Set(seen)).toEqual(new Set(['/api/v1/_signals?signal=queue Bearer sdk_x']));
     const no = await renderCommand([...args, url], { SPECDESK_TOKEN: 'other' });
     expect(no.stdout).toContain('AU001 token is bad');

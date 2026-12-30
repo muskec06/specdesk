@@ -8,7 +8,7 @@ import { DropdownMenu } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { sayProblems } from '../model/say-error.js';
 import type { SignalModel } from '../model/signal-values.js';
-import { hasKeySilence, keySilence, loadSilence } from '../model/silence.js';
+import { keySilence, loadSilence } from '../model/silence.js';
 import { useApp } from './context.js';
 
 const TIMES = [
@@ -23,6 +23,7 @@ export function SilenceMenu({
   busy,
   silenced,
   light = false,
+  keys,
   onPick,
 }: {
   /** Of what, read aloud. */
@@ -31,10 +32,16 @@ export function SilenceMenu({
   light?: boolean;
   busy: boolean;
   silenced: boolean;
-  /** Hours from now; null: tell again. */
-  onPick: (hours: number | null) => void;
+  /** Several stand here: one of them is chosen first, or all. */
+  keys?: { key: string; silenced: boolean }[];
+  /** Hours from now; null: tell again. `key`: only that one. */
+  onPick: (hours: number | null, key?: string) => void;
 }) {
   const { lang } = useApp();
+  const times = (quiet: boolean, key?: string) => [
+    ...TIMES.map(([word, hours]) => ({ label: t(word, lang), onSelect: () => onPick(hours, key) })),
+    ...(quiet ? [{ label: t('watch.again', lang), onSelect: () => onPick(null, key) }] : []),
+  ];
   return (
     <DropdownMenu
       trigger={
@@ -49,15 +56,23 @@ export function SilenceMenu({
           {t('watch.silence', lang)}
         </Button>
       }
-      items={[
-        ...TIMES.map(([key, hours]) => ({ label: t(key, lang), onSelect: () => onPick(hours) })),
-        ...(silenced ? [{ label: t('watch.again', lang), onSelect: () => onPick(null) }] : []),
-      ]}
+      items={
+        keys && keys.length > 1
+          ? [
+              { id: 'all', label: t('silence.all', lang), items: times(silenced) },
+              ...keys.map((k) => ({
+                id: `key ${k.key}`,
+                label: k.key,
+                items: times(k.silenced, k.key),
+              })),
+            ]
+          : times(silenced)
+      }
     />
   );
 }
 
-/** Beside a block about keys without a record: the words that belong to it, and the menu. */
+/** Beside a block about live values: who silenced what of it, and the menu where keys have no record. */
 export function useKeySilence(b: SignalModel, shown: readonly string[]) {
   const { source, model, lang } = useApp();
   const client = useQueryClient();
@@ -68,7 +83,7 @@ export function useKeySilence(b: SignalModel, shown: readonly string[]) {
     // One question for all blocks of the page.
     queryKey,
     queryFn: () => source.keySilences!(),
-    enabled: hasKeySilence(source, b),
+    enabled: !!source.keySilences,
     // It ends by itself: a page that stays open does not go on saying it.
     refetchInterval: (x) => (x.state.data?.some((s) => s.silenced.length) ? 60_000 : false),
   });
@@ -86,7 +101,9 @@ export function useKeySilence(b: SignalModel, shown: readonly string[]) {
     }
   };
   const quiet = !!s?.lines.length;
-  const known = [...new Set([...shown, ...(s?.keys ?? [])])];
+  const known = [...new Set([...shown, ...(s?.keys ?? [])])].sort((a, b) =>
+    a.localeCompare(b, lang, { numeric: true }),
+  );
   return {
     menu:
       s?.told && source.setKeySilence && known.length ? (
@@ -95,7 +112,10 @@ export function useKeySilence(b: SignalModel, shown: readonly string[]) {
           name={b.label}
           busy={busy}
           silenced={quiet}
-          onPick={(hours) => void pick(hours === null ? s.keys : known, hours)}
+          keys={known.map((key) => ({ key, silenced: s.keys.includes(key) }))}
+          onPick={(hours, key) =>
+            void pick(key !== undefined ? [key] : hours === null ? s.keys : known, hours)
+          }
         />
       ) : null,
     words: (

@@ -51,6 +51,8 @@ export interface SignalModel extends Cell {
   first: KeptValue[];
   /** Filled for the text form; the screen asks by itself, and again after a change. */
   silence?: KeySilenceModel;
+  /** Text form: the keys that have a value, where the one it names has none. */
+  there?: string[];
 }
 
 export type AskSignals = (watch: Watched[]) => Promise<SignalValue[]>;

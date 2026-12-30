@@ -53,16 +53,21 @@ export interface KeySilenceModel {
   keys: string[];
 }
 
-/** Of a block about a signal without `of`; undefined: no alerts the user could know of. */
+/** Of a block about a signal; undefined: no alerts the user could know of. */
 export function keySilence(
   list: readonly KeySilenceItem[],
-  b: Pick<SignalModel, 'def' | 'keys'>,
+  b: Pick<SignalModel, 'def' | 'keys' | 'show'>,
   model: SpecModel,
   o: ViewOptions,
 ): KeySilenceModel | undefined {
   const s = list.find((x) => x.signal === b.def.name);
   if (!s) return undefined;
-  const mine = s.silenced.filter((x) => !b.keys || b.keys.some((k) => k.key === x.key));
+  // Records stand in the order of the block, not in that of their ids.
+  const mine = b.keys
+    ? b.keys.flatMap((k) => s.silenced.filter((x) => x.key === k.key))
+    : s.silenced;
+  const name = (key: string) => b.keys?.find((k) => k.key === key)?.label ?? key;
+  const one = b.show === 'number' || b.show === 'line';
   /** What was silenced together is said together. */
   const said = new Map<string, string[]>();
   for (const x of mine) {
@@ -74,14 +79,35 @@ export function keySilence(
     keys: mine.map((x) => x.key),
     lines: [...said].map(([text, keys]) => {
       // A block about one key has its name already.
-      if (b.keys) return text;
-      const some = keys.slice(0, 5);
+      if (one) return text;
+      const some = keys.slice(0, 5).map(name);
       if (keys.length > 5) some.push(t('signal.more', o.lang, { n: keys.length - 5 }));
       return `${some.join(', ')}: ${text}`;
     }),
   };
 }
 
-/** Whether a block is about keys that have no record. */
-export const hasKeySilence = (source: DataSource, b: Pick<SignalModel, 'def'>): boolean =>
-  !!source.keySilences && !b.def.of;
+/** For the text form, which asks nothing later: who silenced what of the blocks, and which keys there are. */
+export async function fillSilence(
+  source: DataSource,
+  model: SpecModel,
+  blocks: readonly SignalModel[],
+  o: ViewOptions,
+): Promise<void> {
+  const quiet = blocks.length && source.keySilences ? await source.keySilences() : [];
+  for (const b of blocks) {
+    const s = keySilence(quiet, b, model, o);
+    if (s) b.silence = s;
+    // One key without a value may be a slip: which there are.
+    if (!b.def.of && b.keys?.length && !b.first.length)
+      b.there = await keysThere(source, b.def.name);
+  }
+}
+
+/** The keys there are of a signal, for a block about one that has no value; none: nothing came. */
+export async function keysThere(source: DataSource, signal: string): Promise<string[]> {
+  const got = (await source.signals?.([{ signal }])) ?? [];
+  return [...new Set(got.flatMap((v) => (v.signal === signal ? [v.key] : [])))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
+}
