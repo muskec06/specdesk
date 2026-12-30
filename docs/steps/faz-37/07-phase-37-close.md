@@ -5,7 +5,7 @@
 **Tasks**
 
 - Evals of the new parts, an acceptance run, a security review, docs and changelog, phase-end report.
-- Plan of phase 38, from what users of 0.3.0 ask for once it is out.
+- Phase 38 is planned (docs/steps/faz-38): look at its steps again with what this phase taught, and set up its table in STATUS.
 
 **Done when:** the report is pushed and the next plan is in docs/steps.
 

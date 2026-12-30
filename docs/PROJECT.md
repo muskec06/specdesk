@@ -175,7 +175,10 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 37 — To the last mile (planned):** where the acceptance run of phase 36 stumbled: every word of an app in every
   language, a report that can be signed, records written at a running server from the command line, pages filtered by any
   field, a workflow drawn again, silence for one key. Steps in docs/steps/faz-37.
-- **Candidates for Phase 38:** what users of 0.3.0 ask for.
+- **Phase 38 — Sure by itself (planned):** four ideas taken from the language Blood: only the tests a change touches, hooks that ask
+  the platform and not the machine, hooks that know the fields of the spec, migrations tried on specs nobody wrote. Steps in
+  docs/steps/faz-38.
+- **Candidates for Phase 39:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
