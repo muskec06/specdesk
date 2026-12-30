@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-records-at-a-server
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-pages-by-any-field
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-36-faz-sonu.md](reports/2026-12-30-faz-36-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
@@ -57,13 +57,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-every-word](steps/faz-37/01-every-word.md) | done | 39ac9a3 |
 | [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | done | 1afceb8 |
-| [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | pending | |
+| [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | done | 909d851 |
 | [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | pending | |
 | [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | pending | |
 | [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | pending | |
 | [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/03 — done (909d851)
+
+- What: `data insert`, `data update` (data-record.ts, also with `--server`), `importAtServer`, `silenceCommand` (data-server.ts); `ImportResult.unchanged`; `csvText` writes amounts by `placesOfCurrency` (cells.ts)
+- For the next step: `find` (data-record.ts) knows a record by number, unique text, title, id or `@n`
+- Run: `npx vitest run packages/cli/src/data-record.test.ts`
+- Decision: D-361
+- Checked: the script of the acceptance run works at a running server without curl; an export of three currencies read back changes nothing
+- Left out: moving a database and seeding at a server; an update from the command line that changes nothing still makes a version
 
 ### faz-37/02 — done (1afceb8)
 
@@ -83,15 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-359
 - Checked: a lift service without a label (packages/cli/fixtures/lifts) is Turkish on nine screens after one export and import
 - Left out: titles of notices and texts of emails (one text for all), names of roles, texts of packages
-
-### faz-36/07 — done (1268d1b)
-
-- What: eval task `repairs`, acceptance run (a lift service) and security review with their fixes (`long-text.ts` for PDFs, `readableNotices` for signals without `of`, limits of keys in `/_silences`, `exportFromServer`), report, steps of phase 37
-- For the next step: 37/01 begins at `i18n export` (packages/cli); the acceptance run is told in packages/evals/results/README.md
-- Run: `npx vitest run packages/ui/src/node/pdf.test.ts packages/cli/src/data-server.test.ts packages/server/src/silence.test.ts`
-- Decision: D-358 (long texts on paper)
-- Checked: the gate; `scripts/breaks.mjs` not run again, no storage changed since 36/06
-- Open: the eval was not run again with the changed texts of `schema`
 
 ## Tried and dropped
 - (none)

@@ -99,3 +99,12 @@
 - Run: `npx vitest run --project node packages/core/src/live/alerts.test.ts`
 - Decision: D-357. The rule of D-343 stays, so a first hour of a source gone mad has up to 23 notices (twelve at once, then one in five minutes); every later hour has twelve. Three servers on PostgreSQL told 35 in two hours, one server 35
 - Open: bars silence all keys they show, one of them only by a figure or the API; a block about records says nothing of a silence, their page does
+
+### faz-36/07 — done (1268d1b)
+
+- What: eval task `repairs`, acceptance run (a lift service) and security review with their fixes (`long-text.ts` for PDFs, `readableNotices` for signals without `of`, limits of keys in `/_silences`, `exportFromServer`), report, steps of phase 37
+- For the next step: 37/01 begins at `i18n export` (packages/cli); the acceptance run is told in packages/evals/results/README.md
+- Run: `npx vitest run packages/ui/src/node/pdf.test.ts packages/cli/src/data-server.test.ts packages/server/src/silence.test.ts`
+- Decision: D-358 (long texts on paper)
+- Checked: the gate; `scripts/breaks.mjs` not run again, no storage changed since 36/06
+- Open: the eval was not run again with the changed texts of `schema`
