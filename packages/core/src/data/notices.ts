@@ -23,6 +23,16 @@ export async function readableNotices(
   const open = new Set(own.filter((n) => n.object === HISTORY_NOTICE));
   for (const name of new Set(own.map((n) => n.object))) {
     const def = model.objects.find((o) => o.name === name);
+    // Of a live value without a record: for who may read that value.
+    const signal = def ? undefined : model.app.signals?.find((s) => s.name === name && !s.of);
+    if (signal) {
+      if (
+        withinLimits(ctx, name, 'read') &&
+        (!ctx.roles || signal.read.some((r) => ctx.roles!.includes(r)))
+      )
+        for (const n of own) if (n.object === name) open.add(n);
+      continue;
+    }
     if (!def || !withinLimits(ctx, name, 'read') || access(def, ctx.roles, 'read') === 'none')
       continue;
     const here = own.filter((n) => n.object === name);

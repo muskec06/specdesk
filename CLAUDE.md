@@ -113,4 +113,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 36 — İlk saat (çizildiği gibi iş akışı, adı olan kayıtlar, çalışan sunucunun yanında komut satırı, bağlantı üzerinden filtre, kâğıtta rapor, çok sunucuda tek ses).
+Faz 37 — Son adıma kadar (uygulamanın bütün sözleri her dilde, imzalanabilen rapor, çalışan sunucuya komut satırından kayıt, her alana göre sayfa filtresi, yeniden çizilen iş akışı, tek anahtarın susturulması).

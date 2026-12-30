@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Rows out of a running server, and a value of a signal to it (faz-36/03a). */
 import { createWriteStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { rename, rm } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { formatDiagnostic, loadSpecDir, type SignalDef } from '@specdesk/spec';
@@ -36,9 +36,11 @@ async function ask(url: string, token: string, body?: string): Promise<Response>
 }
 
 type Errors = { errors?: { target: string; code: string; message: string }[] };
+/** What a server says is shown in a terminal: it does not get to steer it. */
 const told = (body: Errors, status: number): string =>
-  body.errors?.map((e) => `${e.target} ${e.code} ${e.message}`).join('\n') ??
-  `the server answered ${status}`;
+  body.errors
+    ?.map((e) => `${e.target} ${e.code} ${e.message}`.replace(/\p{Cc}/gu, ' '))
+    .join('\n') ?? `the server answered ${status}`;
 
 const base = (server: string) => `${server.replace(/\/+$/, '')}/api/v1`;
 
@@ -71,7 +73,9 @@ export async function exportFromServer(
       return { code: 0, stdout: all.trimEnd(), stderr: '' };
     }
     let size = 0;
-    const file = createWriteStream(v.out);
+    // What is there already stays until all of the new one is here.
+    const part = `${v.out}.part`;
+    const file = createWriteStream(part);
     try {
       await pipeline(
         Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]),
@@ -83,9 +87,12 @@ export async function exportFromServer(
         },
         file,
       );
-    } catch {
+      await rename(part, v.out);
+    } catch (e) {
       // Half a file looks like a whole one.
-      await rm(v.out, { force: true });
+      await rm(part, { force: true }).catch(() => undefined);
+      if (/^(open|write|rename)$/.test((e as NodeJS.ErrnoException).syscall ?? ''))
+        return fail(`cannot write ${v.out}: ${(e as Error).message}`);
       return fail(`the answer of ${server} was cut off; nothing written`);
     }
     return { code: 0, stdout: `wrote ${v.out} (${size} bytes)`, stderr: '' };

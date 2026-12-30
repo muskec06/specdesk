@@ -2,8 +2,10 @@
 /** Silencing the alerts of a record's live values over HTTP (D-345). */
 import {
   applyMigration,
+  createNotifier,
   createPlatform,
   createRecordService,
+  sql,
   testDb,
   toPhysical,
   type Db,
@@ -16,7 +18,7 @@ import { createServer } from './app.js';
 const model = loadSpec([
   {
     path: 'app.yaml',
-    text: 'app: pl\nroles: [chief, clerk]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] }, queue: { type: int, read: [clerk, chief], write: [chief], alerts: [{ when: ">8", to: chief }] } }\n',
+    text: 'app: pl\nroles: [chief, clerk]\nsignals: { heat: { type: int, of: machine, write: [chief], alerts: [{ when: ">80", to: chief }] }, queue: { type: int, read: [clerk, chief], write: [chief], alerts: [{ when: ">8", to: chief }] }, hidden: { type: int, read: [clerk], write: [chief] } }\n',
   },
   {
     path: 'objects/machine.yaml',
@@ -27,12 +29,14 @@ const model = loadSpec([
 let db: Db;
 let app: FastifyInstance;
 let id = '';
+let tenant = '';
 const token: Record<string, string> = {};
 beforeAll(async () => {
   db = await testDb();
   await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
   const [t, other] = [await pf.createTenant('T'), await pf.createTenant('O')];
+  tenant = t.id;
   for (const [who, role, at] of [
     ['ann', 'chief', t],
     ['dee', 'clerk', t],
@@ -42,6 +46,10 @@ beforeAll(async () => {
     await pf.addMember(at.id, u.id, [role]);
     token[who] = (await pf.issueToken(at.id, u.id, { kind: 'session' })).token;
     if (who === 'ann') token['key'] = (await pf.issueToken(at.id, u.id, { kind: 'api_key' })).token;
+    if (who === 'ann')
+      token['narrow'] = (
+        await pf.issueToken(at.id, u.id, { kind: 'api_key', objects: { read: ['machine'] } })
+      ).token;
   }
   id = (await createRecordService(db, model).insert({ tenantId: t.id }, 'machine', { name: 'A' }))
     .id;
@@ -110,4 +118,32 @@ it('is done for a key without a record too (D-357)', async () => {
   expect(await ask('eve', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
   expect(await ask('dee')).toMatchObject([200, [{ silenced }]]);
   expect(await ask('ann', { ...body, hours: null })).toMatchObject([200, { silenced: [] }]);
+  // Nor does a key made for something else, as with `GET /_signals`.
+  expect(await ask('narrow')).toEqual([200, []]);
+});
+
+it('its notice can be read by who may read the value', async () => {
+  const [ann] = await db.query<{ id: string }>(
+    sql`SELECT id FROM sd_core.users WHERE email = 'ann@x.test'`,
+  );
+  const say = (object: string) =>
+    createNotifier().notify(db, {
+      tenantId: tenant,
+      userIds: [ann!.id],
+      app: 'pl',
+      object,
+      title: `Limit of ${object}`,
+    });
+  await say('queue');
+  await say('hidden');
+  const r = await app.inject({
+    method: 'GET',
+    url: '/api/v1/_notifications',
+    headers: { authorization: `Bearer ${token['ann']}` },
+  });
+  const seen = r.json<{ data: { object: string; title: string }[] }>().data;
+  expect(Object.fromEntries(seen.map((n) => [n.object, n.title]))).toEqual({
+    queue: 'Limit of queue',
+    hidden: '',
+  });
 });

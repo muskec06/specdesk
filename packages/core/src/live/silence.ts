@@ -4,6 +4,7 @@ import type { SignalAlert, SpecModel } from '@specdesk/spec';
 import { SILENCE_HOURS } from '../data/open-watches.js';
 import { DataError } from '../data/errors.js';
 import { createRecordService, type Ctx } from '../data/records.js';
+import { withinLimits } from '../data/permissions.js';
 import { goodKey } from './signals.js';
 import type { Named } from '../data/stand-ins.js';
 import { isUuid } from '../data/uuid.js';
@@ -44,7 +45,7 @@ export interface KeySilence {
 }
 /** So many keys are silenced at once: more than a page shows. */
 const KEYS_AT_ONCE = 200;
-/** What stands in the table of an organisation, whoever asks for more. */
+/** Silenced keys of one signal at most, whoever asks for more. */
 const KEYS_MAX = 5000;
 
 export function createSignalSilence(
@@ -101,7 +102,9 @@ export function createSignalSilence(
         !s.of &&
         s.alerts &&
         (only === undefined || s.name === only) &&
-        (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))),
+        (!ctx.roles || s.read.some((r) => ctx.roles!.includes(r))) &&
+        // A key made for some objects knows as little of it as `GET /_signals` tells it.
+        withinLimits(ctx, s.name, 'read'),
     );
     if (!signals.length) return [];
     const rows = await db.query<{
@@ -146,7 +149,9 @@ export function createSignalSilence(
       else {
         const until = new Date(clock().getTime() + hours * 3_600_000).toISOString();
         const [n] = await db.query<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM sd_core.signal_key_silence WHERE ${of}`,
+          sql`SELECT count(*)::int AS n FROM sd_core.signal_key_silence
+            WHERE ${of} AND signal = ${signal} AND muted_until > ${clock().toISOString()}
+              AND key <> ALL(${names}::text[])`,
         );
         if (n!.n + names.length > KEYS_MAX)
           throw new PlatformError('keys', 'PL051', `${n!.n} keys are silenced already`);

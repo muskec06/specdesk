@@ -1,0 +1,72 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+      - { at: roles.-, set: clerk }
+      - { at: roles.-, set: boss }
+      - { at: roles.-, set: counter }
+      - at: signals
+        set:
+          waiting:
+            type: int
+            read: [clerk, boss]
+            write: [counter]
+            sample: [3]
+            alerts: [{ when: '>8', for: 5m, to: boss }]
+- tool: spec_write
+  args:
+    path: objects/station.yaml
+    yaml: |
+      object: station
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        region: { type: select, options: [north, south] }
+      permissions: { clerk: all, boss: all }
+- tool: spec_write
+  args:
+    path: objects/repair.yaml
+    yaml: |
+      object: repair
+      title_field: title
+      naming: REP-{####}
+      fields:
+        title: { type: text, required: true }
+        station: { type: link, to: station, required: true }
+        cost: { type: money }
+        status: { type: select, options: [new, quoted, agreed, refused, done], default: new, readonly: true }
+      permissions: { clerk: all, boss: all }
+      workflow:
+        field: status
+        final: [refused, done]
+        transitions:
+          quote: { from: new, to: quoted, roles: [clerk, boss] }
+          agree: { from: quoted, to: agreed, roles: [clerk, boss] }
+          refuse: { from: quoted, to: refused, roles: [clerk, boss] }
+          finish: { from: agreed, to: done, roles: [clerk, boss] }
+- tool: spec_write
+  args:
+    path: views/repair.yaml
+    yaml: |
+      object: repair
+      views:
+        north:
+          type: list
+          columns: [title, station, cost]
+          filter: station.region=north
+        costs:
+          type: report
+          group_by: [station.region]
+          measures: ['sum:cost']
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        home:
+          type: dashboard
+          blocks:
+            - kpi: { signal: waiting, key: desk }
+            - kpi: { object: repair, measure: count, filter: station.region=north }
+- tool: db_apply

@@ -9,7 +9,7 @@ The whole spec language on one page, as `specdesk schema` and `specdesk schema v
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, use, currency, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
+app.yaml: app*, label, description, roles, use, currency: EUR, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days; default never>
@@ -31,7 +31,7 @@ type-specific keys:
   longtext: default, sample
   int: default, min, max, gt, lt, sample
   decimal: default, min, max, gt, lt, precision, scale, sample
-  money: default, min, max, gt, lt, currency, sample
+  money: default, min, max, gt, lt, sample
   bool: default
   date: default
   datetime: default
@@ -51,7 +51,7 @@ links: to: <object> or user (tenant users); filter: <query on target> limits pic
 count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook
 views (views/*.yaml) and workflow (state machine on a select): schema views|workflow; signals (live values, no table): schema signals
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
+query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
 ```
@@ -85,8 +85,8 @@ views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<vie
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}
   component: {name, props}: components/<name>.ts(x), from `scaffold component` (links: ctx.href, Link); field key widget: <name> (edits it too with `export const edits`)
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level
-  measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
-query: f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema
+  measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query
+query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema
 ```
 
 ## Workflows

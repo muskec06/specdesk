@@ -55,7 +55,7 @@ usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]
   --from-db: one object per table of a PostgreSQL database, which is only read
        specdesk scaffold hook <dir> <object> <event> <name>
        specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
-  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined"
+  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined, declined > again:draft"
        specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]
 ```
 

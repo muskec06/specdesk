@@ -134,6 +134,21 @@ describe('reportPdf', () => {
     totals: ['€99,999.00'],
   };
 
+  it('stays quick with names that have no end', async () => {
+    const at = performance.now();
+    const long = 'x'.repeat(40_000);
+    const rows = Array.from({ length: 50 }, (_, i) => ({
+      keys: [`${i}${long}`],
+      cells: [`${i}${long}`, String(i)],
+      values: [i],
+    }));
+    const pdf = await reportPdf(
+      paper({ groups: 1, columns: [column('Name', 'left'), column('Count')], rows }),
+    );
+    expect(pdfPageCount(pdf)).toBeLessThan(15);
+    expect(performance.now() - at).toBeLessThan(10_000);
+  });
+
   it('repeats the headings, and the group that goes on, on every page', async () => {
     const pdf = await reportPdf(paper(grouped), { now: NOW });
     const pages = pdfPages(pdf);

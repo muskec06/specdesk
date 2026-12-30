@@ -117,6 +117,33 @@ describe('printPdf', () => {
     expect(pdfPageCount(pdf)).toBeGreaterThan(2);
   });
 
+  it('stays quick with a word that has no end', async () => {
+    const long = 'x'.repeat(40_000);
+    const item = { field: 'a', label: 'A', text: long };
+    const at = performance.now();
+    const pdf = await printPdf({
+      kind: 'print',
+      object: 'o',
+      lang: 'en',
+      title: 'T',
+      recordName: 'R',
+      header: [item],
+      sections: [{ items: [item] }],
+      tables: [
+        {
+          field: 't',
+          label: 'T',
+          columns: [{ field: 'b', label: 'B', type: 'text', align: 'left' }],
+          rows: [[long]],
+        },
+      ],
+      totals: [],
+    });
+    expect(pdfPageCount(pdf)).toBeGreaterThan(10);
+    // It took minutes and gigabytes.
+    expect(performance.now() - at).toBeLessThan(10_000);
+  });
+
   it('reads logos only from the assets folder and of image types', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'sd-pdf-'));
     await writeFile(join(dir, 'secret.png'), 'x');

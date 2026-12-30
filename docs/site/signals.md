@@ -62,7 +62,7 @@ temperature:
   lasts when the silence is over is told then, unless it was told before. Over the API it is `PUT /<object>/<id>/_silence
   {"hours": 4}`, for a signed-in person only.
 - A signal without `of` is silenced on the page that shows it, for as long: a figure or a line its key, bars all keys that
-  they show then. Who is told of the signal by role may do it; who reads it sees beside the value who did and until when.
+  they show then. Who is told of one of its alerts by role may do it, and silences all of them; who reads it sees beside the value who did and until when.
   Over the API: `GET /_silences` and `PUT /_silences/<signal> {"keys": ["counter-1"], "hours": 4}`, `null` to be told again.
 - It is a notice and no more: no record is made and nothing is switched off. What is kept is for a person to decide.
 

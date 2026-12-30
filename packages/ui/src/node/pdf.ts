@@ -20,6 +20,7 @@ import {
   type PrintViewModel,
 } from '../model/print.js';
 import { fitLine } from './fit-line.js';
+import { breakable, withTexts } from './long-text.js';
 import { FONTS } from './fonts.js';
 import { createRecordSource } from './record-source.js';
 import { printZpl } from './zpl.js';
@@ -237,11 +238,12 @@ export function drawCompany(
 /** One record on as many pages as it takes. */
 async function drawPages(
   doc: PDFKit.PDFDocument,
-  vm: PrintViewModel,
+  whole: PrintViewModel,
   o: PdfOptions,
   breathe: () => Promise<void>,
 ): Promise<void> {
   await breathe();
+  const vm = withTexts(whole, breakable);
   const start = doc.bufferedPageRange().count - 1;
   doc.x = MARGIN;
   doc.y = MARGIN;
@@ -352,7 +354,10 @@ async function drawPages(
     const natural = tb.columns.map((c, ci) => {
       let w = doc.widthOfString(c.label);
       font('body', 9);
-      for (const r of tb.rows) w = Math.max(w, doc.widthOfString(r[ci] ?? ''));
+      for (const r of tb.rows) {
+        // No column is wider than 220 points: the beginning of a text says enough.
+        w = Math.max(w, doc.widthOfString((r[ci] ?? '').slice(0, 200)));
+      }
       font('bold', 9);
       return Math.ceil(Math.min(w, 220)) + 2 * HPAD + 1;
     });

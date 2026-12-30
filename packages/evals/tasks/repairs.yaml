@@ -1,0 +1,49 @@
+task: repairs
+brief: |
+  A bike rental has stations and repairs. The roles clerk and boss do everything with stations and repairs.
+  `station`: `name` (required), `region` (north or south).
+  `repair`: `title` (required), `station` (a link to the station, required), `cost` (money, in euros), numbers like REP-0001 and a
+  workflow on `status`: new -> quoted (quote), quoted -> agreed (agree), quoted -> refused (refuse), agreed -> done (finish);
+  refused and done are the end. Both roles take every step.
+  A list `north` shows the repairs of stations in the region north only, with title, station and cost.
+  A report `costs` sums the cost for each region of the station.
+  A program at the counters tells how many people wait at each: the live value `waiting`, a whole number, under the name of the
+  counter (a counter is no record). It may change nothing else. Both roles see it. The boss is told when more than 8 wait for five minutes.
+  The start page `home` shows how many wait at the counter `desk`, and the number of repairs of stations in the region north.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: station, values: { name: Harbour, region: north } }
+    as: clerk
+    save: harbour
+  - data: { op: insert, object: station, values: { name: Castle, region: south } }
+    as: clerk
+    save: castle
+  - data: { op: insert, object: repair, values: { title: Brake, station: $harbour, cost: '40' } }
+    as: clerk
+    save: brake
+  - data: { op: insert, object: repair, values: { title: Chain, station: $castle, cost: '25' } }
+    as: clerk
+  - data: { op: transition, object: repair, id: $brake, from: new, to: quoted }
+    as: clerk
+  - data: { op: transition, object: repair, id: $brake, from: quoted, to: refused }
+    as: boss
+  - render: /repair/views/north
+    as: clerk
+    contains: ['Brake']
+    absent: ['Chain']
+  - render: /repair/views/costs
+    as: boss
+    contains: ['40', '25']
+  - render: /p/home
+    as: clerk
+    contains: ['desk', ': 1']
+  - file: app.yaml
+    contains: ['waiting:', '>8', 'for: 5m', 'to: boss']
+  - file: objects/repair.yaml
+    contains: ['naming:', 'REP-']
+  - file: views/repair.yaml
+    contains: ['station.region']

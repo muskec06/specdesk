@@ -857,3 +857,31 @@ from the command line with and without a server. It took 14 minutes, no curl and
 
 Mended after it: `render --text` of a database showed the admin screens to users who are no admins; `data transition` takes `@n`,
 as `render` does, and names the steps that a state allows; "this has not happened yet" about the history could be read both ways.
+
+## 2026-12-30 — The first hour (faz-36/07)
+
+**New task `repairs`:** a list, a report and a figure filtered or grouped by a field of a linked record, a workflow that
+branches, numbers, and a live value without a record that tells somebody. Limit 14 calls, 14 checks. File:
+`2026-12-30-subagent-repairs.jsonl`.
+
+| Model | checks | calls / errors | note |
+| --- | --- | --- | --- |
+| Sonnet, fail | 13/14 | 14 / 4 | all but the start page: the last write was the 15th call; two were lost to `currency: EUR` on the field, two to a filter written as a map |
+| Haiku, fail | 11/14 | 14 / 5 | the list and the report only as blocks of the start page, not as views; the rest works |
+
+The branching workflow, the numbers and the live value were right in both. What it changed: `schema` shows `currency: EUR` in
+app.yaml and no longer lists `currency` on the money field, which models of three rounds took for its place; the query line says
+`link.f=v`. The changed texts were not run again. One run for each model is few.
+
+**Acceptance run: a lift service.** Sonnet got the words of a customer, the command line and the docs: ten old calls that get
+numbers, a workflow that goes back, open calls of one city, a chart that leads to them, costs with totals for each city as PDF, motors
+with their own limit, a telephone line whose alert is switched off for a day, an accountant and a program at the lift
+without the database. About 30 shell calls in 7 minutes, no look at the browser. Nearly all wishes work. It left open:
+
+- A report has no place to sign, and its text form leaves out the subtotals that the PDF has.
+- `i18n export` does not list names the app made up itself (fields, steps without a label).
+- No command writes a record to a running server or silences an alert; it used curl for both.
+- A text field such as the city cannot be a filter of a page; a changed workflow cannot be drawn again.
+
+Mended after it: the notice about a live value without a record came without a word (only a record could be "in reach"); the
+docs showed a filter `start_of_year` that does not exist; the help of `scaffold workflow` shows a way back.

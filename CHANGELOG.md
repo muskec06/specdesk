@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 36 (the first hour, being built):
+Phase 36 (the first hour):
 
 - `scaffold workflow --states "draft > send:sent > accept:accepted | decline:declined"`: a workflow with branches from one line;
   `name:state` names the step. The plain list is a chain as before, and the answer says so. The studio takes the same line.
@@ -50,6 +50,9 @@ Phase 36 (the first hour, being built):
 - Several servers on a database count the notices of an alert together: people get as many as with one server.
 - A signal without `of` can be silenced too: on the page that shows it, key by key, by who is told. The page says beside the
   value who did and until when. `GET /_silences`, `PUT /_silences/<signal>`. Platform schema 39.
+- A notice about a live value without a record can be read; until now the inbox showed "a record you can no longer open".
+- A word of tens of thousands of letters no longer stalls the server when it is printed or put into a report as PDF.
+- `data export --server --out` keeps the file that is there until the new one is whole.
 - A demo (`serve --demo`) gives the files of reports; until now their Excel file was refused there.
 
 Phase 35 (in real hands):

@@ -52,17 +52,18 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  */
 /** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
 export const QUERY_SYNTAX =
-  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset';
+  'query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset';
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
-    const extra = keys(FIELD_SCHEMAS[t], [...COMMON, ...ROLLUP]);
+    // Written in app.yaml: agents put it on the field. `app`, the one value it takes here, is told below.
+    const extra = keys(FIELD_SCHEMAS[t], [...COMMON, ...ROLLUP, 'currency']);
     return `  ${t}${extra ? `: ${extra}` : ''}`;
   });
   return [
     'specdesk spec v0 (* = required)',
     'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
-    `app.yaml: ${keys(appSchema)}`,
+    `app.yaml: ${keys(appSchema).replace('currency,', 'currency: EUR,')}`,
     'app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)',
     'app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)',
     'app.yaml keep_deleted: <days; default never>',
@@ -120,9 +121,9 @@ export function viewsSummary(): string {
     '  record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}',
     '  component: {name, props}: components/<name>.ts(x), from `scaffold component` (links: ctx.href, Link); field key widget: <name> (edits it too with `export const edits`)',
     '  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level',
-    `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
+    `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query`,
     // In full in the general topic; views need little of it.
-    'query: f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema',
+    'query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema',
   ].join('\n');
 }
 

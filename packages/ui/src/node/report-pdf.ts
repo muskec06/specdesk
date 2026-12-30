@@ -28,6 +28,7 @@ import {
   type Paper,
   type PdfLogo,
 } from './pdf.js';
+import { cutText, withTexts } from './long-text.js';
 import { reportChart } from './report-chart.js';
 
 /** A report with what a paper says beside its numbers. */
@@ -212,9 +213,10 @@ function fitTable(doc: PDFKit.PDFDocument, vm: ReportViewModel, paper: Paper): L
 }
 
 export async function reportPdf(
-  p: ReportPaper,
+  whole: ReportPaper,
   o: { paper?: Paper; logo?: PdfLogo; now?: Date } = {},
 ): Promise<Buffer> {
+  const p = withTexts(whole, cutText);
   const { vm, lang } = p;
   const paper = o.paper ?? 'A4';
   const doc = new PDFDocument({

@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–35 done, Phase 36 in docs/steps/faz-36)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–36 done, Phase 37 in docs/steps/faz-37)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -168,10 +168,14 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 35 — In real hands:** what those who tried it missed: limits of live values that belong to the record,
   small pictures, funnels and heat maps that lead to their records, what stands out on pages too, views for some roles, more
   from the command line, a history that tells of changes made beside it. Result: all of it built; a customer's app came from the docs without curl.
-- **Phase 36 — The first hour (planned):** where the acceptance run of phase 35 stumbled: a workflow from the words one draws it
+- **Phase 36 — The first hour:** where the acceptance run of phase 35 stumbled: a workflow from the words one draws it
   with, records with a name instead of a UUID, the command line beside a running server, filters over a link, reports as PDF, one
-  voice of many servers. Steps in docs/steps/faz-36.
-- **Candidates for Phase 37:** what users of 0.3.0 ask for.
+  voice of many servers. Result: all of it built; the acceptance run needed curl in two places and found that notices about live
+  values without a record came without a word.
+- **Phase 37 — To the last mile (planned):** where the acceptance run of phase 36 stumbled: every word of an app in every
+  language, a report that can be signed, records written at a running server from the command line, pages filtered by any
+  field, a workflow drawn again, silence for one key. Steps in docs/steps/faz-37.
+- **Candidates for Phase 38:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

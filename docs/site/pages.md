@@ -324,7 +324,7 @@ In the API, `_across=created_at:hour` beside `group=created_at&by=weekday` gives
 
 ```yaml
 - chart: { object: quote, chart: funnel, label: From draft to won }
-- chart: { object: deal, chart: funnel, steps: [lead, offer, won], filter: 'created_at[gte]=start_of_year' }
+- chart: { object: deal, chart: funnel, steps: [lead, offer, won], filter: 'created_at[gte]=$today-365d' }
 ```
 
 - It is counted from the history: a record that is won now was a draft once, and counts in both. It counts once in a state,
