@@ -17,9 +17,15 @@ export function columnDdl(c: Column): string {
   return s;
 }
 
+/** The primary key of a table; its name is taken in the whole schema, as that of an index. */
+export const keyName = (table: string): string => pgName(table, 'pkey');
+
+export const renameKeyDdl = (schema: string, table: string, from: string, to: string): string =>
+  `ALTER TABLE ${tableRef(schema, table)} RENAME CONSTRAINT ${q(from)} TO ${q(to)};`;
+
 export function createTableDdl(schema: string, t: Table): string {
   const lines = t.columns.map((c) => `  ${columnDdl(c)}`);
-  lines.push(`  CONSTRAINT ${q(pgName(t.name, 'pkey'))} PRIMARY KEY (${q(t.primaryKey)})`);
+  lines.push(`  CONSTRAINT ${q(keyName(t.name))} PRIMARY KEY (${q(t.primaryKey)})`);
   return `CREATE TABLE ${tableRef(schema, t.name)} (\n${lines.join(',\n')}\n);`;
 }
 

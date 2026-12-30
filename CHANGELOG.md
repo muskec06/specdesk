@@ -40,6 +40,10 @@ Phase 38 (sure by itself, being built):
   packages, apps and fixtures.
 - `specdesk types <dir>` writes `hooks/_types.d.ts` from the spec: with `HookContext<Objects, 'loan'>` a hook with a wrong field, object or
   option does not compile. `check` warns when the file is behind the spec (HK004). Hooks without it stay as they are.
+- Migrations tried on random pairs of specs, which found three mistakes, now mended: a changed type that no value can be read as (`date` to
+  `int`) failed in PostgreSQL also when destroying was allowed, now the column is made anew; a new object could not have the old name of a
+  renamed one; two objects such as `sale` and `sale_record` with a unique `name` could not be in one app.
+- For who works on specdesk: a failing pair is printed as the smallest YAML that shows it, with the line that runs it again.
 
 Phase 37 (to the last mile):
 

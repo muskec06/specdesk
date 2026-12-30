@@ -75,6 +75,56 @@ describe('migrations on an empty database', () => {
   });
 });
 
+describe('what random specs found (faz-38/04)', () => {
+  const names = async () =>
+    (
+      await db.query<{ n: string }>(
+        sql`SELECT indexname AS n FROM pg_indexes WHERE schemaname = 'app_shop' ORDER BY 1`,
+      )
+    ).map((r) => r.n);
+
+  it('a type no value can be read as makes the column anew, when that is allowed', async () => {
+    const of = (type: string) =>
+      schema({
+        item: `object: item\nfields:\n  code: text\n  at: { type: ${type}, unique: true }\n`,
+      });
+    await applyMigration(db, of('date'));
+    await insertItem(1, { at: '2026-01-02' });
+    await expect(applyMigration(db, of('int'))).rejects.toThrow(
+      'item.at MG003 date cannot become int8: all values would be lost',
+    );
+    const plan = await planMigration(db, of('int'));
+    expect(planText(plan)).toEqual([]);
+    expect(planText(await applyMigration(db, of('int'), { allowDestructive: true }))).toEqual([
+      '- column item.at (date cannot become int8)',
+      '+ column item.at int8',
+    ]);
+    expect(await names()).toContain('item_at_uq');
+    expect(await items('at')).toEqual([{ v: null }]);
+    expect((await planMigration(db, of('int'))).ops).toEqual([]);
+  });
+
+  it('a new object may have the old name of a renamed one', async () => {
+    const thing = ITEM.replace('object: item', 'object: thing\nrenamed_from: item');
+    await applyMigration(db, schema({ item: ITEM }));
+    await applyMigration(db, schema({ thing }));
+    expect(await names()).toContain('thing_pkey');
+    // As a database that was migrated before this was mended.
+    await db.exec('ALTER TABLE app_shop.thing RENAME CONSTRAINT thing_pkey TO item_pkey');
+    await applyMigration(db, schema({ thing, item: ITEM }));
+    expect(await names()).toEqual(expect.arrayContaining(['thing_pkey', 'item_pkey']));
+  });
+
+  it('two objects whose indexes would have one name both get theirs', async () => {
+    const record = 'object: item_record\nfields: { name: { type: text, unique: true } }\n';
+    await applyMigration(db, schema({ item_record: record }));
+    await applyMigration(db, schema({ item: ITEM, item_record: record }));
+    const like = (await names()).filter((n) => n.startsWith('item_record_name_uq'));
+    expect(like).toHaveLength(2);
+    expect((await planMigration(db, schema({ item: ITEM, item_record: record }))).ops).toEqual([]);
+  });
+});
+
 describe('migrations of an existing schema', () => {
   beforeEach(async () => {
     await applyMigration(db, schema({ item: ITEM }));

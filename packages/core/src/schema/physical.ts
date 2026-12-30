@@ -83,9 +83,10 @@ const LIVE = 'deleted_at IS NULL';
 export function pgName(...parts: string[]): string {
   const full = parts.join('_');
   if (Buffer.byteLength(full) <= PG_MAX) return full;
-  const hash = createHash('sha256').update(full).digest('hex').slice(0, 8);
-  return `${full.slice(0, PG_MAX - 9)}_${hash}`;
+  return `${full.slice(0, PG_MAX - 9)}_${short(full)}`;
 }
+
+const short = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 8);
 
 /** SQL string literal. */
 export function literal(s: string): string {
@@ -312,7 +313,21 @@ export function toPhysical(model: SpecModel): PhysicalSchema {
     unique: false,
     where: LIVE,
   });
-  return { schema, tables };
+  return { schema, tables: distinctIndexes(tables) };
+}
+
+/**
+ * Index names are taken in the whole schema: `sale_record` with a unique `name` and `sale` with its
+ * record names both ask for `sale_record_name_uq`. The later one gets its table in the name.
+ */
+function distinctIndexes(tables: Table[]): Table[] {
+  const taken = new Set(tables.map((t) => t.name));
+  for (const t of tables)
+    for (const i of t.indexes) {
+      if (taken.has(i.name)) i.name = pgName(i.name, short(t.name));
+      taken.add(i.name);
+    }
+  return tables;
 }
 
 /** Quoted, schema-qualified name of a table. */

@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { columnDdl, createIndexDdl, createTableDdl, foreignKeyDdl } from '../schema/ddl.js';
+import {
+  columnDdl,
+  createIndexDdl,
+  createTableDdl,
+  foreignKeyDdl,
+  keyName,
+  renameKeyDdl,
+} from '../schema/ddl.js';
 import {
   literal,
   quoteIdent as q,
@@ -128,6 +135,23 @@ export function isWidening(from: string, to: string): boolean {
   return false;
 }
 
+/**
+ * What a value can be read as; text as everything. PostgreSQL refuses the other pairs even on an empty
+ * table, so such a column is dropped and added.
+ */
+const READ_AS: Record<string, RegExp | undefined> = {
+  int4: /^(int8|numeric.*)$/,
+  int8: /^(int4|numeric.*)$/,
+  numeric: /^(int4|int8|numeric.*)$/,
+  date: /^timestamptz$/,
+  timestamptz: /^date$/,
+};
+const readable = (from: string, to: string): boolean =>
+  from === to ||
+  from === 'text' ||
+  to === 'text' ||
+  (READ_AS[from.replace(/\(.*/, '')]?.test(to) ?? false);
+
 function index<T extends { name: string }>(list: readonly T[]): Map<string, T> {
   return new Map(list.map((x) => [x.name, x]));
 }
@@ -195,9 +219,11 @@ export function diffSchemas(
       destructive: false,
     });
   }
-  const destructive = (op: MigrationOp, issue: MigrationIssue, phase: MigrationOp[]): void => {
+  /** Whether it may be done. */
+  const destructive = (op: MigrationOp, issue: MigrationIssue, phase: MigrationOp[]): boolean => {
     if (opts.allowDestructive) phase.push({ ...op, destructive: true });
     else refused.push(issue);
+    return opts.allowDestructive === true;
   };
   const dropFk = (table: string, c: Column): MigrationOp => ({
     sql: [`ALTER TABLE ${tableRef(S, table)} DROP CONSTRAINT IF EXISTS ${q(c.references!.name)};`],
@@ -240,12 +266,15 @@ export function diffSchemas(
     if (o.name !== t.name) {
       phases.rename.push({
         summary: `~ table ${o.name} -> ${t.name}`,
-        sql: [`ALTER TABLE ${tableRef(S, o.name)} RENAME TO ${q(t.name)};`],
+        sql: [
+          `ALTER TABLE ${tableRef(S, o.name)} RENAME TO ${q(t.name)};`,
+          renameKeyDdl(S, t.name, keyName(o.name), keyName(t.name)),
+        ],
         destructive: false,
       });
     }
-    diffColumns(S, o, t, phases, destructive, dropFk, renamed);
-    diffIndexes(S, o, t, phases);
+    const replaced = diffColumns(S, o, t, phases, destructive, dropFk, renamed);
+    diffIndexes(S, o, t, phases, replaced);
   }
 
   // Stored computed values of existing tables: a new or changed expression recomputes the object.
@@ -304,23 +333,45 @@ function convert(col: string, from: Column, to: Column): string {
   return `${col}::${to.type}`;
 }
 
+/** The changes of one table's columns; returns the names of those that are dropped and added anew. */
 function diffColumns(
   S: string,
   o: Table,
   t: Table,
   phases: Phases,
-  destructive: (op: MigrationOp, issue: MigrationIssue, phase: MigrationOp[]) => void,
+  destructive: (op: MigrationOp, issue: MigrationIssue, phase: MigrationOp[]) => boolean,
   dropFk: (table: string, c: Column) => MigrationOp,
   renamed: ReadonlyMap<string, string>,
-): void {
+): ReadonlySet<string> {
   const T = tableRef(S, t.name);
   const cols = match(o.columns, t.columns);
   const ops = phases.columns;
   const alter = (sqlText: string): string => `ALTER TABLE ${T} ${sqlText};`;
 
+  const replaced = new Set<string>();
   for (const [oc, nc] of cols.pairs) {
     const C = q(nc.name);
     const label = `${t.name}.${nc.name}`;
+    if (!readable(oc.type, nc.type)) {
+      const may = destructive(
+        {
+          summary: `- column ${t.name}.${oc.name} (${oc.type} cannot become ${nc.type})`,
+          sql: [alter(`DROP COLUMN ${q(oc.name)}`)],
+          destructive: true,
+        },
+        {
+          target: label,
+          code: 'MG003',
+          message: `${oc.type} cannot become ${nc.type}: all values would be lost`,
+        },
+        ops,
+      );
+      if (!may) continue;
+      if (oc.references) phases.pre.push(dropFk(o.name, oc));
+      cols.added.push(nc);
+      replaced.add(nc.name);
+      continue;
+    }
     if (oc.references && !same(oc.references, nc.references)) phases.pre.push(dropFk(o.name, oc));
     if (nc.references && !same(oc.references, nc.references)) {
       const before = oc.references && {
@@ -433,19 +484,28 @@ function diffColumns(
       ops,
     );
   }
+  return replaced;
 }
 
-function diffIndexes(S: string, o: Table, t: Table, phases: Phases): void {
+function diffIndexes(
+  S: string,
+  o: Table,
+  t: Table,
+  phases: Phases,
+  /** An index goes with its column. */
+  replaced: ReadonlySet<string>,
+): void {
+  const anew = (i: Index) => i.columns.some((c) => replaced.has(c));
   const olds = index<Index>(o.indexes);
   const news = index<Index>(t.indexes);
   for (const [name, oi] of olds) {
-    if (!same(oi, news.get(name))) {
+    if (!same(oi, news.get(name)) || anew(oi)) {
       phases.pre.push({ sql: [`DROP INDEX IF EXISTS ${tableRef(S, name)};`], destructive: false });
     }
   }
   const byShape = new Set([...olds.values()].map((i) => stable({ ...i, name: '' })));
   for (const [name, ni] of news) {
-    if (!same(olds.get(name), ni)) {
+    if (!same(olds.get(name), ni) || anew(ni)) {
       const renamedOnly = byShape.has(stable({ ...ni, name: '' }));
       const what = ni.unique ? 'unique' : 'index';
       const cols = ni.columns.filter((c) => c !== 'tenant_id').join(', ');

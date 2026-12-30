@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { sql } from '../db/sql.js';
+import { keyName, renameKeyDdl } from '../schema/ddl.js';
 import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
@@ -110,6 +111,21 @@ type ApplyOptions = DiffOptions & {
   tenantId?: string;
 };
 
+/**
+ * A renamed table kept the key name of its old one until faz-38/04, and no new table could then have
+ * the old name.
+ */
+async function renameOldKeys(tx: Db, old: PhysicalSchema): Promise<void> {
+  const keys = await tx.query<{ table: string; name: string }>(sql`
+    SELECT c.relname AS table, k.conname AS name FROM pg_constraint k
+    JOIN pg_class c ON c.oid = k.conrelid
+    WHERE k.contype = 'p' AND c.relnamespace = to_regnamespace(${old.schema})`);
+  const ours = new Set(old.tables.map((t) => t.name));
+  for (const k of keys)
+    if (ours.has(k.table) && k.name !== keyName(k.table))
+      await tx.exec(renameKeyDdl(old.schema, k.table, k.name, keyName(k.table)));
+}
+
 async function apply(
   db: Db,
   next: PhysicalSchema,
@@ -125,6 +141,7 @@ async function apply(
     const plan = diffSchemas(old, next, opts);
     plan.refused.push(...(await countLeft(tx, old, next, opts.tenantId)));
     if (plan.refused.length) throw new MigrationError(plan.refused);
+    if (old) await renameOldKeys(tx, old);
     const dropped = opts.model ? await dropSearchIndexes(tx, opts.model, next) : [];
     for (const op of plan.ops) {
       for (const stmt of op.sql) {
