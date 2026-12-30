@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-phase-36-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-29-faz-36-ara.md](reports/2026-12-29-faz-36-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
+**Next step:** 01-every-word
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-30-faz-36-faz-sonu.md](reports/2026-12-30-faz-36-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
 ## Phases
 
@@ -48,22 +48,31 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 33 | Live values | done |
 | 34 | Rounded off | done |
 | 35 | In real hands | done |
-| 36 | The first hour | active |
+| 36 | The first hour | done |
+| 37 | To the last mile | active |
 
-## Phase 36 — The first hour
+## Phase 37 — To the last mile
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-a-workflow-as-drawn](steps/faz-36/01-a-workflow-as-drawn.md) | done | 90653b8 |
-| [02-records-one-can-name](steps/faz-36/02-records-one-can-name.md) | done | 66f5b55 |
-| [03a-beside-a-running-server](steps/faz-36/03a-beside-a-running-server.md) | done | 7d882f7 |
-| [03b-live-values-on-their-record](steps/faz-36/03b-live-values-on-their-record.md) | done | cc3117e |
-| [04-filters-over-a-link](steps/faz-36/04-filters-over-a-link.md) | done | 7764f21 |
-| [05-a-report-on-paper](steps/faz-36/05-a-report-on-paper.md) | done | 1158b66 |
-| [06-one-voice-of-many-servers](steps/faz-36/06-one-voice-of-many-servers.md) | done | ae1b27c |
-| [07-phase-36-close](steps/faz-36/07-phase-36-close.md) | pending | |
+| [01-every-word](steps/faz-37/01-every-word.md) | pending | |
+| [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | pending | |
+| [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | pending | |
+| [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | pending | |
+| [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | pending | |
+| [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | pending | |
+| [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-36/07 — done (1268d1b)
+
+- What: eval task `repairs`, acceptance run (a lift service) and security review with their fixes (`long-text.ts` for PDFs, `readableNotices` for signals without `of`, limits of keys in `/_silences`, `exportFromServer`), report, steps of phase 37
+- For the next step: 37/01 begins at `i18n export` (packages/cli); the acceptance run is told in packages/evals/results/README.md
+- Run: `npx vitest run packages/ui/src/node/pdf.test.ts packages/cli/src/data-server.test.ts packages/server/src/silence.test.ts`
+- Decision: D-358 (long texts on paper)
+- Checked: the gate; `scripts/breaks.mjs` not run again, no storage changed since 36/06
+- Open: the eval was not run again with the changed texts of `schema`
 
 ### faz-36/06 — done (ae1b27c)
 
@@ -82,15 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-356 (upright, across the page, smaller, then in parts; all filters named).
 - Fixed on the way: a demo refused the Excel file of a report.
 - Open: the page and the emails give A4; Letter only by the API (`paper=Letter`) and the command line.
-
-### faz-36/04 — done (7785139, 7764f21)
-
-- What exists: `linkFilterField` (spec `far.ts`), `parseQuery(…, over)` with the caller's objects, `overLink` in `records.ts` (lists and aggregates), `farFilterFields` (ui `model/filters.ts`) for the filter bar, `checkQuery(…, objects)` for views and blocks.
-- For the next step: `parseQuery` without `objects` knows fields of the record only (reminders, offers of forms, link filters); `runReport` takes `objects` last.
-- Run: `npx vitest run packages/ui/src/node/far-filter.test.ts` (each bar, cell and row against the count of its list, for three roles)
-- Decision: D-355. 100,000 faults of 5,000 machines on PostgreSQL: 1–62 ms, an index on the linked field changes little.
-- Fixed on the way: Add filter of a yes/no field did nothing until the choice was changed.
-- Open: a filter of a page cannot name a field over a link (`on: { fault: machine.hall }`); groups over two links lead nowhere.
 
 ## Tried and dropped
 - (none)
