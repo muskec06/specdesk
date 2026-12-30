@@ -201,7 +201,7 @@ describe('a report by values over links', () => {
     expect((await ask(key)).map((r) => [r.keys, r.values])).toEqual([[[null], [5]]]);
   });
 
-  it('forgets a deleted record and leads to no list, which could not filter by it', async () => {
+  it('forgets a deleted record, and every row leads to its records', async () => {
     const id = (await svc.insert(as('office'), 'session', { course: ids['fire'] })).id;
     const b = (await svc.insert(as('office'), 'booking', { who: 'Flo', session: id })).id;
     expect((await report('office', 'names'))[1]).toBe('Fire | 3');
@@ -213,7 +213,11 @@ describe('a report by values over links', () => {
     await svc.remove(as('office'), 'booking', b);
     const source = createRecordSource(db, model, as('office'));
     const vm = await loadReportView(source, model, 'booking', 'names', '', { lang: 'en' });
-    expect(vm.rows.every((r) => r.href === undefined)).toBe(true);
+    for (const r of vm.rows)
+      expect([
+        r.cells,
+        (await source.list('booking', r.href!.slice('/booking'.length))).total,
+      ]).toEqual([r.cells, Number(r.cells.at(-1))]);
     expect(vm.columns[0]).toMatchObject({ field: 'session.course.name', label: 'Course' });
     expect(renderReport(vm)).toContain('Thai');
   });

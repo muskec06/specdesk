@@ -5,6 +5,7 @@
  */
 import { isMap, isScalar, type LineCounter, type Node, type YAMLMap } from 'yaml';
 import {
+  farField,
   PAGE_FILTER_KINDS,
   PAGE_PERIODS,
   unlikeFilter,
@@ -14,7 +15,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label as i18nLabel, t, type Lang, type MessageKey } from '../i18n.js';
 import { t as ts } from '../i18n-studio.js';
-import { blockObject, condFields, type CondField } from './conditions.js';
+import { blockObject, condFields, linkedCondFields, type CondField } from './conditions.js';
 import { labelOps, labelText, modelRows, type LabelText, type PatchOp } from './object-editor.js';
 import type { BlockRow } from './page-editor.js';
 import type { StudioDiagnostic } from './studio.js';
@@ -86,11 +87,43 @@ export function filterableObjects(
   return [...found.values()];
 }
 
-/** The fields of an object a page filter can read; `id` is the record itself. */
-export function filterFields(def: ObjectDef, lang: Lang): CondField[] {
+/**
+ * The fields of an object a page filter can read, also over a link; `id` is the record itself.
+ * `more`: paths that go further and are asked for by name.
+ */
+export function filterFields(
+  def: ObjectDef,
+  lang: Lang,
+  objects: ObjectDef[],
+  more: readonly string[] = [],
+): CondField[] {
+  const rows = modelRows(def, lang);
+  const linked = linkedCondFields(rows, objects, lang);
+  const further = more.flatMap((path): CondField[] => {
+    if (linked.some((f) => f.name === path)) return [];
+    const f = farField(objects, def, path)?.field;
+    return f
+      ? [
+          {
+            name: path,
+            label: i18nLabel(f.label, lang),
+            type: f.type,
+            ...(f.options
+              ? {
+                  options: f.options.map((x) => ({
+                    value: x.value,
+                    label: i18nLabel(x.label, lang),
+                  })),
+                }
+              : {}),
+            ...(f.to ? { to: f.to } : {}),
+          },
+        ]
+      : [];
+  });
   return [
     { name: 'id', label: i18nLabel(def.label, lang), type: 'link', to: def.name },
-    ...condFields(modelRows(def, lang), lang).filter((f) => PAGE_FILTER_KINDS[f.type]),
+    ...[...condFields(rows, lang), ...linked, ...further].filter((f) => PAGE_FILTER_KINDS[f.type]),
   ];
 }
 
@@ -103,7 +136,7 @@ const alike = (a: CondField, b: CondField) => !unlikeFilter(shape(a), shape(b));
 
 const fieldIn = (objects: ObjectDef[], object: string, field: string, lang: Lang) => {
   const def = objects.find((o) => o.name === object);
-  return def && filterFields(def, lang).find((f) => f.name === field);
+  return def && filterFields(def, lang, objects, [field]).find((f) => f.name === field);
 };
 
 /** What a filter is, by the first field that is known. */
@@ -130,7 +163,7 @@ export function followFields(
   if (!def) return [];
   const others = { ...row, on: row.on.filter(([o]) => o !== object) };
   const like = filterField(others, objects, lang);
-  return filterFields(def, lang).filter((f) => !like || alike(like, f));
+  return filterFields(def, lang, objects).filter((f) => !like || alike(like, f));
 }
 
 /** Values a filter can start with, as in the file; none for a record. */
@@ -180,10 +213,13 @@ export function newFilters(
   if (!rows.some((r) => ['date', 'datetime'].includes(filterField(r, objects, lang)?.type ?? ''))) {
     const on: Record<string, string> = {};
     for (const { def, dates } of here) {
-      const fields = filterFields(def, lang).filter((f) => PAGE_FILTER_KINDS[f.type] === 'period');
+      const fields = filterFields(def, lang, objects, dates).filter(
+        (f) => PAGE_FILTER_KINDS[f.type] === 'period',
+      );
       // When a record was typed in is what nobody means by a period, unless the page counts by it.
       const best =
-        fields.find((f) => dates.includes(f.name)) ?? fields.find((f) => !SYSTEM.test(f.name));
+        fields.find((f) => dates.includes(f.name)) ??
+        fields.find((f) => !SYSTEM.test(f.name) && !f.name.includes('.'));
       if (best) on[def.name] = best.name;
     }
     const [{ set: label }] = labelOps(
@@ -203,24 +239,28 @@ export function newFilters(
 
   const groups: { field: CondField; base: string; label: string; on: Record<string, string> }[] =
     [];
-  for (const { def } of here)
-    for (const field of filterFields(def, lang)) {
+  for (const { def, dates } of here)
+    for (const field of filterFields(def, lang, objects, dates)) {
+      // Any text and any field of a linked record would be a long list: those its charts group by.
+      const asked = PAGE_FILTER_KINDS[field.type] === 'value' || field.name.includes('.');
+      if (asked && !dates.includes(field.name)) continue;
+      const name = field.name.slice(field.name.lastIndexOf('.') + 1);
+      const far = farField(objects, def, field.name);
       if (PAGE_FILTER_KINDS[field.type] === 'period' || used.has(`${def.name}.${field.name}`))
         continue;
       const target = field.to && field.to !== 'user' ? field.to : undefined;
       // One record in every object that points to it; other choices go by the field's name.
       const same = groups.find(
         (g) =>
-          !g.on[def.name] &&
-          alike(g.field, field) &&
-          (target !== undefined || g.base === field.name),
+          !g.on[def.name] && alike(g.field, field) && (target !== undefined || g.base === name),
       );
       if (same) same.on[def.name] = field.name;
       else
         groups.push({
           field,
-          base: field.name === 'id' ? def.name : field.name,
-          label: field.label,
+          base: field.name === 'id' ? def.name : name,
+          // As the page itself will call it.
+          label: far ? i18nLabel(far.field.label, lang) : field.label,
           on: { [def.name]: field.name },
         });
     }

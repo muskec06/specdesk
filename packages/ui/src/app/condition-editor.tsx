@@ -2,6 +2,7 @@
 /** A filter or condition as lines of field, comparison and value (faz-19/03c). */
 import { HEAD, RowButton } from './studio-parts.js';
 import { clockText, clockValue } from '../model/clock.js';
+import { START_UNITS } from '@specdesk/spec/browser';
 import { useZone } from './zone.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
@@ -22,7 +23,7 @@ import {
   type Condition,
   type Syntax,
 } from '../model/conditions.js';
-import type { FilterOp } from '../model/filters.js';
+import { dynamicText, type FilterOp } from '../model/filters.js';
 import { useApp } from './context.js';
 
 interface Props {
@@ -244,7 +245,8 @@ function Line({
 
 /** Where a value comes from: given here, the user, the time, or another field. */
 const sourceOf = (value: string) =>
-  /^\$(now|today)/.exec(value)?.[0] ?? (/^(\$user|\{.*\})$/.test(value) ? value : '');
+  /^\$(now|today|week|month|quarter|year)/.exec(value)?.[0] ??
+  (/^(\$user|\{.*\})$/.test(value) ? value : '');
 
 function Value({
   name,
@@ -282,6 +284,9 @@ function Value({
   const sources = [
     ...(f?.type === 'link' && f.to === 'user' ? [['$user', t('value.me', lang)]] : []),
     ...(date ? [['$today', t('value.today', lang)]] : []),
+    ...(date && syntax === 'query'
+      ? START_UNITS.map((u) => [`$${u}`, dynamicText(`$${u}`, lang)])
+      : []),
     ...(f?.type === 'datetime' ? [['$now', t('value.now', lang)]] : []),
     ...refs.map((r) => [`{${r.name}}`, t('cond.sameRecord', lang, { field: r.label })]),
   ] as [string, string][];
@@ -312,7 +317,13 @@ function Value({
       ) : null}
       {usesSource && source ? (
         date && source.startsWith('$') && syntax === 'query' ? (
-          <Offset name={name} value={value} hours={f.type === 'datetime'} onChange={onChange} />
+          <Offset
+            key={source}
+            name={name}
+            value={value}
+            hours={f.type === 'datetime'}
+            onChange={onChange}
+          />
         ) : null
       ) : fixed ? (
         <Fixed name={name} value={value} op={op} f={f} onChange={onChange} />
@@ -381,21 +392,23 @@ function Offset({
         }}
         className="w-20"
       />
-      <NativeSelect
-        aria-label={`${name}: ${t('cond.unit', lang)}`}
-        value={picked}
-        onChange={(e) => {
-          setPicked(e.target.value);
-          if (n) onChange(withOffset(base, n, e.target.value));
-        }}
-        className="w-auto min-w-24"
-      >
-        {(hours ? (['h', 'd', 'w'] as const) : (['d', 'w'] as const)).map((u) => (
-          <option key={u} value={u}>
-            {t(`unit.${u}`, lang)}
-          </option>
-        ))}
-      </NativeSelect>
+      {unit ? (
+        <NativeSelect
+          aria-label={`${name}: ${t('cond.unit', lang)}`}
+          value={picked}
+          onChange={(e) => {
+            setPicked(e.target.value);
+            if (n) onChange(withOffset(base, n, e.target.value));
+          }}
+          className="w-auto min-w-24"
+        >
+          {(hours ? (['h', 'd', 'w'] as const) : (['d', 'w'] as const)).map((u) => (
+            <option key={u} value={u}>
+              {t(`unit.${u}`, lang)}
+            </option>
+          ))}
+        </NativeSelect>
+      ) : null}
     </>
   );
 }

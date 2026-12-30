@@ -33,6 +33,7 @@ import {
   type DashboardModel,
   type Picture,
 } from '../model/dashboard.js';
+import type { PageFilterModel } from '../model/page-filters.js';
 import type { PrintItem, PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
 import { signed } from '../model/marks.js';
@@ -400,6 +401,13 @@ function shownCells(b: ChartModel) {
   return { parts, points, ...(empty.length ? { empty: `nothing in ${empty.join(' and ')}` } : {}) };
 }
 
+/** Some of the values a filter by a text offers, as an agent sees no list to open. */
+const valuesOf = (f: PageFilterModel) => {
+  if (f.kind !== 'value' || !f.options?.length) return '';
+  const some = f.options.slice(0, 5).map((x) => x.value);
+  return ` of ${some.join(', ')}${some.length < f.options.length ? ', …' : ''}`;
+};
+
 /**
  * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
  * `[span]` cells (faz-12/02) and the blocks' content: KPI lines, chart tables, mini lists.
@@ -417,7 +425,7 @@ export function renderDashboard(
     lines.push(`actions: ${vm.actions.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
   if (vm.filters?.length)
     lines.push(
-      `filters: ${vm.filters.map((f) => `${f.label}: ${f.text} (?${f.name}=${f.value})`).join(' · ')}`,
+      `filters: ${vm.filters.map((f) => `${f.label}: ${f.text} (?${f.name}=${f.value}${valuesOf(f)})`).join(' · ')}`,
     );
   if (vm.pick) lines.push(`narrowed to ${vm.pick.text} (${vm.pick.href})`);
   lines.push(`grid: ${vm.columns} columns`);

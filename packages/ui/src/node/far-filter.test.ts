@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment node
-/** Filters over one link, as each role may read it, and where charts lead with them (D-355). */
+/** Filters over links, as each role may read them, and where charts lead with them (D-355, D-362). */
 import {
   applyMigration,
   createPlatform,
@@ -65,6 +65,7 @@ const VIEWS = `  list: { type: list, columns: [title, machine.hall, machine.site
   halls: { type: report, group_by: [machine.hall], measures: [count, 'sum:cost'], chart: bar }
   months: { type: report, group_by: ['machine.since:month', state], measures: [count] }
   sites: { type: report, group_by: [machine.site.name], measures: [count] }
+  halls_sites: { type: report, group_by: [machine.site.name, machine.hall], measures: [count] }
   parts: { type: report, group_by: [parts.part], measures: ['sum:parts.n'], filter: machine.hall=north }
 `;
 const HOME = `pages:
@@ -158,6 +159,10 @@ describe('lists', () => {
     ['machine.since[ne]=2027-02-01', 'cdefg'],
     ['machine.since[weekday]=1', 'ab'],
     ['machine.tags[has]=old,loud', 'ab'],
+    ['machine.site.name=Bonn', 'ab'],
+    ['machine.site.name[ne]=Bonn', 'cdefg'],
+    ['machine.site.name[null]=true', 'cdefg'],
+    ['machine.site.name[like]=b*&state=new', 'a'],
     ['machine.open=false', 'd'],
     ['machine.hall=north&machine.power=5&state=new', 'a'],
     ['machine.hall=north&_group=machine.hall&_totals=cost', 'abd'],
@@ -197,7 +202,9 @@ describe('lists', () => {
         );
     expect(await said('office', 'machine.secret')).toBe('fine');
     expect(await said('some', 'machine.secret')).toBe(await said('some', 'machine.sekret'));
-    expect(await said('office', 'machine.site.name')).toContain('QL001');
+    expect(await said('office', 'machine.site.name')).toBe('fine');
+    expect(await said('office', 'machine.site.nam')).toContain('QL001');
+    expect(await said('office', 'machine.site.name.x')).toContain('QL001');
     expect(await said('office', 'machine.id')).toContain('QL001');
     // Not even when the condition comes past the reading of the address.
     await expect(
@@ -235,7 +242,7 @@ describe('views', () => {
       });
     expect((await load('office', 'parts')).rows.map((r) => r.cells)).toEqual([['belt', '6']]);
     for (const role of ['office', 'some', 'none'])
-      for (const view of ['halls', 'months']) {
+      for (const view of ['halls', 'months', 'sites', 'halls_sites']) {
         const vm = await load(role, view, 'machine.hall[ne]=south');
         expect(vm.rows.length).toBeGreaterThan(0);
         for (const r of vm.rows)
@@ -245,8 +252,6 @@ describe('views', () => {
             Number(r.cells.at(view === 'halls' ? 1 : -1)),
           ]);
       }
-    // Two links: no list can be asked for it.
-    expect((await load('office', 'sites')).rows.every((r) => r.href === undefined)).toBe(true);
   });
 
   it('a bar and a cell of a page lead to exactly their records', async () => {
@@ -259,9 +264,12 @@ describe('views', () => {
       if (bars?.kind !== 'chart' || list?.kind !== 'list' || funnel?.kind !== 'chart')
         throw new Error('blocks');
       expect(bars.picks).toBe('fault.machine.hall');
-      expect(far).not.toHaveProperty('picks');
-      for (const p of bars.points) {
-        const query = `_pick=${bars.picks}${p.key === null ? '' : `:${p.key}`}`;
+      // Over two links too (faz-37/04).
+      if (far?.kind !== 'chart') throw new Error('far');
+      expect(far.picks).toBe('fault.machine.site.name');
+      const points = [bars, far].flatMap((c) => c.points.map((p) => ({ ...p, of: c.picks! })));
+      for (const p of points) {
+        const query = `_pick=${p.of}${p.key === null ? '' : `:${p.key}`}`;
         const picked = await load(query);
         expect([p.label, await total(role, picked.pick!.href)]).toEqual([p.label, p.value]);
         const kpi = picked.blocks[1];
@@ -287,9 +295,9 @@ describe('the filter bar', () => {
       m.views!.find((v) => v.name === view),
     ).map((f) => f.name);
   };
-  it('offers what the view names over one link', () => {
-    // A link has no editor in the bar, and `machine.site.name` goes over two.
-    expect(offers('list')).toEqual(['machine.hall', 'machine.power']);
+  it('offers what the view names over links', () => {
+    // A link has no editor in the bar.
+    expect(offers('list')).toEqual(['machine.hall', 'machine.site.name', 'machine.power']);
     expect(offers('board')).toEqual(['machine.since']);
     expect(offers('halls')).toEqual(['machine.hall']);
     expect(farFilterFields(model.objects, fault, undefined)).toEqual([]);
@@ -297,6 +305,7 @@ describe('the filter bar', () => {
   it('reads it from the address', () => {
     expect(parseFilters('machine.hall[in]=north,south&a.b.c=1')).toEqual([
       { field: 'machine.hall', op: 'in', value: 'north,south' },
+      { field: 'a.b.c', op: 'eq', value: '1' },
     ]);
   });
 });
@@ -307,7 +316,8 @@ describe('the check', () => {
   it.each([
     ['machine.hal=north', /VW004 unknown filter field 'machine.hal' \| .*hall/],
     ['machine.hall=west', /VW004 .*west/],
-    ['machine.site.name=x', /VW004 .*2 links/],
+    ['machine.site.nam=x', /VW004 unknown filter field 'machine.site.nam' \| .*name/],
+    ['machine.site.name.x=x', /VW004/],
     ['machine.id=x', /VW004 unknown/],
     ['title.x=1', /VW004 unknown/],
   ])('%s', (filter, want) => {

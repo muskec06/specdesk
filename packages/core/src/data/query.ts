@@ -141,7 +141,7 @@ export function parseQuery(
   ctx: FilterContext = {},
   /**
    * `rule`: a row rule, over links as the object has them (D-278). Else the objects of the app as
-   * the caller sees them, for filters over one link (D-355); none: fields of the object only.
+   * the caller sees them, for filters over links (D-355); none: fields of the object only.
    */
   over: 'rule' | readonly ObjectDef[] = [],
 ): ListQuery | QueryIssue[] {
@@ -165,14 +165,17 @@ export function parseQuery(
     issues.push({ target, code, message, hint: hint ?? QUERY_CODES[code].hint });
   };
   const unknownField = (target: string, name: string): void => {
-    const [link = '', far] = rule ? [] : name.split('.');
-    const to = far && object.fields.find((f) => f.name === link && f.type === 'link')?.to;
-    const other = objects.find((o) => o.name === to);
-    const names = other
-      ? other.fields
-          .map((f) => `${link}.${f.name}`)
-          .filter((p) => linkFilterField(objects, object, p))
-      : [...fields.keys()];
+    const way = rule ? [] : name.split('.').slice(0, -1);
+    const other = way.reduce<ObjectDef | undefined>((at, link) => {
+      const to = at?.fields.find((f) => f.name === link && f.type === 'link')?.to;
+      return objects.find((o) => o.name === to);
+    }, object);
+    const names =
+      way.length && other
+        ? other.fields
+            .map((f) => `${way.join('.')}.${f.name}`)
+            .filter((p) => linkFilterField(objects, object, p))
+        : [...fields.keys()];
     issue(target, 'QL001', `unknown field '${name}'`, didYouMean(name, names));
   };
 

@@ -514,7 +514,7 @@ export const CODES = {
     title: 'invalid query in a view',
     hint: 'write filters as field=value or field[op]=value joined by &, sorts as -a,b',
     explain:
-      "View filters, sorts and rules use the list query language of the API; values must fit the field. Dynamic values: $user on user links, $now-4h on datetimes, $today+7d on dates.\nExample: 'filter: status != cancelled' -> 'filter: status[ne]=cancelled'",
+      "View filters, sorts and rules use the list query language of the API; values must fit the field. Dynamic values: $user on user links, $now-4h on datetimes, $today+7d on dates, and the first day of a period: $week, $month, $quarter, $year, $month-1 (the month before).\nExample: 'filter: status != cancelled' -> 'filter: status[ne]=cancelled'",
   },
   VW005: {
     title: 'duplicate in views',
@@ -598,7 +598,7 @@ export const CODES = {
     title: 'page filter that cannot work',
     hint: 'give it fields of one kind, and a block over one of its objects',
     explain:
-      "A page's `filters` hold for all its blocks: `on` names the field each object is asked by. The fields mean one thing: all dates, all links to the same object (or `id` of that object itself), or all selects with the same options. At least one block shows records of an object in `on`.\nExample: filters: { status: { on: { order: status, item: unit } } } -> filters: { status: { on: { order: status } }, unit: { on: { item: unit } } }",
+      "A page's `filters` hold for all its blocks: `on` names the field each object is asked by. The fields mean one thing: all dates, all links to the same object (or `id` of that object itself), all selects with the same options, or all texts; also over links (lift.city). At least one block shows records of an object in `on`.\nExample: filters: { status: { on: { order: status, item: unit } } } -> filters: { status: { on: { order: status } }, unit: { on: { item: unit } } }",
   },
   VW019: {
     title: 'limits that contradict each other',

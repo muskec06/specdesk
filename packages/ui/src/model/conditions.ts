@@ -289,12 +289,13 @@ export const isComplete = (c: Condition): boolean =>
   c.op === 'null' || (Boolean(c.field) && c.value.split(',').every((v) => v.trim() !== ''));
 
 /** Signed number of units of a dynamic time: `$now-4h` → -4 `h`. */
-export function offsetOf(value: string): { base: string; n: number; unit: 'h' | 'd' | 'w' } {
+export function offsetOf(value: string): { base: string; n: number; unit: 'h' | 'd' | 'w' | '' } {
   const p = timeParts(value);
   return {
     base: `$${p?.base ?? 'today'}`,
     n: (p?.n ?? 0) * (p?.sign === '-' ? -1 : 1),
-    unit: p?.unit ?? 'd',
+    // `$month-1` counts months.
+    unit: p?.unit ?? (p && p.base !== 'now' && p.base !== 'today' ? '' : 'd'),
   };
 }
 export const withOffset = (base: string, n: number, unit: string): string =>

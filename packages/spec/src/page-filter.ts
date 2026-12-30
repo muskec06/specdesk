@@ -55,7 +55,11 @@ export const PAGE_FILTER_KINDS: Readonly<Record<string, PageFilter['kind']>> = {
   select: 'choice',
   bool: 'choice',
   link: 'link',
+  text: 'value',
 };
+
+/** The most values of a text field a filter offers. */
+export const FILTER_VALUES = 50;
 
 /** What says that a choice means the same in two fields. */
 export interface ChoiceField {

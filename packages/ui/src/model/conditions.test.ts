@@ -180,5 +180,14 @@ describe('conditions (faz-19/03c)', () => {
       '$today+2w',
     ]);
     expect(withOffset('$today', 0, 'd')).toBe('$today');
+    expect(offsetOf('$month-2')).toEqual({ base: '$month', n: -2, unit: '' });
+    expect(withOffset('$month', -2, '')).toBe('$month-2');
+    const kept = 'due[gte]=$month-1&due[lt]=$year+1';
+    const read = parseConditions(kept, 'query')!.map(({ field, op, value }) => ({
+      field,
+      op,
+      value,
+    }));
+    expect(conditionsText(read, 'query', [])).toBe(kept);
   });
 });

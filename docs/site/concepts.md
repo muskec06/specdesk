@@ -199,8 +199,8 @@ per object (`render --text /_search?q=...`; MCP `data` list with `object: *`). T
 palette (Ctrl/Cmd+K) shows those hits under its commands and, when empty, the records you
 opened last.
 
-A filter can ask for a field of a linked record, over one link: `machine.hall=north` finds the faults of the machines in
-the north hall, `machine.hall[null]=true` those whose machine has no hall, or that have no machine. It works in the address
+A filter can ask for a field of a linked record, over one link or two: `machine.hall=north` finds the faults of the machines in
+the north hall, `machine.site.city=Bonn` those of the machines on a site in Bonn, `machine.hall[null]=true` those whose machine has no hall, or that have no machine. It works in the address
 of a list, in counts, exports, saved filters and in the `filter` of views and page blocks, with the same operators. The
 filter bar offers such a field when the view shows it, as a column, on its cards or as a group. The linked records are read
 with the reader's own rights: one they may not see counts as no link, and a field they may not read is unknown. Sorting,
@@ -212,6 +212,12 @@ date-times, `$today` on dates and date-times. The times take an offset in hours,
 weeks: `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
 `created_at[gte]=$now-4h`. On a date-time `$today`, or a day such as `2026-12-24`, means that whole
 day in the app's [time zone](#time-zone): `=` is during it, `[lte]` until its end, `[gt]` after it.
+
+`$week`, `$month`, `$quarter` and `$year` are the first day of the period today is in, `$month-1` that of the month before and
+`$year+1` that of next year: `order_date[gte]=$month` are this month's orders, `order_date[gte]=$month-1&order_date[lt]=$month`
+those of last month. The number counts whole periods, so there is no `$month-7d`. A week begins on Monday. `order_date=$month`
+asks for that one day only.
+
 `specdesk check` checks every filter value in the spec against
 the field's type.
 
@@ -326,11 +332,11 @@ views:
 
 - What a reader may not open there stays empty: in a report those records count under "(none)". A view with a
   field that a role may not read is not shown to that role, as with the record's own fields.
-- A list is not sorted or filtered by them. Its file for Excel has them, and people may move or hide such a column.
+- A list can be filtered by them, not sorted. Its file for Excel has them, and people may move or hide such a column.
 - They show what the linked record says now. For what must stay as it was, such as a price, or for text that a
   record keeps when it is closed, use `fetch`.
 - On a form they stand among the other fields, nobody types them, and they change as soon as another record is picked.
-- Measures and filters read the record's own fields only, so such a group leads to no list of its records.
+- Each row leads to the list of its records, as a filter goes over the same links. Measures read the record's own fields only.
 
 ### A report on paper
 

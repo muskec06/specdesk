@@ -764,7 +764,7 @@ export interface PageDef {
 export interface PageFilter {
   name: string;
   /** By the fields it reads: dates; a select or yes/no; a link, or `id` of the object itself. */
-  kind: 'period' | 'choice' | 'link';
+  kind: 'period' | 'choice' | 'link' | 'value';
   /** Default: the label of the first field. */
   label?: I18nText;
   /** The field it reads, by object; blocks over other objects do not follow. */

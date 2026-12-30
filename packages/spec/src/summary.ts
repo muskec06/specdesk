@@ -52,7 +52,7 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  */
 /** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
 export const QUERY_SYNTAX =
-  'query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset';
+  'query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month-1 (first day; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset';
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
@@ -105,7 +105,7 @@ export function viewsSummary(): string {
   return [
     'views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others: /<object>/views/<name>',
     ...types,
-    '  columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; filters 1, sort 0)',
+    '  columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links, filters too; sort 0)',
     '  list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings',
     "  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, picture: <attachment, also machine.photo>, show: [..]}: opens as cards",
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
@@ -114,7 +114,7 @@ export function viewsSummary(): string {
     '  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text}: a person emails its PDF; print, form code: qr (its address)|code128 (its number); draft: [states] | {states, where: <filter>} (either): DRAFT across every page; labels (mm): paper: {width, height}, or sheet: {columns, rows, margin: 13|[13, 7], gap}',
     `  report group_by: [<field> | <date>:<unit, weekday, hour> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger: '>1000', bar: true, below_peers|above_peers: 20%} (peers: the median), watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure; on paper: footer: text, sign: [<label>, ..] (lines to sign)`,
     'views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen',
-    '  filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record',
+    '  filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record, text = its values; also over links',
     `  blocks: one kind key, settings inside: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down, running, before} | chart: {object, chart: ${PAGE_CHARTS.join('|')} (hbar: by size, limit; heat: group × stack, dates in stack as created_at:hour; funnel: how many reached each state, steps: [states]; scatter: x, y number fields; both no group, reports too), group: field, by: unit if a date, or weekday|hour, stack|beside: second field (count|sum), measure, marks (of bars, as in a report), running (adds up from 1 January), before: year; both: line by month|quarter} | kpi|chart with signal: live values (schema signals) | list: {object, view, filter, sort, limit} | links: [{label, to}]`,
     '  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before) | activity: {object, limit} | status: {object, field, filter}: counts per value | attention: {from: [{object, where, why, tone: warning|danger, sort, show} | {object, report: <one with watch>} | {object, approvals: true}], limit}: what needs somebody',
     '  image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}',
@@ -123,7 +123,7 @@ export function viewsSummary(): string {
     '  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level',
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query`,
     // In full in the general topic; views need little of it.
-    'query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d; sort=-a,b; in full: specdesk schema',
+    'query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month-1 (first day); sort=-a,b; in full: specdesk schema',
   ].join('\n');
 }
 

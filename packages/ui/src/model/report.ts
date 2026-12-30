@@ -18,7 +18,6 @@ import {
   type ReportViewDef,
   type SpecModel,
   farField,
-  linkFilterField,
   isDatePart,
 } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
@@ -84,7 +83,7 @@ export interface ReportRowModel {
   keys: (string | null)[];
   cells: string[];
   values: (number | null)[];
-  /** The list of the records behind the row; none for a group over two links, which no list filters. */
+  /** The list of the records behind the row. */
   href?: string;
   /** What its numbers mean (D-298), by their place in `values`. */
   marks?: (Mark | undefined)[];
@@ -302,13 +301,8 @@ export async function loadReportView(
     .split('&')
     .filter((x) => !span || /^[a-z0-9_.]+/.exec(x)?.[0] !== span.field)
     .join('&');
-  /** Groups that no filter of a list can name: over two links. */
-  const far = v.group_by.map(
-    (g) => !!farField(model.objects, def, g.field) && !linkFilterField(model.objects, def, g.field),
-  );
   /** One key per group; undefined: any. */
-  const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
-    if (keys.some((k, i) => k !== undefined && far[i])) return {};
+  const hrefOf = (keys: (string | null | undefined)[]): { href: string } => {
     return {
       href: `/${object}?${parentOnly(
         def,

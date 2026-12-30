@@ -5,12 +5,14 @@
  *
  * Besides literals a value can be dynamic (D-194): `$user` (the acting user) on links to user,
  * `$now` on datetimes and `$today` on dates and datetimes, both with an offset in hours, days
- * or weeks (`$now-4h`, `$today+7d`; days of the app's time zone). A day on a datetime
+ * or weeks (`$now-4h`, `$today+7d`; days of the app's time zone). `$week`, `$month`, `$quarter` and
+ * `$year` are the first day of the period today is in, `$month-1` that of the one before (D-362). A day on a datetime
  * (`2026-01-31`, `$today`) is that whole day of the app's clock (D-246). A link field's own filter also takes `{field}`: the
  * value of that field in the record being edited.
  */
 import { dayStart, localDate, shiftDate } from './zone.js';
-import type { ObjectDef } from './model.js';
+import type { DateUnit, ObjectDef } from './model.js';
+import { addPeriods, periodStart } from './over-time.js';
 import type { FieldType } from './schema.js';
 
 export const FILTER_OPS = [
@@ -102,6 +104,11 @@ const DECIMAL = /^-?\d+(\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** A `+` in a URL query arrives as a space, so both are a plus. */
 const TIME = /^\$(now|today)(?:([+\- ])(\d{1,5})([hdw]))?$/;
+/** The first day of a period, `n` periods away; no other offset, as `$month+7d` is no start. */
+const START = /^\$(week|month|quarter|year)(?:([+\- ])(\d{1,3}))?$/;
+/** Periods whose first day a filter can name. */
+export const START_UNITS = ['week', 'month', 'quarter', 'year'] as const;
+export type StartUnit = (typeof START_UNITS)[number];
 const UNIT_MS = { h: 3_600_000, d: 86_400_000, w: 604_800_000 } as const;
 const TEXTUAL = new Set<FieldType>(['text', 'longtext', 'select']);
 
@@ -141,10 +148,21 @@ export function currentOnly(def: Pick<ObjectDef, 'workflow'>, filter: string): s
   return [filter, 'replaced_by[null]=true'].filter(Boolean).join('&');
 }
 
-/** The parts of a dynamic time (`$now-4h`), for showing it in words. */
-export function timeParts(
-  raw: string,
-): { base: 'now' | 'today'; sign?: '+' | '-'; n?: number; unit?: 'h' | 'd' | 'w' } | undefined {
+/** The parts of a dynamic time (`$now-4h`; `$month-1`, without a unit), for showing it in words. */
+export function timeParts(raw: string):
+  | {
+      base: 'now' | 'today' | StartUnit;
+      sign?: '+' | '-';
+      n?: number;
+      unit?: 'h' | 'd' | 'w';
+    }
+  | undefined {
+  const s = START.exec(raw);
+  if (s)
+    return {
+      base: s[1] as StartUnit,
+      ...(s[3] ? { sign: s[2] === '-' ? '-' : '+', n: Number(s[3]) } : {}),
+    };
   const m = TIME.exec(raw);
   if (!m) return undefined;
   const base = m[1] as 'now' | 'today';
@@ -171,8 +189,10 @@ export function resolveValue(
   const today = localDate(now, ctx.timezone);
   if (p.unit === 'h') return iso(dayStart(today, ctx.timezone), off);
   // Days of the calendar: one with a clock change is not 24 hours long.
-  const day = shiftDate(today, off / UNIT_MS.d);
-  return day;
+  if (p.base === 'today') return shiftDate(today, off / UNIT_MS.d);
+  const start = periodStart(new Date(`${today}T00:00:00Z`), p.base satisfies DateUnit);
+  const n = (p.n ?? 0) * (p.sign === '-' ? -1 : 1);
+  return addPeriods(start, p.base, n).toISOString().slice(0, 10);
 }
 
 const isDay = (text: string) => DATE.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
@@ -279,9 +299,9 @@ export function expectedValue(f: FilterField): string {
     case 'bool':
       return 'expected true or false';
     case 'date':
-      return 'expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w';
+      return 'expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w; first days: $week, $month, $quarter, $year, $month-1';
     case 'datetime':
-      return 'expected a day like 2026-01-31, a UTC time like 2026-01-31T09:00:00Z, or $now, $now-4h, $today+7d';
+      return 'expected a day like 2026-01-31, a UTC time like 2026-01-31T09:00:00Z, or $now, $now-4h, $today+7d; first days: $week, $month, $quarter, $year, $month-1';
     case 'link':
       return f.to === 'user' ? 'expected an id (UUID) or $user' : 'expected an id (UUID)';
     default:

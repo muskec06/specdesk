@@ -26,7 +26,37 @@ describe('dynamic filter values', () => {
       undefined,
       undefined,
     ]);
+    // First days of periods (faz-37/04), on the clock of the app: here it is still the old year.
+    const eve = new Date('2027-01-01T02:00:00Z');
+    const day = (v: string, now: Date, timezone?: string) =>
+      filterValue({ type: 'date' }, v, { now, timezone });
+    expect(
+      ['$week', '$month', '$quarter', '$year', '$month-1', '$quarter-1', '$year 1', '$week-2'].map(
+        (v) => day(v, now),
+      ),
+    ).toEqual([
+      '2027-01-11',
+      '2027-01-01',
+      '2027-01-01',
+      '2027-01-01',
+      '2026-12-01',
+      '2026-10-01',
+      '2028-01-01',
+      '2026-12-28',
+    ]);
+    expect(day('$year', eve)).toBe('2027-01-01');
+    expect(day('$year', eve, 'America/New_York')).toBe('2026-01-01');
+    expect(day('$month-1', new Date('2027-03-31T12:00:00Z'))).toBe('2027-02-01');
+    expect(at('$month')).toBe('2027-01-01T00:00:00.000Z');
+    expect(filterValue({ type: 'datetime' }, '$month', { now, timezone: 'Europe/Istanbul' })).toBe(
+      '2026-12-31T21:00:00.000Z',
+    );
+    for (const bad of ['$month-7d', '$day', '$month-1000', '$months', '$year-']) {
+      expect(day(bad, now), bad).toBeUndefined();
+      expect(at(bad), bad).toBeUndefined();
+    }
     // Text stays text.
+    expect(resolveValue({ type: 'text' }, '$month')).toBe('$month');
     expect(resolveValue({ type: 'text' }, '$user')).toBe('$user');
   });
 
@@ -65,14 +95,17 @@ const problems = (filter: string, view = 'done=true') =>
 describe('filter values in the spec', () => {
   it('accepts dynamic values where they fit', () => {
     expect(
-      problems('firm={firm}', 'owner=$user&due[lt]=$today+7d&created_at[gte]=$now-4h'),
+      problems(
+        'firm={firm}',
+        'owner=$user&due[lt]=$today+7d&created_at[gte]=$now-4h&due[gte]=$month-1&created_at[lt]=$year',
+      ),
     ).toEqual([]);
   });
 
   it('reports values that would never work', () => {
     expect(problems('firm={firm}', 'owner=me&due[lt]=$now&done=yes&firm={firm}&due=')).toEqual([
       "VW004 'me' is not valid for owner | expected an id (UUID) or $user",
-      "VW004 '$now' is not valid for due | expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w",
+      "VW004 '$now' is not valid for due | expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w; first days: $week, $month, $quarter, $year, $month-1",
       "VW004 'yes' is not valid for done | expected true or false",
       "VW004 '{firm}' is not valid for firm | {field} works in a link field's own filter only",
       "VW004 '' is not valid for due | due[null]=true finds empty values",

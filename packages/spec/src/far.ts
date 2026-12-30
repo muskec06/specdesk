@@ -74,19 +74,18 @@ export const nearOrFar = (
   def.fields.find((f) => f.name === path) ?? farField(objects, def, path)?.field;
 
 /**
- * The field a filter asks for over one link (`machine.hall=north`, D-355); undefined for any other
- * path. `objects` are those of the model as the caller sees it.
+ * The field a filter asks for over links (`machine.hall=north`, D-355; two at most, D-362);
+ * undefined for any other path. `objects` are those of the model as the caller sees it.
  */
 export function linkFilterField(
   objects: readonly ObjectDef[],
   def: ObjectDef,
   path: string,
-): (FilterField & { link: string; object: string }) | undefined {
-  const far = path.split('.').length === 2 ? farField(objects, def, path) : undefined;
+): (FilterField & { links: string[] }) | undefined {
+  const far = tooFar(path) ? undefined : farField(objects, def, path);
   if (!far || far.field.type === 'table' || far.field.type === 'attachment') return undefined;
   const { type, options, to } = far.field;
-  const { name, to: object } = far.links[0]!;
-  return { type, options: options?.map((o) => o.value), to, link: name, object };
+  return { type, options: options?.map((o) => o.value), to, links: far.links.map((l) => l.to) };
 }
 
 /** `-starts_at:month` in its parts: the field, the unit of a date, and the last group first. */

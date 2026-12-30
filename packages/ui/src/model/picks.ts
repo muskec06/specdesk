@@ -233,10 +233,9 @@ export function tiedField(
 
 /**
  * Whether a click on a part of the chart does something: it changes another block, or the part can
- * be opened. Lists filter over one link at most.
+ * be opened.
  */
 export function pickable(page: PageDef, b: ChartBlock): boolean {
-  if (b.group.split('.').length > 2) return false;
   if (insideOf(b)) return true;
   const same = { object: b.object, field: { name: b.group }, ...(b.by ? { by: b.by } : {}) };
   return allBlocks(page.blocks).some(

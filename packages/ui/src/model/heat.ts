@@ -176,20 +176,15 @@ export async function heatChart(
       column,
       {
         lang: o.lang,
-        // Lists filter over one link at most.
-        ...(groups.some((g) => g.name.split('.').length > 2)
-          ? {}
-          : {
-              href: (...keys) =>
-                `/${b.object}?${[
-                  b.filter,
-                  ...groups.map((g, i) =>
-                    groupFilter(g.field, g.by, keys[i] ?? null, model.app.timezone),
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join('&')}`,
-            }),
+        href: (...keys) =>
+          `/${b.object}?${[
+            b.filter,
+            ...groups.map((g, i) =>
+              groupFilter(g.field, g.by, keys[i] ?? null, model.app.timezone),
+            ),
+          ]
+            .filter(Boolean)
+            .join('&')}`,
         adds: m.fn === 'count' || m.fn === 'sum',
         text: (v) =>
           formatValue(field, field.type === 'int' ? v : v.toFixed(field.scale ?? 2), fmt) || '0',

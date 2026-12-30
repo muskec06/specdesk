@@ -879,7 +879,7 @@ function fieldRefs(
 /**
  * Checks query-language text, values included: `filter` (params), `rule` (a filter on the form's
  * own values, which can also ask whether a table or attachment is empty) or `sort` (comma list).
- * With `objects` a filter may ask for a field over one link (`machine.hall=north`, D-355).
+ * With `objects` a filter may ask for a field over one or two links (`machine.hall=north`, D-355).
  */
 function checkQuery(
   src: SourceFile,
@@ -903,16 +903,23 @@ function checkQuery(
   }
   for (const term of filterTerms(text)) {
     if (term.key === undefined) {
-      bad(`'${term.text}' is not field=value or field[op]=value`);
+      const path = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+/.exec(term.text)?.[0] ?? '';
+      const links = path.split('.').length - 1;
+      if (links > FAR_LINKS) bad(`'${path}' goes over ${links} links`, `at most ${FAR_LINKS}`);
+      else bad(`'${term.text}' is not field=value or field[op]=value`);
       continue;
     }
     const { field: f, op, value } = term;
-    const [link = '', name = '', ...further] = f.split('.');
-    const to = fields.has(f) ? undefined : objects?.get(fields.get(link)?.to ?? '');
-    if (to && further.length) {
-      bad(`'${f}' goes over ${further.length + 1} links`, 'a filter goes over one link');
-      continue;
-    }
+    const way = f.split('.');
+    const name = way.pop()!;
+    // The fields where the links lead; nowhere, when a name on the way is no link.
+    const to =
+      fields.has(f) || !way.length
+        ? undefined
+        : way.reduce<Map<string, FieldInfo> | undefined>(
+            (at, link) => objects?.get(at?.get(link)?.to ?? ''),
+            fields,
+          );
     const far = to?.get(name);
     const info = fields.get(f) ?? (far?.type === 'system' ? undefined : far);
     if (!info)
@@ -922,7 +929,7 @@ function checkQuery(
         f === 'sort'
           ? "a filter has no sort: write 'sort: -a,b' beside the filter, in a list view or list block"
           : to
-            ? hintFor(name, to.keys(), `fields of ${link}`)
+            ? hintFor(name, to.keys(), `fields of ${way.join('.')}`)
             : hintFor(f, fields.keys(), 'fields'),
       );
     else if (!(FILTER_OPS as readonly string[]).includes(op))
@@ -1934,9 +1941,9 @@ function pageFilter(
     const info: FieldInfo | undefined =
       fieldName === 'id'
         ? { type: 'link', to: object }
-        : fieldRef(src, p, fieldName, fields, {
+        : farRef(src, p, fieldName, fields, objects, {
             types: Object.keys(PAGE_FILTER_KINDS),
-            what: 'a page filter reads a date, select, bool or link field, or id',
+            what: 'a page filter reads a date, select, bool, link or text field, or id',
           });
     if (!info) {
       good = false;

@@ -142,6 +142,44 @@ describe('filters of a page (faz-30/02a)', () => {
     );
   });
 
+  it('chooses a text from the values there are (faz-37/04)', async () => {
+    const firm = { name: 'firm', kind: 'value' as const, on: { supplier: 'supplier_name' } };
+    const suppliers = {
+      kind: 'kpi' as const,
+      object: 'supplier',
+      measure: 'count',
+      span: 1,
+      spanMd: 1,
+      label: { en: 'Firms' },
+    };
+    const more: SpecModel = {
+      ...model,
+      pages: model.pages!.map((p) =>
+        p.name === 'overview' ? { ...p, filters: [firm], blocks: [suppliers] } : p,
+      ),
+    };
+    const app = (path: string) =>
+      render(
+        <App
+          source={fakeSource({ model: more, roles: ['buyer'], signedIn: true, records })}
+          initialPath={path}
+        />,
+      );
+    app('/p/overview?firm=Zed');
+    const bar = await screen.findByRole('group', { name: 'Filters' });
+    const choice = within(bar).getByRole('combobox', { name: 'Name' });
+    // What the address asks for is there before its values are, and with them.
+    expect(choice).toHaveProperty('value', 'Zed');
+    const offered = () => [...choice.querySelectorAll('option')].map((x) => x.textContent);
+    await waitFor(() => expect(offered()).toEqual(['All', 'Acme', 'Bolt', 'Zed']));
+    const tile = () => screen.getByRole('link', { name: /^Firms/ });
+    expect(tile().textContent).toContain('0');
+    await userEvent.selectOptions(choice, 'Acme');
+    await waitFor(() => expect(tile().getAttribute('href')).toContain('supplier_name=Acme'));
+    await waitFor(() => expect(tile().textContent).toContain('1'));
+    await waitFor(() => expect(offered()).toEqual(['All', 'Acme', 'Bolt']));
+  });
+
   it('names the record a list was opened with', async () => {
     render(<App source={source()} initialPath={`/purchase_order?supplier=${A}`} />);
     expect(await screen.findByText('Supplier is Acme')).toBeTruthy();

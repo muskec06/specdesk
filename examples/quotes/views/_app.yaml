@@ -7,6 +7,9 @@ pages:
     label: { en: Overview, tr: Genel bakış }
     icon: dashboard
     columns: 3
+    filters:
+      period: { label: { en: Period, tr: Dönem }, on: { quote: quote_date } }
+      country: { on: { quote: customer.country } }
     blocks:
       - kpi: { object: quote, measure: "sum:total", filter: "status[in]=draft,sent", label: { en: Open quotes, tr: Açık teklifler } }
       - progress: { object: quote, measure: "sum:total", filter: status=won, goal: 20000, label: { en: Won against the goal, tr: Hedefe göre kazanılan } }

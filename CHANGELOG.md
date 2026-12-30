@@ -42,6 +42,10 @@ Phase 37 (to the last mile, being built):
   counts it as `unchanged`; one that changes nothing at all is not in the list of imports.
 - **Changed:** amounts in CSV have the decimals of their currency (`12.50`, `1250` yen) in place of four; more digits are kept.
 - A report can have a text below its table and lines to sign on paper: `footer`, and `sign: [Prepared by, Approved by]`.
+- Filters of a page go over links (`on: { call: lift.city }`) and by a text field, which offers the values there are, at most 50.
+- Filters go over two links as well as one (`machine.site.city=Bonn`), so a row, bar or cell grouped over two links leads to its
+  records and can be chosen on a page.
+- `$week`, `$month`, `$quarter`, `$year` in filters: the first day of the period, `$month-1` that of the month before.
 - `paper: Letter` in app.yaml: the paper of prints, reports and the PDFs of emails, where nobody chose another.
 - The text form of a report has the subtotals of its groups, as the screen and the PDF have.
 - **Changed:** a `list` block with a `view` and no `label` is headed by the name of that view, not of its object.

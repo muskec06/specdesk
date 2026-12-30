@@ -67,7 +67,7 @@ export function filterableFields(def: ObjectDef): Field[] {
 }
 
 /**
- * Fields over one link the filter bar offers beside those of the record: the ones the view names
+ * Fields over links the filter bar offers beside those of the record: the ones the view names
  * as a column, on its cards or as a group (D-355).
  */
 export function farFilterFields(
@@ -102,7 +102,7 @@ export function parseFilters(query: string): Filter[] {
   const out: Filter[] = [];
   for (const [key, value] of params(query)) {
     if (RESERVED.has(key)) continue;
-    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]+)\])?$/.exec(key);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]+)\])?$/.exec(key);
     const op = (m?.[2] ?? 'eq') as Filter['op'];
     if (m && (isListOp(op) || FILTER_OPS.includes(op))) out.push({ field: m[1]!, op, value });
   }
@@ -213,6 +213,12 @@ export function dynamicText(value: string, lang: Lang): string {
   if (value === '$user') return t('value.me', lang);
   const p = timeParts(value);
   if (!p) return value;
+  if (p.base !== 'now' && p.base !== 'today') {
+    const back = p.sign === '-' && p.n === 1;
+    const period = t(`period.${back ? 'last' : 'this'}_${p.base}`, lang).toLocaleLowerCase(lang);
+    const start = t('value.start', lang, { period });
+    return back || !p.n ? start : `${start} ${p.sign === '-' ? '−' : '+'} ${p.n}`;
+  }
   const base = t(p.base === 'now' ? 'value.now' : 'value.today', lang);
   if (!p.unit) return base;
   return `${base} ${p.sign === '-' ? '−' : '+'} ${p.n} ${t(`unit.${p.unit}`, lang)}`;

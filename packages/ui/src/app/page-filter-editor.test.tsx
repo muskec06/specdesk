@@ -98,6 +98,34 @@ describe('page filters as patches (faz-30/02b)', () => {
     ]);
   });
 
+  it('offers a text and fields of linked records its charts group by (faz-37/04)', () => {
+    const { objects } = model;
+    const yaml = (group: string) =>
+      `pages:\n  p:\n    type: dashboard\n    blocks:\n      - chart: { object: purchase_order, chart: bar, group: ${group} }\n      - list: { object: supplier }\n`;
+    const offered = (group: string) => {
+      const page = pageOf(yaml(group), 'p')!;
+      return newFilters(page.blocks, page.filters, objects, 'en');
+    };
+    expect(offered('status').flatMap((f) => Object.values(f.set.on))).not.toContainEqual(
+      expect.stringMatching(/\.|_name/),
+    );
+    expect(offered('supplier.supplier_name')).toContainEqual({
+      name: 'supplier_name',
+      kind: 'value',
+      text: 'Supplier',
+      set: { on: { purchase_order: 'supplier.supplier_name' } },
+    });
+    const row = {
+      ...supplier!,
+      on: [['purchase_order', 'supplier.supplier_name']] as [string, string][],
+    };
+    expect(filterField(row, objects, 'en')).toMatchObject({ type: 'text' });
+    expect(followFields(row, 'supplier', objects, 'en').map((f) => f.name)).toContain(
+      'supplier_name',
+    );
+    expect(followFields(row, 'supplier', objects, 'en').map((f) => f.type)).not.toContain('date');
+  });
+
   it('picks only fields that mean the same, and keeps one', () => {
     const { objects } = model;
     expect(followFields(supplier!, 'purchase_order', objects, 'en').map((f) => f.name)).toEqual([

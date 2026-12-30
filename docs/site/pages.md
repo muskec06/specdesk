@@ -97,12 +97,18 @@ overview:
       on: { purchase_order: supplier, supplier: id } # id: the object itself
     status:
       on: { purchase_order: status }
+    country:
+      on: { purchase_order: supplier.country, supplier: country } # over a link; a text: the values there are
   blocks: [...]
 ```
 
 - `on` names the field each object is asked by. The fields say what kind of choice it is: dates make a **period**, a
-  select or yes/no field an **option**, a link a **record**. All fields of one filter must be alike: the same options,
+  select or yes/no field an **option**, a link a **record**, a text one of the **values** its records have. All fields of one filter must be alike: the same options,
   links to the same object.
+- A field may stand behind one link or two: `call: lift.city` narrows the calls to those whose lift is in that city. A
+  linked record the reader may not see counts as none, so for them its calls belong to no city.
+- A text offers the values the reader finds in the records of all its objects, in order, at most 50: with more, the most
+  frequent ones, and the last line of the choice says so. Any other value works in the address. Upper and lower case differ.
 - Periods: `today`, `yesterday`, `this_week`, `last_week`, and the same with `month`, `quarter` and `year`; or two days,
   both included: `2026-01-01..2026-03-31`, at most 50 years.
 - The choice is added to a block's own `filter`, in sections and tabs too. The lists that blocks open have it as well.
@@ -310,8 +316,7 @@ the app's accent it has. Peaks and gaps stand out that no row of bars shows.
 - There are at most 31 rows and 31 columns: the largest names, the newest dates. A line says how many are left out.
 - A click on a cell opens the list of its records; on a phone the first touch says what it has and the second opens it.
   With the keyboard the numbers under **Show data** are the links. A cell chooses nothing on its page; the filters of the page
-  work as always. Groups over one link (`machine.type`) lead to their records too; over two links they lead nowhere, as a
-  filter goes over one.
+  work as always. Groups over links (`machine.type`, `machine.site.city`) lead to their records too.
 
 A report draws one with `chart: heat` and exactly two groups: `group_by: ['created_at:weekday', 'created_at:hour']` and, to
 have the second one across the table too, `columns: 'created_at:hour'`.
@@ -392,8 +397,8 @@ group is something another block can follow:
 - blocks over the same object follow by the same field;
 - blocks over another object follow where a [filter of the page](#filters) ties the two fields, as `period` above does
   with `order_date` and `request_date`;
-- others say "Not filtered by …", and a chart grouped over two links chooses nothing;
-- a group over one link (`supplier.country`) is followed by the blocks over the same object.
+- others say "Not filtered by …";
+- a group over links (`supplier.country`) is followed by the blocks over the same object, and by others through a filter.
 
 The choice stands in the address, after `_pick`: `/p/overview?_pick=order.status:open`, a month as
 `?_pick=order.order_date@month:2026-05-01`, records without a value as `?_pick=order.status`. `render --text` takes the
@@ -410,7 +415,7 @@ The studio page editor (**Pages → <page>**) edits the layout too:
   like `/order?status=open`.
 - Each kpi, chart and list card has `span`, `span_md` and `card`.
 - **Filters of the page** offers the filters the blocks make possible: a period over their dates, a record
-  several of them point to, an option. Each has a title, a value to start with, and for every
+  several of them point to, an option, and a text or a field of a linked record when a chart groups by it. Each has a title, a value to start with, and for every
   object the field it is narrowed by, or **does not follow**.
 - Fields, views and measures are picked from what the block's object has; a goal is a number or
   a measure.

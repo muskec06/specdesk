@@ -32,6 +32,7 @@ export {
   type FilterOp,
   type ListOp,
   type Span,
+  START_UNITS,
 } from './filter.js';
 export type { CodeKind, FieldType, HookEvent, Operation } from './schema.js';
 export {
@@ -55,6 +56,7 @@ export {
 } from './far.js';
 export {
   PAGE_PERIODS,
+  FILTER_VALUES,
   allBlocks,
   filteredObject,
   parsePagePeriod,

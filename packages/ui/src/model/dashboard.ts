@@ -46,6 +46,7 @@ import {
   followFilters,
   followedBlock,
   pageFilters,
+  withValues,
   type PageFilterModel,
   type Period,
 } from './page-filters.js';
@@ -1347,8 +1348,9 @@ export async function loadDashboard(
       (await Promise.all(bs.map(one))).filter((b): b is BlockModel => b !== undefined),
       columns,
     );
-  /** A picked record by its name. */
+  /** A picked record by its name, a text with the values to choose from. */
   const named = async (f: PageFilterModel): Promise<PageFilterModel> => {
+    if (f.kind === 'value') return withValues(source, model, page, f, o);
     if (f.kind !== 'link' || !f.to || !f.value || f.value.startsWith('$')) return f;
     const titles = await loadTitles(source, model, new Map([[f.to, new Set([f.value])]]));
     return { ...f, text: titles.get(`${f.to}:${f.value}`) ?? f.text };

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { PageDef } from '@specdesk/spec/browser';
+import { FILTER_VALUES, type PageDef } from '@specdesk/spec/browser';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
@@ -37,6 +37,14 @@ export function PageFilters({
   const [picked, setPicked] = useState<Picked>();
   const filters = pageFilters(model, page, query, o);
   if (!filters.length) return null;
+  /** The values of a text are known when the blocks are; until then there is the chosen one. */
+  const optionsOf = (f: PageFilterModel) => {
+    if (f.kind !== 'value') return f.options ?? [];
+    const known = shown?.find((x) => x.name === f.name)?.options ?? [];
+    return !f.value || known.some((x) => x.value === f.value)
+      ? known
+      : [...known, { value: f.value, label: f.value }];
+  };
   const nameOf = (f: PageFilterModel) =>
     !f.value
       ? ''
@@ -78,25 +86,28 @@ export function PageFilters({
                 <NativeSelect
                   id={id}
                   className="w-52 max-sm:w-full"
-                  value={f.value.includes(DAYS) ? DAYS : f.value}
+                  value={f.kind === 'period' && f.value.includes(DAYS) ? DAYS : f.value}
                   onChange={(e) => {
                     const { value } = e.target;
-                    if (value !== DAYS) return choose(value);
+                    if (f.kind !== 'period' || value !== DAYS) return choose(value);
                     const { from, to } = periodDays(f.value, model, o);
                     choose(from + DAYS + to);
                   }}
                 >
                   <option value="">{t('filter.all', lang)}</option>
-                  {f.options?.map((x) => (
+                  {optionsOf(f).map((x) => (
                     <option key={x.value} value={x.value}>
                       {x.label}
                     </option>
                   ))}
+                  {shown?.some((x) => x.name === f.name && x.more) ? (
+                    <option disabled>{t('filter.most', lang, { n: FILTER_VALUES })}</option>
+                  ) : null}
                   {f.kind === 'period' ? (
                     <option value={DAYS}>{t('filter.days', lang)}</option>
                   ) : null}
                 </NativeSelect>
-                {f.value.includes(DAYS) ? (
+                {f.kind === 'period' && f.value.includes(DAYS) ? (
                   <Days label={f.label} value={f.value} onChange={choose} />
                 ) : null}
               </div>

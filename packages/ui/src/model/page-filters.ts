@@ -4,8 +4,11 @@
  * An address without a filter takes the default; one with an empty value (`?period=`) takes none.
  */
 import {
+  FILTER_VALUES,
   PAGE_PERIODS,
   can,
+  currentOnly,
+  farField,
   filterProblem,
   filteredObject,
   localDate,
@@ -35,7 +38,8 @@ import {
 } from './picks.js';
 import { addPeriods, periodStart } from '@specdesk/spec/browser';
 import { dayRange, periodRange } from './periods.js';
-import { fieldOf, inZone, objectDef, type ViewOptions } from './views.js';
+import type { DataSource } from './source.js';
+import { fieldAt, inZone, objectDef, type ViewOptions } from './views.js';
 
 export interface PageFilterModel {
   name: string;
@@ -45,8 +49,10 @@ export interface PageFilterModel {
   value: string;
   /** The value in words; "All" when nothing is chosen. */
   text: string;
-  /** Periods, or the options of the field. */
+  /** Periods, the options of the field, or the values its records have (`withValues`). */
   options?: { value: string; label: string }[];
+  /** There are more values than these. */
+  more?: true;
   /** The object a link is picked from, or `user`. */
   to?: string;
   /** Chosen by the address, not by the default. */
@@ -116,7 +122,12 @@ export function periodDays(
 const readableOn = (model: SpecModel, f: PageFilter, o: ViewOptions): [ObjectDef, string][] =>
   Object.entries(f.on).flatMap(([name, field]): [ObjectDef, string][] => {
     const def = model.objects.find((d) => d.name === name);
-    return def && can(def, o.roles, 'read') ? [[def, field]] : [];
+    // Behind a link to what they may not read, everything is empty: nothing to choose.
+    const way = def ? (farField(model.objects, def, field)?.links ?? []) : [];
+    const reads = (d: ObjectDef | undefined) => !!d && can(d, o.roles, 'read');
+    return def && [def, ...way.map((l) => model.objects.find((d) => d.name === l.to))].every(reads)
+      ? [[def, field]]
+      : [];
   });
 
 /** The filters a page offers these roles, as the address has them. A value that cannot be is none. */
@@ -132,7 +143,7 @@ export function pageFilters(
     const target = f.to && f.to !== 'user' ? model.objects.find((d) => d.name === f.to) : undefined;
     if (!first || (target && !can(target, o.roles, 'read'))) return [];
     const [def, name] = first;
-    const field = name === 'id' ? undefined : fieldOf(def, name, o.lang);
+    const field = name === 'id' ? undefined : fieldAt(model, def, name, o.lang);
     const raw = q.get(f.name);
     const wanted = raw ?? f.default ?? '';
     const options =
@@ -151,7 +162,9 @@ export function pageFilters(
         ? parsePagePeriod(wanted) !== undefined
         : f.kind === 'choice'
           ? options!.some((x) => x.value === wanted)
-          : !filterProblem(name, { type: 'link', to: f.to }, 'eq', wanted);
+          : f.kind === 'value'
+            ? wanted !== ''
+            : !filterProblem(name, { type: 'link', to: f.to }, 'eq', wanted);
     const value = fits ? wanted : '';
     return [
       {
@@ -163,13 +176,52 @@ export function pageFilters(
           ? t('filter.all', o.lang)
           : f.kind === 'period'
             ? periodText(value, o.lang)
-            : (options?.find((x) => x.value === value)?.label ?? dynamicText(value, o.lang)),
+            : (options?.find((x) => x.value === value)?.label ??
+              (f.kind === 'value' ? value : dynamicText(value, o.lang))),
         ...(options ? { options } : {}),
         ...(f.to ? { to: f.to } : {}),
         set: raw !== null,
       },
     ];
   });
+}
+
+/**
+ * A filter by a text with the values there are (faz-37/04): those the reader finds in the records
+ * of its objects, the most frequent ones when there are too many, in the order of their language.
+ */
+export async function withValues(
+  source: DataSource,
+  model: SpecModel,
+  page: PageDef,
+  f: PageFilterModel,
+  o: ViewOptions,
+): Promise<PageFilterModel> {
+  const def = f.kind === 'value' && page.filters?.find((x) => x.name === f.name);
+  if (!def) return f;
+  const counts = new Map<string, number>();
+  let more = false;
+  const read = async ([object, field]: [ObjectDef, string]) => {
+    const only = currentOnly(object, '');
+    const rows = await source.aggregate(
+      object.name,
+      both(`group=${field}&count&_top=${FILTER_VALUES}`, only),
+    );
+    for (const { key, others, values } of rows)
+      if (others) more = true;
+      else if (key) counts.set(key, (counts.get(key) ?? 0) + Number(values[0] ?? 0));
+  };
+  // Without its values the filter still says what is chosen, and the page has the rest.
+  await Promise.all(readableOn(model, def, o).map((x) => read(x).catch(() => undefined)));
+  const most = [...counts].sort((a, b) => b[1] - a[1]).slice(0, FILTER_VALUES);
+  const values = new Set(most.map(([v]) => v));
+  if (f.value) values.add(f.value);
+  const { compare } = new Intl.Collator(o.lang, { numeric: true });
+  return {
+    ...f,
+    options: [...values].sort(compare).map((value) => ({ value, label: value })),
+    ...(more || counts.size > FILTER_VALUES ? { more: true } : {}),
+  };
 }
 
 /** The page's address with another choice; '' stands for "all". */

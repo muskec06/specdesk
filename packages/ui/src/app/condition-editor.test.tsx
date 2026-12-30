@@ -180,10 +180,23 @@ describe('condition editor', () => {
     await settled(4);
     await save();
     expect(files['views/_app.yaml']).toContain('status[in]=draft,sent&order_date[lt]=$today-7d');
+    // The first day of a period is moved by whole ones, so it has no unit to choose.
+    await pick(`${name} 2 Value: compare with`, 'start of this month');
+    await settled(1);
+    expect(screen.queryByRole('combobox', { name: `${name} 2 Value: unit` })).toBeNull();
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: `${name} 2 Value: plus or minus` }),
+      '-1',
+    );
+    await userEvent.tab();
+    await settled(2);
+    await save();
+    await waitFor(() => expect(files['views/_app.yaml']).toContain('order_date[lt]=$month-1'));
+    await waitFor(() => expect(screen.queryByText(/unsaved change/)).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: `${name} 1 Remove` }));
     await settled(1);
     await save();
-    expect(files['views/_app.yaml']).toMatch(/filter: ["']?order_date\[lt\]=\$today-7d/);
+    expect(files['views/_app.yaml']).toMatch(/filter: ["']?order_date\[lt\]=\$month-1/);
   }, 30_000);
 
   it('keeps the text at hand, and shows only it for what it cannot say', async () => {

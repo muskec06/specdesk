@@ -1601,7 +1601,7 @@ export function createRecordService(
     });
 
   /**
-   * A filter over a link (`machine.hall=north`, D-355): records whose linked record is one of
+   * A filter over one or two links (`machine.hall=north`, D-355): records whose linked record is one of
    * those the caller may read and meets it. One they may not read is as empty as no link, as in
    * the groups of a report. Undefined: the field is no link.
    */
@@ -1616,13 +1616,11 @@ export function createRecordService(
       return undefined;
     const f = linkFilterField(modelFor(model, ctx.roles).objects, def, c.field);
     if (!f) throw new DataError(`${def.name}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
-    const t = info(f.object);
-    const scope = rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
-    return linkedCondition(c, { ...f, app, links: [f.object] }, colOf, condition, () => [
-      sql`tenant_id = ${ctx.tenantId}`,
-      sql`deleted_at IS NULL`,
-      ...(scope ? [scope] : []),
-    ]);
+    return linkedCondition(c, { ...f, app }, colOf, condition, (object) => {
+      const t = info(object);
+      const scope = rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
+      return [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`, ...(scope ? [scope] : [])];
+    });
   };
 
   /** The rows of a list by group (faz-29/03c): choices in their order, links by their name. */

@@ -97,6 +97,18 @@ describe('view helpers', () => {
   });
 
   it('shows dynamic values in words and empties links that depend on a field', () => {
+    expect(
+      ['$month', '$month-1', '$year+1', '$quarter-3'].map((v) => dynamicText(v, 'en')),
+    ).toEqual([
+      'start of this month',
+      'start of last month',
+      'start of this year + 1',
+      'start of this quarter − 3',
+    ]);
+    expect(['$week', '$year-1'].map((v) => dynamicText(v, 'tr'))).toEqual([
+      'bu hafta başı',
+      'geçen yıl başı',
+    ]);
     expect(['$user', '$now', '$now-4h', '$today 7d', 'x'].map((v) => dynamicText(v, 'en'))).toEqual(
       ['me', 'now', 'now − 4 h', 'today + 7 days', 'x'],
     );

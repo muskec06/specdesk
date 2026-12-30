@@ -74,7 +74,41 @@ describe('filters of a page (faz-30/02a)', () => {
     ).toEqual([
       "5 VW001 unknown object 'ordr'",
       "6 VW002 unknown field 'dya'",
-      "7 VW003 'lines' is int; a page filter reads a date, select, bool or link field, or id",
+      "7 VW003 'lines' is int; a page filter reads a date, select, bool, link or text field, or id",
+    ]);
+  });
+
+  it('goes over links and by a text (faz-37/04)', () => {
+    const r = load(
+      `      name: { on: { order: customer.name, customer: name, bill: payer.customer.name }, default: Acme }
+      state: { on: { bill: payer.status } }
+`,
+      '[{ list: { object: order } }, { list: { object: bill } }]',
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.pages![0]!.filters).toEqual([
+      {
+        name: 'name',
+        kind: 'value',
+        on: { order: 'customer.name', customer: 'name', bill: 'payer.customer.name' },
+        default: 'Acme',
+      },
+      { name: 'state', kind: 'choice', on: { bill: 'payer.status' } },
+    ]);
+    expect(
+      errors(`      a: { on: { order: customer.nam } }
+      b: { on: { order: lines.x } }
+      c: { on: { order: customer.name, bill: sent_at } }
+`),
+    ).toEqual([
+      "5 VW002 unknown field 'nam'",
+      "6 VW003 'lines' is int; a dot leads through a link",
+      "7 VW018 'bill.sent_at' is datetime, not text like 'order.customer.name'",
+    ]);
+    // The link itself is for the boss alone: so is what lies behind it.
+    expect(modelFor(r.model!, ['clerk']).pages![0]!.filters!.map((f) => f.on)).toEqual([
+      { customer: 'name' },
+      { bill: 'payer.status' },
     ]);
   });
 
