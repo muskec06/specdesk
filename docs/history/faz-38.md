@@ -1,4 +1,17 @@
-# faz-38: handoff notes
+# Phase 38 — Sure by itself (done)
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-only-the-tests-a-change-touches](../steps/faz-38/01-only-the-tests-a-change-touches.md) | done | 1a7bbce |
+| [02-a-hook-asks-the-platform](../steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
+| [03-a-hook-knows-its-fields](../steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
+| [04-any-two-specs](../steps/faz-38/04-any-two-specs.md) | done | 051785c |
+| [05a-notices-in-the-language-of-the-reader](../steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | done | d854279 |
+| [05b-no-name-from-the-files](../steps/faz-38/05b-no-name-from-the-files.md) | done | 06fe486 |
+| [06-records-that-follow-a-change](../steps/faz-38/06-records-that-follow-a-change.md) | done | 8ff4b7d |
+| [07-phase-38-close](../steps/faz-38/07-phase-38-close.md) | done | 4376532 |
+
+## Handoff notes
 
 ### faz-38/01 — done (1a7bbce)
 
@@ -36,3 +49,11 @@
 - Run: `SPECDESK_ANY_CASES=200 SPECDESK_ANY_SEED=5 npx vitest run packages/core/src/migrate/any-specs.test.ts`
 - Decision: D-369.
 - Open: tables are empty in these tests; attachment to multiselect (both `jsonb`) and one file to several change no column type, so old values stay as they were.
+
+### faz-38/05a — done (d854279)
+
+- What there is: core/notify/title.ts (`titleWords`, `plainTitle`, `saidTitle`), `ruleTitle` and `readableWords` in core/data/notices.ts, column `notifications.words` (platform schema 40), `sayTitle` in ui/model/notice-title.ts, `noticeTitle` in ui/model/inbox.ts for the bell and the emails; `title` of `notify`, `reminders` and `ctx.notify` by language; studio keeps the other languages (`withNoticeText`).
+- For the next step: `emails` of an object still take one text (packages/spec/src/emails.ts, cli/src/emails.ts `emailLang`); i18n.ts skips `emails` until then.
+- Run: `npx vitest run packages/cli/src/notice-titles.test.ts`
+- Decision: D-370. The step was split: 05b has the history, `--lang`, `emails` and one error for one mistake.
+- Open: notices from before this version keep their one text; a title of a platform notice (`Acme needs your approval`) names records as before.

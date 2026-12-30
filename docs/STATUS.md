@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-phase-38-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-30-faz-38-ara.md](reports/2026-12-30-faz-38-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
+**Next step:** 01-a-hook-is-checked-where-it-is-written
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-30-faz-38-faz-sonu.md](reports/2026-12-30-faz-38-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38
 
 ## Phases
 
@@ -50,22 +50,30 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 35 | In real hands | done |
 | 36 | The first hour | done |
 | 37 | To the last mile | done |
-| 38 | Sure by itself | active |
+| 38 | Sure by itself | done |
+| 39 | Told in time | active |
 
-## Phase 38 — Sure by itself
+## Phase 39 — Told in time
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | done | 1a7bbce |
-| [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
-| [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
-| [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | done | 051785c |
-| [05a-notices-in-the-language-of-the-reader](steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | done | d854279 |
-| [05b-no-name-from-the-files](steps/faz-38/05b-no-name-from-the-files.md) | done | 06fe486 |
-| [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | done | 8ff4b7d |
-| [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
+| [01-a-hook-is-checked-where-it-is-written](steps/faz-39/01-a-hook-is-checked-where-it-is-written.md) | pending | |
+| [02-refused-in-their-language](steps/faz-39/02-refused-in-their-language.md) | pending | |
+| [03-a-change-in-one-go](steps/faz-39/03-a-change-in-one-go.md) | pending | |
+| [04-seen-before-it-is-sent](steps/faz-39/04-seen-before-it-is-sent.md) | pending | |
+| [05-days-that-count](steps/faz-39/05-days-that-count.md) | pending | |
+| [06-phase-39-close](steps/faz-39/06-phase-39-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/07 — done (4376532)
+
+- What there is: eval `tool-loans` (app `packages/evals/apps/tools-start`), an acceptance run with bicycle repairs, a review of the phase (three medium, seven low, all mended but the blind spots of HK003, which the docs now name).
+- Mended: linked titles in notices are asked for again when read (`openLinks` in core/data/notices.ts), erasing takes notices of other records, `someRows` in records.ts tells only who may open the record, the hook of a transition that writes itself is told so (`OWN_RECORD`), `missingInDatabase` in core/db/faults.ts.
+- For the next step: 39/01 needs the types of `@specdesk/core` in the command line; `typescript` is already loaded by cli/src/mcp-write.ts.
+- Run: `npx vitest run packages/cli/src/notice-titles.test.ts packages/cli/src/old-names.test.ts packages/cli/src/db-move.test.ts`
+- Decision: D-373.
+- Open: refusals are English, hooks are not checked against their types; phase 39 has both.
 
 ### faz-38/06 — done (8ff4b7d)
 
@@ -83,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/old-names.test.ts`
 - Decision: D-371.
 - Open: labels that went before schema 41 are not known (the name is made readable); an organisation taken out does not carry old labels; a plain email text in an app with two languages now gives the warning IN001.
-
-### faz-38/05a — done (d854279)
-
-- What there is: core/notify/title.ts (`titleWords`, `plainTitle`, `saidTitle`), `ruleTitle` and `readableWords` in core/data/notices.ts, column `notifications.words` (platform schema 40), `sayTitle` in ui/model/notice-title.ts, `noticeTitle` in ui/model/inbox.ts for the bell and the emails; `title` of `notify`, `reminders` and `ctx.notify` by language; studio keeps the other languages (`withNoticeText`).
-- For the next step: `emails` of an object still take one text (packages/spec/src/emails.ts, cli/src/emails.ts `emailLang`); i18n.ts skips `emails` until then.
-- Run: `npx vitest run packages/cli/src/notice-titles.test.ts`
-- Decision: D-370. The step was split: 05b has the history, `--lang`, `emails` and one error for one mistake.
-- Open: notices from before this version keep their one text; a title of a platform notice (`Acme needs your approval`) names records as before.
 
 ## Tried and dropped
 - (none)
