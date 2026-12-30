@@ -202,26 +202,31 @@ try {
   };
   const marks = async (name) => {
     const group = page.getByRole('group', { name, exact: true });
+    const fold = group.locator('details', { hasText: 'Marks' }).first();
+    // The form is drawn anew after each change, late on a busy machine, and folded then: that may
+    // fall between a look and a click, so what is done in the fold opens it and tries again.
+    const inFold = async (act) => {
+      for (let i = 0; ; i++) {
+        try {
+          if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
+          return await act({ timeout: 1_000 });
+        } catch (e) {
+          if (e.name !== 'TimeoutError' || i === 9) throw e;
+        }
+      }
+    };
     for (const [word, n] of [
       ['Critical when', '80'],
       ['Warning when', '70'],
     ]) {
-      const fold = group.locator('details', { hasText: 'Marks' }).first();
       const own = page.getByRole('combobox', { name: `${name} Marks: ${word}`, exact: true });
-      // The form is drawn anew after the change before this one, late on a busy machine: folded.
-      for (let i = 0; i < 20 && !(await own.isVisible()); i++) {
-        if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
-        await page.waitForTimeout(250);
-      }
-      await own.selectOption('>');
-      await page
-        .getByRole('spinbutton', { name: new RegExp(`${word}, `) })
-        .nth(0)
-        .waitFor();
-      if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
       const limit = group.getByRole('spinbutton', { name: new RegExp(`${word}, `) });
-      await limit.fill(n);
-      await limit.press('Tab');
+      await inFold((t) => own.selectOption('>', t));
+      await inFold((t) => limit.waitFor(t));
+      await inFold(async (t) => {
+        await limit.fill(n, t);
+        await limit.press('Tab', t);
+      });
     }
   };
   let name = await block('kpi', 'signal:temperature', 2);
