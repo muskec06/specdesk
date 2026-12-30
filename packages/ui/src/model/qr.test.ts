@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  BinaryBitmap,
+  DecodeHintType,
+  GlobalHistogramBinarizer,
+  QRCodeReader,
+  RGBLuminanceSource,
+} from '@zxing/library';
 import { describe, expect, it } from 'vitest';
 import { qrCode, qrPath } from './qr.js';
 
@@ -26,6 +33,24 @@ describe('QR codes (faz-26/01b)', () => {
         "4e71bbf98fe1",
       ]
     `);
+  });
+
+  it('is read, whatever the address', () => {
+    const exact = new Map([[DecodeHintType.PURE_BARCODE, true]]);
+    const px = 3;
+    for (let i = 0; i < 200; i++) {
+      const text = `https://app.example.com/item/${randomUUID()}`.slice(0, 30 + (i % 40));
+      const m = qrCode(text)!;
+      const n = (m.length + 8) * px;
+      const light = Uint8ClampedArray.from({ length: n * n }, (_, k) => {
+        const [r, c] = [Math.floor(k / n / px) - 4, Math.floor((k % n) / px) - 4];
+        return m[r]?.[c] ? 0 : 255;
+      });
+      const picture = new BinaryBitmap(
+        new GlobalHistogramBinarizer(new RGBLuminanceSource(light, n, n)),
+      );
+      expect(new QRCodeReader().decode(picture, exact).getText()).toBe(text);
+    }
   });
 
   it('grows with the text and says when it is too long', () => {

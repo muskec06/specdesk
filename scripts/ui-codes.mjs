@@ -64,23 +64,38 @@ try {
   const empty = await (await browser.newContext()).newPage();
   const read = async (locator, name) => {
     const png = await locator.screenshot({ path: `${OUT}/${name}.png` });
-    for (const scale of [1, 1.5, 0.75, 2, 1.25, 1.1, 0.9, 1.75, 1.35, 0.6]) {
+    // ZXing misses the corner mark of a few codes that stand quite straight (7 in 1000 addresses, and
+    // each run has new ones); held a little askew, as by hand, it reads them.
+    const views = [
+      ...[1, 1.5, 0.75, 2, 1.25, 1.1, 0.9, 1.75, 1.35, 0.6].map((scale) => [scale, 0]),
+      ...[3, -3, 7, -7, 12].flatMap((turn) => [1, 1.5, 2].map((scale) => [scale, turn])),
+    ];
+    for (const [scale, turn] of views) {
       const { w, h, grey } = await empty.evaluate(
-        async ([src, scale]) => {
+        async ([src, scale, turn]) => {
           const img = new globalThis.Image();
           img.src = src;
           await img.decode();
           const c = globalThis.document.createElement('canvas');
-          [c.width, c.height] = [img.width * scale, img.height * scale];
+          const [iw, ih] = [img.width * scale, img.height * scale];
+          const rim = turn ? 0.2 * Math.max(iw, ih) : 0;
+          [c.width, c.height] = [iw + rim, ih + rim];
           const g = c.getContext('2d');
-          g.drawImage(img, 0, 0, c.width, c.height);
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, c.width, c.height);
+          if (turn) {
+            g.translate(c.width / 2, c.height / 2);
+            g.rotate((turn * Math.PI) / 180);
+            g.translate(-iw / 2, -ih / 2);
+          }
+          g.drawImage(img, 0, 0, turn ? iw : c.width, turn ? ih : c.height);
           const { data } = g.getImageData(0, 0, c.width, c.height);
           const grey = [];
           for (let i = 0; i < data.length; i += 4)
             grey.push((data[i] + 2 * data[i + 1] + data[i + 2]) >> 2);
           return { w: c.width, h: c.height, grey };
         },
-        [`data:image/png;base64,${png.toString('base64')}`, scale],
+        [`data:image/png;base64,${png.toString('base64')}`, scale, turn],
       );
       try {
         const got = new MultiFormatReader().decode(
