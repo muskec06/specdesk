@@ -409,9 +409,18 @@ it('is silenced for a key that has no record (D-357)', async () => {
     sql`SELECT id FROM sd_core.users WHERE email = 'ann@x.test'`,
   );
   const as = (role: string) => ({ tenantId: tenant, userId: ann!.id, roles: [role] });
-  expect(await silence.keys(as('chief'))).toEqual([{ signal: 'queue', told: true, silenced: [] }]);
+  // Those of records are told of too, never to be silenced here (D-364).
+  const ofRecords = ['heat', 'mode', 'load'].map((signal) => ({
+    signal,
+    told: false,
+    silenced: [],
+  }));
+  expect(await silence.keys(as('chief'))).toEqual([
+    { signal: 'queue', told: true, silenced: [] },
+    ...ofRecords,
+  ]);
   // Who may not read it learns nothing of it.
-  expect(await silence.keys(as('fitter'))).toEqual([]);
+  expect(await silence.keys(as('fitter'))).toEqual(ofRecords);
   const set = (role: string, signal: string, keys: unknown[], hours: number | null) =>
     silence.setKeys(as(role), signal, keys as string[], hours);
   await expect(set('fitter', 'queue', ['desk'], 1)).rejects.toThrow('PL052');
