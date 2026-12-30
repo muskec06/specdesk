@@ -57,7 +57,11 @@ export const MIGRATION_CODES = {
   },
   MG014: {
     title: 'records have an option that goes',
-    hint: 'move those records first, or keep the option; nothing was changed',
+    hint: 'specdesk db move <dir> <object>.<field> <old>=<new> --user <email> gives them another one; or keep the option; nothing was changed',
+  },
+  MG015: {
+    title: 'values cannot be moved',
+    hint: 'specdesk db move <dir> <object>.<field> <old>=<new> [...], or =<value> for empty ones; nothing was changed',
   },
   MG011: {
     title: 'recompute needs the spec',

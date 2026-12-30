@@ -587,7 +587,7 @@ function objectPaths(
           operationId: `update_${o.name}`,
           tags: tag,
           summary: `Update a ${label} record (needs its version)`,
-          parameters: [IF_MATCH],
+          parameters: [IF_MATCH, SAME_PARAM],
           requestBody: {
             required: true,
             content: { 'application/json': { schema: ref(`${name}Patch`) } },
@@ -2097,6 +2097,12 @@ const filterBody = (required: string[]): Json => ({
   },
 });
 
+const SAME_PARAM = {
+  name: 'same',
+  in: 'query',
+  description: 'keep: values that change nothing make no version and no line in the history',
+  schema: { type: 'string', enum: ['keep'] },
+};
 const OLD_NAMES: Json = {
   type: 'object',
   description: 'labels of a step and of options that the app does not have any more',

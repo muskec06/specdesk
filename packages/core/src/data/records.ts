@@ -3,6 +3,7 @@ import { rollupsOf } from '@specdesk/spec';
 import { fillCopies, follow } from './copies.js';
 import { joinFar } from './far.js';
 import { recount, recountRecords } from './rollups.js';
+import { Same, changedSince, same } from './same.js';
 import {
   amendBlocker,
   amendValues,
@@ -342,6 +343,7 @@ export function createRecordService(
   model: SpecModel,
   opts: { hooks?: Hooks; notifier?: Notifier; pdf?: PdfRenderer; files?: FileStore } = {},
 ): RecordService {
+  const setup = opts;
   const notifier = opts.notifier ?? createNotifier();
   const may = (ctx: Ctx, def: ObjectDef, op: Operation) => {
     checkLimits(ctx, def.name, op);
@@ -1731,6 +1733,24 @@ export function createRecordService(
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'update'));
       checkId(object, id);
+      if (opts.keepSame) {
+        let was: Doc | undefined;
+        try {
+          return await db.transaction(async (tx) => {
+            const inner = createRecordService(tx, model, setup);
+            was = await inner.get(ctx, object, id);
+            const mark = uuidv7();
+            const now = await inner.update(ctx, object, id, patch, { ...opts, keepSame: false });
+            // A hook may have changed what the caller does not see: the history says it.
+            if (was && same(was, now) && !(await changedSince(tx, ctx, app, object, id, mark)))
+              throw new Same();
+            return now;
+          });
+        } catch (e) {
+          if (e instanceof Same) return was!;
+          throw e;
+        }
+      }
       const { version, ...rest } = patch;
       const denied = fieldIssues(ctx, o.def, rest);
       const keyed = await resolveKeys(ctx, object, o.def, rest);

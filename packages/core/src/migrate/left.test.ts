@@ -7,7 +7,7 @@ import { createPlatform } from '../platform/index.js';
 import { toPhysical } from '../schema/index.js';
 import type { Db } from '../db/types.js';
 import { sql, testDb } from '../db/index.js';
-import { applyMigration, planMigration } from './index.js';
+import { applyMigration, countEmpty, moveValues, planMigration } from './index.js';
 
 const app = (states: string, field = 'status', size = 'small, large'): SpecModel => {
   const r = loadSpec([
@@ -116,4 +116,23 @@ it('lets another order and more options pass, and one nobody has go', async () =
   expect(await refused(first)).toEqual([]);
   // What is stored knows the rule, not the list twice.
   expect((await planMigration(db, toPhysical(more))).ops).toEqual([]);
+});
+
+it('moves them while the field is renamed too, and back again (faz-38/06)', async () => {
+  const next = app('open, done, fixed', 'state');
+  const to = toPhysical(next);
+  const counts = async () =>
+    (await refused(next)).map((x) => /MG014 (\d+) .*'(\w+)'/.exec(x)?.slice(1).join(' '));
+  const was = await counts();
+  expect(was.some((x) => x?.endsWith('planned'))).toBe(true);
+  const moved = await moveValues(db, next, to, 'call.state', [{ from: 'planned', to: 'done' }]);
+  expect(moved[0]!.count).toBeGreaterThan(0);
+  expect((await counts()).some((x) => x?.endsWith('planned'))).toBe(false);
+  // The spec of before, taken up again, finds what it does not know.
+  expect((await refused(first))[0]).toMatch(/'done', which is no option/);
+  await moveValues(db, first, toPhysical(first), 'call.status', [{ from: 'done', to: 'planned' }]);
+  expect(await refused(first)).toEqual([]);
+  await applyMigration(db, toPhysical(first), { model: first });
+  expect(await countEmpty(db, first, toPhysical(first))).toEqual([]);
+  expect((await planMigration(db, toPhysical(first))).ops).toEqual([]);
 });

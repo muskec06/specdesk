@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * What a changed spec asks of the records that are there (faz-38/06, D-372): those with an option
+ * that goes get another one, and those that are empty a value. Done before or after the migration,
+ * all organisations at once and all or nothing, with a line in the history of each record.
+ */
+import { copiesOver, type Field, type SpecModel } from '@specdesk/spec';
+import { writeAudit } from '../data/audit.js';
+import { validateRecord } from '../data/validate.js';
+import { ident, sql, unsafeRaw } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import {
+  literal,
+  quoteIdent,
+  tableRef,
+  type Column,
+  type PhysicalSchema,
+  type Table,
+} from '../schema/physical.js';
+import { diffSchemas } from './diff.js';
+import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
+import { MIGRATE_LOCK, MigrationError, readSnapshot, storeSnapshot } from './store.js';
+
+/** Records with `from` get `to`; '' stands for those that are empty. */
+export interface ValueMove {
+  from: string;
+  to: string;
+}
+
+export interface MovedValues extends ValueMove {
+  count: number;
+  deleted: number;
+}
+
+class Rollback extends Error {}
+const BATCH = 500;
+const FILLS = ['text', 'longtext', 'select', 'int', 'decimal', 'money', 'bool', 'date', 'datetime'];
+
+const refuse = (target: string, message: string): never => {
+  throw new MigrationError([{ target, code: 'MG015', message }]);
+};
+
+/** The table and column as they are in the database now; undefined when they are still to come. */
+export function placeNow(
+  old: PhysicalSchema | undefined,
+  next: PhysicalSchema,
+  table: string,
+  column: string,
+): { table: Table; column: Column } | undefined {
+  const t = next.tables.find((x) => x.name === table);
+  const c = t?.columns.find((x) => x.name === column);
+  const was =
+    old?.tables.find((x) => x.name === table) ?? old?.tables.find((x) => x.name === t?.renamedFrom);
+  const now =
+    was?.columns.find((x) => x.name === column) ??
+    was?.columns.find((x) => x.name === c?.renamedFrom);
+  return was && now ? { table: was, column: now } : undefined;
+}
+
+/** Lets `values` into a column whose rule is still the one of the spec before. */
+async function admit(
+  tx: Db,
+  schema: string,
+  at: { table: Table; column: Column },
+  values: string[],
+) {
+  const { check, name } = at.column;
+  if (!check) return;
+  const T = tableRef(schema, at.table.name);
+  const expr = `(${check.expr}) OR ${quoteIdent(name)} IN (${values.map(literal).join(', ')})`;
+  await tx.exec(`ALTER TABLE ${T} DROP CONSTRAINT IF EXISTS ${quoteIdent(check.name)};`);
+  await tx.exec(`ALTER TABLE ${T} ADD CONSTRAINT ${quoteIdent(check.name)} CHECK (${expr});`);
+  // The next migration finds this rule, and puts the one of the spec in its place.
+  at.column.check = { name: check.name, expr };
+}
+
+/**
+ * `path` is `<object>.<field>`, or `<object>.<table>.<field>` for a row of a table. Throws
+ * MigrationError and changes nothing when a move cannot be.
+ */
+export async function moveValues(
+  db: Db,
+  model: SpecModel,
+  next: PhysicalSchema,
+  path: string,
+  moves: readonly ValueMove[],
+  opts: { userId?: string; dryRun?: boolean } = {},
+): Promise<MovedValues[]> {
+  const [object = '', first = '', second, ...rest] = path.split('.');
+  const def = model.objects.find((o) => o.name === object);
+  const top = def?.fields.find((f) => f.name === first);
+  const field = second === undefined ? top : top?.fields?.find((f) => f.name === second);
+  if (!def || !top || !field || rest.length)
+    return refuse(path, `no field '${path}' in the spec; name it as <object>.<field>`);
+  const values = checked(path, field, moves);
+  const child = second !== undefined;
+  const tableName = child ? `${object}__${first}` : object;
+  const out: MovedValues[] = [];
+  const run = async (tx: Db) => {
+    await tx.query(sql`SELECT pg_advisory_xact_lock(${MIGRATE_LOCK})`);
+    const old = await readSnapshot(tx, next.schema);
+    const at = placeNow(old, next, tableName, field.name);
+    if (!old || !at) return refuse(path, 'the database does not have it yet: db apply first');
+    const column = next.tables
+      .find((t) => t.name === tableName)!
+      .columns.find((c) => c.name === field.name)!;
+    if (at.column.type !== column.type)
+      return refuse(path, `it is still ${at.column.type} in the database: db apply first`);
+    // Nobody writes an old value while they go.
+    await tx.exec(
+      `LOCK TABLE ${tableRef(next.schema, at.table.name)} IN SHARE ROW EXCLUSIVE MODE;`,
+    );
+    if (field.options) {
+      const to = values.map((m) => String(m.value));
+      await admit(tx, next.schema, at, to);
+    }
+    for (const m of values)
+      out.push(
+        await one(
+          tx,
+          model,
+          next.schema,
+          { object, table: first, child },
+          field,
+          at,
+          m,
+          opts.userId,
+        ),
+      );
+    // What follows the field in other records says the same as it, without a line of its own.
+    if (field.options && !child)
+      for (const g of copiesOver(model, object))
+        for (const { copy, reads } of g.items) {
+          if (reads !== field.name || copy.links.at(-1)!.to !== object || !copy.field.options)
+            continue;
+          const there = placeNow(old, next, g.def.name, copy.field.name);
+          if (there?.column.type !== 'text') continue;
+          const keeps = new Set(copy.field.options.map((o) => o.value));
+          const due = values.filter((m) => m.from && !keeps.has(m.from));
+          if (!due.length) continue;
+          await admit(
+            tx,
+            next.schema,
+            there,
+            due.map((m) => String(m.value)),
+          );
+          for (const m of due)
+            await tx.query(sql`UPDATE ${ident(next.schema, there.table.name)}
+              SET ${ident(there.column.name)} = ${m.value} WHERE ${ident(there.column.name)} = ${m.from}`);
+        }
+    if (out.some((m) => m.count)) {
+      const plan = diffSchemas(old, next);
+      // Formulas and counts are of the new spec: worked out now, or with the migration to it.
+      if (plan.ops.length || plan.refused.length)
+        old.moved = [...new Set([...(old.moved ?? []), object])];
+      else
+        for (const o of recomputeOrder(model, [object])) await recomputeObject(tx, model, next, o);
+    }
+    await storeSnapshot(tx, old);
+    if (opts.dryRun) throw new Rollback();
+  };
+  try {
+    await db.transaction(run);
+  } catch (e) {
+    if (e instanceof Rollback) return out;
+    if (e instanceof LimitError)
+      throw new MigrationError([{ target: path, code: 'MG012', message: e.message }]);
+    if ((e as { code?: string }).code === '23505')
+      return refuse(
+        path,
+        'some records would have the same values as another one, which is unique',
+      );
+    throw e;
+  }
+  return out;
+}
+
+type Checked = ValueMove & { value: unknown };
+
+/** The new values as the database takes them. */
+function checked(path: string, field: Field, moves: readonly ValueMove[]): Checked[] {
+  if (field.live) return refuse(path, `it follows ${field.fetch!}: move that one`);
+  if (field.computed !== undefined || field.rollup) return refuse(path, 'it is computed');
+  if (!FILLS.includes(field.type))
+    return refuse(path, `a ${field.type} field is not filled this way: data import does it`);
+  if (new Set(moves.map((m) => m.from)).size < moves.length)
+    return refuse(path, 'one old value has two new ones');
+  const options = field.options?.map((o) => o.value);
+  return moves.map((m) => {
+    if (m.from && !options)
+      return refuse(
+        path,
+        `a ${field.type} field has no options that go; =<value> fills empty ones`,
+      );
+    if (m.from && options!.includes(m.from))
+      return refuse(path, `'${m.from}' is still an option; only what the spec lacks is moved`);
+    const given = field.type === 'bool' && /^(true|false)$/.test(m.to) ? m.to === 'true' : m.to;
+    const plain: Field = { ...field, required: true, readonly: false };
+    const { values, issues } = validateRecord(
+      { name: '', fields: [plain] } as unknown as Parameters<typeof validateRecord>[0],
+      { [field.name]: given },
+      'update',
+      { system: true },
+    );
+    if (issues[0]) return refuse(path, issues[0].message);
+    return { ...m, value: values[field.name] };
+  });
+}
+
+async function one(
+  tx: Db,
+  model: SpecModel,
+  schema: string,
+  of: { object: string; table: string; child: boolean },
+  field: Field,
+  at: { table: Table; column: Column },
+  { from, to, value }: Checked,
+  userId: string | undefined,
+): Promise<MovedValues> {
+  const T = ident(schema, at.table.name);
+  const C = ident(at.column.name);
+  const main = of.child ? ident(schema, at.table.parent!.table) : T;
+  const has = from ? sql`${C} = ${from}` : sql`${C} IS NULL`;
+  const id = unsafeRaw(of.child ? 'parent_id' : 'id');
+  const out: MovedValues = { from, to, count: 0, deleted: 0 };
+  let last: string | undefined;
+  for (;;) {
+    const rows = await tx.query<{ id: string }>(sql`SELECT DISTINCT ${id} AS id FROM ${T}
+      WHERE ${has}${last ? sql` AND ${id} > ${last}::uuid` : sql``} ORDER BY 1 LIMIT ${BATCH}`);
+    if (!rows.length) return out;
+    last = rows.at(-1)!.id;
+    const ids = rows.map((r) => r.id);
+    await tx.query(
+      sql`UPDATE ${T} SET ${C} = ${value} WHERE ${id} = ANY(${ids}::uuid[]) AND ${has}`,
+    );
+    const docs = await tx.query<{ id: string; tenant_id: string; gone: boolean }>(
+      sql`UPDATE ${main} SET version = version + 1, updated_at = now(), updated_by = ${userId ?? null}
+        WHERE id = ANY(${ids}::uuid[]) RETURNING id, tenant_id, deleted_at IS NOT NULL AS gone`,
+    );
+    const lines = of.child
+      ? new Map(
+          (
+            await tx.query<{ id: string; n: number }>(sql`SELECT parent_id AS id, count(*)::int AS n
+              FROM ${T} WHERE parent_id = ANY(${ids}::uuid[]) GROUP BY 1`)
+          ).map((r) => [r.id, r.n]),
+        )
+      : undefined;
+    for (const d of docs) {
+      const n = lines?.get(d.id);
+      await writeAudit(tx, {
+        tenantId: d.tenant_id,
+        userId,
+        app: model.app.name,
+        object: of.object,
+        recordId: d.id,
+        action: 'update',
+        // A table says how many rows it has, as after any other change of a row (D-035).
+        changes: lines ? { [of.table]: [n, n] } : { [field.name]: [from || null, value] },
+      });
+      out.count++;
+      if (d.gone) out.deleted++;
+    }
+  }
+}

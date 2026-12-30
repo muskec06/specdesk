@@ -7232,6 +7232,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "same",
+            "in": "query",
+            "description": "keep: values that change nothing make no version and no line in the history",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "keep"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -9772,6 +9783,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "same",
+            "in": "query",
+            "description": "keep: values that change nothing make no version and no line in the history",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "keep"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -12092,6 +12114,17 @@
             "description": "Record version, e.g. \"3\" (instead of version in the body)",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "same",
+            "in": "query",
+            "description": "keep: values that change nothing make no version and no line in the history",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "keep"
+              ]
             }
           }
         ],
@@ -15455,6 +15488,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "same",
+            "in": "query",
+            "description": "keep: values that change nothing make no version and no line in the history",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "keep"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -17834,6 +17878,17 @@
             "description": "Record version, e.g. \"3\" (instead of version in the body)",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "same",
+            "in": "query",
+            "description": "keep: values that change nothing make no version and no line in the history",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "keep"
+              ]
             }
           }
         ],

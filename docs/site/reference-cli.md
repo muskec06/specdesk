@@ -18,6 +18,7 @@ usage: specdesk <command>
   package new|check <dir>        start or check a package (objects, views, hooks to reuse)
   add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check
   db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
+  db move <dir> <object>.<field> <old>=<new> [...] --user <email>   (records with an option that goes)
   db number <dir> <object> [--pglite <path>]   (numbers for records from before naming)
   db verify [--pglite <path>]   (was the history changed in the database itself?)
                                  migrate a database to the spec (or DATABASE_URL)
@@ -76,6 +77,7 @@ usage: specdesk package new <dir> [--name <name>]   start a package (specdesk.ya
 ```text
 usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]
        specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)
+       specdesk db move <dir> <object>.<field> <old>=<new> [...] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)
        specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)
   database: --pglite <path> (local file database) or DATABASE_URL
 ```

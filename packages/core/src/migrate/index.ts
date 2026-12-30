@@ -13,5 +13,7 @@ export {
 } from './diff.js';
 export { planSearchIndexes, searchIndexText, type SearchIndexChange } from './search-index.js';
 export { countBrokenChecks, type BrokenCheck } from './broken-checks.js';
+export { countEmpty, type EmptyValues } from './empty.js';
+export { moveValues, type MovedValues, type ValueMove } from './move-values.js';
 export { countTaken, takenLine, type Taken } from './taken.js';
 export { MigrationError, applyMigration, planMigration, readSnapshot } from './store.js';

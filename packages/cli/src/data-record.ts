@@ -22,6 +22,7 @@ import {
   type ListQuery,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { SourceError } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { fileStoreFor } from './serve.js';
@@ -60,7 +61,11 @@ const typeOf = (file: string): string =>
   TYPES[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream';
 
 /** The record somebody means; a string says why it is not one. */
-export async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc | string> {
+export async function find(
+  at: Pick<Where, 'get' | 'list'>,
+  def: ObjectDef,
+  ref: string,
+): Promise<Doc | string> {
   const none = `${def.name} DA003 record ${ref} not found`;
   if (ID.test(ref)) return (await at.get(ref)) ?? none;
   // The n-th of the list, as `render` counts them.
@@ -72,7 +77,13 @@ export async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc 
   // Who may not read the field is told of no record, not of the field.
   const by = (field: string) =>
     at.list(`limit=6&${field}=${value}`).catch((e: unknown) => {
-      if (e instanceof DataError || e instanceof ValidationError || e instanceof Refused) return [];
+      if (
+        e instanceof DataError ||
+        e instanceof ValidationError ||
+        e instanceof Refused ||
+        e instanceof SourceError
+      )
+        return [];
       throw e;
     });
   // A value that only one record can have, as a code.
@@ -168,7 +179,7 @@ export function atServer(server: string, token: string, object: string): Where {
     update: (doc, values) =>
       call(
         'PATCH',
-        `/${doc.id}`,
+        `/${doc.id}?same=keep`,
         JSON.stringify({ ...values, version: doc.version }),
         'application/json',
       ),
@@ -260,8 +271,18 @@ export async function recordCommand(
       return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };
     const doc = await find(at, def, ref);
     if (typeof doc === 'string') return fail(doc);
-    if (sub === 'update')
-      return { code: 0, stdout: `updated ${said(def, await at.update(doc, values))}`, stderr: '' };
+    if (sub === 'update') {
+      const now = await at.update(doc, values);
+      const line = said(def, now);
+      return {
+        code: 0,
+        stdout:
+          now.version === doc.version
+            ? `nothing to change: ${line}, and as given`
+            : `updated ${line}`,
+        stderr: '',
+      };
+    }
     const flow = sub === 'transition' ? def.workflow : undefined;
     const state = flow && String(doc[flow.field]);
     const step = flow?.transitions.find((t) => t.name === what);
@@ -325,7 +346,13 @@ async function onDatabase(
         }),
       insert: (values) => records.insert(ctx, object, values),
       update: (doc, values) =>
-        records.update(ctx, object, doc.id, { ...values, version: doc.version }),
+        records.update(
+          ctx,
+          object,
+          doc.id,
+          { ...values, version: doc.version },
+          { keepSame: true },
+        ),
       attach: (doc, field, file) =>
         createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
           ctx,

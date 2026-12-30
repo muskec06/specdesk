@@ -64,6 +64,12 @@ export async function readSnapshot(db: Db, schema: string): Promise<PhysicalSche
   return row?.snapshot;
 }
 
+export async function storeSnapshot(tx: Db, next: PhysicalSchema): Promise<void> {
+  await tx.query(sql`
+    INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
+    ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);
+}
+
 /** Plans the migration from the database's snapshot to `next` without changing anything. */
 export async function planMigration(
   db: Db,
@@ -169,10 +175,10 @@ async function apply(
         { target: due[0]!.summary!, code: 'MG011', message: 'recomputing needs the spec model' },
       ]);
     if (opts.model)
-      for (const object of recomputeOrder(
-        opts.model,
-        due.map((op) => op.recompute!),
-      ))
+      for (const object of recomputeOrder(opts.model, [
+        ...due.map((op) => op.recompute!),
+        ...(old?.moved ?? []),
+      ]))
         try {
           await recomputeObject(tx, opts.model, next, object);
         } catch (e) {
@@ -180,9 +186,7 @@ async function apply(
           const target = due.find((op) => op.recompute === object)?.summary ?? object;
           throw new MigrationError([{ target, code: 'MG012', message: e.message }]);
         }
-    await tx.query(sql`
-      INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
-      ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);
+    await storeSnapshot(tx, next);
     if (!opts.model) return plan;
     await keepNames(tx, opts.model);
     return { ...plan, search: { ...(await createSearchIndexes(tx, opts.model, next)), dropped } };

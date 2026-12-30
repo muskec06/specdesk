@@ -327,8 +327,9 @@ export function followedBlock<B extends Block>(
   parts: readonly Picked[] = [],
 ): { b: B; period?: Period; unfollowed: string[] } {
   // Texts and links show no records, a form asks for a new one: nothing to narrow, nothing to say.
-  if (!('object' in b) || b.object === undefined || (b.kind === 'record' && b.form))
-    return { b, unfollowed: [] };
+  // Live values of no records are not narrowed either, and say so as other blocks do.
+  const shows = b.kind === 'signal' || ('object' in b && b.object !== undefined);
+  if (!shows || (b.kind === 'record' && b.form)) return { b, unfollowed: [] };
   const own =
     (b.kind === 'kpi' && (b.period || b.running)) || b.kind === 'compare'
       ? (b as { date?: string }).date

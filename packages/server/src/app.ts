@@ -1232,7 +1232,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           throw new ApiError(`${def.name}.version`, 'AP002', 'PATCH needs the record version');
         }
         const patch = Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
-        const doc = await records.update(req.ctx, def.name, req.params.id, { ...patch, version });
+        const same = (req.query as Record<string, unknown>)['same'];
+        if (same !== undefined && same !== 'keep')
+          throw new ApiError(`${def.name}.same`, 'AP001', "same takes 'keep'");
+        const doc = await records.update(
+          req.ctx,
+          def.name,
+          req.params.id,
+          { ...patch, version },
+          same ? { keepSame: true } : {},
+        );
         return sendDoc(reply, doc);
       });
 

@@ -653,9 +653,27 @@ changed: step deliver: packed -> delivered
 gone: step decline (roles); state declined
 ```
 
-While records are in a state that goes, `db plan` says how many and `db apply` changes nothing (MG014). Move them on first: where no step leads
-out of that state to one that stays, add such a step, apply it, run it for these records, and only then take the state out.
-The same holds for an option taken out of any other choice.
+While records are in a state that goes, `db plan` says how many and `db apply` changes nothing (MG014). Say which state they are in
+from now on, then apply:
+
+```text
+$ specdesk db move . order.status declined=draft --user ann@example.com
+order.status: 3 records 'declined' -> 'draft'
+moved; the history of each record says so
+$ specdesk db apply .
+```
+
+- The same holds for an option taken out of any other choice, also in a row of a table (`order.lines.unit`). `--dry-run` counts and
+  writes nothing. Several go at once: `a=b c=b`.
+- It is for all organisations of the database, all or nothing. Steps, hooks, notices and emails do not run. Formulas,
+  counts and copies are right after `db apply`.
+- Apply soon afterwards: a server that still runs with the old spec does not know the new state.
+
+### Records from before a default
+
+A `default` is for new records. `db plan` and `db apply` say how many records are empty in a field that gets one, and
+`specdesk db move . order.priority =low --user ann@example.com` fills them. They say the same of a yes/no field that is empty
+where a view, chart or page filters by `=false`: an empty one is neither yes nor no.
 
 Transitions appear as buttons on the form, as API calls and as agent tools.
 
@@ -770,7 +788,8 @@ specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@exam
 specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
 ```
 
-A link in `--values` is the number, the title or a unique value of its record.
+A link in `--values` is the number, the title or a unique value of its record. An update to what is there already says so and
+makes no version; programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
 
 A local database is open in one program at a time. While its server runs, all of them take `--server http://localhost:3000` in
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
@@ -780,7 +799,7 @@ it prints the screen that the user of the key sees, with live values. And so do
 Who silenced an alert is a name that others read, so a person does it: `specdesk data silence shop <signal or object> <record>`
 refuses, and gives the address of the page to do it on.
 
-A record is meant by its number, by a unique value such as a code, by its title when only one has it, by its id, or by `@3`, the third of its list.
+Here and in the routes of `render`, a record is meant by its number, by a unique value such as a code, by its title when only one has it, by its id, or by `@3`, the third of its list.
 
 An object that gets `naming` later has records without a number. `specdesk db apply` says how many, and
 `specdesk db number shop order` gives them theirs, in the order they were made; the history of each says so.

@@ -24,6 +24,7 @@ import {
   sql,
   toPhysical,
   type Ctx,
+  type Doc,
   type Db,
   sealAudit,
 } from '@specdesk/core';
@@ -135,6 +136,7 @@ import {
   readLogo,
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
+import { find } from './data-record.js';
 import { emailLang, emailWords } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
@@ -476,12 +478,20 @@ export async function renderCommand(
         return id ?? { code: 1, stdout: `${of} DA003 no record ${ref}`, stderr: '' };
       }
       if (ID_RE.test(ref)) return ref;
-      const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
-      const id = (await source.list(of, named)).rows[0]?.id;
-      if (id) return id;
+      const doc = await find(
+        {
+          get: async () => undefined,
+          list: async (q) => (await source.list(of, q)).rows as Doc[],
+        },
+        model.objects.find((x) => x.name === of)!,
+        decodeURIComponent(ref),
+      );
+      if (typeof doc !== 'string') return doc.id;
+      // Several with this title: their numbers.
+      if (doc.includes('not one alone')) return { code: 1, stdout: doc, stderr: '' };
       const view = model.views?.some((x) => x.object === object && x.name === ref);
       return usage(
-        `'${ref}' is not an id, a record number, @n or new`,
+        `'${ref}' is not an id, the number, title or unique value of a record, @n or new`,
         view ? `for the view: /${object!}/views/${ref}` : undefined,
       );
     };
@@ -617,14 +627,8 @@ export async function renderCommand(
     }
     if (print) {
       const ref = id!;
-      let recordId = ref;
-      if (/^@\d+$/.test(ref)) {
-        const page = await source.list(
-          object,
-          `limit=1&offset=${Math.max(0, Number(ref.slice(1)) - 1)}`,
-        );
-        recordId = page.rows[0]?.id ?? '';
-      } else if (!ID_RE.test(ref)) return usage(`'${ref}' is not an id or @n`);
+      const recordId = await idOf(ref);
+      if (typeof recordId === 'object') return recordId;
       const pv = more[1];
       if (more[0] === 'email') {
         const rules = model.objects.find((d) => d.name === object)!.emails ?? [];

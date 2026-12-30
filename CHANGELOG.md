@@ -54,6 +54,12 @@ Phase 38 (sure by itself, being built):
 - The history says a step or a state that is no longer in the app by its last label (`names` in the answers of the timeline and
   the history). Labels are kept from this version on. Platform schema 41.
 - The admin chooses the language of a new person; `admin create-user` and `add-member` take `--lang`.
+- `specdesk db move <dir> <object>.<field> <old>=<new> --user <email>` gives records with an option or state that goes another one, and
+  `=<value>` fills empty ones; the history says who did it. `db plan` tells of records that a new `default` leaves empty, and of
+  empty yes/no fields that a filter by `=false` does not find. MG014 names the command.
+- `data update` with what is there already says so and makes no version; at the API `PATCH /<object>/<id>?same=keep`.
+- `render --text /<object>/<record>` takes a title or unique value, as `data` does.
+- Blocks of live values that are of no record say that the filters of the page do not reach them.
 - One mistake gives one error: a wrong value in an object or view no longer hides the whole of it, with "unknown object" in every file
   that speaks of it.
 

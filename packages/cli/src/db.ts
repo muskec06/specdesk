@@ -9,7 +9,11 @@ import {
   type AuditFault,
   countBrokenChecks,
   countTaken,
+  countEmpty,
   countUnnumbered,
+  createPlatform,
+  moveValues,
+  type EmptyValues,
   numberRecords,
   takenLine,
   createPgDb,
@@ -31,6 +35,7 @@ import type { CliResult } from './index.js';
 export const DB_USAGE = [
   'usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '       specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)',
+  '       specdesk db move <dir> <object>.<field> <old>=<new> [...] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)',
   '       specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '  database: --pglite <path> (local file database) or DATABASE_URL',
 ].join('\n');
@@ -67,6 +72,8 @@ export async function dbCommand(
         pglite: { type: 'string' },
         'allow-destructive': { type: 'boolean' },
         sql: { type: 'boolean' },
+        user: { type: 'string' },
+        'dry-run': { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -77,8 +84,22 @@ export async function dbCommand(
     if (dir !== undefined) return usage('db verify takes no app directory: it reads all of them');
     return verifyHistory(parsed.values.pglite, env['DATABASE_URL']);
   }
-  if (sub !== 'plan' && sub !== 'apply' && sub !== 'number')
+  if (sub !== 'plan' && sub !== 'apply' && sub !== 'number' && sub !== 'move')
     return usage(`unknown db command '${sub ?? ''}'`);
+  const { user, 'dry-run': dryRun } = parsed.values;
+  if (sub !== 'move' && (user !== undefined || dryRun))
+    return usage('--user and --dry-run go with db move');
+  const [path, ...moves] = sub === 'move' ? extra.splice(0) : [];
+  if (sub === 'move') {
+    if (
+      dir === undefined ||
+      !path?.includes('.') ||
+      !moves.length ||
+      moves.some((m) => !/=./.test(m))
+    )
+      return usage('db move needs an app directory, <object>.<field> and <old>=<new>');
+    if (!user && !dryRun) return usage('pass --user <email>: the history says who moved them');
+  }
   const what = sub === 'number' ? extra.shift() : undefined;
   if (dir === undefined || extra.length || (sub === 'number' && what === undefined))
     return usage(
@@ -132,6 +153,35 @@ export async function dbCommand(
         stderr: '',
       };
     }
+    if (path !== undefined) {
+      const by = user === undefined ? undefined : await userOf(db, user);
+      if (user !== undefined && !by)
+        return { code: 1, stdout: '', stderr: `user PL004 no active user '${user}'` };
+      const done = await moveValues(
+        db,
+        model,
+        physical,
+        path,
+        // The new one is a value of the spec; an old one may be any text.
+        moves.map((m) => ({
+          from: m.startsWith('=') ? '' : m.slice(0, m.lastIndexOf('=')),
+          to: m.startsWith('=') ? m.slice(1) : m.slice(m.lastIndexOf('=') + 1),
+        })),
+        { ...(by ? { userId: by } : {}), dryRun: dryRun === true },
+      );
+      return {
+        code: 0,
+        stdout: [
+          ...done.map(
+            (m) =>
+              `${path}: ${m.count} record${m.count === 1 ? '' : 's'} ${m.from ? `'${m.from}' -> '${m.to}'` : `empty -> '${m.to}'`}` +
+              (m.deleted ? ` (${m.deleted} deleted)` : ''),
+          ),
+          dryRun ? 'dry run: nothing written' : 'moved; the history of each record says so',
+        ].join('\n'),
+        stderr: '',
+      };
+    }
     if (sub === 'plan') {
       const plan = await planMigration(db, physical, opts);
       const search = await planSearchIndexes(db, model, physical);
@@ -139,10 +189,13 @@ export async function dbCommand(
         ...planLines(plan, parsed.values.sql === true),
         ...searchIndexText({ created: search.create.map((w) => w.object), dropped: search.drop }),
         ...(await brokenLines(db, model, physical)),
+        ...emptyLines(await countEmpty(db, model, physical), dir),
         countLine(plan, 'planned'),
       ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
     }
+    // Asked before: afterwards nothing tells that a default is new.
+    const empty = await countEmpty(db, model, physical);
     const plan = await applyMigration(db, physical, { ...opts, model });
     return {
       code: 0,
@@ -150,6 +203,7 @@ export async function dbCommand(
         ...planText(plan),
         ...(plan.search ? searchIndexText(plan.search) : []),
         ...(await brokenLines(db, model, physical)),
+        ...emptyLines(empty, dir),
         ...(await unnumbered(db, model, dir)),
         countLine(plan, 'applied'),
       ].join('\n'),
@@ -201,6 +255,25 @@ async function verifyHistory(pglite: string | undefined, url: string | undefined
   } finally {
     await db.close();
   }
+}
+
+/** Who does it, for the history: it is of all organisations, so no membership is asked for. */
+async function userOf(db: Db, email: string): Promise<string | undefined> {
+  const user = await createPlatform(db).findUserByEmail(email);
+  return user?.active ? user.id : undefined;
+}
+
+/** Records a new default does not reach, or that `=false` does not find. */
+export function emptyLines(found: readonly EmptyValues[], dir: string): string[] {
+  return found.map((e) => {
+    const value = e.value ?? '<value>';
+    const arg = /^[\w.:-]+$/.test(value) ? `=${value}` : `'=${value.replaceAll("'", "'\\''")}'`;
+    const n = `${e.count} record${e.count === 1 ? ' is' : 's are'} empty`;
+    const why =
+      e.why === 'default' ? 'the default is for new ones' : 'a filter by =false does not find them';
+    const more = e.preset ? '' : '; default: false keeps new ones from it';
+    return `! ${e.path}: ${n}, ${why}; specdesk db move ${dir} ${e.path} ${arg} --user <email> fills them${more}`;
+  });
 }
 
 /** Records from before `naming`: their number is their id until somebody asks for better ones. */

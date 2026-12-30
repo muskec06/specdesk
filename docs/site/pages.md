@@ -115,8 +115,8 @@ overview:
 - A kpi or compare that counts by the date of the filter shows the chosen period instead of its own and compares it with
   the one before; between two days, with as many days before them. Name such a tile without its period: "Orders", not
   "Orders this month".
-- A block over an object that is not in `on` says "Not filtered by …" while something is chosen. So do `activity` and a
-  `record` by id. The data of a component block follows.
+- A block over an object that is not in `on` says "Not filtered by …" while something is chosen. So do `activity`, a
+  `record` by id and live values that are of no record. The data of a component block follows.
 - The choice stands in the address, so a page can be sent and saved with it: `/p/overview?period=last_month`. An empty
   value (`?period=`) means all where there is a default.
 - A role is not offered a filter over fields or objects it cannot read.

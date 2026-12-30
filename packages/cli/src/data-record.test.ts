@@ -204,6 +204,10 @@ it('does the same at a running server, and shows its screens', async () => {
     expect((await cli('update', APP, 'fault', no, '--values', '{"weight":"stops"}')).stdout).toBe(
       `updated fault ${no} is reported`,
     );
+    // Over the API as well: no version for what is there already (faz-38/06).
+    expect((await cli('update', APP, 'fault', no, '--values', '{"weight":"stops"}')).stdout).toBe(
+      `nothing to change: fault ${no} is reported, and as given`,
+    );
     expect((await cli('transition', APP, 'fault', no, 'start')).stdout).toBe(
       `fault ${no} is repair`,
     );

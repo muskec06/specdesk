@@ -39,6 +39,12 @@ signals:
       - kpi: { signal: heat, filter: name=nobody }
       - chart: { signal: heat, chart: bar, limit: 3, marks: { danger: '>80', warning: '>60' } }
       - chart: { signal: queue, chart: line, key: desk }
+  hall:
+    type: dashboard
+    filters: { which: { on: { machine: name } } }
+    blocks:
+      - kpi: { signal: queue, key: desk }
+      - chart: { signal: heat, chart: bar }
 `,
   );
   server = http.createServer((req, res) => {
@@ -64,6 +70,14 @@ describe('render --text of signals (faz-33/04)', () => {
     for (const text of ['! 61.5 °C', '!! 88 °C']) expect(bars).toContain(text);
     expect(bars).toContain('(2 more not shown)');
     expect((await run(['render', '--text', app, '/p/home'])).stdout).toBe(one.stdout);
+  }, 60_000);
+
+  it('says that a filter of the page does not reach live values of no records (faz-38/06)', async () => {
+    const { stdout } = await run(['render', '--text', app, '/p/hall?which=nobody']);
+    const [queue, heat] = stdout.slice(stdout.indexOf('# Queue')).split('## Heat');
+    expect(queue).toContain('(not filtered by Name)');
+    expect(heat).not.toContain('not filtered');
+    expect((await run(['render', '--text', app, '/p/hall'])).stdout).not.toContain('not filtered');
   }, 60_000);
 
   it('asks a running server with --server', async () => {

@@ -40,6 +40,8 @@ export interface Column {
   fill?: string;
   /** Computed field expression (D-066); a change makes the migration recompute stored values. */
   computed?: string;
+  /** The spec gives new records a value; what is there stays empty until `db move` (D-372). */
+  preset?: string;
   /** Options of a select; for migrations only, the rule of the column holds them. */
   options?: string[];
   /** Options of a multiselect (a JSON list of texts); migrations turn text into one and back. */
@@ -71,6 +73,8 @@ export interface PhysicalSchema {
   /** PostgreSQL schema name: app_<app>. */
   schema: string;
   tables: Table[];
+  /** Snapshots only: objects with moved values, which the next migration works out again (D-372). */
+  moved?: string[];
 }
 
 /** The PostgreSQL schema of an app. */
@@ -170,6 +174,7 @@ function fieldColumn(table: string, f: Field, zone: string | undefined): Column 
   if (f.type === 'multiselect') col.list = (f.options ?? []).map((o) => o.value);
   if (f.type === 'select' && f.options) col.options = f.options.map((o) => o.value);
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
+  if (f.default !== undefined) col.preset = JSON.stringify(f.default);
   if (f.computed !== undefined) col.computed = f.computed;
   if (f.rollup) col.computed = rollupText(f.rollup);
   if (f.live) col.computed = `copy(${f.fetch})`;

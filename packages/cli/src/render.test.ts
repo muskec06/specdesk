@@ -176,7 +176,7 @@ describe('specdesk render --text', () => {
       /^cli unknown object 'nothing'/,
     );
     expect((await r('--text', EXAMPLE, '/item/xyz')).stderr).toMatch(
-      /^cli 'xyz' is not an id, a record number, @n or new/,
+      /^cli 'xyz' is not an id, the number, title or unique value of a record/,
     );
     expect((await r('--text', EXAMPLE, '/', '--as', 'boss')).stderr).toMatch(
       /^cli unknown role 'boss'; roles: /,
