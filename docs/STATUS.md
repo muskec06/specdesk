@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-phase-37-close
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-30-faz-37-ara.md](reports/2026-12-30-faz-37-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
+**Next step:** 01-only-the-tests-a-change-touches
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-30-faz-37-faz-sonu.md](reports/2026-12-30-faz-37-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
 ## Phases
 
@@ -49,21 +49,32 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 34 | Rounded off | done |
 | 35 | In real hands | done |
 | 36 | The first hour | done |
-| 37 | To the last mile | active |
+| 37 | To the last mile | done |
+| 38 | Sure by itself | active |
 
-## Phase 37 — To the last mile
+## Phase 38 — Sure by itself
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-every-word](steps/faz-37/01-every-word.md) | done | 39ac9a3 |
-| [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | done | 1afceb8 |
-| [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | done | 909d851 |
-| [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | done | 311cdba |
-| [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | done | ac646fb |
-| [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | done | 72969a8 |
-| [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
+| [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | pending | |
+| [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | pending | |
+| [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | pending | |
+| [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | pending | |
+| [05-no-word-of-the-other-language](steps/faz-38/05-no-word-of-the-other-language.md) | pending | |
+| [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | pending | |
+| [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/07 — done (000e1a8)
+
+- What: eval `orders-again` (packages/evals/tasks, app `orders-start`: an app in use is changed), `repairs` run again; an acceptance run with greenhouses; a review of the phase with its fixes.
+- Mended: a studio is told values of its own tenant only (`countLeft`, `applyMigration` take `tenantId`), an import sees what a hook changes out of the importer's sight (`changedSince`), `/_silences` counts only what the caller sees, no control characters or passwords of an address in the terminal.
+- Texts: WF001 names the key, `objects` shows all of a step, a redrawn workflow says which steps have no roles, filters say `from` or `at least`.
+- For the next step: phase 38 has seven steps now; 05 (no word of the other language) and 06 (records that follow a change) come from the acceptance run.
+- Run: `npx vitest run packages/core/src/data/import-hook.test.ts packages/core/src/migrate/left.test.ts packages/server/src/silence.test.ts`
+- Decision: D-365.
+- Open: the changed texts were not run again with a model.
 
 ### faz-37/06 — done (72969a8)
 
@@ -84,16 +95,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/redraw.test.ts packages/core/src/migrate/left.test.ts packages/cli/src/scaffold.test.ts`
 - Decision: D-363 (extends D-353).
 - Open: views, emails and pages that name a state that goes are reported by `check`, not changed; options that go from a multiselect are still refused by the database without a number.
-
-### faz-37/04 — done (f115bbb)
-
-- What: page filters read paths over links and texts: `pageFilter` (spec views.ts, kind `value`), `withValues` (ui page-filters.ts: the values the reader finds, 50 at most), studio offers them where a chart groups by them.
-- `$week|$month|$quarter|$year` with whole periods (`$month-1`): `timeParts`, `resolveValue` (spec filter.ts), words by `dynamicText`, in the condition editor of the studio.
-- Filters over two links: `linkFilterField` returns `links`; reports, heat maps and picks lead to the records of every group.
-- For the next step: nothing here is needed by 05 (a workflow drawn again).
-- Run: `npx vitest run packages/ui/src/node/page-filter-far.test.ts`
-- Decision: D-362 (changes D-355).
-- Open: a page asks for the values of a text filter each time it loads; a text to start with is set in the file, not in the studio.
 
 ## Tried and dropped
 - (none)
