@@ -1321,6 +1321,10 @@ export async function loadDashboard(
         return { kind: 'status', ...cell(b), label: title, href: to.slice(0, -1), strip };
       }
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
+      const viewLabel =
+        b.view && b.view !== 'list'
+          ? model.views?.find((x) => x.object === b.object && x.name === b.view)?.label
+          : undefined;
       const shown = [b.filter, b.sort && `sort=${b.sort}`].filter(Boolean).join('&');
       const ask = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
       const list = await loadListView(source, model, b.object, ask, o, b.view ?? 'list', {
@@ -1329,7 +1333,8 @@ export async function loadDashboard(
       return {
         kind: 'list',
         ...cell(b),
-        label: title,
+        // A view of its own is called by its name: "Open calls", not "Service call".
+        label: !b.label && viewLabel ? label(viewLabel, o.lang) : title,
         list,
         href: `/${b.object}${shown ? `?${shown}` : ''}`,
       };

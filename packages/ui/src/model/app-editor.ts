@@ -16,6 +16,7 @@ export const APP_SETTINGS = [
   'currencies',
   'rates',
   'timezone',
+  'paper',
   'offline',
   'keep_deleted',
 ] as const;
@@ -59,6 +60,7 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
       currencies: list(get('currencies')),
       rates: text(get('rates')),
       timezone: text(get('timezone')),
+      paper: text(get('paper')).replace('A4', ''),
       offline: isMap(off)
         ? text(off.get('days', true))
         : text(off) === 'true'

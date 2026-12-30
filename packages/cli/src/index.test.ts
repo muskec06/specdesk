@@ -151,7 +151,7 @@ describe('specdesk schema', () => {
     // → 3160 for keep_deleted and after_restore (faz-21/02a).
     // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a) → 3920 for repeat, rates and hidden rows (23/06) → 4130 for reminders (24/02).
     // → 4430 for keep (26/04) → 4660 for emails (28/01) → 4740 for its dates and route (28/01b) → 4790 for links (28/02a) → 5075 for counts (28/02b) → 5180 for lists on forms (28/03) → 5420 for checks (29/01a) → 5540 for copies that follow (29/02) → 5760 for patterns and fields unique together (31/05).
-    expect(r.stdout.length).toBeLessThan(5760);
+    expect(r.stdout.length).toBeLessThan(5800); // +35 paper of the app (37/02)
   });
 
   it('describes the view language on request', async () => {
@@ -159,7 +159,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(5290); // +50 roles of a view (35/05), +20 peers on charts (35/04), +31 edits (32/07), +120 funnel and scatter (32/06b), +95 heat, weekday and hour (32/06a), +110 labels (32/05), +40 draft (32/04), +200 what needs attention (32/03), +85 cards (32/02), +90 counts above a list and on a page (32/01), +40 stack (31/06a), +40 totals of a list (31/04), +230 marks (30/06), compare or before (30/07), +100 the same in reports (30/05b), +115 running and before (30/05a), +30 a group across (30/04), +210 filters of a page (30/02a), +180 lists in groups, links on forms (29/03c), +180 names over links everywhere (29/03b), +40 links in reports and prints (29/03a), +145 sending and sections of a print (25/05a, 25/06), +35 organisation in a print (25/04), +90 gantt (22/05), +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
+    expect(r.stdout.length).toBeLessThan(5355); // +61 text and lines to sign of a report (37/02), +50 roles of a view (35/05), +20 peers on charts (35/04), +31 edits (32/07), +120 funnel and scatter (32/06b), +95 heat, weekday and hour (32/06a), +110 labels (32/05), +40 draft (32/04), +200 what needs attention (32/03), +85 cards (32/02), +90 counts above a list and on a page (32/01), +40 stack (31/06a), +40 totals of a list (31/04), +230 marks (30/06), compare or before (30/07), +100 the same in reports (30/05b), +115 running and before (30/05a), +30 a group across (30/04), +210 filters of a page (30/02a), +180 lists in groups, links on forms (29/03c), +180 names over links everywhere (29/03b), +40 links in reports and prints (29/03a), +145 sending and sections of a print (25/05a, 25/06), +35 organisation in a print (25/04), +90 gantt (22/05), +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
   });
 
   it('describes signals on request (faz-33/01)', async () => {

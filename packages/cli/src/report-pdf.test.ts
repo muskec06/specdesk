@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A report on paper (faz-36/05): the numbers of the screen, read back from the PDF. */
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { pdfPageCount, reportPdf, type ReportPaper } from '@specdesk/ui/node';
 import { describe, expect, it } from 'vitest';
@@ -88,6 +88,77 @@ describe('specdesk render --pdf of a report', () => {
   });
 });
 
+describe('a report to sign (faz-37/02)', () => {
+  const app = async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sd-sign-'));
+    const files = {
+      'app.yaml':
+        'app: calls\nroles: [boss]\nlanguages: [en, tr]\npaper: Letter\ncompany: { name: Lift & Co }\n',
+      'objects/call.yaml': `object: call
+label: { en: Service call, tr: Servis çağrısı }
+fields:
+  city: { type: select, options: [Ankara, Bursa], label: { en: City, tr: Şehir } }
+  lift: { type: select, options: [A1, B2], label: { en: Lift, tr: Asansör } }
+  cost: { type: int, sample: [10, 20, 30], label: { en: Cost, tr: Maliyet } }
+permissions: { boss: all }
+`,
+      'views/call.yaml': `object: call
+views:
+  open: { type: list, columns: [city, lift], label: { en: Open calls, tr: Açık çağrılar } }
+  costs:
+    type: report
+    label: { en: Costs, tr: Giderler }
+    group_by: [city, lift]
+    measures: [count, 'sum:cost']
+    totals: true
+    footer: { en: 'Checked at {company.name}.', tr: '{company.name} içinde denetlendi.' }
+    sign: [{ en: Prepared by, tr: Hazırlayan }, { en: Approved by, tr: Onaylayan }]
+`,
+      'views/_app.yaml':
+        'pages: { home: { type: dashboard, blocks: [{ list: { object: call, view: open } }, { list: { object: call } }] } }\n',
+    };
+    for (const [name, text] of Object.entries(files)) {
+      await mkdir(dirname(join(dir, name)), { recursive: true });
+      await writeFile(join(dir, name), text);
+    }
+    return dir;
+  };
+
+  it('has two lines to sign on the paper of the app, and the subtotals of the text form', async () => {
+    const dir = await app();
+    const route = '/call/views/costs';
+    const text = (await run(['render', '--text', dir, route])).stdout;
+    const out = join(dir, 'r.pdf');
+    await run(['render', dir, route, '--pdf', out]);
+    const pdf = await readFile(out);
+    expect(pdf.toString('latin1')).toContain('/MediaBox [0 0 612 792]');
+    const page = pdfPages(pdf).at(-1)!;
+    expect(page).toEqual(
+      expect.arrayContaining(['Checked at Lift & Co.', 'Prepared by', 'Approved by']),
+    );
+    expect(text).toMatch(/^to sign: Prepared by \| Approved by$/m);
+    const sums = [...text.matchAll(/^\| Total: (\S+)([^\n]*)$/gm)];
+    expect(sums.map((m) => m[1])).toEqual(['Ankara', 'Bursa']);
+    for (const [, city, rest] of sums) {
+      const numbers = rest!.split('|').map((c) => c.trim());
+      const at = page.indexOf(city!);
+      expect(page.slice(at + 1, at + 3)).toEqual(numbers.filter(Boolean));
+    }
+    const wide = join(dir, 'a4.pdf');
+    await run(['render', dir, route, '--pdf', wide, '--paper', 'A4', '--lang', 'tr']);
+    const other = await readFile(wide);
+    expect(other.toString('latin1')).toContain('/MediaBox [0 0 595.28 841.89]');
+    expect(pdfPages(other).at(-1)).toEqual(
+      expect.arrayContaining(['Lift & Co içinde denetlendi.', 'Hazırlayan', 'Onaylayan']),
+    );
+  });
+
+  it('calls a list on a page by the name of its view', async () => {
+    const text = (await run(['render', '--text', await app(), '/p/home'])).stdout;
+    expect(text.match(/^## .*$/gm)).toEqual(['## Open calls', '## Service call']);
+  });
+});
+
 const NOW = new Date('2027-01-05T10:00:00Z');
 const column = (label: string, align: 'left' | 'right' = 'right') =>
   ({ field: label, label, type: 'text', align }) as const;
@@ -169,6 +240,34 @@ describe('reportPdf', () => {
     }
     for (const s of grouped.sections) expect(all).toContain(s.subtotal[0]);
     expect(pages.at(-1)).toContain('€99,999.00');
+  });
+
+  it('ends with who signs, never alone on a page', async () => {
+    const footer = `Seen and approved. ${'All of it counts. '.repeat(30)}The end.`;
+    const pages = new Set<number>();
+    for (let n = 28; n < 46; n++) {
+      const rows = Array.from({ length: n }, (_, i) => ({
+        keys: [`${i}`],
+        cells: [`Row ${i + 1}`, `${i}`],
+        values: [i],
+      }));
+      const vm = {
+        columns: [column('Name', 'left'), column('Count')],
+        rows,
+        // With a total or without one, the last line goes with them.
+        ...(n % 2 ? { totals: ['999'] } : {}),
+        sign: ['Prepared by', 'Approved by'],
+      };
+      const pdf = await reportPdf({ ...paper(vm), footer }, { now: NOW });
+      const last = pdfPages(pdf).at(-1)!;
+      pages.add(pdfPageCount(pdf));
+      expect(last, `${n} rows`).toEqual(
+        expect.arrayContaining([n % 2 ? '999' : `Row ${n}`, 'Prepared by', 'Approved by']),
+      );
+      // The whole text, although it is longer than a name may be.
+      expect(last.join(' ')).toContain('The end.');
+    }
+    expect([...pages]).toEqual([1, 2]);
   });
 
   const across = (n: number) => {

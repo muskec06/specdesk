@@ -169,7 +169,7 @@ export function ProposalCard({
   select?: ReactNode;
   children?: ReactNode;
 }) {
-  const { source, lang } = useApp();
+  const { source, model, lang } = useApp();
   return (
     <li
       ref={cardRef}
@@ -205,7 +205,7 @@ export function ProposalCard({
       {p.file && source.pdfUrl ? (
         <a
           className="sd-tap self-start text-xs text-accent hover:underline"
-          href={source.pdfUrl(p.object, p.file.id, { ...p.file, paper: 'A4' })}
+          href={source.pdfUrl(p.object, p.file.id, { ...p.file, paper: model.app.paper ?? 'A4' })}
           target="_blank"
           rel="noreferrer"
         >

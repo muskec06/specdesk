@@ -481,6 +481,8 @@ export const appSchema = z.strictObject({
       if (message) ctx.addIssue({ code: 'custom', message });
     })
     .optional(),
+  /** What its documents and reports are printed on; A4 without it (D-360). */
+  paper: z.enum(['A4', 'Letter']).optional(),
   /** The app's languages, first = default (D-115); texts missing one get IN001 warnings. */
   languages: z
     .array(z.string().regex(/^[a-z]{2}$/))

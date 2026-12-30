@@ -1070,6 +1070,9 @@ export interface ReportSettings {
   sort: string;
   filter: string;
   totals: boolean;
+  /** On paper: the words below the table, and who signs (D-360). */
+  footer: LabelText;
+  sign: LabelText[];
   /** Chart type; '' for none. */
   chart: string;
   /** States of a funnel; none: all but the bad ends. */
@@ -1093,7 +1096,7 @@ export const groupRef = (all: readonly ReportGroupSetting[], g: ReportGroupSetti
 /** Group fields of a report at most (VW008). */
 export const REPORT_GROUPS_MAX = 3;
 
-export function reportSettings(source: string, view: string): ReportSettings {
+export function reportSettings(source: string, view: string, lang: Lang = 'en'): ReportSettings {
   const v = parseDocument(source).getIn(['views', view], true);
   const out: ReportSettings = {
     groupBy: [],
@@ -1102,6 +1105,8 @@ export function reportSettings(source: string, view: string): ReportSettings {
     sort: '',
     filter: '',
     totals: false,
+    footer: labelText(undefined, lang),
+    sign: [],
     chart: '',
     steps: [],
     x: '',
@@ -1144,6 +1149,9 @@ export function reportSettings(source: string, view: string): ReportSettings {
   out.sort = text(v.get('sort', true));
   out.filter = text(v.get('filter', true));
   out.totals = text(v.get('totals', true)) === 'true';
+  out.footer = labelText(v.get('footer', true), lang);
+  const sign = v.get('sign', true);
+  if (isSeq(sign)) out.sign = sign.items.map((s) => labelText(s, lang));
   out.chart = text(v.get('chart', true));
   const steps = v.get('steps', true);
   if (isSeq(steps)) out.steps = steps.items.map((s) => text(s)).filter(Boolean);
@@ -1208,6 +1216,38 @@ export function reportOps(
   if (next.totals !== undefined && next.totals !== cur.totals) set('totals', true, !next.totals);
   return ops;
 }
+
+/** Ops for the words below a report on paper. */
+export const reportFooterOps = (
+  view: string,
+  cur: ReportSettings,
+  value: string,
+  lang: Lang = 'en',
+): PatchOp[] => labelOps(at(view, 'footer'), cur.footer, value, lang);
+
+/** Ops for who signs a report in place `i`; the place after the last one is new, '' takes it out. */
+export function reportSignOps(
+  view: string,
+  cur: ReportSettings,
+  i: number,
+  value: string,
+  lang: Lang = 'en',
+): PatchOp[] {
+  const v = value.trim();
+  const old = cur.sign[i];
+  if (!old)
+    return !v
+      ? []
+      : cur.sign.length
+        ? [{ at: at(view, 'sign.-'), set: v }]
+        : [{ at: at(view, 'sign'), set: [v] }];
+  if (v) return labelOps(at(view, `sign.${i}`), old, v, lang);
+  // An empty field that shows another language's word was not touched.
+  if (!old.label) return [];
+  return [{ at: at(view, cur.sign.length > 1 ? `sign.${i}` : 'sign'), remove: true }];
+}
+/** Lines to sign on at most (views.ts of the spec). */
+export const SIGN_MAX = 4;
 
 /** The link a tree view goes by. */
 export const treeParent = (source: string, view: string): string =>

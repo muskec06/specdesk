@@ -13,7 +13,10 @@ import {
   measureLabel,
   NUMBER_TYPES,
   REPORT_GROUPS_MAX,
+  reportFooterOps,
   reportOps,
+  reportSignOps,
+  SIGN_MAX,
   sortKeys,
   sortText,
   type ReportGroupSetting,
@@ -285,6 +288,28 @@ export function ReportEditor({
         />
         {t('studio.totals', lang)}
       </label>
+      <label className={STACK}>
+        {t('studio.reportFooter', lang)}
+        <Input
+          defaultValue={settings.footer.label}
+          placeholder={settings.footer.labelFallback}
+          onBlur={(e) => onOps(reportFooterOps(view, settings, e.target.value, lang))}
+          className="w-80"
+        />
+      </label>
+      <fieldset className="flex flex-wrap items-center gap-2">
+        <legend className={HEAD}>{t('studio.reportSign', lang)}</legend>
+        {[...settings.sign, undefined].slice(0, SIGN_MAX).map((s, i) => (
+          <Input
+            key={i}
+            aria-label={t('studio.reportSignN', lang, { n: i + 1 })}
+            defaultValue={s?.label ?? ''}
+            placeholder={s ? s.labelFallback : t('studio.reportSignNew', lang)}
+            onBlur={(e) => onOps(reportSignOps(view, settings, i, e.target.value, lang))}
+            className="w-48"
+          />
+        ))}
+      </fieldset>
       <label className={STACK}>
         {t('studio.chart', lang)}
         <NativeSelect

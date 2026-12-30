@@ -113,6 +113,19 @@ export function defaultPrint(def: ObjectDef): PrintViewDef {
   };
 }
 
+/** `{company.tax_no}` in the text below a document. */
+export const footText = (
+  text: Record<string, string>,
+  model: SpecModel,
+  org: Organisation | undefined,
+  lang: Lang,
+): string => {
+  const from: Partial<Record<string, string | null>> = org?.filled
+    ? { ...org, filled: null }
+    : { ...model.app.company };
+  return label(text, lang).replace(COMPANY_TEXT, (_, key: string) => from[key] ?? '');
+};
+
 /** Who stands at the top of a paper. */
 export function companyOf(
   model: SpecModel,
@@ -221,12 +234,6 @@ export async function loadPrintView(
   const org = await source.organisation?.();
   const company = companyOf(model, org, o.lang);
   if (company) vm.company = company;
-  if (spec.footer)
-    vm.footer = label(spec.footer, o.lang).replace(COMPANY_TEXT, (_, key: string) => {
-      const from: Partial<Record<string, string | null>> = org?.filled
-        ? { ...org, filled: null }
-        : { ...model.app.company };
-      return from[key] ?? '';
-    });
+  if (spec.footer) vm.footer = footText(spec.footer, model, org, o.lang);
   return vm;
 }

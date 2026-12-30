@@ -110,7 +110,7 @@ export function createSendings(
       const file = await pdf(db, ctx, object, id, {
         view,
         lang: m.lang,
-        paper: 'A4',
+        paper: model.app.paper ?? 'A4',
       });
       if (!file) throw new DataError(object, 'DA003', `record ${id} not found`);
       const fileName = `${String(doc['record_name'] ?? id)}.pdf`;

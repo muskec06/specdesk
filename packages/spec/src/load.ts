@@ -1837,6 +1837,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   if (others?.length) appDef.currencies = [...new Set(others)];
   if (app.rates !== undefined) appDef.rates = app.rates;
   if (app.timezone !== undefined && app.timezone !== 'UTC') appDef.timezone = app.timezone;
+  if (app.paper === 'Letter') appDef.paper = app.paper;
   if (app.languages !== undefined) appDef.languages = [...app.languages];
   if (app.company) {
     const { name: company, address, logo } = app.company;

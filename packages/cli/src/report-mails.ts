@@ -47,7 +47,11 @@ async function loadFor(
       if (format === 'xlsx') return reportSheet(vm, lang);
       const page = await reportPaper(source, spec, vm, o);
       const logo = await companyLogo(db, dir, ctx.tenantId, page.company);
-      return reportPdf(page, { ...(paper ? { paper } : {}), ...(logo ? { logo } : {}), now });
+      return reportPdf(page, {
+        paper: paper ?? spec.app.paper ?? 'A4',
+        ...(logo ? { logo } : {}),
+        now,
+      });
     },
   };
 }

@@ -222,6 +222,8 @@ const EDITED = new Set([
     'measures',
     'sort',
     'totals',
+    'footer',
+    'sign',
     'chart',
     'steps',
     'x',
@@ -334,7 +336,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'attention-editor.tsx': 1,
   'checks-editor.tsx': 2,
   'studio.tsx': 2,
-  'report-editor.tsx': 1,
+  // The name of a measure, the text on paper and who signs.
+  'report-editor.tsx': 3,
   // The number of a limit.
   'limit-value.tsx': 1,
   // What stands out from its peers.
@@ -387,6 +390,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       typed([...APP_SETTINGS, ...COMPANY_SETTINGS], APP_TEXT_FORMS, [
         'description',
         'timezone', // a list
+        'paper', // one of two
         'rates', // the objects that can hold them
         'offline',
         'keep_deleted',

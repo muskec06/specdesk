@@ -211,6 +211,8 @@ export interface AppDef {
   rates?: string;
   /** Whose days, months and hours the app uses; unset = UTC (D-240). */
   timezone?: string;
+  /** Of its documents and reports; unset = A4 (D-360). */
+  paper?: 'Letter';
   /** Declared languages, first = default (D-115). */
   languages?: string[];
   /** Company shown on print formats (D-111). */
@@ -503,6 +505,9 @@ export interface ReportViewDef extends ViewBase {
   sort?: string;
   /** Adds a total row (the measures over every row of the report). */
   totals: boolean;
+  /** Below the table on paper, as on a print; and lines to sign on, side by side (D-360). */
+  footer?: I18nText;
+  sign?: I18nText[];
   chart?: 'bar' | 'line' | 'donut' | 'heat' | 'funnel' | 'scatter';
   /** Of a funnel: its states in order; all but the bad ends when left out. */
   steps?: string[];

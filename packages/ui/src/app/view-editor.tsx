@@ -357,7 +357,7 @@ export function ViewEditor({
                     <ReportEditor
                       key={formKey}
                       view={current.name}
-                      settings={reportSettings(d.text ?? '', current.name)}
+                      settings={reportSettings(d.text ?? '', current.name, lang)}
                       rows={rows}
                       far={far}
                       states={states}

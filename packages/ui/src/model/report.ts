@@ -75,6 +75,9 @@ export interface ReportViewModel {
   totalLabel: string;
   truncated: boolean;
   chart?: ReportViewDef['chart'];
+  /** Only on paper: the words below the table, its `{company.name}` still in it, and who signs. */
+  footer?: Record<string, string>;
+  sign?: string[];
 }
 
 export interface ReportRowModel {
@@ -671,5 +674,7 @@ export async function loadReportView(
       });
     }
   }
+  if (v.footer) vm.footer = v.footer;
+  if (v.sign) vm.sign = v.sign.map((x) => label(x, o.lang));
   return vm;
 }

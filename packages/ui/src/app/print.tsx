@@ -50,7 +50,7 @@ export function PrintPage() {
   const { object = '', id = '', view } = useParams();
   const navigate = useNavigate();
   const [lang, setLang] = useState<Lang>(appLang);
-  const [paper, setPaper] = useState<Paper>('A4');
+  const [paper, setPaper] = useState<Paper>(model.app.paper ?? 'A4');
   const [first, setFirst] = useState(1);
   const [dpi, setDpi] = useLabelOutput();
   const def = model.objects.find((o) => o.name === object);

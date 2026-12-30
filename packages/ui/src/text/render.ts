@@ -989,7 +989,11 @@ export function renderIntegrations(vm: IntegrationsViewModel): string {
 }
 
 /** Text form of a report view (D-108): the grouped table, then the total row. */
-export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): string {
+export function renderReport(
+  vm: ReportViewModel,
+  watches: WatchModel[] = [],
+  lang: Lang = 'en',
+): string {
   const head = [
     `[report ${vm.object}.${vm.view}] ${vm.title} · ${vm.rows.length} ${vm.cross ? 'row' : 'group'}(s)`,
   ];
@@ -997,7 +1001,16 @@ export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): s
   if (vm.chart) head.push(`chart ${vm.chart}`);
   if (vm.cross) head.push(`across ${vm.cross.label}`);
   const lines = [head.join(' · ')];
-  const rows = vm.rows.map((r) => signedCells(vm, r));
+  const cells = vm.rows.map((r) => signedCells(vm, r));
+  // Each first-level group with its subtotal below it, where it has one.
+  const rows = vm.sections
+    ? vm.sections.flatMap((s) => {
+        const own = s.rows.map((i) => cells[i]!);
+        if (!s.subtotal.some(Boolean)) return own;
+        const lead = Array.from({ length: vm.groups - 1 }, () => '');
+        return [...own, [`${vm.totalLabel}: ${s.label}`, ...lead, ...s.subtotal]];
+      })
+    : cells;
   if (vm.totals) {
     const lead = Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : ''));
     rows.push(vm.groups ? [...lead, ...vm.totals] : vm.totals);
@@ -1006,6 +1019,8 @@ export function renderReport(vm: ReportViewModel, watches: WatchModel[] = []): s
   else lines.push(...table(vm.columns, rows));
   if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
   if (vm.note) lines.push(`(${vm.note})`);
+  if (vm.footer) lines.push(`on paper: ${label(vm.footer, lang)}`);
+  if (vm.sign) lines.push(`to sign: ${vm.sign.join(' | ')}`);
   for (const w of watches) lines.push(watchLine(w));
   // Its numbers are not those of the table.
   if (vm.chartModel && (vm.chart === 'funnel' || vm.chart === 'scatter'))

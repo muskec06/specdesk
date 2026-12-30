@@ -361,7 +361,13 @@ function objectPaths(
     parameters: [
       ID_PARAM,
       { name: 'lang', in: 'query', required: false, schema: { enum: ['en', 'tr'] } },
-      { name: 'paper', in: 'query', required: false, schema: { enum: ['A4', 'Letter'] } },
+      {
+        name: 'paper',
+        in: 'query',
+        required: false,
+        description: 'Default: that of the app',
+        schema: { enum: ['A4', 'Letter'] },
+      },
       {
         name: 'first',
         in: 'query',
@@ -2721,7 +2727,7 @@ const REPORT_PATHS: Json = {
         {
           name: 'paper',
           in: 'query',
-          description: 'With format=pdf',
+          description: 'With format=pdf; default: that of the app',
           schema: { enum: ['A4', 'Letter'] },
         },
       ],

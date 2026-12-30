@@ -1061,7 +1061,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           if (!kind || !opts.reportFile)
             throw new ApiError('format', 'AP001', `a report has no format '${format}'`);
           const lang = query.get('lang');
-          const paper = query.get('paper') ?? 'A4';
+          const paper = query.get('paper') ?? model.app.paper ?? 'A4';
           if (paper !== 'A4' && paper !== 'Letter')
             throw new ApiError('paper', 'AP001', 'paper is A4 or Letter');
           for (const k of ['format', 'lang', 'paper']) query.delete(k);
@@ -1269,7 +1269,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown; zpl?: unknown },
         ) => {
           const def = object(name);
-          const { view, lang = 'en', paper = 'A4', first, zpl } = o;
+          const { view, lang = 'en', paper = model.app.paper ?? 'A4', first, zpl } = o;
           const spec = modelFor(model, ctx.roles).views?.find(
             (v) => v.type === 'print' && v.object === def.name && (!view || v.name === view),
           );

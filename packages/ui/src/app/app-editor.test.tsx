@@ -40,6 +40,7 @@ describe('app settings model (faz-19/02)', () => {
       offline: '',
       keep_deleted: '',
       timezone: '',
+      paper: '',
     });
     expect(appOps(plain, 'keep_deleted', '90')).toEqual([{ at: 'keep_deleted', set: 90 }]);
     expect(appOps(plain, 'keep_deleted', 'x')).toMatch(/whole number/);

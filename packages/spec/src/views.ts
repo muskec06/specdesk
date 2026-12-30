@@ -269,6 +269,9 @@ export const VIEW_SCHEMAS = {
       .optional(),
     sort: query.optional(),
     totals: z.boolean().optional(),
+    /** On paper, below the table; `sign`: who signs it, a line for each (D-360). */
+    footer: label.optional(),
+    sign: z.array(label).min(1).max(4).optional(),
     chart: z.enum(CHARTS).optional(),
     /** Of a funnel, and of a scatter chart. */
     steps: fieldList.optional(),
@@ -1319,11 +1322,8 @@ function checkPrint(
     totals: totals ? [...totals] : [],
   };
   if (v['title'] !== undefined) out.title = i18n(v['title'] as string, base.object);
-  if (v['footer'] !== undefined) {
-    out.footer = i18n(v['footer'] as string, 'footer');
-    for (const text of Object.values(out.footer))
-      for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
-  }
+  const footer = footerOf(src, at, v);
+  if (footer) out.footer = footer;
   if (v['code'] !== undefined) out.code = v['code'] as CodeKind;
   Object.assign(out, checkLabel(src, at, v));
   const said = v['draft'] as string[] | { states?: string[]; where?: string } | undefined;
@@ -1376,6 +1376,19 @@ function checkPrint(
         }
     }
   }
+  return out;
+}
+
+/** The text below a document, with the details of the organisation in it. */
+function footerOf(
+  src: SourceFile,
+  at: PathSeg[],
+  v: Record<string, unknown>,
+): I18nText | undefined {
+  if (v['footer'] === undefined) return undefined;
+  const out = i18n(v['footer'] as string, 'footer');
+  for (const text of Object.values(out))
+    for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
   return out;
 }
 
@@ -1628,6 +1641,10 @@ function checkReport(
   if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
   if (shape?.steps) out.steps = shape.steps;
   if (shape?.x) Object.assign(out, { x: shape.x, y: shape.y });
+  const footer = footerOf(src, at, v);
+  if (footer) out.footer = footer;
+  const sign = v['sign'] as string[] | undefined;
+  if (sign) out.sign = sign.map((s) => i18n(s, 'sign'));
   return out;
 }
 

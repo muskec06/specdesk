@@ -18,7 +18,7 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
   const { source, model, lang } = useApp();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('');
-  const [paper, setPaper] = useState<Paper>('A4');
+  const [paper, setPaper] = useState<Paper>(model.app.paper ?? 'A4');
   const [first, setFirst] = useState(1);
   const [dpi, setDpi] = useLabelOutput();
   const [busy, setBusy] = useState(false);

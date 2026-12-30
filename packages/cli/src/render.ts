@@ -279,8 +279,9 @@ export async function renderCommand(
   const [dir, route = '/', ...extra] = parsed.positionals;
   if (!v.text && v.pdf === undefined)
     return usage('pass --text (or --pdf <file> on a print route or a report)');
-  const paper = v.paper ?? 'A4';
-  if (paper !== 'A4' && paper !== 'Letter') return usage(`unknown paper '${paper}'; A4 or Letter`);
+  const ownPaper = v.paper;
+  if (ownPaper !== undefined && ownPaper !== 'A4' && ownPaper !== 'Letter')
+    return usage(`unknown paper '${ownPaper}'; A4 or Letter`);
   const zpl = ZPL_DPI.find((n) => String(n) === v.zpl);
   if (v.zpl !== undefined && !zpl) return usage(`unknown dpi '${v.zpl}'; ${ZPL_DPI.join(' or ')}`);
   if (dir === undefined || extra.length) return usage('render needs <dir> and one <route>');
@@ -433,6 +434,7 @@ export async function renderCommand(
     else if (!real && !server)
       source.signals = sampleSignals(spec, source.list.bind(source), () => now);
     const model = modelFor(spec, ctx.roles);
+    const paper = ownPaper ?? model.app.paper ?? 'A4';
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);
@@ -710,7 +712,7 @@ export async function renderCommand(
           view.measures.some((m) => m.watch) && source.watches
             ? await watchModels(source, model, await source.watches(object, viewName), o)
             : [];
-        return { code: 0, stdout: renderReport(vm, watched), stderr: '' };
+        return { code: 0, stdout: renderReport(vm, watched, lang), stderr: '' };
       }
       if (view.type === 'tree') {
         if (detail) return usage(`unknown route '${route}'`);

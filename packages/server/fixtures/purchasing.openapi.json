@@ -5922,7 +5922,7 @@
           {
             "name": "paper",
             "in": "query",
-            "description": "With format=pdf",
+            "description": "With format=pdf; default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -7497,6 +7497,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -10036,6 +10037,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -12361,6 +12363,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -12452,6 +12455,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -15716,6 +15720,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",
@@ -18095,6 +18100,7 @@
             "name": "paper",
             "in": "query",
             "required": false,
+            "description": "Default: that of the app",
             "schema": {
               "enum": [
                 "A4",

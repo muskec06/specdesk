@@ -52,6 +52,8 @@ views:
       - { measure: avg:grand_total, label: Average }
     sort: "-sum:grand_total"
     totals: true
+    footer: { en: "Orders of {company.name} without the cancelled ones.", tr: "{company.name} siparişleri, iptal edilenler hariç." }
+    sign: [{ en: Prepared by, tr: Hazırlayan }, { en: Approved by, tr: Onaylayan }]
     chart: bar
   spend_by_month:
     type: report

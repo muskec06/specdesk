@@ -73,6 +73,15 @@ export function textEntries(data: unknown, base = 'en'): TextEntry[] {
       for (const [k, v] of Object.entries(node)) {
         // Notification titles and emails are templates in one language, not labels.
         if (k === 'notify' || (k === 'emails' && !names && !path.length)) continue;
+        // Who signs a report: each item is a text.
+        if (k === 'sign' && !names && Array.isArray(v)) {
+          v.forEach((s: unknown, i) => {
+            const at = [...path, k, i];
+            if (typeof s === 'string') out.push({ path: at, text: { [base]: s }, plain: true });
+            else if (isTextMap(s)) out.push({ path: at, text: { ...s }, plain: false });
+          });
+          continue;
+        }
         const isText =
           texts ||
           (!names &&

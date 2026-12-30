@@ -13,7 +13,7 @@ import { parseFilters } from '../model/filters.js';
 import { filterTargets, filterText } from '../model/filter-text.js';
 import { formatValue } from '../model/format.js';
 import type { Mark } from '../model/marks.js';
-import { companyOf, type PrintViewModel } from '../model/print.js';
+import { companyOf, footText, type PrintViewModel } from '../model/print.js';
 import type { ReportViewModel } from '../model/report.js';
 import type { DataSource } from '../model/source.js';
 import { fieldOf, fmtOf, loadTitles, objectDef, type ViewOptions } from '../model/views.js';
@@ -28,7 +28,7 @@ import {
   type Paper,
   type PdfLogo,
 } from './pdf.js';
-import { cutText, withTexts } from './long-text.js';
+import { breakable, cutText, withTexts } from './long-text.js';
 import { reportChart } from './report-chart.js';
 
 /** A report with what a paper says beside its numbers. */
@@ -42,6 +42,8 @@ export interface ReportPaper {
   /** When it was made, on the app's clock. */
   made: string;
   company?: NonNullable<PrintViewModel['company']>;
+  /** Below the table. */
+  footer?: string;
   /** Accent of the app on white. */
   accent: string;
 }
@@ -57,7 +59,8 @@ export async function reportPaper(
   const filters = parseFilters(vm.filter);
   const names = await loadTitles(source, model, filterTargets(model, def, filters, o.lang));
   const fmt = fmtOf(model, o, names);
-  const company = companyOf(model, await source.organisation?.(), o.lang);
+  const org = await source.organisation?.();
+  const company = companyOf(model, org, o.lang);
   const now = (o.now ?? new Date()).toISOString();
   return {
     vm,
@@ -69,6 +72,7 @@ export async function reportPaper(
     made: formatValue(fieldOf(def, 'created_at', o.lang), now, fmt),
     accent: themeTokens(model.app.theme ?? {}).light['--sd-accent']!,
     ...(company ? { company } : {}),
+    ...(vm.footer ? { footer: footText(vm.footer, model, org, o.lang) } : {}),
   };
 }
 
@@ -93,6 +97,8 @@ const STRONG = '#777777';
 const SOFT = '#f3f4f7';
 const HPAD = 5;
 const VPAD = 3.5;
+/** Room for a name written by hand, above its line. */
+const HAND = 44;
 /** Room for the bar of a mark below its number. */
 const BAR = 4;
 /** A name is wrapped rather than given more than this. */
@@ -280,6 +286,26 @@ export async function reportPdf(
     doc.y = y + chart.height * scale + 14;
   }
 
+  // A whole text, not cut as a name in the table is.
+  const footer = whole.footer && breakable(whole.footer);
+  const sign = vm.sign ?? [];
+  const place = (width + 24) / Math.max(2, sign.length);
+  const said = (text: string) => font('body', 9).heightOfString(text, { width }) + 2;
+  const cut = vm.truncated ? t('report.truncated', lang, { n: vm.rows.length }) : '';
+  const signed = sign.length
+    ? HAND +
+      6 +
+      Math.max(...sign.map((s) => font('body', 9).heightOfString(s, { width: place - 24 })))
+    : 0;
+  /** All that stands below the table: a name alone on a page is signed for nothing. */
+  const below =
+    8 +
+    (vm.note ? said(vm.note) : 0) +
+    (cut ? said(cut) : 0) +
+    (footer ? said(footer) + 8 : 0) +
+    signed;
+  const keep = (footer ?? sign.length) && below < (bottom - MARGIN) / 2 ? below : 0;
+
   if (!vm.rows.length) says(t('dash.empty', lang));
   else
     for (const [n, part] of parts.entries()) {
@@ -296,13 +322,31 @@ export async function reportPdf(
             n: vm.columns.length - vm.groups,
           }),
         );
-      await drawTable(part);
+      await drawTable(part, n === parts.length - 1 ? keep : 0);
     }
   if (vm.note) says(vm.note);
-  if (vm.truncated) says(t('report.truncated', lang, { n: vm.rows.length }), TONES.warning.ink);
+  if (cut) says(cut, TONES.warning.ink);
+  if (footer) {
+    doc.y += 8;
+    font('body', 9, MUTED).text(footer, MARGIN, doc.y, { width });
+  }
+  if (sign.length) {
+    if (doc.y + signed > bottom) page();
+    const y = doc.y + HAND;
+    for (const [i, s] of sign.entries()) {
+      const x = MARGIN + i * place;
+      doc
+        .moveTo(x, y)
+        .lineTo(x + place - 24, y)
+        .lineWidth(0.7)
+        .strokeColor(STRONG)
+        .stroke();
+      font('body', 9, MUTED).text(s, x, y + 4, { width: place - 24 });
+    }
+  }
 
   /** One part of the table, its headings on every page. */
-  async function drawTable({ columns, widths }: Part): Promise<void> {
+  async function drawTable({ columns, widths }: Part, keep: number): Promise<void> {
     const g = vm.groups;
     const xs = widths.map((_, i) => MARGIN + widths.slice(0, i).reduce((a, b) => a + b, 0));
     const end = xs.at(-1)! + widths.at(-1)!;
@@ -409,8 +453,8 @@ export async function reportPdf(
       );
     };
     /** Draws it on this page, or under the headings of the next. */
-    const put = (r: ReturnType<typeof row>, goesOn?: ReturnType<typeof row>) => {
-      if (doc.y + r.h > bottom) {
+    const put = (r: ReturnType<typeof row>, goesOn?: ReturnType<typeof row>, last = false) => {
+      if (doc.y + r.h + (last ? keep : 0) > bottom) {
         page();
         heading();
         goesOn?.draw();
@@ -421,6 +465,7 @@ export async function reportPdf(
     const first = vm.rows.length ? line(vm.sections ? vm.sections[0]!.rows[0]! : 0, 0).h : 0;
     if (doc.y + tall + first + 24 > bottom) page();
     heading();
+    const lastRow = vm.sections ? vm.sections.at(-1)!.rows.at(-1) : vm.rows.length - 1;
     if (vm.sections)
       for (const s of vm.sections) {
         const title = (text: string, sums: string[]) =>
@@ -441,13 +486,13 @@ export async function reportPdf(
         head.draw();
         for (const i of s.rows) {
           await breathe();
-          put(line(i, 1), goesOn);
+          put(line(i, 1), goesOn, !vm.totals && i === lastRow);
         }
       }
     else
       for (const i of vm.rows.keys()) {
         await breathe();
-        put(line(i, 0));
+        put(line(i, 0), undefined, !vm.totals && i === lastRow);
       }
     if (vm.totals)
       put(
@@ -458,6 +503,8 @@ export async function reportPdf(
           ],
           { above: STRONG, line: STRONG },
         ),
+        undefined,
+        true,
       );
     doc.y += 8;
   }

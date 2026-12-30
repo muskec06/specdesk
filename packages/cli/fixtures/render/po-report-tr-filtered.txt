@@ -1,5 +1,9 @@
 [report purchase_order.spend] Tedarikçiye göre harcama · 2 group(s) · filter status[ne]=cancelled&order_date[gte]=2027-01-10 · chart bar
-| Tedarikçi         | Sipariş tarihi | Sipariş |   Harcama |
-| Safeline Workwear | Oca 2027       |       1 |   €684,00 |
-| Rijnmond Metals   | Oca 2027       |       1 |   €453,60 |
-| Toplam            |                |       2 | €1.137,60 |
+| Tedarikçi                 | Sipariş tarihi | Sipariş |   Harcama |
+| Safeline Workwear         | Oca 2027       |       1 |   €684,00 |
+| Toplam: Safeline Workwear |                |       1 |   €684,00 |
+| Rijnmond Metals           | Oca 2027       |       1 |   €453,60 |
+| Toplam: Rijnmond Metals   |                |       1 |   €453,60 |
+| Toplam                    |                |       2 | €1.137,60 |
+on paper: {company.name} siparişleri, iptal edilenler hariç.
+to sign: Hazırlayan | Onaylayan

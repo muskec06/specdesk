@@ -22,7 +22,9 @@ import {
   listSettings,
   measureLabel,
   objectViews,
+  reportFooterOps,
   reportOps,
+  reportSignOps,
   printSettings,
   reportSettings,
   measureText,
@@ -257,7 +259,7 @@ describe('report editor model', () => {
 
   it('reads a report view and turns edits into minimal ops', () => {
     const cur = reportSettings(poViews, 'spend');
-    expect(cur).toEqual({
+    expect(cur).toMatchObject({
       steps: [],
       x: '',
       y: '',
@@ -324,6 +326,23 @@ describe('report editor model', () => {
     expect(reportOps('y', { ...dots, chart: 'funnel' }, { steps: ['a', 'c'] })).toEqual([
       { at: 'views.y.steps', set: ['a', 'c'] },
     ]);
+    // What stands on paper only (D-360): in the language of the studio, a line at a time.
+    const signed = reportSettings(
+      'object: x\nviews:\n  y: { type: report, sign: [{ en: Boss, tr: Müdür }] }\n',
+      'y',
+      'tr',
+    );
+    expect(signed.sign).toMatchObject([{ label: 'Müdür' }]);
+    expect(reportSignOps('y', signed, 0, 'Patron', 'tr')).toEqual([
+      { at: 'views.y.sign.0.tr', set: 'Patron' },
+    ]);
+    expect(reportSignOps('y', signed, 1, 'Muhasebe', 'tr')).toEqual([
+      { at: 'views.y.sign.-', set: 'Muhasebe' },
+    ]);
+    expect(reportSignOps('y', signed, 1, ' ', 'tr')).toEqual([]);
+    expect(reportSignOps('y', signed, 0, '', 'tr')).toEqual([{ at: 'views.y.sign', remove: true }]);
+    expect(reportSignOps('y', dots, 0, 'Boss')).toEqual([{ at: 'views.y.sign', set: ['Boss'] }]);
+    expect(reportFooterOps('y', dots, 'Seen')).toEqual([{ at: 'views.y.footer', set: 'Seen' }]);
     // What the studio has no field for yet stays when something else changes (faz-31/07a).
     const watched = reportSettings(
       `object: x
@@ -893,7 +912,7 @@ describe('view editor screen', () => {
     );
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
-    expect(reportSettings(files['views/item.yaml'], 'prices')).toEqual({
+    expect(reportSettings(files['views/item.yaml'], 'prices')).toMatchObject({
       steps: [],
       x: '',
       y: '',

@@ -340,6 +340,21 @@ What is wider than a page comes in parts that repeat the first columns; a number
 (`GET /api/v1/_reports/<object>/<view>?format=pdf&lang=tr&paper=Letter`), the command line
 (`specdesk render <dir> /<object>/views/<report> --pdf <file>`), and [reports by email](email.md#reports-by-email) bring it along.
 
+```yaml
+costs:
+  type: report
+  group_by: [building.city, building]
+  measures: ['sum:cost']
+  totals: true
+  footer: "Checked at {company.name}. Objections within a week."
+  sign: [Prepared by, Approved by]
+```
+
+- `footer` is a text below the table, with the details of the organisation as on a print. `sign` gives up to four lines to sign
+  on, side by side, each with its words below. They stand on paper only, at the end, always with the last line of the table.
+- `paper: Letter` in app.yaml makes Letter the paper of the app: of reports, prints, and PDFs that go by email. Without it that
+  is A4. Whoever prints can choose the other.
+
 ### A group across
 
 `columns` names the one of a report's groups that goes across, so that categories go down and months across:

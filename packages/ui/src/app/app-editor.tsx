@@ -132,6 +132,15 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
                 className="w-full"
                 onChange={(v) => d.add(appOps(app, k, v, lang))}
               />
+            ) : k === 'paper' ? (
+              <Choice
+                name={t('studio.app.paper', lang)}
+                value={app.settings.paper}
+                options={['Letter']}
+                empty="A4"
+                className="w-full"
+                onChange={(v) => d.add(appOps(app, k, v, lang))}
+              />
             ) : k === 'rates' ? (
               <Choice
                 name={t('studio.app.rates', lang)}

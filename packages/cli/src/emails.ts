@@ -25,7 +25,11 @@ export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): 
     if (!m) return undefined;
     const mail = { to: m.to, subject: m.subject, text: m.text, lang } as const;
     if (rule.print === undefined || !m.to.length) return mail;
-    const content = await pdf(db, ctx, object, id, { view: rule.print, lang, paper: 'A4' });
+    const content = await pdf(db, ctx, object, id, {
+      view: rule.print,
+      lang,
+      paper: model.app.paper ?? 'A4',
+    });
     if (!content) throw new Error(`no print '${rule.print}' of ${object} ${id}`);
     return { ...mail, file: { name: `${m.recordName}.pdf`, content } };
   };

@@ -1073,7 +1073,7 @@ export function createRecordService(
           if (!id)
             throw new Error('attachPdf needs a saved record (after_save or a transition hook)');
           const lang = o.lang ?? 'en';
-          const paper = o.paper ?? 'A4';
+          const paper = o.paper ?? model.app.paper ?? 'A4';
           const bytes = await pdf(
             tx,
             sys,

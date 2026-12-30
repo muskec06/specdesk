@@ -137,7 +137,7 @@ export function SendDialog(p: {
           {source.pdfUrl ? (
             <a
               className="sd-tap text-accent hover:underline"
-              href={source.pdfUrl(p.object, p.id, { view, lang, paper: 'A4' })}
+              href={source.pdfUrl(p.object, p.id, { view, lang, paper: model.app.paper ?? 'A4' })}
               target="_blank"
               rel="noreferrer"
             >

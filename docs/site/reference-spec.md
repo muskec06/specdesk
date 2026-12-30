@@ -9,8 +9,8 @@ The whole spec language on one page, as `specdesk schema` and `specdesk schema v
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, use, currency: EUR, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
-app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
+app.yaml: app*, label, description, roles, use, currency: EUR, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
+app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC); paper: Letter (default A4)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days; default never>
 object repeat: true: people set a rhythm (days to years) on a record and copies come by themselves
@@ -67,7 +67,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   master_detail: label, roles, columns, sort, filter
   tree: label, roles, parent*, columns, sort, filter
   gantt: label, roles, start*, end*, group_by, color_by, filter
-  report: label, roles, filter, group_by, columns, measures, sort, totals, chart, steps, x, y
+  report: label, roles, filter, group_by, columns, measures, sort, totals, footer, sign, chart, steps, x, y
   print: label, roles, title, header, sections, tables, totals, footer, code, draft, paper, sheet, send
   columns, card, show, print fields, form layout fields (shown only), report and chart groups, {..} in emails: a field, or one over links: session.course.name (max 2 links; filters 1, sort 0)
   list group_by: a field, also over links, dates by unit, - last first: -starts_at:month; counted headings
@@ -76,7 +76,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   form related: [{object, link_field, match: <link field here: same target>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
   print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text}: a person emails its PDF; print, form code: qr (its address)|code128 (its number); draft: [states] | {states, where: <filter>} (either): DRAFT across every page; labels (mm): paper: {width, height}, or sheet: {columns, rows, margin: 13|[13, 7], gap}
-  report group_by: [<field> | <date>:<unit, weekday, hour> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger: '>1000', bar: true, below_peers|above_peers: 20%} (peers: the median), watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure
+  report group_by: [<field> | <date>:<unit, weekday, hour> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger: '>1000', bar: true, below_peers|above_peers: 20%} (peers: the median), watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure; on paper: footer: text, sign: [<label>, ..] (lines to sign)
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record
   blocks: one kind key, settings inside: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down, running, before} | chart: {object, chart: bar|hbar|line|donut|heat|funnel|scatter (hbar: by size, limit; heat: group × stack, dates in stack as created_at:hour; funnel: how many reached each state, steps: [states]; scatter: x, y number fields; both no group, reports too), group: field, by: unit if a date, or weekday|hour, stack|beside: second field (count|sum), measure, marks (of bars, as in a report), running (adds up from 1 January), before: year; both: line by month|quarter} | kpi|chart with signal: live values (schema signals) | list: {object, view, filter, sort, limit} | links: [{label, to}]
