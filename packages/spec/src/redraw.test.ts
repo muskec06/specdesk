@@ -71,7 +71,10 @@ describe('a workflow drawn again', () => {
       { at: 'workflow.transitions.pay.from', set: 'packed' },
     ]);
     expect(r).toMatchObject({
-      added: ['state packed', 'step pack: sent -> packed'],
+      added: [
+        'state packed',
+        'step pack: sent -> packed (no roles: for all who may change the record)',
+      ],
       changed: ['step pay: packed -> paid'],
       gone: [],
     });
@@ -98,7 +101,7 @@ describe('a workflow drawn again', () => {
     ]);
     expect(drawn('draft > sent > paid | lost > open').added).toEqual([
       'state open',
-      'step open: paid | lost -> open',
+      'step open: paid | lost -> open (no roles: for all who may change the record)',
     ]);
     // Neither paid nor lost is an end then.
     expect(drawn('draft > sent > paid | lost > open').ops).toContainEqual({

@@ -1,0 +1,6 @@
+object: supplier
+title_field: name
+fields:
+  name: { type: text, required: true }
+  city: text
+permissions: { clerk: all, office: all, boss: all }

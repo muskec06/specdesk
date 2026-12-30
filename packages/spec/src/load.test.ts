@@ -560,8 +560,8 @@ describe('workflow', () => {
       "objects/doc.yaml:3 WF002 state 'open' cannot be reached from 'draft'\n  hint: add a transition with 'to: open', or remove the option",
       "objects/doc.yaml:3 WF002 state 'done' cannot be reached from 'draft'\n  hint: add a transition with 'to: done', or remove the option",
       "objects/doc.yaml:3 WF002 state 'lost' cannot be reached from 'draft'\n  hint: add a transition with 'to: lost', or remove the option",
-      "objects/doc.yaml:13 WF001 'gone' is not an option of status\n  hint: did you mean 'done'?",
-      "objects/doc.yaml:15 WF001 'opne' is not an option of status\n  hint: did you mean 'open'?",
+      "objects/doc.yaml:13 WF001 'gone' in final is not an option of status\n  hint: did you mean 'done'?",
+      "objects/doc.yaml:15 WF001 'opne' in open.to is not an option of status\n  hint: did you mean 'open'?",
       "objects/doc.yaml:16 WF003 'done' is a final state; 'reopen' cannot leave it\n  hint: remove 'done' from final or from this transition",
     ]);
   });
@@ -727,7 +727,7 @@ fields:
       '    lose: { from: [draft, open], to: lost }\n';
     expect(diags(wf('{ from: [draft, opn], roles: [bos] }')).map((l) => l.split('\n')[0])).toEqual([
       "objects/doc.yaml:13 WF010 a record in 'draft' is still open: change it instead",
-      "objects/doc.yaml:13 WF001 'opn' is not an option of status",
+      "objects/doc.yaml:13 WF001 'opn' in amend.from is not an option of status",
       "objects/doc.yaml:13 WF004 role 'bos' may not create doc",
     ]);
     const ok = load(wf('{}'));

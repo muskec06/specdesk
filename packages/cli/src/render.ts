@@ -34,6 +34,7 @@ import {
   themeSummary,
   type SpecModel,
 } from '@specdesk/spec';
+import { originOf } from './data-record.js';
 import { loadComponents } from './components.js';
 import {
   SourceError,
@@ -234,7 +235,7 @@ const signalsOf =
     const names = [...new Set(watch.map((w) => w.signal))].join();
     const url = `${server.replace(/\/+$/, '')}/api/v1/_signals?signal=${names}`;
     const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } }).catch(() => {
-      throw new Error(`no answer from ${server}`);
+      throw new Error(`no answer from ${originOf(server)}`);
     });
     const body = (await res.json().catch(() => ({}))) as {
       data?: SignalValue[];

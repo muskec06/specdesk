@@ -39,7 +39,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | GET | `/api/v1/_auth/oidc/callback` | Return from the provider; sets the session cookie, or redirects to /?sso_error= |
 | POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |
 | GET | `/api/v1/_auth/me` | The current user, tenant and roles |
-| PATCH | `/api/v1/_auth/me` | Choose the language of the screens and emails; null: the one of the app |
+| PATCH | `/api/v1/_auth/me` | Choose the language of the screens and emails with `lang`; null: the one of the app |
 | GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name); all=true adds those deactivated |
 | GET | `/api/v1/_auth/keys` | Your live API keys in this tenant (never the secret) |
 | POST | `/api/v1/_auth/keys` | Create an API key; the secret is returned once |

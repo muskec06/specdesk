@@ -13,6 +13,8 @@ export async function countLeft(
   db: Db,
   old: PhysicalSchema | undefined,
   next: PhysicalSchema,
+  /** Only this tenant's values are told, of the others the number: a studio is one tenant's. */
+  tenantId?: string,
 ): Promise<MigrationIssue[]> {
   const out: MigrationIssue[] = [];
   for (const t of next.tables) {
@@ -30,25 +32,40 @@ export async function countLeft(
       const deleted = before!.columns.some((x) => x.name === 'deleted_at')
         ? sql`count(deleted_at)::int`
         : sql`0`;
-      const rows = await db.query<{ v: string; n: number; deleted: number }>(
-        sql`SELECT ${col} AS v, count(*)::int AS n, ${deleted} AS deleted
-          FROM ${ident(old!.schema, before!.name)}
-          WHERE ${col} IS NOT NULL AND ${col} <> ALL(${c.options}::text[])
-          GROUP BY 1 ORDER BY 2 DESC, 1`,
+      const left = sql`${ident(old!.schema, before!.name)}
+          WHERE ${col} IS NOT NULL AND ${col} <> ALL(${c.options}::text[])`;
+      const own = tenantId ? sql` AND tenant_id = ${tenantId}` : sql``;
+      const rows = await db.query<{ v: string; n: number; deleted: number; values: number }>(
+        sql`SELECT *, (count(*) OVER ())::int AS values FROM (
+            SELECT ${col} AS v, count(*)::int AS n, ${deleted} AS deleted FROM ${left}${own}
+            GROUP BY 1) x ORDER BY n DESC, v LIMIT ${SHOWN}`,
       );
-      for (const r of rows.slice(0, SHOWN))
+      for (const r of rows)
         out.push({
           target: `${t.name}.${c.name}`,
           code: 'MG014',
           message:
-            `${r.n} record${r.n === 1 ? ' has' : 's have'} '${String(r.v).slice(0, 60)}', which is no option any more` +
+            `${r.n} record${r.n === 1 ? ' has' : 's have'} '${String(r.v)
+              .slice(0, 60)
+              .replace(/\p{Cc}/gu, ' ')}', which is no option any more` +
             (r.deleted ? ` (${r.deleted} deleted)` : ''),
         });
-      if (rows.length > SHOWN)
+      const more = (rows[0]?.values ?? 0) - rows.length;
+      if (more > 0)
         out.push({
           target: `${t.name}.${c.name}`,
           code: 'MG014',
-          message: `and ${rows.length - SHOWN} other values`,
+          message: `and ${more} other value${more === 1 ? '' : 's'}`,
+        });
+      if (!tenantId) continue;
+      const [others] = await db.query<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM ${left} AND tenant_id <> ${tenantId}`,
+      );
+      if (others!.n)
+        out.push({
+          target: `${t.name}.${c.name}`,
+          code: 'MG014',
+          message: `${others!.n} record${others!.n === 1 ? '' : 's'} of other organisations ${others!.n === 1 ? 'has' : 'have'} a value that is no option any more`,
         });
     }
   }

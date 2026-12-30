@@ -8,7 +8,7 @@ import {
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
-import type { Db } from '../db/index.js';
+import { sql, type Db } from '../db/index.js';
 import { faultOf } from '../db/faults.js';
 import { HookError, HookFailure, hookFailed } from '../hooks/types.js';
 import { readXlsx } from '../xlsx/read.js';
@@ -28,7 +28,7 @@ import { TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
-import { isUuid } from './uuid.js';
+import { isUuid, uuidv7 } from './uuid.js';
 import { ValidationError } from './validate.js';
 
 /** One CSV record with the line it starts on (1 = header). */
@@ -181,12 +181,27 @@ class Rollback extends Error {}
 /** The write of a row that left its record as it was, taken back. */
 class Same extends Error {}
 
-/** Whether a save changed nothing but who saved it last. */
+/** Whether a save changed nothing the caller sees but who saved it last. */
 function same(before: Doc, after: Doc): boolean {
   const own = new Set(['version', 'updated_at', 'updated_by']);
   return Object.keys(before).every(
     (k) => own.has(k) || !(k in after) || JSON.stringify(before[k]) === JSON.stringify(after[k]),
   );
+}
+
+/** Whether the history of a record has a change written after the entry id `mark`. */
+async function changedSince(
+  tx: Db,
+  ctx: Ctx,
+  app: string,
+  object: string,
+  id: string,
+  mark: string,
+): Promise<boolean> {
+  const rows = await tx.query(sql`SELECT 1 FROM sd_core.audit
+    WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object} AND record_id = ${id}
+      AND id > ${mark}::uuid AND changes <> '{}'::jsonb LIMIT 1`);
+  return rows.length > 0;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -437,11 +452,17 @@ export async function importRows(
               ).rows;
               if (found[0]) {
                 const patch = Object.fromEntries(Object.entries(values).filter(([k]) => k !== kn));
+                const mark = uuidv7();
                 const now = await svc.update(writes, object, found[0].id, {
                   ...patch,
                   version: found[0].version,
                 });
-                if (same(found[0], now)) throw new Same();
+                // A hook may have changed what the caller does not see: the history says it.
+                if (
+                  same(found[0], now) &&
+                  !(await changedSince(tx, ctx, model.app.name, object, now.id, mark))
+                )
+                  throw new Same();
                 result.updated++;
                 return;
               }

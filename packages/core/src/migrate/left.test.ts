@@ -6,7 +6,7 @@ import { createRecordService } from '../data/index.js';
 import { createPlatform } from '../platform/index.js';
 import { toPhysical } from '../schema/index.js';
 import type { Db } from '../db/types.js';
-import { testDb } from '../db/index.js';
+import { sql, testDb } from '../db/index.js';
 import { applyMigration, planMigration } from './index.js';
 
 const app = (states: string, field = 'status', size = 'small, large'): SpecModel => {
@@ -63,6 +63,50 @@ it('counts in a field renamed at the same time, and in child rows', async () => 
   expect((await refused(app('open, planned, fixed', 'status', 'small')))[0]).toMatch(
     /parts\.size MG014 5 records have 'large'/,
   );
+});
+
+it('tells a studio the values of its own tenant only', async () => {
+  const other = { tenantId: (await createPlatform(db).createTenant('O')).id, roles: ['boss'] };
+  const svc = createRecordService(db, first);
+  const its = await svc.insert(other, 'call', { status: 'fixed' });
+  const next = app('open, planned');
+  const own = await planMigration(db, toPhysical(next), { tenantId: other.tenantId });
+  expect(own.refused.map((r) => r.message)).toEqual([
+    "1 record has 'fixed', which is no option any more",
+    '1 record of other organisations has a value that is no option any more',
+  ]);
+  const second = { model: next, tenantId: other.tenantId };
+  await svc.remove(other, 'call', its.id, its.version);
+  await db.query(sql`DELETE FROM app_left.call WHERE id = ${its.id}`);
+  await expect(applyMigration(db, toPhysical(next), second)).rejects.toThrow(
+    /MG014 1 record of other organisations/,
+  );
+  await expect(applyMigration(db, toPhysical(next), second)).rejects.not.toThrow(/fixed/);
+});
+
+it('names five values at most and lets none of them steer a terminal', async () => {
+  const text = (type: string) => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: left2\nroles: [boss]\n' },
+      {
+        path: 'objects/note.yaml',
+        text: `object: note\nfields: { kind: ${type} }\npermissions: { boss: all }\n`,
+      },
+    ]);
+    return r.model!;
+  };
+  const before = text('text');
+  await applyMigration(db, toPhysical(before), { model: before });
+  const ctx = { tenantId: (await createPlatform(db).createTenant('N')).id, roles: ['boss'] };
+  const svc = createRecordService(db, before);
+  for (const kind of ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+    await svc.insert(ctx, 'note', { kind: `${kind}\u001b[31m` });
+  const said = (
+    await planMigration(db, toPhysical(text('{ type: select, options: [x] }')))
+  ).refused.map((r) => r.message);
+  expect(said).toHaveLength(6);
+  expect(said[0]).toBe("1 record has 'a [31m', which is no option any more");
+  expect(said[5]).toBe('and 2 other values');
 });
 
 it('lets another order and more options pass, and one nobody has go', async () => {

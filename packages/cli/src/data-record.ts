@@ -84,7 +84,7 @@ export async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc 
   if (!def.title_field) return none;
   const titled = await by(def.title_field);
   if (titled.length < 2) return titled[0] ?? none;
-  const names = titled.slice(0, 5).map((d) => d.record_name);
+  const names = titled.slice(0, 5).map((d) => clean(d.record_name));
   return `${none.replace('not found', 'is not one alone')}\n  hint: ${names.join(', ')}${titled.length > 5 ? ', ...' : ''}`;
 }
 
@@ -108,6 +108,17 @@ export interface Where {
 
 export class Refused extends Error {}
 
+/** Shown in a terminal: it does not get to steer it. */
+const clean = (s: string) => s.replace(/\p{Cc}/gu, ' ');
+/** A server as messages name it: without the name and password an address can carry. */
+export const originOf = (server: string) => {
+  try {
+    return new URL(server).origin;
+  } catch {
+    return 'the server';
+  }
+};
+
 export function atServer(server: string, token: string, object: string): Where {
   const base = `${server.replace(/\/+$/, '')}/api/v1/${encodeURIComponent(object)}`;
   const call = async <T>(
@@ -121,7 +132,7 @@ export function atServer(server: string, token: string, object: string): Where {
       headers: { authorization: `Bearer ${token}`, ...(type ? { 'content-type': type } : {}) },
       ...(body === undefined ? {} : { body }),
     }).catch(() => {
-      throw new Refused(`no answer from ${server}`);
+      throw new Refused(`no answer from ${originOf(server)}`);
     });
     const json = (await res.json().catch(() => ({}))) as {
       data?: T;
@@ -129,10 +140,8 @@ export function atServer(server: string, token: string, object: string): Where {
     };
     if (res.ok && json.data !== undefined) return json.data;
     throw new Refused(
-      json.errors
-        // Shown in a terminal: it does not get to steer it.
-        ?.map((e) => `${e.target} ${e.code} ${e.message}`.replace(/\p{Cc}/gu, ' '))
-        .join('\n') ?? `${server} answered ${res.status}`,
+      json.errors?.map((e) => clean(`${e.target} ${e.code} ${e.message}`)).join('\n') ??
+        `${originOf(server)} answered ${res.status}`,
     );
   };
   return {
@@ -169,7 +178,7 @@ export function atServer(server: string, token: string, object: string): Where {
 /** What the record says after it: its number, and the state it is in. */
 const said = (def: ObjectDef, doc: Doc): string => {
   const state = def.workflow && doc[def.workflow.field];
-  return `${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`;
+  return clean(`${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`);
 };
 
 export const RECORD_COMMANDS = ['insert', 'update', 'transition', 'attach'] as const;

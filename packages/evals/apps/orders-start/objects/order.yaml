@@ -1,0 +1,27 @@
+object: order
+title_field: what
+fields:
+  what: { type: text, required: true }
+  supplier: { type: link, to: supplier, required: true }
+  ordered_on: { type: date, default: today }
+  total: money
+  status:
+    {
+      type: select,
+      options: [draft, submitted, approved, rejected],
+      default: draft,
+      readonly: true,
+    }
+permissions: { clerk: all, office: all, boss: all }
+workflow:
+  field: status
+  final: [approved, rejected]
+  transitions:
+    submit: { from: draft, to: submitted, roles: [clerk], require: [total] }
+    approve:
+      from: submitted
+      to: approved
+      roles: [boss] # never the clerk
+      if: total > 0
+      notify: [{ to: $creator, title: '{what} is approved' }]
+    reject: { from: submitted, to: rejected, roles: [boss] }

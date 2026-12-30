@@ -648,12 +648,13 @@ $ specdesk scaffold workflow . order
 order: draft > send:sent > accept:accepted | decline:declined, accepted > deliver:delivered
 $ specdesk scaffold workflow . order --states "draft > send:sent > accept:accepted > pack:packed > deliver:delivered"
 wrote objects/order.yaml (workflow on status)
-added: state packed; step pack: accepted -> packed
+added: state packed; step pack: accepted -> packed (no roles: for all who may change the record)
 changed: step deliver: packed -> delivered
 gone: step decline (roles); state declined
 ```
 
-While records are in a state that goes, `db plan` says how many and `db apply` changes nothing (MG014). Move them on first.
+While records are in a state that goes, `db plan` says how many and `db apply` changes nothing (MG014). Move them on first: where no step leads
+out of that state to one that stays, add such a step, apply it, run it for these records, and only then take the state out.
 The same holds for an option taken out of any other choice.
 
 Transitions appear as buttons on the form, as API calls and as agent tools.

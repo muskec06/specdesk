@@ -66,11 +66,14 @@ export async function readSnapshot(db: Db, schema: string): Promise<PhysicalSche
 export async function planMigration(
   db: Db,
   next: PhysicalSchema,
-  opts: DiffOptions = {},
+  opts: DiffOptions & { tenantId?: string } = {},
 ): Promise<MigrationPlan> {
   const old = await readSnapshot(db, next.schema);
   const plan = diffSchemas(old, next, opts);
-  return { ...plan, refused: [...plan.refused, ...(await countLeft(db, old, next))] };
+  return {
+    ...plan,
+    refused: [...plan.refused, ...(await countLeft(db, old, next, opts.tenantId))],
+  };
 }
 
 /**
@@ -87,7 +90,7 @@ export async function applyMigration(
   } catch (e) {
     // The records in the way, by name; asked outside of what was rolled back.
     if (!(e instanceof MigrationError) || e.issues[0]?.code !== 'MG013') throw e;
-    const found = await countTaken(db, next);
+    const found = await countTaken(db, next, opts.tenantId ? { tenantId: opts.tenantId } : {});
     throw found.length
       ? new MigrationError(
           found.map((t) => ({
@@ -103,6 +106,8 @@ export async function applyMigration(
 type ApplyOptions = DiffOptions & {
   /** Needed to recompute stored computed values (D-069) and for the search indexes (D-202). */
   model?: SpecModel;
+  /** Who asks: refusals name values and records of this tenant only. */
+  tenantId?: string;
 };
 
 async function apply(
@@ -118,7 +123,7 @@ async function apply(
     await ensurePlatformSchema(tx);
     const old = await readSnapshot(tx, next.schema);
     const plan = diffSchemas(old, next, opts);
-    plan.refused.push(...(await countLeft(tx, old, next)));
+    plan.refused.push(...(await countLeft(tx, old, next, opts.tenantId)));
     if (plan.refused.length) throw new MigrationError(plan.refused);
     const dropped = opts.model ? await dropSearchIndexes(tx, opts.model, next) : [];
     for (const op of plan.ops) {

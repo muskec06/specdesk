@@ -1,0 +1,26 @@
+- tool: scaffold
+  args:
+    kind: workflow
+    object: order
+    states: 'draft > submitted > check:checked > approved'
+- tool: spec_patch
+  args:
+    path: objects/order.yaml
+    ops: [{ at: workflow.transitions.check.roles, set: [office] }]
+- tool: spec_patch
+  args:
+    path: views/order.yaml
+    ops:
+      - at: views.by_city
+        set:
+          type: report
+          group_by: [supplier.city]
+          measures: ['sum:total']
+          filter: ordered_on[gte]=$month&ordered_on[lt]=$month+1
+          footer: Amounts without tax
+          sign: [Prepared by, Approved by]
+- tool: spec_patch
+  args:
+    path: views/_app.yaml
+    ops: [{ at: pages.home.filters, set: { city: { on: { order: supplier.city } } } }]
+- tool: db_apply

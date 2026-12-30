@@ -137,10 +137,10 @@ export function createStudioBackend(
         ...(more ? { more } : {}),
       }));
     },
-    async plan() {
+    async plan(tenantId) {
       const model = await loadModel();
       if ('ok' in model) return model;
-      const plan = await planMigration(db, toPhysical(model));
+      const plan = await planMigration(db, toPhysical(model), tenantId ? { tenantId } : {});
       return {
         ok: plan.refused.length === 0,
         pending: plan.ops.length > 0 || plan.refused.length > 0,
@@ -149,11 +149,15 @@ export function createStudioBackend(
         summary: countLine(plan, 'planned'),
       };
     },
-    async apply({ allowDestructive }) {
+    async apply({ allowDestructive, tenantId }) {
       const model = await loadModel();
       if ('ok' in model) return model;
       try {
-        const plan = await applyMigration(db, toPhysical(model), { allowDestructive, model });
+        const plan = await applyMigration(db, toPhysical(model), {
+          allowDestructive,
+          model,
+          tenantId,
+        });
         return {
           ok: true,
           pending: false,

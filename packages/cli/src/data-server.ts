@@ -6,7 +6,7 @@ import { basename } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { formatDiagnostic, loadSpecDir, type Block, type SignalDef } from '@specdesk/spec';
-import { atServer, find, Refused } from './data-record.js';
+import { atServer, find, originOf, Refused } from './data-record.js';
 import type { CliResult } from './index.js';
 
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
@@ -37,7 +37,7 @@ async function ask(
     },
     ...(body === undefined ? {} : { method: 'POST', body }),
   }).catch(() => {
-    throw new Refused(`no answer from ${new URL(url).origin}`);
+    throw new Refused(`no answer from ${originOf(url)}`);
   });
 }
 

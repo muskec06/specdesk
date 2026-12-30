@@ -283,7 +283,7 @@ describe('permission and workflow screen', () => {
     expect(again()).toHaveProperty('disabled', true);
     await type('draft > submit:submitted > approve:approved > check:checked > order:ordered');
     expect(
-      within(wf).getByText('Added: state checked; step check: approved -> checked'),
+      within(wf).getByText(/^Added: state checked; step check: approved -> checked \(no roles/),
     ).toBeTruthy();
     expect(within(wf).getByText('Changed: step order: checked -> ordered')).toBeTruthy();
     expect(within(wf).getByText(/^Goes: step reject \(.*roles.*\); state rejected$/)).toBeTruthy();

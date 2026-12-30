@@ -4,6 +4,8 @@
 
 **Known before:** `vitest --changed` alone is not enough. The packages import each other through `dist`, so a change in
 `packages/core/src` finds 7 test files, all in core, and none of server, ui or cli (tried on 2026-12-30).
+Phase 37 shows what it is for: before three of its six steps reached main, the full run found tests with old expectations in packages
+nobody had looked at (a changed hint in spec broke tests of core and cli). Each of these took a second look of 17 minutes.
 
 **Tasks**
 

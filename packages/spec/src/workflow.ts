@@ -107,7 +107,12 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
   if (!states) return;
   const unknown = (s: string, path: PathSeg[]) => {
     if (states.includes(s)) return false;
-    o.src.diag('WF001', path, `'${s}' is not an option of ${wf.field}`, {
+    // The key too: a state that went is often still named in final, locked or amend.
+    const key = path
+      .slice(WF.length)
+      .filter((p) => typeof p === 'string' && p !== 'transitions' && p !== 'field')
+      .join('.');
+    o.src.diag('WF001', path, `'${s}'${key ? ` in ${key}` : ''} is not an option of ${wf.field}`, {
       hint: didYouMean(s, states) ?? `states: ${states.join(', ')}`,
     });
     return true;

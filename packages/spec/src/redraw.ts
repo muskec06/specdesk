@@ -201,7 +201,8 @@ export function redrawWorkflow(
     const path = at('transitions', s.name);
     if (!old) {
       ops.push({ at: path, set: { from: oneOrMany(s.from), to: s.to } });
-      out.added.push(`step ${s.name}: ${text(s)}`);
+      // Said because nobody else says it: `check` finds nothing wrong with it.
+      out.added.push(`step ${s.name}: ${text(s)} (no roles: for all who may change the record)`);
       continue;
     }
     const from = !sameSet(old.from, s.from);

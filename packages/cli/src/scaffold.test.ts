@@ -185,7 +185,7 @@ describe('specdesk scaffold', () => {
     expect(more).toMatchObject({ code: 0, stderr: '' });
     expect(more.stdout.split('\n').slice(0, 3)).toEqual([
       'wrote objects/parcel.yaml (workflow on status)',
-      'added: state arrived; step arrive: shipped -> arrived',
+      'added: state arrived; step arrive: shipped -> arrived (no roles: for all who may change the record)',
       'changed: step close: arrived -> closed',
     ]);
     const less = await flow('open > ship:shipped > arrive:arrived > close:closed');

@@ -584,7 +584,7 @@ function dashboardBlock(lines: string[], b: BlockModel, at: At): void {
         if (b.silence) lines.push(...b.silence.lines);
         if (b.silence?.told)
           lines.push(
-            `(alerts: silence${b.show === 'number' || b.show === 'line' ? '' : ' one or all'}${b.silence.lines.length ? ', tell again' : ''})`,
+            `(alerts can be silenced${b.show === 'number' || b.show === 'line' ? '' : ', one or all'}${b.silence.lines.length ? ', or told again' : ''})`,
           );
       };
       const say = (r: Reading) =>

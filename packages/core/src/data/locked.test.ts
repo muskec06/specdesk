@@ -87,6 +87,6 @@ it('moves on with the values a transition needs, not with others, and is correct
 it('names a state that is not there (WF001)', () => {
   const r = load(text.replace('[sent, paid]', '[sent, payd]'));
   expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
-    "9 WF001 'payd' is not an option of state",
+    "9 WF001 'payd' in locked is not an option of state",
   ]);
 });

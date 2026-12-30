@@ -885,3 +885,36 @@ without the database. About 30 shell calls in 7 minutes, no look at the browser.
 
 Mended after it: the notice about a live value without a record came without a word (only a record could be "in reach"); the
 docs showed a filter `start_of_year` that does not exist; the help of `scaffold workflow` shows a way back.
+
+## 2026-12-30 — To the last mile (faz-37/07)
+
+**New task `orders-again`:** an app that is in use is changed: a state in the middle of a workflow and one that goes, with roles,
+condition, notice and a comment that have to stay; a report of this month with a text and lines to sign; a page filter over a
+link. Limit 10 calls, 14 checks. `repairs` was run again, with the texts phase 36 had changed. File:
+`2026-12-30-subagent-orders-again.jsonl` (both tasks).
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| orders-again | Sonnet, fail | 13/14 | 10 | all but `db_apply`, which would have been the 11th call; three went to a state named in `final` |
+| orders-again | Haiku, pass | 14/14 | 10 | |
+| repairs | Sonnet, pass | 14/14 | 14 | was 13/14 |
+| repairs | Haiku, fail | 13/14 | 14 | was 11/14; `db_apply` missing after three writes with an app name of `bike-rental` |
+
+Nobody used `scaffold workflow` for a workflow that is there; both patched the file, and nothing of the old steps was lost. What it
+changed: WF001 names the key (`'rejected' in final is not an option`), `objects` shows conditions, fields and notices of the steps and
+the final states, `schema` names `$month` itself and says `readonly: true`. The changed texts were not run again.
+
+**Acceptance run: greenhouses.** Sonnet got the words of a customer, the command line and the docs: a workflow changed while three
+records are in the state that goes, a report to sign on Letter paper, a first page that follows town and period, a nightly file, half
+of the readers Turkish, one of ten pumps silent. About 31 shell calls in 6 minutes, no look at the browser. All wishes work but "no
+word of the other language". It left open:
+
+- Titles of notices take one text for all languages and print stored values; the history names steps and states that went by their
+  names in the file; a new user has no language until they choose one.
+- Records in a state that goes can only be moved by a step added for it; no command moves them.
+- A yes/no field without `default` is empty and not counted by `=false`; a later `default` leaves old records empty.
+- curl for signing in, for silencing a pump (a person does that, not a key), for the language of a user.
+
+The first two and the third are steps 05 and 06 of phase 38. Mended after it: a redrawn workflow says which new steps have no roles;
+filters in words say `from` or `at least`, not both; the docs say how records leave a state that goes; the refusal of a language names
+its key.

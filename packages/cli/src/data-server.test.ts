@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import './data.js'; // the two need each other: this one first
+import type { ObjectDef } from '@specdesk/spec';
+import { atServer, find } from './data-record.js';
 import { exportFromServer } from './data-server.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'specdesk-out-'));
@@ -18,6 +20,9 @@ beforeAll(async () => {
       res.statusCode = 422;
       const message = 'no\u001b[2J\u001b]0;mine\u0007';
       res.end(JSON.stringify({ errors: [{ target: 'x', code: 'QL001', message }] }));
+    } else if (req.url!.includes('/named')) {
+      const doc = { id: '1', version: 1, record_name: '\u001b]0;mine\u0007A' };
+      res.end(JSON.stringify({ data: req.url!.includes('record_name') ? [] : [doc, doc] }));
     } else if (req.url!.includes('/half')) {
       res.writeHead(200, { 'content-length': '100' });
       res.write('name\nA');
@@ -56,4 +61,20 @@ it('does not let a server steer the terminal', async () => {
   const { stderr } = await get('evil');
   expect(stderr).toMatch(/^x QL001 no /);
   expect(stderr).not.toMatch(/\p{Cc}/u);
+});
+
+it('does not write the password of an address into a message', async () => {
+  const at = atServer('http://ann:secret@127.0.0.1:1', 'k', 'x');
+  const said = await at.list('limit=1').then(
+    () => '',
+    (e: Error) => e.message,
+  );
+  expect(said).toMatch(/^no answer from http:/);
+  expect(said).not.toContain('secret');
+});
+
+it('names records without what would steer the terminal', async () => {
+  const def = { name: 'named', fields: [], title_field: 'name' } as unknown as ObjectDef;
+  const said = await find(atServer(url, 'k', 'named'), def, 'A');
+  expect(said).toMatch(/is not one alone\n {2}hint: .*mine A, .*mine A$/);
 });

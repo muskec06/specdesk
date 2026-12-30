@@ -75,7 +75,10 @@ describe('specdesk mcp (read tools)', () => {
       '  status select(draft|pending_approval|approved|sent|received|cancelled)',
     );
     expect(po).toContain('permissions: buyer read,create,update,delete; approver read,update;');
-    expect(po).toContain('transition approve: pending_approval -> approved (approver)');
+    expect(po).toContain(
+      'transition approve: pending_approval -> approved (approver) if grand_total > 0 approvals 2 if grand_total > 50000 not_by',
+    );
+    expect(po).toContain('final ');
     const bad = await client.callTool({ name: 'objects', arguments: { object: 'order' } });
     expect((bad as Out).isError).toBe(true);
     expect(textOf(bad)).toContain("unknown object 'order'");

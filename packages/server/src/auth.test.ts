@@ -140,7 +140,7 @@ describe('auth endpoints', () => {
     });
     expect((await call('GET', '/_auth/me', { token })).body.data.lang).toBe('tr');
     expect(err(await call('PATCH', '/_auth/me', { token, body: { lang: 'xx' } }))).toBe(
-      '400 AP001 lang must be one of en, tr or null',
+      "400 AP001 'lang' must be one of en, tr or null",
     );
     await call('PATCH', '/_auth/me', { token, body: { lang: null } });
     expect((await call('GET', '/_auth/me', { token })).body.data.lang).toBeNull();

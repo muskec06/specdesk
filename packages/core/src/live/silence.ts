@@ -152,22 +152,30 @@ export function createSignalSilence(
         ) !== 'none',
     );
     if (!signals.length) return [];
-    const rows = await db.query<Row & { object: string }>(sql`SELECT s.object, s.record_id AS key,
-        s.muted_until, u.id, u.email, u.full_name
-      FROM sd_core.signal_silence s LEFT JOIN sd_core.users u ON u.id = s.muted_by
-      WHERE s.tenant_id = ${ctx.tenantId} AND s.app = ${app}
-        AND s.object = ANY(${[...new Set(signals.map((s) => s.of!))]}::text[])
-        AND s.muted_until > ${clock().toISOString()}
-      ORDER BY s.muted_until DESC LIMIT ${KEYS_MAX}`);
-    const seen = new Map<string, Set<string>>();
-    for (const object of new Set(rows.map((r) => r.object))) {
-      const ids = rows.filter((r) => r.object === object).map((r) => r.key);
-      seen.set(object, await records.readable(ctx, object, ids));
+    const names = [...new Set(signals.map((s) => s.of!))];
+    const now = clock().toISOString();
+    const rows: (Row & { object: string })[] = [];
+    // The most are of what the caller may see: silences of others do not push theirs out.
+    for (let from = 0; rows.length < KEYS_MAX; from += KEYS_MAX) {
+      const page = await db.query<Row & { object: string }>(sql`SELECT s.object, s.record_id AS key,
+          s.muted_until, u.id, u.email, u.full_name
+        FROM sd_core.signal_silence s LEFT JOIN sd_core.users u ON u.id = s.muted_by
+        WHERE s.tenant_id = ${ctx.tenantId} AND s.app = ${app}
+          AND s.object = ANY(${names}::text[]) AND s.muted_until > ${now}
+        ORDER BY s.muted_until DESC, s.object, s.record_id LIMIT ${KEYS_MAX} OFFSET ${from}`);
+      const seen = new Map<string, Set<string>>();
+      for (const object of new Set(page.map((r) => r.object))) {
+        const ids = page.filter((r) => r.object === object).map((r) => r.key);
+        seen.set(object, await records.readable(ctx, object, ids));
+      }
+      rows.push(...page.filter((r) => seen.get(r.object)!.has(r.key)));
+      if (page.length < KEYS_MAX) break;
     }
+    rows.length = Math.min(rows.length, KEYS_MAX);
     return signals.map((s) => ({
       signal: s.name,
       told: false,
-      silenced: rows.filter((r) => r.object === s.of && seen.get(r.object)!.has(r.key)).map(item),
+      silenced: rows.filter((r) => r.object === s.of).map(item),
     }));
   }
 

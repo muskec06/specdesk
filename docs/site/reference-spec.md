@@ -51,7 +51,7 @@ links: to: <object> or user (tenant users); filter: <query on target> limits pic
 count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook
 views (views/*.yaml) and workflow (state machine on a select): schema views|workflow; signals (live values, no table): schema signals
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
-query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month-1 (first day; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset
+query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month, $month+1 (first day, of the next; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset
 names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
 ```
@@ -86,14 +86,14 @@ views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<vie
   component: {name, props}: components/<name>.ts(x), from `scaffold component` (links: ctx.href, Link); field key widget: <name> (edits it too with `export const edits`)
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query
-query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month-1 (first day); sort=-a,b; in full: specdesk schema
+query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month, $month+1 (first day); sort=-a,b; in full: specdesk schema
 ```
 
 ## Workflows
 
 ```text
 object key workflow: field*, initial, final, locked, transitions*, amend
-  field: a readonly select; its options are the states
+  field: a select with readonly: true; its options are the states
   initial: default = field default, else first option; final: default = states with no way out
   transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify, send, approvals, not_by}}
   from: state | [states]; roles: default = roles with update permission
@@ -120,7 +120,7 @@ app.yaml signals: {<name>: {...}}: values that come from outside and change ofte
   keys: type*, label, description, unit, decimals, options, of, read, write, stale_after, every, alerts, sample
   type: int|decimal|bool|select|text (text: at most 200 characters); unit: for int, decimal; decimals: 1: places shown; options: as on a field
   of: <object>: each key is a record of it, seen by those who may read that record; without it the key is a short text of your choice
-  read, write*: [roles]; read: with of by default every role that may read it, else needed; a source gets its own role that may read the object
+  read, write*: [roles]; read: with of by default every role that may read it, else needed; a source gets its own role, with of one that may read it
   every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h
   alerts: [{when: '>80', for: 1m (default), back: 5 (over at 75), to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and when it is over. In when and marks '>max_heat' is a number field of the record; when: stopped of a select, true or false of a bool
   sample: [values] shown without a database and in a demo, never by a real server

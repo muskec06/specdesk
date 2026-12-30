@@ -1488,7 +1488,8 @@ const AUTH_PATHS: Json = {
     patch: {
       operationId: 'set_my_language',
       tags: ['auth'],
-      summary: 'Choose the language of the screens and emails; null: the one of the app',
+      summary:
+        'Choose the language of the screens and emails with `lang`; null: the one of the app',
       requestBody: bodyOf({ lang: { type: ['string', 'null'] } }, ['lang']),
       responses: { '200': json({ type: 'object' }), ...ERRORS },
     },

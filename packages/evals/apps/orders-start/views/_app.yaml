@@ -1,0 +1,8 @@
+menu:
+  - items: [page:home, order, supplier]
+pages:
+  home:
+    type: dashboard
+    blocks:
+      - kpi: { object: order, measure: count, label: Orders }
+      - chart: { object: order, chart: bar, group: status, label: By status }

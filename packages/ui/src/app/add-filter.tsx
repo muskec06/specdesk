@@ -8,6 +8,7 @@ import { Picks } from '../components/picks.js';
 import { label, t } from '../i18n.js';
 import { clockValue } from '../model/clock.js';
 import { addFilter, filterableFields, operatorsFor, type FilterOp } from '../model/filters.js';
+import { opWord } from '../model/filter-text.js';
 import { useApp } from './context.js';
 import { useZone } from './zone.js';
 
@@ -154,7 +155,7 @@ export function AddFilter({
       >
         {ops.map((o) => (
           <option key={o} value={o}>
-            {t(`op.${o}`, lang)}
+            {opWord(o, def0?.type, lang)}
           </option>
         ))}
       </NativeSelect>

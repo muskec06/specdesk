@@ -111,7 +111,7 @@ it('says which one is silent, by whom and until when', async () => {
     expect.stringMatching(/^M7: Silenced by The chief until /),
     expect.stringMatching(/^Silenced by The chief until /),
   ]);
-  expect(text).toContain('(alerts: silence one or all, tell again)');
+  expect(text).toContain('(alerts can be silenced, one or all, or told again)');
   expect(text).toContain('(keys there are: k1, k2, k3, k4, k5, k6, k7, k8, …)');
   // Who is not told reads it all the same, and is offered nothing.
   const clerk = await page('clerk');

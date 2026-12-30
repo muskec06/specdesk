@@ -134,6 +134,24 @@ it('is done for a key without a record too (D-357)', async () => {
   expect(await ask('dee')).toMatchObject([200, [{}, heat]]);
 });
 
+it('tells of a silence the caller may see however many others there are', async () => {
+  const ask = async () => {
+    const r = await app.inject({
+      url: '/api/v1/_silences',
+      headers: { authorization: `Bearer ${token['dee']}` },
+    });
+    const list = r.json<{ data: { signal: string; silenced: { key: string }[] }[] }>().data;
+    return list.find((x) => x.signal === 'heat')!.silenced.map((x) => x.key);
+  };
+  await call('ann', 'PUT', { hours: 1 });
+  // Records nobody sees, silenced for longer: they come first in the list.
+  await db.query(sql`INSERT INTO sd_core.signal_silence (tenant_id, app, object, record_id, muted_until)
+    SELECT ${tenant}, 'pl', 'machine', gen_random_uuid(), now() + interval '1 day'
+    FROM generate_series(1, 5001)`);
+  expect(await ask()).toEqual([id]);
+  await db.query(sql`DELETE FROM sd_core.signal_silence`);
+});
+
 it('its notice can be read by who may read the value', async () => {
   const [ann] = await db.query<{ id: string }>(
     sql`SELECT id FROM sd_core.users WHERE email = 'ann@x.test'`,

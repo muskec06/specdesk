@@ -52,7 +52,7 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  */
 /** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
 export const QUERY_SYNTAX =
-  'query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month-1 (first day; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset';
+  'query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month, $month+1 (first day, of the next; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset';
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
@@ -123,7 +123,7 @@ export function viewsSummary(): string {
     '  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level',
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query`,
     // In full in the general topic; views need little of it.
-    'query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month-1 (first day); sort=-a,b; in full: specdesk schema',
+    'query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month, $month+1 (first day); sort=-a,b; in full: specdesk schema',
   ].join('\n');
 }
 
@@ -134,7 +134,7 @@ export function signalsSummary(): string {
     `  keys: ${keys(signalSchema)}`,
     `  type: ${SIGNAL_TYPES.join('|')} (text: at most ${SIGNAL_TEXT_MAX} characters); unit: for int, decimal; decimals: 1: places shown; options: as on a field`,
     '  of: <object>: each key is a record of it, seen by those who may read that record; without it the key is a short text of your choice',
-    '  read, write*: [roles]; read: with of by default every role that may read it, else needed; a source gets its own role that may read the object',
+    '  read, write*: [roles]; read: with of by default every role that may read it, else needed; a source gets its own role, with of one that may read it',
     '  every: at most one value per key in that time (default 1s, 250ms to 1h); stale_after: older ones show as stale (default 1m or 3 × every); times: 500ms, 2s, 5m, 1h',
     "  alerts: [{when: '>80', for: 1m (default), back: 5 (over at 75), to: <role or user field of the record>}, {silent: 5m, to}]: a notice when it begins and when it is over. In when and marks '>max_heat' is a number field of the record; when: stopped of a select, true or false of a bool",
     '  sample: [values] shown without a database and in a demo, never by a real server',
@@ -148,7 +148,7 @@ export function signalsSummary(): string {
 export function workflowSummary(): string {
   return [
     `object key workflow: ${keys(workflowSchema)}`,
-    '  field: a readonly select; its options are the states',
+    '  field: a select with readonly: true; its options are the states',
     '  initial: default = field default, else first option; final: default = states with no way out',
     `  transitions: {<name>: {${keys(transitionSchema)}}}`,
     '  from: state | [states]; roles: default = roles with update permission',

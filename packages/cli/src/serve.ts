@@ -263,7 +263,7 @@ export async function serveCommand(
               onApplied: () => h.reload(),
               // Views, pages and the menu go live at once when the database needs no change.
               onWritten: async () => {
-                if (!(await backend.plan!()).pending) await h.reload();
+                if (!(await backend.plan!(undefined)).pending) await h.reload();
               },
             },
           }

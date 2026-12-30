@@ -314,7 +314,12 @@ export function authRoutes(
       b !== null && typeof b === 'object' ? (b as Record<string, unknown>)['lang'] : undefined;
     const allowed = languages;
     if (lang !== null && (typeof lang !== 'string' || !allowed.includes(lang)))
-      throw new ApiError('lang', 'AP001', `lang must be one of ${allowed.join(', ')} or null`);
+      throw new ApiError(
+        'lang',
+        'AP001',
+        `'lang' must be one of ${allowed.join(', ')} or null`,
+        `send {"lang": "${allowed[0]}"}`,
+      );
     await platform.setUserLang(req.ctx.userId!, lang);
     return { data: { lang } };
   });

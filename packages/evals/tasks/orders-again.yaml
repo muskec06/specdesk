@@ -1,0 +1,53 @@
+task: orders-again
+brief: |
+  The app of a purchasing office is there and in use. Change it, and leave all else as it is:
+  Between submitted and approved an order is now checked by the office first (role office): submitted -> checked -> approved.
+  The state rejected goes away with its step; no order has it. The other steps keep their roles, conditions and notices.
+  A report `by_city` of the orders: the sum of the total for each city of the supplier, only orders of this month (this month
+  whenever it is read). On paper it has the text "Amounts without tax" below the table, and lines to sign for "Prepared by" and
+  "Approved by".
+  On the page `home` people can narrow everything by the city of the supplier.
+  Bring the database up to date.
+start: packages/evals/apps/orders-start
+limits: { calls: 10 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/order.yaml
+    contains:
+      ['checked', 'never the clerk', 'if: total > 0', '{what} is approved', 'require: [total]']
+  - data: { op: insert, object: supplier, values: { name: Iron, city: Bonn } }
+    as: clerk
+    save: iron
+  - data: { op: insert, object: supplier, values: { name: Wood, city: Köln } }
+    as: clerk
+    save: wood
+  - data: { op: insert, object: order, values: { what: Bolts, supplier: $iron, total: '40' } }
+    as: clerk
+    save: bolts
+  - data:
+      {
+        op: insert,
+        object: order,
+        values: { what: Planks, supplier: $wood, total: '25', ordered_on: '2020-02-03' },
+      }
+    as: clerk
+  - data: { op: transition, object: order, id: $bolts, from: draft, to: submitted }
+    as: clerk
+  - data: { op: transition, object: order, id: $bolts, from: submitted, to: checked }
+    as: clerk
+    expect: error
+  - data: { op: transition, object: order, id: $bolts, from: submitted, to: checked }
+    as: office
+  - data: { op: transition, object: order, id: $bolts, from: checked, to: approved }
+    as: office
+    expect: error
+  - data: { op: transition, object: order, id: $bolts, from: checked, to: approved }
+    as: boss
+  - render: /order/views/by_city
+    as: boss
+    contains: ['Bonn', '40', 'Amounts without tax', 'Prepared by', 'Approved by']
+    absent: ['Köln']
+  - render: /p/home
+    as: clerk
+    contains: ['Bonn', 'Köln', 'Orders: 2']

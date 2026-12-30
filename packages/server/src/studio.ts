@@ -126,7 +126,10 @@ export interface StudioBackend {
   /** Deletes an object with its views and menu entries; refused while something needs it. */
   deleteObject(name: string): Promise<{ deleted: string[] }>;
   /** Migration plan of the files on disk against the database; unset without a database. */
-  plan?(): Promise<StudioPlan>;
+  plan?(
+    /** Who asks: values are told of this tenant only; undefined: the server itself. */
+    tenant: string | undefined,
+  ): Promise<StudioPlan>;
   /** Records of `tenant` that break a rule of the object file with `ops` applied (faz-29/01b). */
   broken?(
     path: string,
@@ -134,7 +137,7 @@ export interface StudioBackend {
     tenant: string,
   ): Promise<{ check: string; count: number; example: string; more?: boolean }[]>;
   /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
-  apply?(opts: { allowDestructive: boolean }): Promise<StudioPlan>;
+  apply?(opts: { allowDestructive: boolean; tenantId: string }): Promise<StudioPlan>;
 }
 
 /** A sheet as it was chosen: CSV text or the bytes of an Excel file. */
@@ -298,9 +301,9 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       },
     });
     const noDb = () => new ApiError('database', 'ST004', 'the studio has no database to migrate');
-    s.get('/_studio/plan', async () => {
+    s.get('/_studio/plan', async (req) => {
       if (!b.plan) throw noDb();
-      return { data: await b.plan() };
+      return { data: await b.plan(req.ctx.tenantId) };
     });
     s.post('/_studio/broken', async (req) => {
       if (!b.broken) throw noDb();
@@ -313,7 +316,10 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     s.post('/_studio/apply', async (req) => {
       if (!b.apply) throw noDb();
       const bd = req.body === undefined || req.body === null ? {} : body(req);
-      const r = await b.apply({ allowDestructive: bd['allow_destructive'] === true });
+      const r = await b.apply({
+        allowDestructive: bd['allow_destructive'] === true,
+        tenantId: req.ctx.tenantId,
+      });
       if (r.applied) await opts.onApplied?.();
       return { data: r };
     });

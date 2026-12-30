@@ -57,6 +57,14 @@ export function filterTargets(
   return targets;
 }
 
+/** The word of an operator: dates come before and after, numbers are less and more. */
+export function opWord(op: Filter['op'], type: string | undefined, lang: Lang): string {
+  const word = t(`op.${op}`, lang);
+  const [date, number] = word.split(' / ');
+  if (number === undefined || !type) return word;
+  return type.startsWith('date') ? date! : number;
+}
+
 /** What one filter says; `names` as `loadTitles` gives them. */
 export function filterText(
   model: SpecModel,
@@ -69,9 +77,10 @@ export function filterText(
   if (f.field === 'replaced_by' && f.op === 'null')
     return t(f.value === 'false' ? 'amend.only' : 'amend.without', lang);
   const field = nearOrFar(model.objects, def, f.field);
-  const name = label((f.field === 'id' ? def : (field ?? fieldOf(def, f.field, lang))).label, lang);
+  const known = field ?? fieldOf(def, f.field, lang);
+  const name = label((f.field === 'id' ? def : known).label, lang);
   if (f.op === 'null') return `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`;
   const to = f.field === 'id' ? def.name : fieldAt(model, def, f.field, lang).to;
   const title = f.op === 'eq' && to ? names?.get(`${to}:${f.value}`) : undefined;
-  return `${name} ${t(`op.${f.op}`, lang)} ${title ?? valueText(field, f, lang, o.timeZone)}`;
+  return `${name} ${opWord(f.op, known.type, lang)} ${title ?? valueText(field, f, lang, o.timeZone)}`;
 }

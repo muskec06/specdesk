@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 37 (to the last mile, being built):
+Phase 37 (to the last mile):
 
 - `i18n export` also lists the names the app makes itself where a label is left out (objects, fields, options, steps, states, views,
   pages, live values, forms), and headings of forms, groups of the menu, subtitles and messages of patterns, which it left out until
@@ -57,6 +57,8 @@ Phase 37 (to the last mile, being built):
 - `paper: Letter` in app.yaml: the paper of prints, reports and the PDFs of emails, where nobody chose another.
 - The text form of a report has the subtotals of its groups, as the screen and the PDF have.
 - **Changed:** a `list` block with a `view` and no `label` is headed by the name of that view, not of its object.
+- Filters in words say `from` of days and `at least` of numbers, no longer both. WF001 names the key a state stands in, and
+  `objects` over MCP shows the conditions, fields and notices of each step, and the final states.
 - `render --text` names the steps of a workflow and the states they lead to in the language asked for: `Planla [plan] -> Planlandı`.
 
 Phase 36 (the first hour):

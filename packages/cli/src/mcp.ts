@@ -15,6 +15,7 @@ import {
   type Field,
   type ObjectDef,
   type SpecModel,
+  type Transition,
 } from '@specdesk/spec';
 import { z } from 'zod';
 import { guide, type CliResult } from './index.js';
@@ -61,6 +62,21 @@ function objectLine(model: SpecModel, o: ObjectDef): string {
   return parts.join('; ');
 }
 
+/** One step with all it asks and does, so that a change of it leaves the rest as it is. */
+function transitionText(t: Transition): string {
+  let s = `transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})`;
+  if (t.if !== undefined) s += ` if ${t.if}`;
+  if (t.approvals)
+    s += ` approvals ${t.approvals.need}${t.approvals.if === undefined ? '' : ` if ${t.approvals.if}`}`;
+  if (t.notBy) s += ` not_by ${t.notBy.join(', ')}`;
+  if (t.require) s += ` require ${t.require.join(', ')}`;
+  if (t.set) s += ` set ${Object.keys(t.set).join(', ')}`;
+  if (t.notify) s += ` notify ${t.notify.map((n) => n.to).join(', ')}`;
+  if (t.send) s += ` send ${t.send}`;
+  if (t.hook) s += ` hook ${t.hook}`;
+  return s;
+}
+
 function objectDetail(model: SpecModel, o: ObjectDef): string {
   const lines = [`object ${o.name} (${o.label.en ?? o.name})`];
   for (const f of o.fields) lines.push(`  ${fieldText(f)}`);
@@ -71,11 +87,8 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   lines.push(`permissions: ${perms.join('; ')}`);
   for (const [event, names] of Object.entries(o.hooks ?? {}))
     lines.push(`hook ${event}: ${names.join(', ')}`);
-  if (o.workflow)
-    for (const t of o.workflow.transitions)
-      lines.push(
-        `transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})${t.approvals ? ` approvals ${t.approvals.need}${t.approvals.if === undefined ? '' : ` if ${t.approvals.if}`}` : ''}`,
-      );
+  for (const t of o.workflow?.transitions ?? []) lines.push(transitionText(t));
+  if (o.workflow?.final.length) lines.push(`final ${o.workflow.final.join('|')}`);
   for (const c of o.checks ?? []) lines.push(`check ${c.name}: ${c.must} at ${c.field}`);
   for (const r of o.reminders ?? [])
     lines.push(

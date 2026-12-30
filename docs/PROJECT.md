@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–36 done, Phase 37 in docs/steps/faz-37)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–37 done, Phase 38 in docs/steps/faz-38)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -172,12 +172,13 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   with, records with a name instead of a UUID, the command line beside a running server, filters over a link, reports as PDF, one
   voice of many servers. Result: all of it built; the acceptance run needed curl in two places and found that notices about live
   values without a record came without a word.
-- **Phase 37 — To the last mile (planned):** where the acceptance run of phase 36 stumbled: every word of an app in every
+- **Phase 37 — To the last mile:** where the acceptance run of phase 36 stumbled: every word of an app in every
   language, a report that can be signed, records written at a running server from the command line, pages filtered by any
-  field, a workflow drawn again, silence for one key. Steps in docs/steps/faz-37.
-- **Phase 38 — Sure by itself (planned):** four ideas taken from the language Blood: only the tests a change touches, hooks that ask
-  the platform and not the machine, hooks that know the fields of the spec, migrations tried on specs nobody wrote. Steps in
-  docs/steps/faz-38.
+  field, a workflow drawn again, silence for one key. Result: all of it built; the acceptance run got every wish but one: titles
+  of notices and names of removed steps are still in one language.
+- **Phase 38 — Sure by itself (next):** four ideas taken from the language Blood: only the tests a change touches, hooks that ask
+  the platform and not the machine, hooks that know the fields of the spec, migrations tried on specs nobody wrote; and two from the acceptance run
+  of phase 37: notices and history in the reader's language, records that follow a changed workflow. Steps in docs/steps/faz-38.
 - **Candidates for Phase 39:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
