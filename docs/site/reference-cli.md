@@ -55,7 +55,8 @@ usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]
                 [--schema public] [--tables a,b] [--dry-run]
   --from-db: one object per table of a PostgreSQL database, which is only read
        specdesk scaffold hook <dir> <object> <event> <name>
-       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
+       specdesk scaffold workflow <dir> <object> --states "a > b | c" [--field status]
+  one that is there: without --states its line; a changed line keeps the roles of steps that stay
   or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined, declined > again:draft"
        specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]
 ```

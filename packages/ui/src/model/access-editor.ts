@@ -4,7 +4,7 @@
  * status workflow, read from the object file text and written back as patch ops.
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
-import { parseFlow, type FlowStep } from '@specdesk/spec/browser';
+import { parseFlow, redrawWorkflow, workflowLine, type FlowStep } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import { nameFrom, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
@@ -112,6 +112,8 @@ export interface Workflow {
   transitions: Transition[];
   /** Options of the workflow field, in order. */
   states: string[];
+  /** The line that draws it (D-363); undefined when none can. */
+  line?: string;
 }
 
 /** The object's workflow; undefined when it has none. */
@@ -174,7 +176,9 @@ export function workflowOf(
       });
     }
   const amend = wf.get('amend', true);
+  const line = doc.errors.length ? undefined : workflowLine(doc.toJS());
   return {
+    ...(line === undefined ? {} : { line }),
     ...(isMap(amend)
       ? {
           amend: { from: list(amend.get('from', true)), roles: list(amend.get('roles', true)) },
@@ -345,6 +349,15 @@ export function newWorkflowOps(
   ];
 }
 
+/** What another line changes in the workflow of an object file, as patch and in words. */
+export function redrawOps(
+  source: string,
+  line: string,
+): { ops: PatchOp[]; added: string[]; changed: string[]; gone: string[] } | string {
+  const r = redrawWorkflow(parseDocument(source).toJS(), line, (s) => `to_${nameFrom(s)}`);
+  return r ?? 'the workflow cannot be read';
+}
+
 export function lockedOps(wf: Workflow, locked: string[]): PatchOp[] {
   const sorted = wf.states.filter((s) => locked.includes(s));
   return sorted.length
@@ -465,6 +478,7 @@ export function renderAccess(rows: PermissionRow[], wf: Workflow | undefined): s
     `final ${finalStates(wf).join(', ')}`,
   ];
   lines.push(`workflow on ${wf.field} (${head.join('; ')}):`);
+  if (wf.line) lines.push(`  drawn: ${wf.line}`);
   for (const t of wf.transitions) {
     const who = t.roles.length ? ` [${t.roles.join(', ')}]` : '';
     const conditions = [

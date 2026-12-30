@@ -6,6 +6,7 @@ import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
+import { countLeft } from './left.js';
 import { countTaken, takenLine } from './taken.js';
 import {
   diffSchemas,
@@ -40,10 +41,12 @@ export class MigrationError extends Error {
   }
 }
 
+const MIGRATION_ONLY = new Set(['renamedFrom', 'fill', 'options']);
+
 /** Snapshot without migration-only hints, as stored after an apply. */
 function snapshotOf(p: PhysicalSchema): PhysicalSchema {
   return JSON.parse(
-    JSON.stringify(p, (k, v: unknown) => (k === 'renamedFrom' || k === 'fill' ? undefined : v)),
+    JSON.stringify(p, (k, v: unknown) => (MIGRATION_ONLY.has(k) ? undefined : v)),
   ) as PhysicalSchema;
 }
 
@@ -65,7 +68,9 @@ export async function planMigration(
   next: PhysicalSchema,
   opts: DiffOptions = {},
 ): Promise<MigrationPlan> {
-  return diffSchemas(await readSnapshot(db, next.schema), next, opts);
+  const old = await readSnapshot(db, next.schema);
+  const plan = diffSchemas(old, next, opts);
+  return { ...plan, refused: [...plan.refused, ...(await countLeft(db, old, next))] };
 }
 
 /**
@@ -111,7 +116,9 @@ async function apply(
     await tx.query(sql`SELECT pg_advisory_xact_lock(${MIGRATE_LOCK})`);
     await tx.exec(META_DDL);
     await ensurePlatformSchema(tx);
-    const plan = diffSchemas(await readSnapshot(tx, next.schema), next, opts);
+    const old = await readSnapshot(tx, next.schema);
+    const plan = diffSchemas(old, next, opts);
+    plan.refused.push(...(await countLeft(tx, old, next)));
     if (plan.refused.length) throw new MigrationError(plan.refused);
     const dropped = opts.model ? await dropSearchIndexes(tx, opts.model, next) : [];
     for (const op of plan.ops) {

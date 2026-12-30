@@ -315,7 +315,7 @@ const TEXT_FORMS: Record<string, string> = {
 const PLAIN_INPUTS: Record<string, number> = {
   // How far back a number has to be.
   'watch-editor.tsx': 1,
-  'access-editor.tsx': 4,
+  'access-editor.tsx': 5,
   'app-editor.tsx': 1,
   'condition-editor.tsx': 2,
   // The name of an email (it becomes a spec name) and its days.

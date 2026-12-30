@@ -40,6 +40,8 @@ export interface Column {
   fill?: string;
   /** Computed field expression (D-066); a change makes the migration recompute stored values. */
   computed?: string;
+  /** Options of a select; for migrations only, the rule of the column holds them. */
+  options?: string[];
   /** Options of a multiselect (a JSON list of texts); migrations turn text into one and back. */
   list?: string[];
 }
@@ -165,6 +167,7 @@ function fieldColumn(table: string, f: Field, zone: string | undefined): Column 
     system: false,
   };
   if (f.type === 'multiselect') col.list = (f.options ?? []).map((o) => o.value);
+  if (f.type === 'select' && f.options) col.options = f.options.map((o) => o.value);
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
   if (f.computed !== undefined) col.computed = f.computed;
   if (f.rollup) col.computed = rollupText(f.rollup);

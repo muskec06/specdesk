@@ -15,6 +15,7 @@ import {
   initialOps,
   lockedOps,
   newWorkflowOps,
+  redrawOps,
   permissionOps,
   permissionRows,
   removeTransitionOps,
@@ -27,7 +28,7 @@ import {
 } from '../model/access-editor.js';
 import { condFields, linkedCondFields, type CondField } from '../model/conditions.js';
 import { sendViews } from '../model/send.js';
-import type { FieldRow } from '../model/object-editor.js';
+import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { Choice } from './choice.js';
 import { Picks } from '../components/picks.js';
@@ -227,6 +228,16 @@ export function WorkflowEditor({
                 </div>
               </div>
             </div>
+            {wf.line === undefined ? null : (
+              // Another change of the workflow starts from its line as it is then.
+              <Redraw
+                key={wf.line}
+                text={d.text ?? ''}
+                field={wf.field}
+                line={wf.line}
+                onOps={d.add}
+              />
+            )}
             <div className="flex flex-col items-start gap-1" title={t('studio.locked.hint', lang)}>
               <span className={HEAD}>{t('studio.locked', lang)}</span>
               <Picks
@@ -342,6 +353,60 @@ export function WorkflowEditor({
         )}
       </fieldset>
     </section>
+  );
+}
+
+/** The workflow as one line: another one changes it, and says first what that means (faz-37/05). */
+function Redraw({
+  text,
+  field,
+  line,
+  onOps,
+}: {
+  text: string;
+  field: string;
+  line: string;
+  onOps: (ops: PatchOp[] | string) => void;
+}) {
+  const { lang } = useApp();
+  const [typed, setTyped] = useState(line);
+  const r = typed.trim() === line ? undefined : redrawOps(text, typed);
+  const said =
+    typeof r === 'object'
+      ? (['added', 'changed', 'gone'] as const).filter((k) => r[k].length)
+      : undefined;
+  return (
+    <form
+      className="flex flex-col gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (r !== undefined) onOps(typeof r === 'string' ? r : r.ops);
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <label className={cn(STACK, 'min-w-60 flex-1')}>
+          {t('studio.drawWorkflow', lang, { field })}
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} className="font-mono" />
+        </label>
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={typeof r !== 'object' || !r.ops.length}
+        >
+          {t('studio.redraw', lang)}
+        </Button>
+      </div>
+      <div role="status" className="text-xs text-muted">
+        {typeof r === 'string' ? <p className="text-danger">{r}</p> : null}
+        {said?.map((k) => (
+          <p key={k} className={k === 'gone' ? 'text-danger' : undefined}>
+            {t(`studio.redraw.${k}`, lang)}:{' '}
+            {(r as Exclude<typeof r, string | undefined>)[k].join('; ')}
+          </p>
+        ))}
+      </div>
+    </form>
   );
 }
 

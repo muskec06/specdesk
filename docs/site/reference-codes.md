@@ -255,6 +255,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | MG011 | recompute needs the spec | apply with the spec model (specdesk db apply does); nothing was changed |
 | MG012 | a record breaks the new limit | correct that record, or change min, max, gt or lt; nothing was changed |
 | MG013 | records have the same values | correct or delete one of them, then apply again; nothing was changed |
+| MG014 | records have an option that goes | move those records first, or keep the option; nothing was changed |
 
 ## PL — Platform
 

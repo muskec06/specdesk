@@ -48,6 +48,10 @@ export const MIGRATION_CODES = {
     title: 'records have the same values',
     hint: 'correct or delete one of them, then apply again; nothing was changed',
   },
+  MG014: {
+    title: 'records have an option that goes',
+    hint: 'move those records first, or keep the option; nothing was changed',
+  },
   MG011: {
     title: 'recompute needs the spec',
     hint: 'apply with the spec model (specdesk db apply does); nothing was changed',

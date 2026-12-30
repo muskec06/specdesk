@@ -201,6 +201,7 @@ describe('workflow model', () => {
       '  buyer: read, update',
       '  approver: read, update',
       'workflow on status (initial draft; final rejected, ordered):',
+      '  drawn: draft > submit:submitted > approve:approved | reject:rejected, approved > order:ordered',
       '  submit: draft -> submitted [requester] notify approver require needed_by',
       '  approve: submitted -> approved [approver] notify $creator',
       '  reject: submitted -> rejected [approver] notify $creator',
@@ -260,6 +261,44 @@ describe('permission and workflow screen', () => {
     const after = workflowOf(out)!;
     expect(after.transitions.find((t) => t.name === 'order')!.roles).toEqual(['buyer', 'approver']);
     expect(after.transitions.at(-1)).toMatchObject({ name: 'reopen', from: ['rejected'] });
+  });
+
+  it('draws the workflow again by its line (faz-37/05)', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const wf = await screen.findByRole('region', { name: 'Workflow' });
+    const line = () => within(wf).getByRole('textbox', { name: /^Ways of status/ });
+    const again = () => within(wf).getByRole('button', { name: 'Draw again' });
+    expect(line()).toHaveProperty(
+      'value',
+      'draft > submit:submitted > approve:approved | reject:rejected, approved > order:ordered',
+    );
+    expect(again()).toHaveProperty('disabled', true);
+    const type = async (text: string) => {
+      await userEvent.clear(line());
+      await userEvent.type(line(), text);
+    };
+    await type('draft > submitted > ');
+    expect(within(wf).getByText(/is not a state or name:state/)).toBeTruthy();
+    expect(again()).toHaveProperty('disabled', true);
+    await type('draft > submit:submitted > approve:approved > check:checked > order:ordered');
+    expect(
+      within(wf).getByText('Added: state checked; step check: approved -> checked'),
+    ).toBeTruthy();
+    expect(within(wf).getByText('Changed: step order: checked -> ordered')).toBeTruthy();
+    expect(within(wf).getByText(/^Goes: step reject \(.*roles.*\); state rejected$/)).toBeTruthy();
+    await userEvent.click(again());
+    await waitFor(() => expect(again()).toHaveProperty('disabled', true));
+    await save();
+    const before = workflowOf(prYaml)!;
+    const after = workflowOf(files['objects/purchase_request.yaml'])!;
+    expect(after.states).toEqual(['draft', 'submitted', 'approved', 'checked', 'ordered']);
+    expect(after.transitions.map((x) => x.name)).toEqual(['submit', 'approve', 'order', 'check']);
+    for (const name of ['submit', 'approve', 'order']) {
+      const of = (w: typeof after) => w.transitions.find((x) => x.name === name)!;
+      const { roles, notify, require: need, if: when } = of(before);
+      expect(of(after)).toMatchObject({ roles, notify, require: need, if: when });
+    }
   });
 
   it('keeps a step from whoever ran another one (D-318)', async () => {

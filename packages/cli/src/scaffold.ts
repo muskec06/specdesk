@@ -13,11 +13,14 @@ import {
   HOOK_EVENTS,
   loadSpecDir,
   parseFlow,
+  redrawWorkflow,
+  workflowLine,
   RESERVED_FIELD_NAMES,
   type ObjectDef,
   type SignalDef,
 } from '@specdesk/spec';
-import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from 'yaml';
+import { isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document } from 'yaml';
+import { patchYaml } from './mcp-write.js';
 import { checkDir, type CliResult } from './index.js';
 import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
 import { scaffoldTables, sourceTables, type FromDb } from './scaffold-db.js';
@@ -33,7 +36,8 @@ export const SCAFFOLD_USAGE = [
   '                [--schema public] [--tables a,b] [--dry-run]',
   '  --from-db: one object per table of a PostgreSQL database, which is only read',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
-  '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
+  '       specdesk scaffold workflow <dir> <object> --states "a > b | c" [--field status]',
+  '  one that is there: without --states its line; a changed line keeps the roles of steps that stay',
   '  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined, declined > again:draft"',
   '       specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]',
 ].join('\n');
@@ -375,7 +379,61 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   };
 }
 
-async function scaffoldWorkflow(dir: string, object: string, line: string, field: string) {
+/** The workflow that is there drawn again (faz-37/05): what stays keeps its roles and the rest. */
+async function redraw(
+  o: { file: string; doc: Document },
+  dir: string,
+  object: string,
+  line: string | undefined,
+  field: string | undefined,
+): Promise<CliResult> {
+  const spec: unknown = o.doc.toJS();
+  const there = o.doc.getIn(['workflow', 'field']);
+  if (field !== undefined && field !== there)
+    return usage(`the workflow of ${object} is on '${String(there)}', not '${field}'`);
+  if (!line) {
+    const now = workflowLine(spec);
+    return now === undefined
+      ? usage(`no line draws the workflow of ${object}; edit objects/${object}.yaml`)
+      : { code: 0, stdout: `${object}: ${now}`, stderr: '' };
+  }
+  const r = redrawWorkflow(spec, line);
+  if (r === undefined) return usage(`${object} has no whole workflow; edit objects/${object}.yaml`);
+  if (typeof r === 'string') return usage(`--states: ${r}`);
+  if (r.ops.length) {
+    const next = patchYaml(await readFile(o.file, 'utf8'), r.ops);
+    if (typeof next !== 'string') return next;
+    await writeFile(o.file, next);
+  }
+  const said = (word: string, list: string[]) =>
+    list.length ? [`${word}: ${list.join('; ')}`] : [];
+  const checked = await checkDir(dir);
+  return {
+    ...checked,
+    stdout: [
+      r.ops.length
+        ? `wrote objects/${object}.yaml (workflow on ${String(there)})`
+        : `objects/${object}.yaml has this workflow already`,
+      ...said('added', r.added),
+      ...said('changed', r.changed),
+      ...said('gone', r.gone),
+      ...(r.goneStates.length ? ['db plan refuses while records are in a state that goes'] : []),
+      checked.stdout,
+    ].join('\n'),
+  };
+}
+
+async function scaffoldWorkflow(
+  dir: string,
+  object: string,
+  line: string | undefined,
+  given: string | undefined,
+) {
+  const o = await objectDoc(dir, object);
+  if ('code' in o) return o;
+  if (o.doc.has('workflow')) return redraw(o, dir, object, line, given);
+  if (!line) return usage('workflow needs --states a,b,c');
+  const field = given ?? 'status';
   const flow = parseFlow(line);
   if (typeof flow === 'string') return usage(`--states: ${flow}`);
   const { states } = flow;
@@ -392,10 +450,6 @@ async function scaffoldWorkflow(dir: string, object: string, line: string, field
   if (wrong) return usage(`--states: '${wrong}' is not a lower_snake_case name`);
   if (twice) return usage(`--states: two transitions are called '${twice}'; name them: name:state`);
   if (!NAME.test(field)) return usage(`bad field name '${field}'`);
-  const o = await objectDoc(dir, object);
-  if ('code' in o) return o;
-  if (o.doc.has('workflow'))
-    return usage(`${object} already has a workflow; edit objects/${object}.yaml`);
   const f: unknown = o.doc.getIn(['fields', field]);
   if (f === undefined) {
     const node = o.doc.createNode({
@@ -724,10 +778,8 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     return scaffoldObject(p[1]!, p[2]!, v.fields);
   }
   if (p[0] === 'hook' && p.length === 5) return scaffoldHook(p[1]!, p[2]!, p[3]!, p[4]!);
-  if (p[0] === 'workflow' && p.length === 3) {
-    if (!v.states) return usage('workflow needs --states a,b,c');
-    return scaffoldWorkflow(p[1]!, p[2]!, v.states, v.field ?? 'status');
-  }
+  if (p[0] === 'workflow' && p.length === 3)
+    return scaffoldWorkflow(p[1]!, p[2]!, v.states, v.field);
   if (p[0] === 'component' && p.length === 3)
     return scaffoldComponent(
       p[1]!,

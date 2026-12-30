@@ -145,13 +145,72 @@ describe('specdesk scaffold', () => {
     expect(await Promise.all(bad)).toEqual([
       "cli --states: two transitions are called 'b'; name them: name:state",
       "cli --states: 'b' stands twice in 'b | b'",
-      'cli order already has a workflow; edit objects/order.yaml',
-      'cli --states needs two or more different lower_snake_case states',
+      'cli --states: none of these states is in the workflow; it is: draft > sent:sent',
+      'cli --states: a workflow needs two states',
       "cli order already has the before_save hook 'check_qty'",
       "cli no object 'nope' (objects/nope.yaml)",
       "cli unknown event 'on_save'; events: before_save, after_save, before_delete, after_delete, after_restore",
     ]);
   });
+
+  it('draws a workflow again, and keeps what its steps have (faz-37/05)', async () => {
+    const file = join(app, 'objects/parcel.yaml');
+    const db = join(root, 'parcels');
+    await run(['scaffold', 'object', app, 'parcel', '--fields', 'name:text!']);
+    const flow = (...states: string[]) =>
+      run(['scaffold', 'workflow', app, 'parcel', ...states.flatMap((s) => ['--states', s])]);
+    expect((await flow()).stderr).toMatch(/needs --states/);
+    await flow('open > ship:shipped > close:closed, open > drop:dropped');
+    // Somebody goes on with it by hand.
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8')
+        .replace(
+          'ship: { from: open, to: shipped }',
+          'ship: { from: open, to: shipped, roles: [clerk], if: "name != null" } # by van',
+        )
+        .replace(
+          'close: { from: shipped, to: closed }',
+          'close: { from: shipped, to: closed, roles: [manager], notify: [{ to: clerk, title: "{name} is done" }] }',
+        ),
+    );
+    expect((await flow()).stdout).toBe(
+      'parcel: open > ship:shipped | drop:dropped, shipped > close:closed',
+    );
+    expect((await run(['db', 'apply', app, '--pglite', db])).code).toBe(0);
+
+    const more = await flow(
+      'open > ship:shipped > arrive:arrived > close:closed, open > drop:dropped',
+    );
+    expect(more).toMatchObject({ code: 0, stderr: '' });
+    expect(more.stdout.split('\n').slice(0, 3)).toEqual([
+      'wrote objects/parcel.yaml (workflow on status)',
+      'added: state arrived; step arrive: shipped -> arrived',
+      'changed: step close: arrived -> closed',
+    ]);
+    const less = await flow('open > ship:shipped > arrive:arrived > close:closed');
+    expect(less.stdout.split('\n').slice(0, 3)).toEqual([
+      'wrote objects/parcel.yaml (workflow on status)',
+      'gone: step drop; state dropped',
+      'db plan refuses while records are in a state that goes',
+    ]);
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain(
+      'ship: { from: open, to: shipped, roles: [clerk], if: "name != null" } # by van',
+    );
+    expect(text).toMatch(
+      /close: \{ from: arrived, to: closed, roles: \[ ?manager ?\], notify: \[ ?\{ to: clerk, title: "\{name\} is done" \} ?\] \}/,
+    );
+    expect(text).toMatch(/options: \[ ?open, shipped, arrived, closed ?\]/);
+    expect(text).toMatch(/final: \[ ?closed ?\]/);
+    const again = await flow('open > ship:shipped > arrive:arrived > close:closed');
+    expect(again.stdout).toMatch(/^objects\/parcel.yaml has this workflow already\nok /);
+    expect(
+      (await run(['scaffold', 'workflow', app, 'parcel', '--states', 'open', '--field', 'x']))
+        .stderr,
+    ).toMatch(/is on 'status', not 'x'/);
+    expect((await run(['db', 'plan', app, '--pglite', db])).stdout).toMatch(/~ rule parcel.status/);
+  }, 60_000);
 
   it('reports bad field specs with positions', async () => {
     const r = await run([

@@ -43,7 +43,8 @@ export function parseFlow(text: string): Flow | string {
         if (here.includes(state)) return `'${state}' stands twice in '${part.trim()}'`;
         here.push(state);
         if (!states.includes(state)) states.push(state);
-        if (before?.includes(state)) return `'${state}' leads to itself`;
+        // Said by name a step may stay where it is: `sent > remind:sent`.
+        if (name === undefined && before?.includes(state)) return `'${state}' leads to itself`;
         if (!before) continue;
         // The same step from several states is one transition.
         const same = steps.find((s) => s.to === state && s.name === name);

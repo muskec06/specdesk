@@ -45,6 +45,10 @@ Phase 37 (to the last mile, being built):
 - Filters of a page go over links (`on: { call: lift.city }`) and by a text field, which offers the values there are, at most 50.
 - Filters go over two links as well as one (`machine.site.city=Bonn`), so a row, bar or cell grouped over two links leads to its
   records and can be chosen on a page.
+- `scaffold workflow` changes a workflow that is there: without `--states` it prints its line, a changed line keeps the roles,
+  conditions and notices of the steps that stay and lists what goes. The studio shows the same line and takes a changed one.
+- `db plan` tells how many records have an option that goes, such as a state taken out of a workflow (MG014); until now
+  `db apply` failed on the rule of the database, without a number.
 - `$week`, `$month`, `$quarter`, `$year` in filters: the first day of the period, `$month-1` that of the month before.
 - `paper: Letter` in app.yaml: the paper of prints, reports and the PDFs of emails, where nobody chose another.
 - The text form of a report has the subtotals of its groups, as the screen and the PDF have.

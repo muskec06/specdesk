@@ -25,5 +25,6 @@ permissions:
   storekeeper: read, create, update
   manager: all
 workflow on status (initial draft; final done):
+  drawn: draft > submit:submitted > approve:done
   submit: draft -> submitted [storekeeper, manager] notify manager
   approve: submitted -> done [manager]

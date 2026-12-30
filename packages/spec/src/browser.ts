@@ -137,3 +137,4 @@ export {
   type RepeatEvery,
 } from './copy.js';
 export { parseFlow, type FlowStep } from './flow.js';
+export { redrawWorkflow, workflowLine, type Redrawn, type RedrawOp } from './redraw.js';
