@@ -27,3 +27,12 @@
 - Run: `npx vitest run packages/cli/src/types.test.ts packages/spec/src/hook-types.test.ts`
 - Decision: D-368.
 - Open: only `tsc` or an editor checks a hook against the types, `specdesk check` does not; `where` values are not typed by field; linked paths in filters are not known.
+
+### faz-38/04 — done (051785c)
+
+- What: `anySpec`, `specFiles`, `modelOf` (packages/core/src/migrate/any-specs.ts) make valid random specs; `any-specs.test.ts` holds three properties of the migration on PGlite; a failure prints one line to run it again and the smallest YAML pair.
+- 25 pairs with a fixed seed take about 6 s in `pnpm test`, the planted mistake 6 s more; nightly job `any-specs` runs 1000 with a new seed that it logs.
+- Found and mended: a type change without a cast (`readable` in diff.ts) drops and adds the column; the primary key follows a renamed table (`renameOldKeys` mends older databases); an index name that is taken gets a hash (`distinctIndexes`).
+- Run: `SPECDESK_ANY_CASES=200 SPECDESK_ANY_SEED=5 npx vitest run packages/core/src/migrate/any-specs.test.ts`
+- Decision: D-369.
+- Open: tables are empty in these tests; attachment to multiselect (both `jsonb`) and one file to several change no column type, so old values stay as they were.
