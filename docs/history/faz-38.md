@@ -18,3 +18,12 @@
 - Run: `npx vitest run packages/spec/src/hook-check.test.ts packages/cli/src/index.test.ts`
 - Decision: D-367.
 - Open: files that hooks import from outside `hooks/` are not looked at, nor a clock reached by another name (`const D = Date`); it finds mistakes, not malice.
+
+### faz-38/03 — done (5a3f23e)
+
+- What: `hookTypes(model)`, `sameTypes` (packages/spec/src/hook-types.ts); `specdesk types <dir>` writes `hooks/_types.d.ts` (packages/cli/src/types.ts: `refreshTypes`, `checkWritten`); HK004 is a warning when it is behind the spec.
+- `HookContext<Objects, 'loan'>`, `HookDoc<Objects, 'loan'>` (before_save: each field may be missing), `Objects['loan']` for the other hooks and `prev`, `JobContext<Objects>`. Without parameters all is as before.
+- scaffold, `add`, the MCP write tools and the studio write the file again where an app has it; computed, counted and live fields are `readonly`; rows of `list` have no tables.
+- Run: `npx vitest run packages/cli/src/types.test.ts packages/spec/src/hook-types.test.ts`
+- Decision: D-368.
+- Open: only `tsc` or an editor checks a hook against the types, `specdesk check` does not; `where` values are not typed by field; linked paths in filters are not known.

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05b-no-name-from-the-files
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-records-that-follow-a-change
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-38-ara.md](reports/2026-12-30-faz-38-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
@@ -61,11 +61,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
 | [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | done | 051785c |
 | [05a-notices-in-the-language-of-the-reader](steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | done | d854279 |
-| [05b-no-name-from-the-files](steps/faz-38/05b-no-name-from-the-files.md) | pending | |
+| [05b-no-name-from-the-files](steps/faz-38/05b-no-name-from-the-files.md) | done | 06fe486 |
 | [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | pending | |
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/05b — done (06fe486)
+
+- What there is: core/data/old-names.ts (`keepNames`, `oldNames`; table `sd_core.old_names`, platform schema 41), ui/model/old-names.ts (`stepName`, `withOld`); `names` in the timeline and history of the API; spec/emails.ts (`emailIn`, `emailSpeaks`, `emailTexts`), cli/emails.ts (`emailWords`, the reader's language), `lang` of a new person (API, People screen, `admin --lang`).
+- One mistake, one error: `salvage` in spec/issues.ts takes away the smallest wrong part; `SourceFile.leftOut` keeps quiet about what is missing there; `stepNames` counts unreadable transitions too.
+- For the next step: `keepNames(db, model)` runs with each migration, a start of the server and a restore; a state that goes keeps its label in `old_names`.
+- Run: `npx vitest run packages/cli/src/old-names.test.ts`
+- Decision: D-371.
+- Open: labels that went before schema 41 are not known (the name is made readable); an organisation taken out does not carry old labels; a plain email text in an app with two languages now gives the warning IN001.
 
 ### faz-38/05a — done (d854279)
 
@@ -83,15 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `SPECDESK_ANY_CASES=200 SPECDESK_ANY_SEED=5 npx vitest run packages/core/src/migrate/any-specs.test.ts`
 - Decision: D-369.
 - Open: tables are empty in these tests; attachment to multiselect (both `jsonb`) and one file to several change no column type, so old values stay as they were.
-
-### faz-38/03 — done (5a3f23e)
-
-- What: `hookTypes(model)`, `sameTypes` (packages/spec/src/hook-types.ts); `specdesk types <dir>` writes `hooks/_types.d.ts` (packages/cli/src/types.ts: `refreshTypes`, `checkWritten`); HK004 is a warning when it is behind the spec.
-- `HookContext<Objects, 'loan'>`, `HookDoc<Objects, 'loan'>` (before_save: each field may be missing), `Objects['loan']` for the other hooks and `prev`, `JobContext<Objects>`. Without parameters all is as before.
-- scaffold, `add`, the MCP write tools and the studio write the file again where an app has it; computed, counted and live fields are `readonly`; rows of `list` have no tables.
-- Run: `npx vitest run packages/cli/src/types.test.ts packages/spec/src/hook-types.test.ts`
-- Decision: D-368.
-- Open: only `tsc` or an editor checks a hook against the types, `specdesk check` does not; `where` values are not typed by field; linked paths in filters are not known.
 
 ## Tried and dropped
 - (none)
