@@ -82,3 +82,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-366 | 2026-12-30 | faz-38/01 | `pnpm test:changed` selects tests with a graph of its own: imported names are followed through the index files, paths written in a test count as files it reads. The tests still run on `dist`; `pnpm test` stays the rule before a push | `vitest --changed` stops at the package, and a graph of whole files leads through `index.ts` to nearly every test |

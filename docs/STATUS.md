@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-only-the-tests-a-change-touches
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-a-hook-asks-the-platform
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-37-faz-sonu.md](reports/2026-12-30-faz-37-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
@@ -56,7 +56,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | pending | |
+| [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | done | 1a7bbce |
 | [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | pending | |
 | [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | pending | |
 | [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | pending | |
@@ -65,6 +65,16 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/01 — done (1a7bbce)
+
+- What: `pnpm test:changed` (scripts/test-changed.mjs) builds and runs the tests that files changed since `origin/main` can touch; `--since HEAD` takes only what is not committed, `--list` runs nothing.
+- `readGraph`, `selectTests` (scripts/changed-tests.mjs) follow each imported name through the index files to its module, and count paths written in a test as files it reads (apps, fixtures, documents); schema.ts, codes.ts, package and tool settings ask for every test.
+- Numbers, of 338 test files: an app file of training 5 (12 s), ui text/render.ts 88 (5.3 min), core migrate/left.ts 176, purchasing 134; all of them in two shards 9.6 min. A whole step of phase 37 would have touched 227 to 337.
+- For the next step: use it inside the step, `pnpm test` before the push.
+- Run: `npx vitest run scripts`
+- Decision: D-366.
+- Open: a type-only import is no edge (the compiler checks those); an index file whose re-export points elsewhere is not followed to its users. Splitting the eval tasks over files made nothing faster.
 
 ### faz-37/07 — done (000e1a8)
 
@@ -85,16 +95,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/silence-text.test.ts packages/ui/src/app/silence.test.tsx packages/server/src/silence.test.ts`
 - Decision: D-364 (extends D-357).
 - Open: the start package has 2.5 KB left of its 240; a row of a menu in a menu is tried with a mouse only in scripts/ui-signals.mjs, not in jsdom.
-
-### faz-37/05 — done (ac646fb)
-
-- What: `redrawWorkflow`, `workflowLine` (spec redraw.ts): the line of a workflow, and what another line changes, as patch ops and in words (added, changed, gone).
-- `scaffold workflow <dir> <object>` prints the line of a workflow that is there; with `--states` it changes it (`redraw` in cli scaffold.ts), over MCP too. The studio has the line above the transitions (`Redraw` in access-editor.tsx, `redrawOps`).
-- MG014: records with an option that goes are counted (`countLeft`, core migrate/left.ts) by `db plan` and `db apply`, for every select.
-- For the next step: nothing here is needed by 06 (silence one of many).
-- Run: `npx vitest run packages/spec/src/redraw.test.ts packages/core/src/migrate/left.test.ts packages/cli/src/scaffold.test.ts`
-- Decision: D-363 (extends D-353).
-- Open: views, emails and pages that name a state that goes are reported by `check`, not changed; options that go from a multiselect are still refused by the database without a number.
 
 ## Tried and dropped
 - (none)

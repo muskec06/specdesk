@@ -79,3 +79,13 @@
 - Run: `npx vitest run packages/core/src/data/import-hook.test.ts packages/core/src/migrate/left.test.ts packages/server/src/silence.test.ts`
 - Decision: D-365.
 - Open: the changed texts were not run again with a model.
+
+### faz-37/05 — done (ac646fb)
+
+- What: `redrawWorkflow`, `workflowLine` (spec redraw.ts): the line of a workflow, and what another line changes, as patch ops and in words (added, changed, gone).
+- `scaffold workflow <dir> <object>` prints the line of a workflow that is there; with `--states` it changes it (`redraw` in cli scaffold.ts), over MCP too. The studio has the line above the transitions (`Redraw` in access-editor.tsx, `redrawOps`).
+- MG014: records with an option that goes are counted (`countLeft`, core migrate/left.ts) by `db plan` and `db apply`, for every select.
+- For the next step: nothing here is needed by 06 (silence one of many).
+- Run: `npx vitest run packages/spec/src/redraw.test.ts packages/core/src/migrate/left.test.ts packages/cli/src/scaffold.test.ts`
+- Decision: D-363 (extends D-353).
+- Open: views, emails and pages that name a state that goes are reported by `check`, not changed; options that go from a multiselect are still refused by the database without a number.
