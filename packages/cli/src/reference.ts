@@ -235,6 +235,13 @@ function declaration(file: string, name: string): string {
   return text.slice(start, m.index + end).trimEnd();
 }
 
+const TYPED_HOOK = `import type { HookContext, HookDoc } from '@specdesk/core';
+import type { Objects } from './_types.d.ts';
+
+export function check_due(ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Objects, 'loan'>): void {
+  if (doc.due && doc.due < ctx.today) ctx.fail('due', 'LN001', 'the due date is in the past');
+}`;
+
 function hooksPage(): string {
   const types = 'packages/core/src/hooks/types.ts';
   const jobs = 'packages/core/src/jobs/runner.ts';
@@ -244,12 +251,20 @@ function hooksPage(): string {
     'A hook is a function exported by `hooks/<object>.ts` and named in the spec ' +
       '(`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are ' +
       'exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from ' +
-      '`ctx`, never from the machine (HK003). Import the types with ' +
-      "`import type { HookContext, HookDoc } from '@specdesk/core'`.",
+      '`ctx`, never from the machine (HK003).',
+    '`specdesk types <dir>` writes `hooks/_types.d.ts` with the fields of each object. A hook that uses ' +
+      'it does not compile with a field, object or option the spec does not have:',
+    block(TYPED_HOOK, 'ts'),
+    '`before_save` gets a `HookDoc`: a new record has no id yet, and what was not given is missing. ' +
+      "The other hooks and `prev` get the record, `Objects['loan']`. Decimals and money are strings, so " +
+      '`Number()` comes before a sum. A job takes `JobContext<Objects>`. Without the file, or in a hook ' +
+      'for several apps, `HookContext` and `HookDoc` alone take any name.',
     '## HookFn',
     block(declaration(types, 'HookFn'), 'ts'),
     '## HookContext',
     block(declaration(types, 'HookContext'), 'ts'),
+    '## HookDoc',
+    block(declaration(types, 'HookDoc'), 'ts'),
     '## HookRecords',
     block(declaration(types, 'HookRecords'), 'ts'),
     '## AttachPdfOptions',

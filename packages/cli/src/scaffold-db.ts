@@ -13,7 +13,8 @@ import {
   type SourceTable,
 } from '@specdesk/core';
 import { didYouMean, loadSpecDir } from '@specdesk/spec';
-import { checkDir, type CliResult } from './index.js';
+import type { CliResult } from './index.js';
+import { checkWritten } from './types.js';
 import { flow } from './scaffold-sheet.js';
 import { addToMenu, appRoles, permissionLines } from './scaffold.js';
 
@@ -155,7 +156,7 @@ export async function scaffoldTables(
     if (menu !== undefined) menu = addToMenu(menu, x.name) ?? menu;
   }
   if (menu !== undefined) await writeFile(app, menu);
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   return {
     ...r,
     stdout: [

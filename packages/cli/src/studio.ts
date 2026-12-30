@@ -29,6 +29,7 @@ import {
 import { FIELD_TYPES, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { z } from 'zod';
 import { countLine, planLines } from './db.js';
+import { refreshTypes } from './types.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
@@ -236,6 +237,7 @@ export function createStudioBackend(
     if (!dryRun) {
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, text);
+      if (c.ok) await refreshTypes(dir);
     }
     return {
       ok: c.ok,
@@ -331,7 +333,10 @@ export function createStudioBackend(
       const deleted = [path, ...(await dropObjectRefs(dir, file))];
       await rm(file);
       const broken = (await check()).diagnostics.find((d) => !before.has(`${d.file} ${d.message}`));
-      if (!broken) return { deleted };
+      if (!broken) {
+        await refreshTypes(dir);
+        return { deleted };
+      }
       await Promise.all(
         touched.map((f, i) => (old[i] === undefined ? undefined : writeFile(f, old[i]))),
       );

@@ -38,6 +38,8 @@ Phase 38 (sure by itself, being built):
   not start until one or the other is done. Jobs may ask other programs.
 - For who works on specdesk: `pnpm test:changed` runs the tests that the files changed since `origin/main` can touch, over all
   packages, apps and fixtures.
+- `specdesk types <dir>` writes `hooks/_types.d.ts` from the spec: with `HookContext<Objects, 'loan'>` a hook with a wrong field, object or
+  option does not compile. `check` warns when the file is behind the spec (HK004). Hooks without it stay as they are.
 
 Phase 37 (to the last mile):
 

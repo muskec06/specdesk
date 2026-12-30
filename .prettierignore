@@ -13,3 +13,5 @@ phone-out/
 e2e-out/
 bench-out/
 docs-dist/
+# written by specdesk types
+**/hooks/_types.d.ts

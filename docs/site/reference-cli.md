@@ -35,6 +35,7 @@ usage: specdesk <command>
   i18n export|import <dir> --lang <l>
                                  texts as CSV for translators, or the CSV back into the spec
   openapi <dir>                  print the OpenAPI 3.1 document of the REST API
+  types <dir>                    hooks/_types.d.ts: the fields of each object, for typed hooks
   mcp <dir> [--pglite <path> --user <email>]
                                  serve the app as MCP tools over stdio (for agents)
   serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]

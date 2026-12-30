@@ -13,10 +13,11 @@ import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
-import type { HookRecords, Hooks } from '../hooks/types.js';
+import type { HookRecords, Hooks, Untyped } from '../hooks/types.js';
 import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
 
-export interface JobContext {
+/** `JobContext<Objects>` knows the fields, as `HookContext` does. */
+export interface JobContext<M = Untyped> {
   tenantId: string;
   /** When this run started. */
   now: Date;
@@ -24,12 +25,12 @@ export interface JobContext {
   today: string;
   job: string;
   /** Full access, in the run's transaction. */
-  records: HookRecords;
+  records: HookRecords<M>;
   /** Notifies a user or every member with a role (D-076). */
   notify(
     to: { user: string } | { role: string },
     title: string,
-    record?: { object: string; id: string },
+    record?: { object: keyof M & string; id: string },
   ): Promise<void>;
 }
 

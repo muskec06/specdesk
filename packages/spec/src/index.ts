@@ -17,6 +17,7 @@ export {
   type PackageManifest,
   type ResolvedPackage,
 } from './packages.js';
+export { HOOK_TYPES, hookTypes, sameTypes } from './hook-types.js';
 export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './load.js';
 export type * from './model.js';
 export { SEARCH_TYPES, searchFields } from './search.js';

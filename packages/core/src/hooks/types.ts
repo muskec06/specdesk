@@ -1,44 +1,115 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The hook contract (D-064): what a hook in hooks/<object>.ts receives. */
-import type { HookEvent } from '@specdesk/spec';
-import type { ListQuery } from '../data/query.js';
+import type { FileRef, HookEvent } from '@specdesk/spec';
+import type { ListQuery, Scalar } from '../data/query.js';
 import type { Ctx, Doc, Input, ListResult } from '../data/records.js';
 import type { Db } from '../db/types.js';
 
-export type HookDoc = Record<string, unknown>;
+export type { FileRef };
+
+/** What every record has; the interfaces of hooks/_types.d.ts add the fields of the object. */
+export interface HookRecord {
+  readonly id: string;
+  /** Its number or name. */
+  readonly record_name: string;
+  readonly version: number;
+  readonly created_at: string;
+  readonly created_by: string | null;
+  readonly updated_at: string;
+  readonly updated_by: string | null;
+}
+
+/** What every row of a table field has. */
+export interface HookRow {
+  readonly id: string;
+  readonly idx: number;
+}
+
+/** Without types: any object, any field. */
+export type Untyped = Record<string, Doc>;
+type Name<M> = keyof M & string;
+/** `A` without types, else `B`. */
+type Open<M, A, B> = string extends keyof M ? A : B;
+type Draft<T> = {
+  [K in keyof T]?: T[K] extends (infer R extends HookRow)[] ? Draft<R>[] : T[K];
+};
+type Tables<T> = {
+  [K in keyof T]-?: T[K] extends HookRow[] ? K : never;
+}[keyof T];
+type FieldPath<T> = (keyof T & string) | `${Tables<T> & string}[${number}].${string}`;
+type FilterValue<V> = V extends readonly (infer I)[] ? I & Scalar : V extends Scalar ? V : null;
+
+/**
+ * What before_save gets: a new record has no id yet and only the fields that were given or have a
+ * default, so each may be missing. All other hooks get the record itself, `Objects['loan']`.
+ */
+export type HookDoc<M = Untyped, O extends Name<M> = Name<M>> = Open<
+  M,
+  Record<string, unknown>,
+  Draft<M[O]>
+>;
+
+/** The values of an insert or update. */
+export type HookInput<T> = {
+  [
+    K in Exclude<keyof T, Exclude<keyof HookRecord, 'id'> | (T extends HookRow ? 'idx' : 'id')>
+  ]?: T[K] extends (infer R extends HookRow)[] ? HookInput<R>[] : T[K];
+};
+
+/** The query of `ctx.records.list`, by the fields of the object. */
+export interface HookQuery<T> extends Pick<ListQuery, 'limit' | 'offset'> {
+  filter?: { [K in Exclude<keyof T, Tables<T>>]?: FilterValue<T[K]> | null };
+  where?: (NonNullable<ListQuery['where']>[number] & { field: keyof T })[];
+  sort?: HookSort<T> | HookSort<T>[];
+}
+export interface HookSort<T> {
+  field: keyof T & string;
+  dir?: 'asc' | 'desc';
+}
 
 /** Record access inside a hook: same transaction and tenant, full access, platform writes. */
-export interface HookRecords {
-  get(object: string, id: string): Promise<Doc | undefined>;
+export interface HookRecords<M = Untyped> {
+  get<O extends Name<M>>(object: O, id: string): Promise<M[O] | undefined>;
   /**
    * `{ rows, total }`; query: `{ filter: { status: 'open' }, where: [{ field, op, value }],
    * sort: { field, dir }, limit, offset }` (limit 50 unless given, at most 500).
    */
-  list(object: string, query?: ListQuery): Promise<ListResult>;
-  insert(object: string, input: Input): Promise<Doc>;
+  list<O extends Name<M>>(
+    object: O,
+    query?: Open<M, ListQuery, HookQuery<M[O]>>,
+  ): Promise<Open<M, ListResult, { rows: Omit<M[O], Tables<M[O]>>[]; total: number }>>;
+  insert<O extends Name<M>>(object: O, input: Open<M, Input, HookInput<M[O]>>): Promise<M[O]>;
   /**
    * `{ status: 'done' }` writes over the latest state, also when others save the record at the
    * same time. With the version read, `{ version: rec.version, stock: rec.stock - 1 }`, the save
    * fails when the record changed since: for a value worked out from what was read.
    */
-  update(object: string, id: string, patch: Input & { version?: number }): Promise<Doc>;
-  remove(object: string, id: string, version?: number): Promise<void>;
+  update<O extends Name<M>>(
+    object: O,
+    id: string,
+    patch: Open<M, Input, HookInput<M[O]>> & { version?: number },
+  ): Promise<M[O]>;
+  remove(object: Name<M>, id: string, version?: number): Promise<void>;
 }
 
-export interface HookContext {
+/**
+ * `HookContext<Objects, 'loan'>` with the `Objects` that `specdesk types` writes to hooks/_types.d.ts:
+ * a wrong object, field or option does not compile. `HookContext` alone takes any name.
+ */
+export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   tenantId: string;
   userId?: string;
   roles?: string[];
   now: Date;
   /** The date at `now` in the app's time zone (YYYY-MM-DD). */
   today: string;
-  object: string;
+  object: O;
   /** 'transition' for a workflow transition hook (then `transition` names it). */
   event: HookEvent | 'transition';
   transition?: string;
-  records: HookRecords;
+  records: HookRecords<M>;
   /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
-  fail(field: string, code: string, message: string): never;
+  fail(field: FieldPath<M[O]>, code: string, message: string): never;
   /** Notifies a user or every member with a role about this record (D-076); never the actor. */
   notify(to: { user: string } | { role: string }, title: string): Promise<void>;
   /**
@@ -46,7 +117,7 @@ export interface HookContext {
    * (D-114); returns the saved record. For after_save and transition hooks; the file write
    * runs no hooks. Present when the server has a PDF renderer and a file store.
    */
-  attachPdf?(field: string, opts?: AttachPdfOptions): Promise<Doc>;
+  attachPdf?(field: keyof M[O] & string, opts?: AttachPdfOptions): Promise<M[O]>;
 }
 
 export interface AttachPdfOptions {

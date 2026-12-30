@@ -24,6 +24,7 @@ import {
 } from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
+import { checkWritten } from './types.js';
 import { appRoles, removeFromMenu, rolesIn, sampleNote } from './scaffold.js';
 import { keepLines } from './yaml-style.js';
 
@@ -57,7 +58,7 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text);
   for (const [f, t] of Object.entries(sample)) await writeFile(f, t);
-  const r = await checkDir(dir, { file });
+  const r = await checkWritten(dir, { file });
   // A whole-file write over an existing file is how agents lose pages and views they did
   // not mean to touch (faz-9/08a): name what went away.
   const lost = old === undefined ? [] : droppedKeys(old, text);
@@ -403,7 +404,7 @@ export function registerWriteTools(
         if (dry_run) return text({ code: 0, stdout: `dry run: would delete ${path}`, stderr: '' });
         const gone = [relative(dir, file), ...(await dropObjectRefs(dir, file))];
         await rm(file);
-        const r = await checkDir(dir);
+        const r = await checkWritten(dir);
         return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
       }
       // Overwriting a file must not lose pages or views the agent never read (faz-14/02).

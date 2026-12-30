@@ -15,7 +15,8 @@ import {
   resolvePackages,
 } from '@specdesk/spec';
 import { isSeq, parseDocument } from 'yaml';
-import { checkDir, type CliResult } from './index.js';
+import type { CliResult } from './index.js';
+import { checkWritten } from './types.js';
 import { keepLines } from './yaml-style.js';
 
 export const PACKAGE_USAGE = [
@@ -139,7 +140,7 @@ export async function addCommand(args: readonly string[]): Promise<CliResult> {
   }
   const after = keepLines(before, doc.toString());
   await writeFile(appFile, after);
-  const check = await checkDir(app);
+  const check = await checkWritten(app);
   if (check.code !== 0) {
     await writeFile(appFile, before);
     return { ...check, stdout: `${check.stdout}\napp.yaml left unchanged` };

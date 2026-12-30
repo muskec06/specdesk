@@ -52,6 +52,7 @@ import {
   type ObjectInput,
   type SignalInput,
 } from './schema.js';
+import { hookTypes, sameTypes } from './hook-types.js';
 import { checkHookCode, type AllowedLine } from './hook-check.js';
 import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
@@ -144,7 +145,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const isComponent = (p: string) => COMPONENT_FILE.test(p);
   const pkgOf = new Map<SourceFile, string>();
   const files = sources
-    .filter((s) => !isHook(s.path) && !isComponent(s.path))
+    .filter((s) => !isHook(s.path) && !isComponent(s.path) && !DECLARATIONS.test(s.path))
     .map((s) => {
       const f = new SourceFile(s.path, s.text);
       if (s.package !== undefined) pkgOf.set(f, s.package);
@@ -346,7 +347,24 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       },
     ];
   });
+  const types = sources.find(
+    (s) => s.package === undefined && /(?:^|[\\/])hooks[\\/]_types\.d\.ts$/.test(s.path),
+  );
+  const behind: Diagnostic[] =
+    types && !sameTypes(types.text, hookTypes(model))
+      ? [
+          {
+            file: types.path,
+            line: 1,
+            col: 1,
+            code: 'HK004',
+            message: 'the types are not those of the spec',
+            hint: `write them again: specdesk types ${opts.root ?? '<dir>'}`,
+          },
+        ]
+      : [];
   const warnings = sortDiagnostics([
+    ...behind,
     ...(app ? signalWarnings(app.src, app.def.signals) : []),
     ...clashing,
     ...views.unseen,
@@ -1123,6 +1141,8 @@ function checkRollups(
   }
 }
 
+/** Types only: hooks/_types.d.ts, or what an app declares itself. */
+const DECLARATIONS = /(?:^|[\\/])hooks[\\/][^\\/]+\.d\.ts$/;
 const HOOK_FILE = /(?:^|[\\/])hooks[\\/]([A-Za-z0-9_]+)\.ts$/;
 
 /** Names a hook file exports (`export [async] function name` / `export const name`). */

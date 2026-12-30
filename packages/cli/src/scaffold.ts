@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import {
   FIELD_TYPES,
   HOOK_EVENTS,
+  HOOK_TYPES,
   loadSpecDir,
   parseFlow,
   redrawWorkflow,
@@ -21,7 +22,8 @@ import {
 } from '@specdesk/spec';
 import { isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document } from 'yaml';
 import { patchYaml } from './mcp-write.js';
-import { checkDir, type CliResult } from './index.js';
+import type { CliResult } from './index.js';
+import { checkWritten } from './types.js';
 import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
 import { scaffoldTables, sourceTables, type FromDb } from './scaffold-db.js';
 
@@ -268,7 +270,7 @@ async function scaffoldApp(
   }
   await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
   await writeFile(join(dir, 'objects', 'note.yaml'), sampleNote(roles));
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   return {
     ...r,
     stdout: `created ${dir}: app.yaml, views/_app.yaml, objects/note.yaml, package.json\n${r.stdout}`,
@@ -313,7 +315,7 @@ export async function scaffoldObject(
       wrote.push(`views/_app.yaml (menu: + ${name})`);
     }
   }
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   return { ...r, stdout: `wrote ${wrote.join(', ')}\n${r.stdout}` };
 }
 
@@ -326,16 +328,24 @@ async function objectDoc(dir: string, object: string) {
 }
 
 const HOOK_HEADER = "import type { HookContext, HookDoc } from '@specdesk/core';\n";
+const TYPED = "import type { Objects } from './_types.d.ts';\n";
 
-/** A typed stub for one hook event (D-086). */
-export function hookStub(event: string, name: string): string {
+/** A stub for one hook event (D-086); with the fields of `object` in a file that has the types. */
+export function hookStub(event: string, name: string, object?: string): string {
   const body = event.startsWith('before')
     ? "  // ctx.fail('field', 'XX001', 'message') stops the write with a field error\n"
     : '  // ctx.records reads and writes other records in the same transaction\n';
   const sync = event.startsWith('before') ? 'void' : 'Promise<void>';
+  const of = object === undefined ? '' : `<Objects, '${object}'>`;
+  const doc = of && event !== 'before_save' ? `Objects['${object}']` : `HookDoc${of}`;
   const kw = event.startsWith('before') ? 'function' : 'async function';
-  return `\n/** ${event}: describe what it does. */\nexport ${kw} ${name}(ctx: HookContext, doc: HookDoc): ${sync} {\n${body}}\n`;
+  return `\n/** ${event}: describe what it does. */\nexport ${kw} ${name}(ctx: HookContext${of}, doc: ${doc}): ${sync} {\n${body}}\n`;
 }
+
+/** Whether a hook file imports what a typed stub names. */
+const needs = (text: string, event: string) =>
+  /\{[^}]*\bObjects\b[^}]*\} from '\.\/_types/.test(text) &&
+  (event !== 'before_save' || /\bHookDoc\b/.test(text));
 
 async function scaffoldHook(dir: string, object: string, event: string, name: string) {
   if (!(HOOK_EVENTS as readonly string[]).includes(event))
@@ -344,7 +354,12 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   const o = await objectDoc(dir, object);
   if ('code' in o) return o;
   const hookFile = join(dir, 'hooks', `${object}.ts`);
-  const old = existsSync(hookFile) ? await readFile(hookFile, 'utf8') : HOOK_HEADER;
+  const types = existsSync(join(dir, HOOK_TYPES));
+  // A hook that starts a file for another event than before_save has no use for HookDoc.
+  const header = !types
+    ? HOOK_HEADER
+    : (event === 'before_save' ? HOOK_HEADER : HOOK_HEADER.replace(', HookDoc', '')) + TYPED;
+  const old = existsSync(hookFile) ? await readFile(hookFile, 'utf8') : header;
   const exported = new RegExp(`^export\\s+(async\\s+)?function\\s+${name}\\b`, 'm').test(old);
   const cur: unknown = o.doc.getIn(['hooks', event]);
   const names =
@@ -369,10 +384,10 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   }
   if (!exported) {
     await mkdir(join(dir, 'hooks'), { recursive: true });
-    await writeFile(hookFile, old + hookStub(event, name));
+    await writeFile(hookFile, old + hookStub(event, name, needs(old, event) ? object : undefined));
     wrote.push(`hooks/${object}.ts`);
   }
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   return {
     ...r,
     stdout: `wrote ${wrote.join(', ')}\n${r.stdout}`,
@@ -407,7 +422,7 @@ async function redraw(
   }
   const said = (word: string, list: string[]) =>
     list.length ? [`${word}: ${list.join('; ')}`] : [];
-  const checked = await checkDir(dir);
+  const checked = await checkWritten(dir);
   return {
     ...checked,
     stdout: [
@@ -483,7 +498,7 @@ async function scaffoldWorkflow(
   if (final.length) (wf.get('final', true) as { flow?: boolean }).flow = true;
   o.doc.set('workflow', wf);
   await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   const unnamed = flow.steps.filter((x) => x.name === undefined).map((x) => x.to);
   const notes = [
     ...(flow.chain && states.length > 2
@@ -679,7 +694,7 @@ async function scaffoldComponent(
       await Promise.all([rm(`${base}.ts`), rm(`${base}.tsx`)]);
     }
     // What is wrong with the app is said in full.
-    if (!model) return checkDir(dir);
+    if (!model) return checkWritten(dir);
     const all = model.app.signals ?? [];
     signal = all.find((s) => s.name === signalName);
     if (!signal)
@@ -697,7 +712,7 @@ async function scaffoldComponent(
     `${base}.tsx`,
     signal ? signalViewStub(name, signal, of) : componentViewStub(name, widget, edits),
   );
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   const use = widget
     ? `use it: widget: ${name} on a ${edits ? 'text ' : ''}field`
     : `use it: - component: { name: ${name}${signal ? '' : ', props: { title: Hello }'} } in a page`;

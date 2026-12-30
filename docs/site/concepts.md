@@ -816,6 +816,11 @@ input; await the calls of `ctx.records` (one
 you forget still belongs to the write, and fails it if it fails). The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
 
+`specdesk types <dir>` writes `hooks/_types.d.ts`, the fields of each object as TypeScript. With `HookContext<Objects, 'loan'>` a
+wrong field, object or option does not compile, and an editor completes them ([example](reference-hooks.md)). The server never reads
+this file. Once an app has it, scaffold, the studio and the MCP write tools keep it up to date, and `specdesk check` warns when it is
+behind the spec (HK004), as after an edit by hand.
+
 A hook asks the platform, not the machine: the time is `ctx.now` (a `Date`) and `ctx.today`, records come from `ctx.records`. So
 the same input gives the same result in a test and on every server. `specdesk check` refuses `Date.now()`, `new Date()` without an
 argument, `Math.random()`, `fetch`, `process.env` and modules such as `node:fs` in `hooks/` (HK003). What another program knows is

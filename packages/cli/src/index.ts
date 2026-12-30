@@ -20,6 +20,7 @@ import { DB_USAGE, UPGRADE_USAGE, dbCommand, upgradeCommand } from './db.js';
 import { i18nCommand } from './i18n.js';
 import { RENDER_USAGE, PRINT_USAGE, printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
+import { typesCommand } from './types.js';
 import { DATA_USAGE, dataCommand } from './data.js';
 import { SERVE_USAGE, serveCommand } from './serve.js';
 import { cliVersion } from './version.js';
@@ -77,6 +78,7 @@ export const USAGE = [
   '  i18n export|import <dir> --lang <l>',
   '                                 texts as CSV for translators, or the CSV back into the spec',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
+  '  types <dir>                    hooks/_types.d.ts: the fields of each object, for typed hooks',
   '  mcp <dir> [--pglite <path> --user <email>]',
   '                                 serve the app as MCP tools over stdio (for agents)',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
@@ -96,6 +98,7 @@ const COMMANDS = [
   'upgrade',
   'admin',
   'openapi',
+  'types',
   'print',
   'i18n',
   'jobs',
@@ -188,6 +191,8 @@ async function dispatch(argv: readonly string[]): Promise<CliResult> {
       return rest.length > 1 ? scaffoldCommand(rest) : ok(SCAFFOLD_USAGE);
     case 'openapi':
       return openapi(rest);
+    case 'types':
+      return typesCommand(rest);
     case 'jobs':
       return jobsCommand(rest);
     case 'data':

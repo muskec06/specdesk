@@ -2,7 +2,20 @@
 
 <!-- Generated from packages/core/src/hooks/types.ts and packages/core/src/jobs/runner.ts by packages/cli/src/reference.ts; do not edit. -->
 
-A hook is a function exported by `hooks/<object>.ts` and named in the spec (`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from `ctx`, never from the machine (HK003). Import the types with `import type { HookContext, HookDoc } from '@specdesk/core'`.
+A hook is a function exported by `hooks/<object>.ts` and named in the spec (`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from `ctx`, never from the machine (HK003).
+
+`specdesk types <dir>` writes `hooks/_types.d.ts` with the fields of each object. A hook that uses it does not compile with a field, object or option the spec does not have:
+
+```ts
+import type { HookContext, HookDoc } from '@specdesk/core';
+import type { Objects } from './_types.d.ts';
+
+export function check_due(ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Objects, 'loan'>): void {
+  if (doc.due && doc.due < ctx.today) ctx.fail('due', 'LN001', 'the due date is in the past');
+}
+```
+
+`before_save` gets a `HookDoc`: a new record has no id yet, and what was not given is missing. The other hooks and `prev` get the record, `Objects['loan']`. Decimals and money are strings, so `Number()` comes before a sum. A job takes `JobContext<Objects>`. Without the file, or in a hook for several apps, `HookContext` and `HookDoc` alone take any name.
 
 ## HookFn
 
@@ -18,20 +31,24 @@ export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | 
 ## HookContext
 
 ```ts
-export interface HookContext {
+/**
+ * `HookContext<Objects, 'loan'>` with the `Objects` that `specdesk types` writes to hooks/_types.d.ts:
+ * a wrong object, field or option does not compile. `HookContext` alone takes any name.
+ */
+export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   tenantId: string;
   userId?: string;
   roles?: string[];
   now: Date;
   /** The date at `now` in the app's time zone (YYYY-MM-DD). */
   today: string;
-  object: string;
+  object: O;
   /** 'transition' for a workflow transition hook (then `transition` names it). */
   event: HookEvent | 'transition';
   transition?: string;
-  records: HookRecords;
+  records: HookRecords<M>;
   /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
-  fail(field: string, code: string, message: string): never;
+  fail(field: FieldPath<M[O]>, code: string, message: string): never;
   /** Notifies a user or every member with a role about this record (D-076); never the actor. */
   notify(to: { user: string } | { role: string }, title: string): Promise<void>;
   /**
@@ -39,29 +56,50 @@ export interface HookContext {
    * (D-114); returns the saved record. For after_save and transition hooks; the file write
    * runs no hooks. Present when the server has a PDF renderer and a file store.
    */
-  attachPdf?(field: string, opts?: AttachPdfOptions): Promise<Doc>;
+  attachPdf?(field: keyof M[O] & string, opts?: AttachPdfOptions): Promise<M[O]>;
 }
+```
+
+## HookDoc
+
+```ts
+/**
+ * What before_save gets: a new record has no id yet and only the fields that were given or have a
+ * default, so each may be missing. All other hooks get the record itself, `Objects['loan']`.
+ */
+export type HookDoc<M = Untyped, O extends Name<M> = Name<M>> = Open<
+  M,
+  Record<string, unknown>,
+  Draft<M[O]>
+>;
 ```
 
 ## HookRecords
 
 ```ts
 /** Record access inside a hook: same transaction and tenant, full access, platform writes. */
-export interface HookRecords {
-  get(object: string, id: string): Promise<Doc | undefined>;
+export interface HookRecords<M = Untyped> {
+  get<O extends Name<M>>(object: O, id: string): Promise<M[O] | undefined>;
   /**
    * `{ rows, total }`; query: `{ filter: { status: 'open' }, where: [{ field, op, value }],
    * sort: { field, dir }, limit, offset }` (limit 50 unless given, at most 500).
    */
-  list(object: string, query?: ListQuery): Promise<ListResult>;
-  insert(object: string, input: Input): Promise<Doc>;
+  list<O extends Name<M>>(
+    object: O,
+    query?: Open<M, ListQuery, HookQuery<M[O]>>,
+  ): Promise<Open<M, ListResult, { rows: Omit<M[O], Tables<M[O]>>[]; total: number }>>;
+  insert<O extends Name<M>>(object: O, input: Open<M, Input, HookInput<M[O]>>): Promise<M[O]>;
   /**
    * `{ status: 'done' }` writes over the latest state, also when others save the record at the
    * same time. With the version read, `{ version: rec.version, stock: rec.stock - 1 }`, the save
    * fails when the record changed since: for a value worked out from what was read.
    */
-  update(object: string, id: string, patch: Input & { version?: number }): Promise<Doc>;
-  remove(object: string, id: string, version?: number): Promise<void>;
+  update<O extends Name<M>>(
+    object: O,
+    id: string,
+    patch: Open<M, Input, HookInput<M[O]>> & { version?: number },
+  ): Promise<M[O]>;
+  remove(object: Name<M>, id: string, version?: number): Promise<void>;
 }
 ```
 
@@ -81,7 +119,8 @@ export interface AttachPdfOptions {
 ## JobContext
 
 ```ts
-export interface JobContext {
+/** `JobContext<Objects>` knows the fields, as `HookContext` does. */
+export interface JobContext<M = Untyped> {
   tenantId: string;
   /** When this run started. */
   now: Date;
@@ -89,12 +128,12 @@ export interface JobContext {
   today: string;
   job: string;
   /** Full access, in the run's transaction. */
-  records: HookRecords;
+  records: HookRecords<M>;
   /** Notifies a user or every member with a role (D-076). */
   notify(
     to: { user: string } | { role: string },
     title: string,
-    record?: { object: string; id: string },
+    record?: { object: keyof M & string; id: string },
   ): Promise<void>;
 }
 ```

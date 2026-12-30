@@ -270,6 +270,12 @@ export const CODES = {
     explain:
       "A hook gets time and records from ctx, so the same input gives the same result in a test, in a replay and on every server. In hooks/ these are refused: Date.now(), new Date() without an argument, performance.now(), Math.random(), random values of crypto, fetch, process.env, and imports of fs, child_process, net, http, https and their like. A job (hooks/_jobs.ts) may ask other programs; there only the clock and chance are refused. A line that has to do it says why in a comment on it or on the line before: // allow HK003: <reason>; check --json lists these lines.\nExample: 'doc.closed_at = new Date().toISOString()' -> 'doc.closed_at = ctx.now.toISOString()'",
   },
+  HK004: {
+    title: 'the types of hooks are behind the spec',
+    hint: 'write them again: specdesk types <dir>',
+    explain:
+      "hooks/_types.d.ts tells the compiler and the editor which fields each object has. The server does not read it, so this is a warning: the app runs, but a new field is unknown to a typed hook. 'specdesk types <dir>' writes the file again, and scaffold, the studio and the write tools of the MCP server do so by themselves. An app that wants no types deletes it.\nExample: 'specdesk types examples/purchasing'",
+  },
   SC001: {
     title: 'bad compact field',
     hint: 'write name:type, then >target for links, =a|b for selects, ! for required',

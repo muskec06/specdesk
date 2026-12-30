@@ -15,7 +15,8 @@ import {
 } from '@specdesk/core';
 import { loadSpecDir } from '@specdesk/spec';
 import { Document, Scalar, visit } from 'yaml';
-import { checkDir, type CliResult } from './index.js';
+import type { CliResult } from './index.js';
+import { checkWritten } from './types.js';
 import { addToMenu, appRoles, permissionLines, type ObjectAccess } from './scaffold.js';
 
 /** Where the rows of a table are, for the commands that import them. */
@@ -253,7 +254,7 @@ export async function scaffoldSheets(
   if (o.dryRun) return { code: 0, stdout: [...lines, 'nothing written'].join('\n'), stderr: '' };
 
   const { wrote } = await writeObjects(dir, objects, roles, { views: true });
-  const r = await checkDir(dir);
+  const r = await checkWritten(dir);
   const arg = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
   return {
     ...r,
