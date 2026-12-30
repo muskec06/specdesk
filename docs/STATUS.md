@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-a-report-to-sign
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-records-at-a-server
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-36-faz-sonu.md](reports/2026-12-30-faz-36-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
@@ -56,7 +56,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-every-word](steps/faz-37/01-every-word.md) | done | 39ac9a3 |
-| [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | pending | |
+| [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | done | 1afceb8 |
 | [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | pending | |
 | [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | pending | |
 | [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | pending | |
@@ -64,6 +64,16 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/02 — done (1afceb8)
+
+- What: `footer` and `sign` of a report (spec `footerOf`; `ReportViewModel.footer/sign`; `reportPdf` keeps them with the last line of the table); `app.paper` is the paper wherever none was chosen; `renderReport` has a `Total: <group>` line for each group with a subtotal; a `list` block is headed by the label of its view; both settings in the studio
+- For the next step: `footText` (ui print.ts) fills `{company.*}`; the paper is `o.paper ?? model.app.paper ?? 'A4'`
+- Run: `npx vitest run packages/cli/src/report-pdf.test.ts`
+- Decision: D-360
+- Checked: 28 to 45 rows, with and without a total: the lines to sign always share a page with the last line of the table
+- Mended: the long test of 37/01 ran out of its 20 seconds on CI (main was red from c5a76ca until this push; c5a76ca itself was pushed with three tests that expected the old words); it has 60 now
+- Left out: subtotals in CSV and Excel; a paper of its own for one report
 
 ### faz-37/01 — done (39ac9a3)
 
@@ -82,15 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-358 (long texts on paper)
 - Checked: the gate; `scripts/breaks.mjs` not run again, no storage changed since 36/06
 - Open: the eval was not run again with the changed texts of `schema`
-
-### faz-36/06 — done (ae1b27c)
-
-- There is: `sd_core.signal_notices` (schema 39): notices of an alert counted for all servers, in the transaction that tells (`turn` in core `live/alerts.ts`)
-- There is: a signal without `of` is silenced key by key: `createSignalSilence().keys/setKeys`, table `signal_key_silence`, `GET /_silences`, `PUT /_silences/<signal>`, `useKeySilence` on figures, bars and lines, words in `render --text`
-- Next step uses: nothing of it; 07 closes the phase
-- Run: `npx vitest run --project node packages/core/src/live/alerts.test.ts`
-- Decision: D-357. The rule of D-343 stays, so a first hour of a source gone mad has up to 23 notices (twelve at once, then one in five minutes); every later hour has twelve. Three servers on PostgreSQL told 35 in two hours, one server 35
-- Open: bars silence all keys they show, one of them only by a figure or the API; a block about records says nothing of a silence, their page does
 
 ## Tried and dropped
 - (none)

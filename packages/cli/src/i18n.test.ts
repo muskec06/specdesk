@@ -208,5 +208,5 @@ describe('names the app makes itself (D-359)', () => {
       expect(r.stdout.match(english)?.[0], `${at}\n${r.stdout}`).toBeUndefined();
       if (at === '/call/@1') expect(r.stdout).toMatch(/transitions: Planla \[plan\] -> Planlandı/);
     }
-  });
+  }, 60_000);
 });

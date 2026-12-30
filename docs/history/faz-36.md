@@ -90,3 +90,12 @@
 - Decision: D-356 (upright, across the page, smaller, then in parts; all filters named).
 - Fixed on the way: a demo refused the Excel file of a report.
 - Open: the page and the emails give A4; Letter only by the API (`paper=Letter`) and the command line.
+
+### faz-36/06 — done (ae1b27c)
+
+- There is: `sd_core.signal_notices` (schema 39): notices of an alert counted for all servers, in the transaction that tells (`turn` in core `live/alerts.ts`)
+- There is: a signal without `of` is silenced key by key: `createSignalSilence().keys/setKeys`, table `signal_key_silence`, `GET /_silences`, `PUT /_silences/<signal>`, `useKeySilence` on figures, bars and lines, words in `render --text`
+- Next step uses: nothing of it; 07 closes the phase
+- Run: `npx vitest run --project node packages/core/src/live/alerts.test.ts`
+- Decision: D-357. The rule of D-343 stays, so a first hour of a source gone mad has up to 23 notices (twelve at once, then one in five minutes); every later hour has twelve. Three servers on PostgreSQL told 35 in two hours, one server 35
+- Open: bars silence all keys they show, one of them only by a figure or the API; a block about records says nothing of a silence, their page does
