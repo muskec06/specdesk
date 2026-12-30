@@ -99,3 +99,13 @@
 - Run: `npx vitest run packages/ui/src/node/silence-text.test.ts packages/ui/src/app/silence.test.tsx packages/server/src/silence.test.ts`
 - Decision: D-364 (extends D-357).
 - Open: the start package has 2.5 KB left of its 240; a row of a menu in a menu is tried with a mouse only in scripts/ui-signals.mjs, not in jsdom.
+
+### faz-37/07 — done (000e1a8)
+
+- What: eval `orders-again` (packages/evals/tasks, app `orders-start`: an app in use is changed), `repairs` run again; an acceptance run with greenhouses; a review of the phase with its fixes.
+- Mended: a studio is told values of its own tenant only (`countLeft`, `applyMigration` take `tenantId`), an import sees what a hook changes out of the importer's sight (`changedSince`), `/_silences` counts only what the caller sees, no control characters or passwords of an address in the terminal.
+- Texts: WF001 names the key, `objects` shows all of a step, a redrawn workflow says which steps have no roles, filters say `from` or `at least`.
+- For the next step: phase 38 has seven steps now; 05 (no word of the other language) and 06 (records that follow a change) come from the acceptance run.
+- Run: `npx vitest run packages/core/src/data/import-hook.test.ts packages/core/src/migrate/left.test.ts packages/server/src/silence.test.ts`
+- Decision: D-365.
+- Open: the changed texts were not run again with a model.

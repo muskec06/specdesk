@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-a-hook-knows-its-fields
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-30-faz-37-faz-sonu.md](reports/2026-12-30-faz-37-faz-sonu.md)
+**Next step:** 05-no-word-of-the-other-language
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-30-faz-38-ara.md](reports/2026-12-30-faz-38-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
 ## Phases
@@ -58,13 +58,31 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | done | 1a7bbce |
 | [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
-| [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | pending | |
-| [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | pending | |
+| [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
+| [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | done | 051785c |
 | [05-no-word-of-the-other-language](steps/faz-38/05-no-word-of-the-other-language.md) | pending | |
 | [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | pending | |
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/04 — done (051785c)
+
+- What: `anySpec`, `specFiles`, `modelOf` (packages/core/src/migrate/any-specs.ts) make valid random specs; `any-specs.test.ts` holds three properties of the migration on PGlite; a failure prints one line to run it again and the smallest YAML pair.
+- 25 pairs with a fixed seed take about 6 s in `pnpm test`, the planted mistake 6 s more; nightly job `any-specs` runs 1000 with a new seed that it logs.
+- Found and mended: a type change without a cast (`readable` in diff.ts) drops and adds the column; the primary key follows a renamed table (`renameOldKeys` mends older databases); an index name that is taken gets a hash (`distinctIndexes`).
+- Run: `SPECDESK_ANY_CASES=200 SPECDESK_ANY_SEED=5 npx vitest run packages/core/src/migrate/any-specs.test.ts`
+- Decision: D-369.
+- Open: tables are empty in these tests; attachment to multiselect (both `jsonb`) and one file to several change no column type, so old values stay as they were.
+
+### faz-38/03 — done (5a3f23e)
+
+- What: `hookTypes(model)`, `sameTypes` (packages/spec/src/hook-types.ts); `specdesk types <dir>` writes `hooks/_types.d.ts` (packages/cli/src/types.ts: `refreshTypes`, `checkWritten`); HK004 is a warning when it is behind the spec.
+- `HookContext<Objects, 'loan'>`, `HookDoc<Objects, 'loan'>` (before_save: each field may be missing), `Objects['loan']` for the other hooks and `prev`, `JobContext<Objects>`. Without parameters all is as before.
+- scaffold, `add`, the MCP write tools and the studio write the file again where an app has it; computed, counted and live fields are `readonly`; rows of `list` have no tables.
+- Run: `npx vitest run packages/cli/src/types.test.ts packages/spec/src/hook-types.test.ts`
+- Decision: D-368.
+- Open: only `tsc` or an editor checks a hook against the types, `specdesk check` does not; `where` values are not typed by field; linked paths in filters are not known.
 
 ### faz-38/02 — done (d156f2b)
 
@@ -74,26 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/hook-check.test.ts packages/cli/src/index.test.ts`
 - Decision: D-367.
 - Open: files that hooks import from outside `hooks/` are not looked at, nor a clock reached by another name (`const D = Date`); it finds mistakes, not malice.
-
-### faz-38/01 — done (1a7bbce)
-
-- What: `pnpm test:changed` (scripts/test-changed.mjs) builds and runs the tests that files changed since `origin/main` can touch; `--since HEAD` takes only what is not committed, `--list` runs nothing.
-- `readGraph`, `selectTests` (scripts/changed-tests.mjs) follow each imported name through the index files to its module, and count paths written in a test as files it reads (apps, fixtures, documents); schema.ts, codes.ts, package and tool settings ask for every test.
-- Numbers, of 338 test files: an app file of training 5 (12 s), ui text/render.ts 88 (5.3 min), core migrate/left.ts 176, purchasing 134; all of them in two shards 9.6 min. A whole step of phase 37 would have touched 227 to 337.
-- For the next step: use it inside the step, `pnpm test` before the push.
-- Run: `npx vitest run scripts`
-- Decision: D-366.
-- Open: a type-only import is no edge (the compiler checks those); an index file whose re-export points elsewhere is not followed to its users. Splitting the eval tasks over files made nothing faster.
-
-### faz-37/07 — done (000e1a8)
-
-- What: eval `orders-again` (packages/evals/tasks, app `orders-start`: an app in use is changed), `repairs` run again; an acceptance run with greenhouses; a review of the phase with its fixes.
-- Mended: a studio is told values of its own tenant only (`countLeft`, `applyMigration` take `tenantId`), an import sees what a hook changes out of the importer's sight (`changedSince`), `/_silences` counts only what the caller sees, no control characters or passwords of an address in the terminal.
-- Texts: WF001 names the key, `objects` shows all of a step, a redrawn workflow says which steps have no roles, filters say `from` or `at least`.
-- For the next step: phase 38 has seven steps now; 05 (no word of the other language) and 06 (records that follow a change) come from the acceptance run.
-- Run: `npx vitest run packages/core/src/data/import-hook.test.ts packages/core/src/migrate/left.test.ts packages/server/src/silence.test.ts`
-- Decision: D-365.
-- Open: the changed texts were not run again with a model.
 
 ## Tried and dropped
 - (none)
