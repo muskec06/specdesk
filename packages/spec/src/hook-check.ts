@@ -56,7 +56,7 @@ export function checkHookCode(
     if (job && !r.job) continue;
     for (const m of code.matchAll(r.find)) {
       // A field or method of something else with the same name, but for `globalThis.`.
-      const before = code.slice(0, m.index).trimEnd();
+      const before = code.slice(Math.max(0, m.index - 200), m.index).trimEnd();
       if (before.endsWith('.') && !/\b(?:globalThis|global)\s*\.$/.test(before)) continue;
       found.push({ at: m.index, what: m[0].replace(/\s+/g, ' ').trim(), hint: r.hint });
     }
@@ -69,8 +69,8 @@ export function checkHookCode(
       const start = m.index + m[0].length - 1 - m[2]!.length;
       const name = text.slice(start, start + m[2]!.length);
       if (!MODULE.test(name)) continue;
-      const statement = code.slice(code.lastIndexOf(';', m.index) + 1, m.index);
-      if (/\bimport\s+type\s+(?!from\b)[^'"]*$/.test(statement)) continue;
+      if (/^import\s+type\s+(?!from\b)[^'"]*$/.test(code.slice(importOf(code, m.index), m.index)))
+        continue;
       found.push({ at: start, what: `'${name}'`, hint: OUTSIDE });
     }
 
@@ -98,6 +98,16 @@ export function checkHookCode(
       });
   }
   return { diagnostics, allowed };
+}
+
+/** Where the `import` before `at` begins; code without semicolons has no other sign of it. */
+function importOf(code: string, at: number): number {
+  for (let i = at; i > 0;) {
+    i = code.lastIndexOf('import', i - 1);
+    if (i < 0) break;
+    if (!/[\w$.]/.test(code[i - 1] ?? '') && !/[\w$]/.test(code[i + 6] ?? '')) return i;
+  }
+  return at;
 }
 
 /** A `/` after one of these begins a pattern; after a value it divides. */

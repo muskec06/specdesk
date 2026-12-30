@@ -163,7 +163,12 @@ async function apply(
                 (e as { code?: string }).code === '23505' && /^CREATE UNIQUE/.test(stmt)
                   ? 'MG013'
                   : 'MG010',
-              message: message.split('\n')[0]!,
+              message:
+                message.split('\n')[0]! +
+                // A new required field, or one that became required.
+                ((e as { code?: string }).code === '23502'
+                  ? '; leave out required first, fill it with specdesk db move <dir> <object>.<field> =<value> --user <email>, then add it'
+                  : ''),
             },
           ]);
         }

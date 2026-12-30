@@ -120,7 +120,7 @@ export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   ): Promise<void>;
   /**
    * Renders this record with a print format and stores the PDF in an attachment field
-   * (D-114); returns the saved record. For after_save and transition hooks; the file write
+   * (D-114); returns the saved record. For after_save hooks; the file write
    * runs no hooks. Present when the server has a PDF renderer and a file store.
    */
   attachPdf?(field: keyof M[O] & string, opts?: AttachPdfOptions): Promise<M[O]>;
@@ -162,7 +162,8 @@ export type PdfRenderer = (
 
 /**
  * A hook. before_save gets the whole record about to be written (it may change fields)
- * and, on update, the stored record as `prev`; after_save the saved record and `prev`;
+ * and, on update, the stored record as `prev`; the hook of a transition the same, with the new
+ * state, before it is written (D-073); after_save the saved record and `prev`;
  * before_delete/after_delete/after_restore the record.
  */
 export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | Promise<void>;

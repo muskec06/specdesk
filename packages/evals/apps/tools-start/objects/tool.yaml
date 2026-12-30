@@ -1,0 +1,8 @@
+object: tool
+label: { en: Tool, tr: Alet }
+title_field: name
+fields:
+  name: { type: text, required: true, label: { en: Name, tr: Ad } }
+  day_price: { type: money, required: true, label: { en: Price a day, tr: Günlük ücret } }
+  max_days: { type: int, required: true, min: 1, label: { en: Days at most, tr: En çok gün } }
+permissions: { desk: all, chief: all }

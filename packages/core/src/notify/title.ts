@@ -15,6 +15,11 @@ export interface TitleWords {
   linked?: Record<string, string>;
 }
 
+/** A long text says its beginning: a title is one line, kept once for each reader. */
+const LONGEST = 200;
+const short = <T>(v: T): T | string =>
+  typeof v === 'string' && v.length > LONGEST ? `${v.slice(0, LONGEST - 1)}…` : v;
+
 const PLACE = /\{([^}]*)\}/g;
 
 /** The fields a title names, in whichever language. */
@@ -34,11 +39,12 @@ export function titleWords(
 ): TitleWords {
   const values: Record<string, unknown> = {};
   for (const name of titleRefs(text)) {
-    values[name] = doc[name] ?? null;
+    values[name] = short(doc[name] ?? null);
     const currency = def.fields.find((f) => f.name === name)?.currency_field;
     if (currency !== undefined) values[currency] = doc[currency] ?? null;
   }
-  return { text, values, ...(Object.keys(linked).length ? { linked } : {}) };
+  const titles = Object.entries(linked).map(([k, v]) => [k, short(v)] as const);
+  return { text, values, ...(titles.length ? { linked: Object.fromEntries(titles) } : {}) };
 }
 
 /** A title in one language without a screen: labels and titles, numbers at their places. */

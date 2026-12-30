@@ -87,7 +87,7 @@ changes nobody (`AU014`): a leaked key must not make itself an account.
 | Request | What it does |
 | --- | --- |
 | `GET /_admin/people` | everyone with roles, status (`invited`, `active`, `deactivated`) and last use; `roles` lists what can be given |
-| `POST /_admin/people` | adds a person; `link` says `sent`, or holds the `path` to put behind your address |
+| `POST /_admin/people` | adds a person, with `"lang": "tr"` in that language from the invitation on; `link` says `sent`, or holds the `path` to put behind your address |
 | `PATCH /_admin/people/<id>` | `{"roles": [...]}` or `{"active": false}` |
 | `POST /_admin/people/<id>/link` | a new password link; older ones stop working |
 | `GET /_admin/people/<id>/history` | who changed what, and when |

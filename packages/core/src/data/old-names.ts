@@ -42,6 +42,11 @@ export async function keepNames(db: Db, model: SpecModel): Promise<void> {
       WHERE n.label <> excluded.label`);
 }
 
+/** A field may be named like something every object has, such as `constructor`. */
+const own = <T>(of: Record<string, T> | undefined, name: string): T | undefined =>
+  of && Object.hasOwn(of, name) ? of[name] : undefined;
+const bare = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
+
 interface Entry {
   transition?: string;
   changes?: Record<string, readonly unknown[]>;
@@ -61,7 +66,7 @@ export async function oldNames(
   const gone = entries.map((e) => {
     const options = choices.flatMap((f) => {
       const known = new Set(f.options!.map((x) => x.value));
-      return [...(e.changes?.[f.name] ?? []), e.values?.[f.name]]
+      return [...(own(e.changes, f.name) ?? []), own(e.values, f.name)]
         .flat()
         .filter((v): v is string => typeof v === 'string' && v !== '' && !known.has(v))
         .map((name) => ({ field: f.name, name }));
@@ -80,7 +85,7 @@ export async function oldNames(
       const label = rows.find((r) => r.field === g.field && r.name === g.name)?.label;
       if (!label) continue;
       if (g.field === '') out.transition = label;
-      else ((out.options ??= {})[g.field] ??= {})[g.name] = label;
+      else ((out.options ??= bare())[g.field] ??= bare())[g.name] = label;
     }
     return Object.keys(out).length ? out : undefined;
   });

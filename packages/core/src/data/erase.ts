@@ -215,7 +215,9 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       out.notices += await count(
         tx,
         sql`DELETE FROM sd_core.notifications
-          WHERE ${of} AND (${holds(sql`title`, patterns)} OR ${holds(sql`words::text`, patterns)})
+          WHERE ${of} AND (${holds(sql`title`, patterns)} OR EXISTS (
+            SELECT 1 FROM jsonb_path_query(words, 'strict $.**') x
+            WHERE ${holds(sql`x #>> '{}'`, patterns)}))
           RETURNING id`,
       );
       // What a report told about, under a name it groups by.
@@ -368,6 +370,24 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       );
 
       if (erased.length) {
+        // Notices of other records said the title of this one (D-370), and so did their emails.
+        const named = await tx.query<{ id: string; record_id: string | null }>(sql`
+          DELETE FROM sd_core.notifications n
+          WHERE n.tenant_id = ${tenantId} AND n.app = ${app} AND EXISTS (
+            SELECT 1 FROM jsonb_object_keys(coalesce(n.words -> 'linked', '{}'::jsonb)) k
+            WHERE n.words -> 'values' ->> k = ${id})
+          RETURNING n.id, n.record_id`);
+        out.notices += named.length;
+        const about = named.flatMap((n) => n.record_id ?? []);
+        if (about.length)
+          out.notices += await count(
+            tx,
+            sql`DELETE FROM sd_core.outbox WHERE tenant_id = ${tenantId}
+              AND EXISTS (SELECT 1 FROM unnest(${about}::text[]) x
+                WHERE strpos(coalesce(link, ''), x) > 0 OR strpos(body, x) > 0)
+              AND (${holds(sql`subject`, patterns)} OR ${holds(sql`body`, patterns)})
+              RETURNING id`,
+          );
         out.records++;
         // An open form must not write the name back; approvals given so far still count.
         const [after] = await tx.query<Doc>(sql`UPDATE ${table} SET version = version + 1,

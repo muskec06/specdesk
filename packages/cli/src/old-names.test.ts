@@ -186,3 +186,35 @@ it('tells one mistake once, however many files speak of the object', () => {
       [expect.stringMatching(/^objects\/plant\.yaml SD/)],
     ]);
 });
+
+it('tells what is wrong in a part that a YAML alias uses twice', () => {
+  const bad = '{ date: d, before: 1, notify: [{ to: 5, title: x }], to: m, subject: s, text: t }';
+  const r = loadSpec([
+    { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+    {
+      path: 'objects/o.yaml',
+      text: `object: o\nfields: { d: date, m: text }\npermissions: { r: all }\nreminders:\n  q: &n ${bad}\nemails:\n  q: *n\n`,
+    },
+  ]);
+  expect(r.model).toBeUndefined();
+  expect(r.diagnostics.length).toBeGreaterThan(0);
+});
+
+it('reads the history of an object whose field is named like something every object has', async () => {
+  const model = loadSpec([
+    { path: 'app.yaml', text: 'app: odd\nroles: [r]\n' },
+    {
+      path: 'objects/o.yaml',
+      text: 'object: o\nfields: { a: text, constructor: { type: select, options: [x, y] } }\npermissions: { r: all }\n',
+    },
+  ]).model!;
+  const db = await testDb();
+  await applyMigration(db, toPhysical(model));
+  const t = await createPlatform(db).createTenant('T');
+  const records = createRecordService(db, model);
+  const ctx: Ctx = { tenantId: t.id, roles: ['r'] };
+  const doc = await records.insert(ctx, 'o', { a: 'x', constructor: 'x' });
+  await records.update(ctx, 'o', doc.id, { version: 1, a: 'y' });
+  expect(await records.history(ctx, 'o', doc.id)).toHaveLength(2);
+  await db.close();
+});

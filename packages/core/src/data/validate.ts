@@ -25,7 +25,7 @@ export const VALIDATION_CODES = {
   },
   DV009: {
     title: 'field cannot be set',
-    hint: 'readonly and computed fields are set by the platform',
+    hint: 'readonly and computed fields are set by the platform, one with write by the roles named there',
   },
   DV010: {
     title: 'linked record not found',

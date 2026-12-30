@@ -1,0 +1,42 @@
+- tool: hook_write
+  args:
+    path: hooks/loan.ts
+    code: |
+      import type { HookContext } from '@specdesk/core';
+      import type { Objects } from './_types.d.ts';
+
+      type Loan = Objects['loan'];
+      type Ctx = HookContext<Objects, 'loan'>;
+      const DAY = 86_400_000;
+      const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+      export async function set_due(ctx: Ctx, doc: Loan): Promise<void> {
+        const late = await ctx.records.list('loan', {
+          filter: { customer: doc.customer, status: 'lent' },
+          where: [
+            { field: 'due', op: 'lt', value: ctx.today },
+            { field: 'id', op: 'ne', value: doc.id },
+          ],
+          limit: 1,
+        });
+        if (late.total) ctx.fail('customer', 'LN01', 'this customer has an overdue tool');
+        const tool = await ctx.records.get('tool', doc.tool);
+        doc.due = new Date(time(doc.lent_on) + tool!.max_days * DAY).toISOString().slice(0, 10);
+      }
+
+      export async function work_out_fee(ctx: Ctx, doc: Loan): Promise<void> {
+        const tool = await ctx.records.get('tool', doc.tool);
+        const days = Math.round((time(doc.back_on!) - time(doc.lent_on)) / DAY) + 1;
+        const full = Math.min(days, 7);
+        const fee = Number(tool!.day_price) * (full + (days - full) / 2);
+        doc.fee = fee.toFixed(4);
+        if (doc.due && doc.back_on! > doc.due)
+          await ctx.notify({ role: 'chief' }, { en: 'Came back late', tr: 'Geç döndü' });
+      }
+- tool: spec_patch
+  args:
+    path: objects/loan.yaml
+    ops:
+      - { at: workflow.transitions.lend.hook, set: set_due }
+      - { at: workflow.transitions.take_back.hook, set: work_out_fee }
+- tool: db_apply

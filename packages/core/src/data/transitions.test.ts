@@ -47,11 +47,13 @@ beforeAll(async () => {
         transitions: {
           receive: {
             name: 'stamp',
-            fn: (ctx, doc: HookDoc, prev?: HookDoc) => {
+            fn: async (ctx, doc: HookDoc, prev?: HookDoc) => {
               seen.push(
                 `${ctx.event}:${ctx.transition}:${String(prev?.['status'])}->${String(doc['status'])}`,
               );
               if (doc['notes'] === 'refuse') ctx.fail('notes', 'PO002', 'not today');
+              if (doc['notes'] === 'itself')
+                await ctx.records.update('purchase_order', doc['id'] as string, { notes: 'x' });
               doc['notes'] = 'received in full';
             },
           },
@@ -180,7 +182,20 @@ describe('workflow transitions', () => {
     // Sent orders are locked for people (D-253), not for code of the app.
     const code = { tenantId: buyer.tenantId };
     const fixed = await svc.update(code, 'purchase_order', po.id, { version: 4, notes: '' });
-    const done = await svc.transition(buyer, 'purchase_order', po.id, 'receive', fixed.version);
+    // The record is written after the hook: a write of its own would look like somebody else's.
+    const wrong = await svc.update(code, 'purchase_order', po.id, {
+      version: fixed.version,
+      notes: 'itself',
+    });
+    const own = await svc
+      .transition(buyer, 'purchase_order', po.id, 'receive', wrong.version)
+      .catch((e: unknown) => String(e));
+    expect(own).toContain("ctx.records.update('purchase_order'): this record is written after");
+    const last = await svc.update(code, 'purchase_order', po.id, {
+      version: wrong.version,
+      notes: '',
+    });
+    const done = await svc.transition(buyer, 'purchase_order', po.id, 'receive', last.version);
     expect(done).toMatchObject({ status: 'received', notes: 'received in full' });
     expect(seen.at(-1)).toBe('transition:receive:sent->received');
   });

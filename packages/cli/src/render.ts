@@ -287,8 +287,10 @@ export async function renderCommand(
   const zpl = ZPL_DPI.find((n) => String(n) === v.zpl);
   if (v.zpl !== undefined && !zpl) return usage(`unknown dpi '${v.zpl}'; ${ZPL_DPI.join(' or ')}`);
   if (dir === undefined || extra.length) return usage('render needs <dir> and one <route>');
-  const lang = v.lang ?? 'en';
-  if (lang !== 'en' && lang !== 'tr') return usage(`unknown language '${lang}'`);
+  if (v.lang !== undefined && v.lang !== 'en' && v.lang !== 'tr')
+    return usage(`unknown language '${v.lang}'`);
+  // Without one, as the person of --user has it.
+  let lang: 'en' | 'tr' = v.lang ?? 'en';
   const url = env['DATABASE_URL'];
   const real = v.pglite !== undefined || !!url;
   /** Records and all from a running server, by its API (D-351). */
@@ -422,6 +424,7 @@ export async function renderCommand(
       );
     }
     ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    if (v.lang === undefined && (await pf.userLang(user.id)) === 'tr') lang = 'tr';
   } else {
     ({ db, ctx } = await sampleDb(model));
     now = SAMPLE_NOW;

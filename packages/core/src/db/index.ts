@@ -5,6 +5,7 @@ export {
   ConnectionFault,
   databaseFull,
   faultOf,
+  missingInDatabase,
   maybeKept,
   TimeLimitFault,
   type FaultKind,

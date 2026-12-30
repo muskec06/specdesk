@@ -193,3 +193,90 @@ it('keeps out what a reader may not open, then and since', async () => {
   );
   expect(JSON.stringify(rows)).not.toContain('1600');
 });
+
+it('forgets the title of a linked record that can no longer be opened', async () => {
+  const ann = who['ann']!;
+  const rows = await createInbox(db).list({ tenantId: ann.tenantId, userId: ann.userId! });
+  const said = async (m: SpecModel, ctx: Ctx) =>
+    JSON.stringify(await readableNotices(db, m, ctx, rows));
+  expect(await said(model, ann)).toContain('Acme');
+  // A key that may not read buyers.
+  expect(await said(model, { ...ann, limits: { read: ['car'], write: [] } })).not.toContain('Acme');
+  // The link itself is closed since, or the buyer to this role.
+  const field = structuredClone(model);
+  field.objects.find((o) => o.name === 'car')!.fields.find((f) => f.name === 'buyer')!.read = [
+    'seller',
+  ];
+  expect(await said(field, ann)).not.toContain('Acme');
+  const object = structuredClone(model);
+  delete object.objects.find((o) => o.name === 'buyer')!.permissions['boss'];
+  expect(await said(object, ann)).not.toContain('Acme');
+  // Or it is gone.
+  const [buyer] = (await createRecordService(db, model).list(ann, 'buyer', {})).rows;
+  await db.query(sql`UPDATE app_cars.buyer SET deleted_at = now() WHERE id = ${buyer!.id}`);
+  expect(await said(model, ann)).not.toContain('Acme');
+  expect((await bell('ann', 'en'))[0]).toBe('34 AB 1 is Sold: €1,600.00 by ');
+  await db.query(sql`UPDATE app_cars.buyer SET deleted_at = NULL WHERE id = ${buyer!.id}`);
+});
+
+it('tells nobody of a record they may not open, and keeps long texts short', async () => {
+  const text = files().map((f) =>
+    f.path === 'objects/car.yaml'
+      ? {
+          ...f,
+          text: f.text.replace(
+            'clerk: { ops: [read] }',
+            'clerk: { ops: [read], where: "status=stock" }',
+          ),
+        }
+      : f,
+  );
+  const narrow = loadSpec(text).model!;
+  const sam = who['sam']!;
+  const records = createRecordService(db, narrow, {
+    notifier: createNotifier([inAppChannel, emailChannel(noticeWords(narrow))]),
+  });
+  const car = await records.insert(sam, 'car', { plate: 'x'.repeat(5000) });
+  await records.transition(sam, 'car', car.id, 'sell', undefined);
+  const rows = await db.query<{ user_id: string; title: string; size: number }>(sql`
+    SELECT user_id, title, length(words::text) AS size FROM sd_core.notifications
+    WHERE record_id = ${car.id}`);
+  expect(rows.map((r) => r.user_id).sort()).toEqual(
+    [who['ann']!.userId, who['ali']!.userId].sort(),
+  );
+  for (const r of rows) expect(r.size).toBeLessThan(500);
+});
+
+it('refuses a title that names a table or a currency not everybody reads', () => {
+  const check = (field: string, extra: string) =>
+    loadSpec([
+      {
+        path: 'app.yaml',
+        text: 'app: a\ncurrency: EUR\ncurrencies: [USD]\nroles: [r, s]\nrates: rate\n',
+      },
+      {
+        path: 'objects/rate.yaml',
+        text: 'object: rate\nfields: { currency: { type: select, options: [USD] }, date: date, rate: decimal }\npermissions: { r: all, s: all }\n',
+      },
+      {
+        path: 'objects/bill.yaml',
+        text: `object: bill
+fields:
+  total: money
+  lines: { type: table, fields: { what: text } }
+  cur: { type: select, options: [EUR, USD]${extra} }
+  status: { type: select, options: [new, paid], default: new, readonly: true }
+currency: { field: cur }
+permissions: { r: all, s: all }
+workflow:
+  field: status
+  transitions: { pay: { from: new, to: paid, notify: [{ to: r, title: '{${field}}' }] } }
+`,
+      },
+    ]).diagnostics.map((d) => `${d.code} ${d.message}`);
+  expect(check('total', '')).toEqual([]);
+  expect(check('total', ', read: [s]')).toEqual([
+    "SD048 the notice shows 'cur', which has read roles",
+  ]);
+  expect(check('lines', '')).toEqual(["WF009 '{lines}' is a table, which a title cannot say"]);
+});

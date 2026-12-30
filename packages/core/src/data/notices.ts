@@ -6,7 +6,8 @@ import { HISTORY_NOTICE } from './history-check.js';
 import { plainTitle, titleRefs, titleWords, type TitleWords } from '../notify/title.js';
 import { withinLimits } from './permissions.js';
 import { memberView, recordTitle, userName } from './record-access.js';
-import { createRecordService, type Ctx } from './records.js';
+import { createRecordService, type Ctx, type RecordService } from './records.js';
+import { isUuid } from './uuid.js';
 
 /** The title of a notice rule about a record as `userId` may read it (D-370). */
 export async function ruleTitle(
@@ -34,20 +35,67 @@ export async function ruleTitle(
   return { title: plainTitle(words, def, model.app.languages?.[0]), words };
 }
 
-/** Without the values of fields the caller may not read by now. */
-function readableWords(n: Notification, model: SpecModel, ctx: Ctx): Notification {
+/** The linked records these notices name that the caller may still open: `<object> <id>`. */
+async function openLinks(
+  records: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  rows: readonly Notification[],
+): Promise<Set<string>> {
+  const ids = new Map<string, Set<string>>();
+  for (const n of rows)
+    for (const name of Object.keys(n.words?.linked ?? {})) {
+      const to = linkOf(model, n, name);
+      const id = n.words!.values[name];
+      if (to && to !== 'user' && isUuid(id)) ids.set(to, (ids.get(to) ?? new Set()).add(id));
+    }
+  const open = new Set<string>();
+  for (const [name, wanted] of ids) {
+    const def = model.objects.find((o) => o.name === name);
+    if (!def || !withinLimits(ctx, name, 'read') || access(def, ctx.roles, 'read') === 'none')
+      continue;
+    const found = await records.list(ctx, name, {
+      where: [{ field: 'id', op: 'in', value: [...wanted] }],
+      limit: wanted.size,
+    });
+    for (const d of found.rows) open.add(`${name} ${d.id}`);
+  }
+  return open;
+}
+
+const linkOf = (model: SpecModel, n: Notification, field: string): string | undefined =>
+  model.objects.find((o) => o.name === n.object)?.fields.find((f) => f.name === field)?.to;
+
+/**
+ * Without the values of fields the caller may not read by now, and without the titles of linked
+ * records they can no longer open, or that are gone.
+ */
+function readableWords(
+  n: Notification,
+  model: SpecModel,
+  ctx: Ctx,
+  links: ReadonlySet<string>,
+): Notification {
   const def = model.objects.find((o) => o.name === n.object);
-  if (!n.words || !def || !ctx.roles) return n;
+  if (!n.words || !def) return n;
   const closed = def.fields.filter(
     (f) =>
       f.read &&
+      ctx.roles &&
       Object.hasOwn(n.words!.values, f.name) &&
       !f.read.some((r) => ctx.roles!.includes(r)),
   );
-  if (!closed.length) return n;
+  const linked = Object.entries(n.words.linked ?? {});
+  const seen = linked.filter(([name]) => {
+    if (closed.some((f) => f.name === name)) return false;
+    const to = linkOf(model, n, name);
+    return to === 'user' || links.has(`${to} ${String(n.words!.values[name])}`);
+  });
+  if (!closed.length && seen.length === linked.length) return n;
   const values = { ...n.words.values };
   for (const f of closed) values[f.name] = null;
-  const words = { ...n.words, values };
+  const words: TitleWords = { text: n.words.text, values };
+  if (seen.length) words.linked = Object.fromEntries(seen);
   return { ...n, words, title: plainTitle(words, def, model.app.languages?.[0]) };
 }
 
@@ -91,11 +139,12 @@ export async function readableNotices(
     const seen = new Set<string>(found.rows.map((d) => d.id));
     for (const n of here) if (n.record_id === null || seen.has(n.record_id)) open.add(n);
   }
+  const links = await openLinks(records, model, ctx, [...open]);
   return rows.map((n) =>
     n.app !== model.app.name
       ? n
       : open.has(n)
-        ? readableWords(n, model, ctx)
+        ? readableWords(n, model, ctx, links)
         : { ...n, title: '', words: null },
   );
 }

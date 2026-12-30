@@ -82,6 +82,15 @@ describe('what a hook asks the machine', () => {
     ).toEqual(["1:31 'node:fs'", "4:9 'node:net'", "7:22 'http'"]);
   });
 
+  it('tells types apart without semicolons, and in time', () => {
+    const file = "import type a from 'fs'\nimport { type b, important } from 'fs'\n";
+    expect(found(file)).toEqual(["2:36 'fs'"]);
+    const long = "import type a from 'fs'\nx.Date.now()\n".repeat(8000);
+    const from = performance.now();
+    expect(found(long)).toEqual([]);
+    expect(performance.now() - from).toBeLessThan(1500);
+  });
+
   it('lets a job ask other programs, but not the clock or chance', () => {
     const text =
       "import { get } from 'node:https';\nfetch(process.env.X);\nDate.now() + Math.random();\n";

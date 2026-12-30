@@ -1,0 +1,6 @@
+app: tool_rental
+label: { en: Tool rental, tr: Alet kiralama }
+currency: EUR
+timezone: Europe/Istanbul
+languages: [en, tr]
+roles: [desk, chief]

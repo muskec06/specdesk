@@ -1,0 +1,26 @@
+object: loan
+label: { en: Loan, tr: Kiralama }
+naming: L-{YYYY}-{####}
+fields:
+  customer: { type: link, to: customer, required: true, label: { en: Customer, tr: Müşteri } }
+  tool: { type: link, to: tool, required: true, label: { en: Tool, tr: Alet } }
+  lent_on: { type: date, default: today, required: true, label: { en: Lent on, tr: Veriliş } }
+  due: { type: date, readonly: true, label: { en: Due, tr: Son gün } }
+  back_on: { type: date, label: { en: Back on, tr: Dönüş } }
+  fee: { type: money, readonly: true, label: { en: Fee, tr: Ücret } }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    options:
+      - { value: reserved, label: { en: Reserved, tr: Ayrıldı } }
+      - { value: lent, label: { en: Lent, tr: Verildi } }
+      - { value: returned, label: { en: Returned, tr: Döndü } }
+    default: reserved
+    readonly: true
+permissions: { desk: all, chief: all }
+workflow:
+  field: status
+  transitions:
+    lend: { from: reserved, to: lent, label: { en: Lend, tr: Ver } }
+    take_back:
+      { from: lent, to: returned, require: [back_on], label: { en: Take back, tr: Geri al } }

@@ -96,6 +96,16 @@ export function faultOf(e: unknown): FaultKind | undefined {
   return undefined;
 }
 
+/** What the spec has and the database lacks, as PostgreSQL says it; undefined for any other error. */
+export function missingInDatabase(e: unknown): string | undefined {
+  for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++) {
+    const { code } = at as { code?: unknown };
+    // undefined_column, undefined_table, invalid_schema_name
+    if (code === '42703' || code === '42P01' || code === '3F000') return at.message.split('\n')[0];
+  }
+  return undefined;
+}
+
 /** The work may have been kept although it failed (see `ConnectionFault.unsure`). */
 export function maybeKept(e: unknown): boolean {
   for (let at = e, n = 0; at instanceof Error && n < 5; at = at.cause, n++)

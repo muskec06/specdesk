@@ -1,0 +1,6 @@
+object: customer
+label: { en: Customer, tr: Müşteri }
+title_field: name
+fields:
+  name: { type: text, required: true, label: { en: Name, tr: Ad } }
+permissions: { desk: all, chief: all }

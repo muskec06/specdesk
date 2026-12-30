@@ -49,6 +49,7 @@ import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import { createNotifier, membersWithRole, noticeUsers, type Notifier } from '../notify/notify.js';
 import { saidTitle, titleRefs } from '../notify/title.js';
+import { memberView } from './record-access.js';
 import { queueEmails } from '../notify/emails.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
@@ -289,6 +290,10 @@ function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][nu
 const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
 const physicals = new WeakMap<SpecModel, PhysicalSchema>();
+/** Whether a role sees only some of the records, so that each has to be asked for. */
+const someRows = (def: ObjectDef): boolean =>
+  Object.values(def.permissions).some((p) => p.only !== undefined || p.where !== undefined);
+
 /** The physical schema of a model, built once (hooks create services per write). */
 export function physicalOf(model: SpecModel): PhysicalSchema {
   let p = physicals.get(model);
@@ -1031,7 +1036,13 @@ export function createRecordService(
         : { tenantId: ctx.tenantId, userId: ctx.userId };
     // A call the hook does not await still belongs to the write (D-201).
     const calls = createHookCalls();
-    const records = hookRecords(inner, sys, calls);
+    const early = transition !== undefined || event === 'before_save';
+    const records = hookRecords(
+      inner,
+      sys,
+      calls,
+      early && prev ? { object, id: doc['id'] } : undefined,
+    );
     const at = new Date();
     const hctx: HookContext = {
       tenantId: ctx.tenantId,
@@ -1069,8 +1080,10 @@ export function createRecordService(
       hctx.attachPdf = (field, o = {}) =>
         calls.call('ctx.attachPdf', async () => {
           const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
-          if (!id)
-            throw new Error('attachPdf needs a saved record (after_save or a transition hook)');
+          if (!id || early)
+            throw new Error(
+              'ctx.attachPdf needs the saved record: call it in after_save, where prev shows what changed',
+            );
           const lang = o.lang ?? 'en';
           const paper = o.paper ?? model.app.paper ?? 'A4';
           const bytes = await pdf(
@@ -1930,7 +1943,13 @@ export function createRecordService(
           const links = titleRefs(rule.title).some((n) =>
             o.def.fields.some((f) => f.name === n && f.type === 'link'),
           );
-          for (const to of links ? userIds.map((u) => [u]) : [userIds])
+          // Who may not open the record hears nothing of it, as with reminders.
+          const told: string[] = [];
+          for (const u of userIds)
+            if (!someRows(o.def) || (await memberView(tx, model, ctx, o.def, id, { id: u })))
+              told.push(u);
+          if (!told.length) continue;
+          for (const to of links ? told.map((u) => [u]) : [told])
             await notifier.notify(
               tx,
               {

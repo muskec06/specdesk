@@ -918,3 +918,32 @@ word of the other language". It left open:
 The first two and the third are steps 05 and 06 of phase 38. Mended after it: a redrawn workflow says which new steps have no roles;
 filters in words say `from` or `at least`, not both; the docs say how records leave a state that goes; the refusal of a language names
 its key.
+
+## 2026-12-30 — Sure by itself (faz-38/07)
+
+**New task `tool-loans`:** a tool rental needs three rules that take code: a due date from a linked record, a refusal while something is
+overdue, a fee with half price from the eighth day, and a notice in two languages. The types of the hooks lie in the app. Limit 10 calls,
+17 checks. File: `2026-12-30-subagent-tool-loans.jsonl`.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Sonnet, pass | 17/17 | 8 | |
+| tool-loans | Haiku, pass | 17/17 | 10 | works, but does not compile strictly: a value of unknown type in `where` |
+
+Both used `HookContext` without the types of the app: nothing over MCP says that they are there. Writing the replay found a mistake of
+ours: `schema hooks` said that the hook of a transition writes its record with `ctx.records.update`, which always failed. It was mended
+before the models ran.
+
+**Acceptance run: bicycle repairs.** Sonnet got the words of a customer, the command line and the docs: a state that becomes a tick while
+three repairs are in it, a shop for every old repair, rules that need code, the file of a till sent twice, a colleague who reads only
+Turkish. About 38 shell calls in 15 minutes, no look at the browser. The records followed, notices, emails and history were in the
+reader's language, the second file changed nothing. It left open:
+
+- Refusals are English for everybody: the API, the command line, `ctx.fail` (one text). Names of roles too.
+- `specdesk check` says ok to a hook with a wrong field; `tsc` finds it, after a link made by hand.
+- The change took three applies; a new required field stops `db apply` with no word before in `db plan`.
+- Emails cannot be seen without a mail server, reminders cannot be run for another day.
+- No days in expressions (`today() + 60`), no `{customer.name}` in titles of notices.
+
+These are steps 01 to 05 of phase 39. Mended after it: a database behind the spec is said in a line (it was 21 KB of SQL), MG010 names the
+way, `render` speaks the language of `--user`, DV009 says that roles decide, the docs name `lang` of a new person.

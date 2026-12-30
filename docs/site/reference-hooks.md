@@ -15,14 +15,15 @@ export function check_due(ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Object
 }
 ```
 
-`before_save` gets a `HookDoc`: a new record has no id yet, and what was not given is missing. The other hooks and `prev` get the record, `Objects['loan']`. Decimals and money are strings, so `Number()` comes before a sum. A job takes `JobContext<Objects>`. Without the file, or in a hook for several apps, `HookContext` and `HookDoc` alone take any name.
+`before_save` gets a `HookDoc`: a new record has no id yet, and what was not given is missing. The other hooks and `prev` get the record, `Objects['loan']`. `before_save` and the hook of a transition run before the record is written: they change the fields of `doc`; `after_save` runs after it and writes the record with `ctx.records.update`. Decimals and money are strings, so `Number()` comes before a sum. A job takes `JobContext<Objects>`. Without the file, or in a hook for several apps, `HookContext` and `HookDoc` alone take any name.
 
 ## HookFn
 
 ```ts
 /**
  * A hook. before_save gets the whole record about to be written (it may change fields)
- * and, on update, the stored record as `prev`; after_save the saved record and `prev`;
+ * and, on update, the stored record as `prev`; the hook of a transition the same, with the new
+ * state, before it is written (D-073); after_save the saved record and `prev`;
  * before_delete/after_delete/after_restore the record.
  */
 export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | Promise<void>;
@@ -59,7 +60,7 @@ export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   ): Promise<void>;
   /**
    * Renders this record with a print format and stores the PDF in an attachment field
-   * (D-114); returns the saved record. For after_save and transition hooks; the file write
+   * (D-114); returns the saved record. For after_save hooks; the file write
    * runs no hooks. Present when the server has a PDF renderer and a file store.
    */
   attachPdf?(field: keyof M[O] & string, opts?: AttachPdfOptions): Promise<M[O]>;

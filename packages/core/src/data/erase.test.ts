@@ -182,6 +182,15 @@ describe('erasing a person (faz-26/03b)', () => {
       (id, tenant_id, user_id, app, object, record_id, title, words)
       VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record}, 'Sold',
         ${JSON.stringify({ text: { en: 'Sold' }, values: { buyer: 'Jonas Weber-Kaya' } })}::jsonb)`);
+    // A notice about another record says the title of a linked one (D-370).
+    await db.query(sql`INSERT INTO sd_core.notifications
+      (id, tenant_id, user_id, app, object, record_id, title, words)
+      VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${uuidv7()}, 'Sold',
+        ${JSON.stringify({
+          text: { en: 'Sold', tr: '{boss} sattı' },
+          values: { boss: jonas.id },
+          linked: { boss: 'Jonas Weber-Kaya' },
+        })}::jsonb)`);
     const propose = (operation: string, record: string | null, values: unknown, reason: string) =>
       db.query(sql`INSERT INTO sd_core.proposals
         (id, tenant_id, app, object, record_id, operation, "values", reason)

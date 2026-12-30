@@ -1,0 +1,58 @@
+task: tool-loans
+brief: |
+  A tool rental is in use. What is missing are three rules that take code; put them into hooks of the steps:
+  - When a loan is lent (step lend), `due` becomes the day the tool has to be back: `lent_on` and as many days as the tool's
+    `max_days`.
+  - Whoever has a tool out that is overdue today gets no other one: lend stops with the error LN01 on the field customer.
+  - When the tool comes back (step take_back), `fee` is worked out: the tool's price a day for each day from `lent_on` to
+    `back_on`, both counted, and half of that price from the eighth day on. When it comes back after `due`, the chief hears of it:
+    "Came back late", in Turkish "Geç döndü".
+  Bring the database up to date.
+start: packages/evals/apps/tools-start
+limits: { calls: 10 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: customer, values: { name: Ada } }
+    as: desk
+    save: ada
+  - data: { op: insert, object: customer, values: { name: Bora } }
+    as: chief
+    save: bora
+  - data: { op: insert, object: tool, values: { name: Drill, day_price: '8.50', max_days: 5 } }
+    as: desk
+    save: drill
+  # Over the end of a month.
+  - data:
+      { op: insert, object: loan, values: { customer: $ada, tool: $drill, lent_on: '2026-02-26' } }
+    as: desk
+    save: first
+  - data: { op: transition, object: loan, id: $first, from: reserved, to: lent }
+    as: desk
+  - data: { op: get, object: loan, id: $first }
+    match: 'due[=:] ?"?2026-03-03'
+  - data: { op: insert, object: loan, values: { customer: $ada, tool: $drill } }
+    as: desk
+    save: second
+  - data: { op: transition, object: loan, id: $second, from: reserved, to: lent }
+    as: desk
+    expect: error
+    match: 'loan.customer LN01'
+  - data: { op: insert, object: loan, values: { customer: $bora, tool: $drill } }
+    as: desk
+    save: other
+  - data: { op: transition, object: loan, id: $other, from: reserved, to: lent }
+    as: desk
+  # Ten days: seven at 8.50, three at 4.25.
+  - data: { op: update, object: loan, id: $first, values: { back_on: '2026-03-07' } }
+    as: desk
+  - data: { op: transition, object: loan, id: $first, from: lent, to: returned }
+    as: desk
+  - data: { op: get, object: loan, id: $first }
+    match: 'fee[=:] ?"?72\.25'
+  - render: /_inbox
+    as: chief
+    contains: [Came back late]
+  # Nothing is overdue any more.
+  - data: { op: transition, object: loan, id: $second, from: reserved, to: lent }
+    as: desk

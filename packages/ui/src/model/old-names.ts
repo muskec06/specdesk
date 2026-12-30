@@ -23,6 +23,8 @@ export function withOld(f: Field, value: unknown, old?: OldNames): Field {
     .flat()
     .filter((v): v is string => typeof v === 'string' && !options.some((x) => x.value === v));
   if (!gone.length) return f;
+  const labels =
+    old?.options && Object.hasOwn(old.options, f.name) ? old.options[f.name]! : undefined;
   return {
     ...f,
     options: [
@@ -30,7 +32,9 @@ export function withOld(f: Field, value: unknown, old?: OldNames): Field {
       ...gone.map((v) => ({
         value: v,
         // `EUR` and `10` are their own names.
-        label: old?.options?.[f.name]?.[v] ?? { en: /[a-z]/.test(v) ? humanize(v) : v },
+        label: (labels && Object.hasOwn(labels, v) ? labels[v] : undefined) ?? {
+          en: /[a-z]/.test(v) ? humanize(v) : v,
+        },
       })),
     ],
   };

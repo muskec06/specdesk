@@ -107,6 +107,14 @@ export function checkNotify(
             `'{${name}}' is not a field of ${o.def.object}`,
             { hint: didYouMean(name, names) },
           );
+        const type = o.fields.find((f) => f.name === name)?.def.type;
+        if (type === 'table' || type === 'attachment')
+          o.src.diag(
+            'WF009',
+            [...path, i, 'title', ...(lang ? [lang] : [])],
+            `'{${name}}' is ${type === 'table' ? 'a table' : 'an attachment'}, which a title cannot say`,
+            { hint: 'name another field, or one that is computed from it' },
+          );
       }
   });
 }

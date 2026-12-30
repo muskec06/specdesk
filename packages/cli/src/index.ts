@@ -36,6 +36,7 @@ import {
   FolderInUse,
   NewerDatabaseError,
   faultOf,
+  missingInDatabase,
 } from '@specdesk/core';
 
 export { createMcpServer, type McpOptions } from './mcp.js';
@@ -152,6 +153,13 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     const fault = faultOf(e);
     if (fault === 'connection' || fault === 'time')
       return { code: 1, stdout: '', stderr: (e as Error).message };
+    const missing = missingInDatabase(e);
+    if (missing !== undefined)
+      return {
+        code: 1,
+        stdout: '',
+        stderr: `the database is behind the spec: ${missing.slice(0, 200)}\n  hint: specdesk db apply <dir>`,
+      };
     if (fault === 'room')
       return {
         code: 1,

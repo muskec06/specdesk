@@ -270,3 +270,39 @@ it('data update without a change makes no version; render finds by title', async
     'the number, title or unique value of a record',
   );
 }, 60_000);
+
+it('says in a line that the database is behind, and what a new required field needs', async () => {
+  after('  soil: { type: text, required: true }\n  done: { type: bool }\n  note: text\n');
+  const user = ['--user', 'ada@x.test', ...at];
+  const r = await run([
+    ...'data update'.split(' '),
+    dir,
+    'tray',
+    'Basil',
+    '--values',
+    '{"note":"a"}',
+    ...user,
+  ]);
+  expect([r.code, r.stderr.split('\n')]).toEqual([
+    1,
+    [
+      expect.stringMatching(/^the database is behind the spec: column "note"/),
+      '  hint: specdesk db apply <dir>',
+    ],
+  ]);
+  after('  soil: text\n  done: { type: bool }\n  shop: { type: text, required: true }\n');
+  const no = await db('apply');
+  expect(no.stdout + no.stderr).toContain('=<value> --user <email>, then add it');
+}, 60_000);
+
+it('renders in the language of the person, unless told another', async () => {
+  after('  soil: text\n  done: { type: bool }\n');
+  const conn = await createPgliteDb(at[1]);
+  await createPlatform(conn).setUserLang(ctx.userId!, 'tr');
+  await conn.close();
+  const show = (...lang: string[]) =>
+    run(['render', '--text', dir, '/tray/Basil', '--user', 'ada@x.test', ...at, ...lang]);
+  const mine = (await show()).stdout;
+  expect(mine).toBe((await show('--lang', 'tr')).stdout);
+  expect(mine).not.toBe((await show('--lang', 'en')).stdout);
+}, 60_000);

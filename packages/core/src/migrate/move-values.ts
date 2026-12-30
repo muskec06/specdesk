@@ -106,10 +106,9 @@ export async function moveValues(
       .columns.find((c) => c.name === field.name)!;
     if (at.column.type !== column.type)
       return refuse(path, `it is still ${at.column.type} in the database: db apply first`);
-    // Nobody writes an old value while they go.
-    await tx.exec(
-      `LOCK TABLE ${tableRef(next.schema, at.table.name)} IN SHARE ROW EXCLUSIVE MODE;`,
-    );
+    // Nobody writes an old value while they go. The record before its rows, as a save has it.
+    for (const t of [...(child ? [at.table.parent!.table] : []), at.table.name])
+      await tx.exec(`LOCK TABLE ${tableRef(next.schema, t)} IN SHARE ROW EXCLUSIVE MODE;`);
     if (field.options) {
       const to = values.map((m) => String(m.value));
       await admit(tx, next.schema, at, to);

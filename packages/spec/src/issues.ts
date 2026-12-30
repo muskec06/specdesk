@@ -113,9 +113,11 @@ function remove(root: Record<string, unknown>, path: readonly PropertyKey[]): vo
   const key = path.at(-1)!;
   const at = path
     .slice(0, -1)
-    .reduce<unknown>((x, k) => (x as Record<PropertyKey, unknown>)[k], root);
+    .reduce<unknown>((x, k) => (x as Record<PropertyKey, unknown> | undefined)?.[k], root);
+  // A part named twice (a YAML alias) went with its first name.
+  if (at === null || typeof at !== 'object') return;
   if (Array.isArray(at)) at.splice(Number(key), 1);
-  else Reflect.deleteProperty(at as object, key);
+  else Reflect.deleteProperty(at, key);
 }
 
 /** Names agents often use for a key of another name (seen in eval runs, faz-9/08a). */

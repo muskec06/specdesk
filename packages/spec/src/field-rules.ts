@@ -251,7 +251,12 @@ export function checkFieldRules(
       for (const rule of [t.notify ?? []].flat() as {
         title?: string | Record<string, string>;
       }[])
-        for (const n of placesIn(rule.title)) {
+        for (const n of placesIn(rule.title).flatMap((x) => {
+          // An amount says the currency of its record too.
+          const cur = o.def.currency?.field;
+          const f = field.get(x);
+          return cur && f?.def.type === 'money' && f.def.currency !== 'app' ? [x, cur] : [x];
+        })) {
           const f = field.get(n);
           if (f && ruleOf(f).read)
             o.src.diag(

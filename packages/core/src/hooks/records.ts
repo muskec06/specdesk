@@ -5,6 +5,10 @@ import type { HookRecords } from './types.js';
 
 const LIST_KEYS = ['filter', 'where', 'sort', 'limit', 'offset'];
 
+/** For a hook of before_save or of a transition that writes the record it runs for. */
+export const OWN_RECORD =
+  'this record is written after the hook; change the fields of doc instead, as in doc.note = "x"';
+
 /** `list(object, { status: 'open' })` used to return every record (faz-17/04c1). */
 function checkList(object: string, query: unknown): void {
   if (query === undefined) return;
@@ -22,8 +26,19 @@ function checkList(object: string, query: unknown): void {
  * `ctx.records` of hooks and jobs: full access as `ctx`, platform writes. Hooks are plain
  * TypeScript that nobody type-checks for an agent, so wrong calls say what is wrong.
  */
-export function hookRecords(svc: RecordService, ctx: Ctx, calls: HookCalls): HookRecords {
+export function hookRecords(
+  svc: RecordService,
+  ctx: Ctx,
+  calls: HookCalls,
+  /** The record this hook runs for, when it is written only after the hook. */
+  pending?: { object: string; id: unknown },
+): HookRecords {
   const at = (fn: string, object: string) => `ctx.records.${fn}('${object}')`;
+  /** Such a write would only make the save itself fail, as somebody else's change. */
+  const notItself = (fn: string, object: string, id: string) => {
+    if (pending && pending.object === object && pending.id === id)
+      throw new Error(`${at(fn, object)}: ${OWN_RECORD}`);
+  };
   return {
     get: (o, id) => calls.call(at('get', o), () => svc.get(ctx, o, id)),
     list: (o, query) =>
@@ -35,6 +50,7 @@ export function hookRecords(svc: RecordService, ctx: Ctx, calls: HookCalls): Hoo
       calls.call(at('insert', o), () => svc.insert(ctx, o, input, { system: true })),
     update: (o, id, patch) =>
       calls.call(at('update', o), async () => {
+        notItself('update', o, id);
         const { version } = (patch as { version?: unknown } | undefined) ?? {};
         // `version: rec.version` of a record that is not there is a mistake, not "any version".
         if (version === undefined && !('version' in (patch ?? {})))
@@ -45,6 +61,10 @@ export function hookRecords(svc: RecordService, ctx: Ctx, calls: HookCalls): Hoo
           );
         return svc.update(ctx, o, id, patch as Input & { version: number }, { system: true });
       }),
-    remove: (o, id, version) => calls.call(at('remove', o), () => svc.remove(ctx, o, id, version)),
+    remove: (o, id, version) =>
+      calls.call(at('remove', o), async () => {
+        notItself('remove', o, id);
+        return svc.remove(ctx, o, id, version);
+      }),
   };
 }

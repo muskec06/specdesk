@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 38 (sure by itself, being built):
+Phase 38 (sure by itself):
 
 - **Breaking:** `specdesk check` refuses hooks that ask the machine for the time, for chance, for files, settings or another program
   (HK003): use `ctx.now`, `ctx.today` and `ctx.records`, or end the line with `// allow HK003: <reason>`. An app with such a hook does
@@ -60,6 +60,18 @@ Phase 38 (sure by itself, being built):
 - `data update` with what is there already says so and makes no version; at the API `PATCH /<object>/<id>?same=keep`.
 - `render --text /<object>/<record>` takes a title or unique value, as `data` does.
 - Blocks of live values that are of no record say that the filters of the page do not reach them.
+- **Changed:** a `notify` of a transition tells only who may open the record, as reminders do; before, people with `where` or `only: own`
+  got a line without words in the bell and the title by email.
+- **Changed:** a title of a notice cannot name a table or an attachment (WF009), nor an amount whose currency field has `read` roles
+  (SD048). Long texts in it are cut at 200 characters.
+- Notices no longer say the title of a linked record that the reader cannot open any more, or that is gone; erasing a person takes
+  the notices and emails about other records that name them.
+- The hook of a transition changes `doc`, as `before_save` does: the reference said it writes the record itself, which always failed with
+  DA004. It now says so (`this record is written after the hook`), and `ctx.attachPdf` belongs in `after_save`.
+- A command that needs what the database does not have yet says `the database is behind the spec`, not a page of SQL; MG010 for a new
+  required field names the way.
+- `render --text` with `--user` is in the language of that person, unless `--lang` says another.
+- HK003 finds mistakes, not malice: a hook is code of the app.
 - One mistake gives one error: a wrong value in an object or view no longer hides the whole of it, with "unknown object" in every file
   that speaks of it.
 

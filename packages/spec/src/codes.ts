@@ -268,7 +268,7 @@ export const CODES = {
     title: 'a hook asks the machine',
     hint: 'use ctx: now, today, records; or end the line with // allow HK003: <reason>',
     explain:
-      "A hook gets time and records from ctx, so the same input gives the same result in a test, in a replay and on every server. In hooks/ these are refused: Date.now(), new Date() without an argument, performance.now(), Math.random(), random values of crypto, fetch, process.env, and imports of fs, child_process, net, http, https and their like. A job (hooks/_jobs.ts) may ask other programs; there only the clock and chance are refused. A line that has to do it says why in a comment on it or on the line before: // allow HK003: <reason>; check --json lists these lines.\nExample: 'doc.closed_at = new Date().toISOString()' -> 'doc.closed_at = ctx.now.toISOString()'",
+      "A hook gets time and records from ctx, so the same input gives the same result in a test, in a replay and on every server. In hooks/ these are refused: Date.now(), new Date() without an argument, performance.now(), Math.random(), random values of crypto, fetch, process.env, and imports of fs, child_process, net, http, https and their like. A job (hooks/_jobs.ts) may ask other programs; there only the clock and chance are refused. A line that has to do it says why in a comment on it or on the line before: // allow HK003: <reason>; check --json lists these lines. The check reads the text and finds mistakes, not malice: hooks are code of the app and run with its rights.\nExample: 'doc.closed_at = new Date().toISOString()' -> 'doc.closed_at = ctx.now.toISOString()'",
   },
   HK004: {
     title: 'the types of hooks are behind the spec',
@@ -334,7 +334,7 @@ export const CODES = {
     title: 'unknown placeholder in notification title',
     hint: 'use {field} with a field of this object or {record_name}',
     explain:
-      "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
+      "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name. A table or an attachment cannot be said in a title: count its rows in a computed field.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
   },
   WF010: {
     title: 'amend cannot work',

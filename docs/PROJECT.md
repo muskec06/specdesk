@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–37 done, Phase 38 in docs/steps/faz-38)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–38 done, Phase 39 in docs/steps/faz-39)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -176,10 +176,14 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   language, a report that can be signed, records written at a running server from the command line, pages filtered by any
   field, a workflow drawn again, silence for one key. Result: all of it built; the acceptance run got every wish but one: titles
   of notices and names of removed steps are still in one language.
-- **Phase 38 — Sure by itself (next):** four ideas taken from the language Blood: only the tests a change touches, hooks that ask
+- **Phase 38 — Sure by itself:** four ideas taken from the language Blood: only the tests a change touches, hooks that ask
   the platform and not the machine, hooks that know the fields of the spec, migrations tried on specs nobody wrote; and two from the acceptance run
-  of phase 37: notices and history in the reader's language, records that follow a changed workflow. Steps in docs/steps/faz-38.
-- **Candidates for Phase 39:** what users of 0.3.0 ask for.
+  of phase 37: notices and history in the reader's language, records that follow a changed workflow. Result: all of it built; the acceptance run found that refusals still speak English and
+  that nobody is made to use the types of hooks.
+- **Phase 39 — Told in time (next):** where the acceptance run of phase 38 stumbled: hooks checked where they are written, refusals in
+  the reader's language, a change of an app in use in one go, emails and reminders seen before they are sent, days in rules. Steps in
+  docs/steps/faz-39.
+- **Candidates for Phase 40:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

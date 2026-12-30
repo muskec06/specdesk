@@ -161,7 +161,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV006 | not an option | use one of the select options |
 | DV007 | invalid format | give a valid email, phone number or http(s) URL |
 | DV008 | too many digits | round to the allowed decimal places or use a smaller number |
-| DV009 | field cannot be set | readonly and computed fields are set by the platform |
+| DV009 | field cannot be set | readonly and computed fields are set by the platform, one with write by the roles named there |
 | DV010 | linked record not found | link to an existing record of the same tenant |
 | DV011 | table needs rows | add at least one row |
 | DV012 | invalid date | use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes |
