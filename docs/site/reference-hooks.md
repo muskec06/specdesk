@@ -49,8 +49,14 @@ export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   records: HookRecords<M>;
   /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
   fail(field: FieldPath<M[O]>, code: string, message: string): never;
-  /** Notifies a user or every member with a role about this record (D-076); never the actor. */
-  notify(to: { user: string } | { role: string }, title: string): Promise<void>;
+  /**
+   * Notifies a user or every member with a role about this record (D-076); never the actor.
+   * `title`: a text, or one for each language (`{ en, tr }`): everybody reads theirs.
+   */
+  notify(
+    to: { user: string } | { role: string },
+    title: string | Record<string, string>,
+  ): Promise<void>;
   /**
    * Renders this record with a print format and stores the PDF in an attachment field
    * (D-114); returns the saved record. For after_save and transition hooks; the file write
@@ -132,7 +138,7 @@ export interface JobContext<M = Untyped> {
   /** Notifies a user or every member with a role (D-076). */
   notify(
     to: { user: string } | { role: string },
-    title: string,
+    title: string | Record<string, string>,
     record?: { object: keyof M & string; id: string },
   ): Promise<void>;
 }

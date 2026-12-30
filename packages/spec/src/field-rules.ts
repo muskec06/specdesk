@@ -21,6 +21,15 @@ interface Rule {
 }
 const ruleOf = (f: ParsedField) => f.def as Pick<Field, 'read' | 'write'>;
 
+/** Fields a text names, in whichever language. */
+const placesIn = (text: string | Record<string, string> = ''): string[] => [
+  ...new Set(
+    (typeof text === 'string' ? [text] : Object.values(text)).flatMap((x) =>
+      [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!),
+    ),
+  ),
+];
+
 /** Fields an expression reads (its syntax is checked elsewhere). */
 function refsOf(text: string | undefined): string[] {
   if (text === undefined) return [];
@@ -239,8 +248,10 @@ export function checkFieldRules(
               hint: 'whoever runs the transition must see what it needs',
             });
         }
-      for (const rule of [t.notify ?? []].flat() as { title?: string }[])
-        for (const [, n = ''] of (rule.title ?? '').matchAll(/\{(\w+)\}/g)) {
+      for (const rule of [t.notify ?? []].flat() as {
+        title?: string | Record<string, string>;
+      }[])
+        for (const n of placesIn(rule.title)) {
           const f = field.get(n);
           if (f && ruleOf(f).read)
             o.src.diag(

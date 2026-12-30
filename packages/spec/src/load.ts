@@ -1844,7 +1844,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
           ...(r.before !== undefined ? { before: r.before } : {}),
           ...(r.after !== undefined ? { after: r.after } : {}),
           ...(r.where !== undefined ? { where: r.where } : {}),
-          notify: r.notify.map((n) => ({ to: n.to, title: n.title })),
+          notify: r.notify.map((n) => ({ to: n.to, title: i18n(n.title, '') })),
         }));
       if (Object.keys(o.def.emails ?? {}).length) def.emails = canonicalEmails(o.def.emails!);
       if (o.def.keep) {

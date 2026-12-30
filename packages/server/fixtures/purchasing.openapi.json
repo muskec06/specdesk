@@ -3601,7 +3601,33 @@
                             "format": "uuid"
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "in the first language of the app"
+                          },
+                          "words": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "of a title the app gives: says it in the language of who reads it",
+                            "properties": {
+                              "text": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              },
+                              "values": {
+                                "type": "object",
+                                "description": "of the fields named in braces"
+                              },
+                              "linked": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           },
                           "link": {
                             "type": [

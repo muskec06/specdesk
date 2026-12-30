@@ -715,7 +715,7 @@ fields:
     ]);
     const ok = doc('  a: { date: ends, before: 3, notify: [{ to: boss, title: "{title}" }] }\n');
     expect(ok.model!.objects[0]!.reminders).toEqual([
-      { name: 'a', date: 'ends', before: 3, notify: [{ to: 'boss', title: '{title}' }] },
+      { name: 'a', date: 'ends', before: 3, notify: [{ to: 'boss', title: { en: '{title}' } }] },
     ]);
   });
 
@@ -756,9 +756,14 @@ fields:
     const ok = load(wf.replace('{ to: bos, title: "{totl} lost" }', '{ to: owner, title: lost }'));
     expect(ok.diagnostics).toEqual([]);
     expect(ok.model!.objects[0]!.workflow!.transitions[0]!.notify).toEqual([
-      { to: 'boss', title: '{record_name} {total} open' },
-      { to: 'owner', title: 'x' },
+      { to: 'boss', title: { en: '{record_name} {total} open' } },
+      { to: 'owner', title: { en: 'x' } },
     ]);
+    // One text for each language (D-370): each is checked where it stands.
+    const both = wf.replace('"{totl} lost"', '{ en: "{total} lost", tr: "{totl} gitti" }');
+    expect(diags(both).map((l) => l.split('\n')[0])[1]).toBe(
+      "objects/doc.yaml:16 WF009 '{totl}' is not a field of doc",
+    );
   });
 });
 

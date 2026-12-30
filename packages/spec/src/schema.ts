@@ -277,8 +277,8 @@ const states = z.union([name, z.array(name).min(1)]);
 /** A workflow transition (D-072): moves `field` from one of `from` to `to`. */
 const notifySchema = z.strictObject({
   to: z.string().min(1),
-  /** Text with {field} placeholders. */
-  title: z.string().min(1),
+  /** Text with {field} placeholders, or one for each language. */
+  title: label,
 });
 
 /** Tells people so many days before or after a date of a record (D-252). */

@@ -70,7 +70,7 @@ const peopleOf = (o: ParsedObject): string[] =>
 /** WF008 and WF009: who is told, and the fields in the text. */
 export function checkNotify(
   o: ParsedObject,
-  rules: readonly { to: string; title: string }[] | undefined,
+  rules: readonly { to: string; title: string | Record<string, string> }[] | undefined,
   path: PathSeg[],
 ): void {
   const roles = new Set(Object.keys(o.permissions));
@@ -84,18 +84,18 @@ export function checkNotify(
         `'${n.to}' is not a role, a user link field or $creator`,
         { hint: didYouMean(n.to, [...roles, ...people, '$creator']) },
       );
-    for (const m of n.title.matchAll(/\{([^}]*)\}/g)) {
-      const name = m[1]!;
-      if (!names.includes(name))
-        o.src.diag(
-          'WF009',
-          [...path, i, 'title'],
-          `'{${name}}' is not a field of ${o.def.object}`,
-          {
-            hint: didYouMean(name, names),
-          },
-        );
-    }
+    const texts = typeof n.title === 'string' ? [['', n.title] as const] : Object.entries(n.title);
+    for (const [lang, text] of texts)
+      for (const m of text.matchAll(/\{([^}]*)\}/g)) {
+        const name = m[1]!;
+        if (!names.includes(name))
+          o.src.diag(
+            'WF009',
+            [...path, i, 'title', ...(lang ? [lang] : [])],
+            `'{${name}}' is not a field of ${o.def.object}`,
+            { hint: didYouMean(name, names) },
+          );
+      }
   });
 }
 
@@ -319,7 +319,7 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
     if (t.require) out.require = t.require;
     if (t.set) out.set = t.set;
     if (t.hook !== undefined) out.hook = t.hook;
-    if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: n.title }));
+    if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: i18n(n.title, '') }));
     if (t.send !== undefined) out.send = t.send;
     if (typeof t.approvals === 'object') {
       const { need, if: when } = t.approvals;

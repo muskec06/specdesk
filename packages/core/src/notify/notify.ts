@@ -4,10 +4,11 @@
  * transaction. In-app writes sd_core.notifications; email queues sd_core.outbox rows that
  * drainOutbox (outbox.ts) sends.
  */
-import { decText, placesOf, toDec, type ObjectDef } from '@specdesk/spec';
+import type { ObjectDef } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { isUuid, uuidv7 } from '../data/uuid.js';
+import type { TitleWords } from './title.js';
 
 export interface Notice {
   tenantId: string;
@@ -16,7 +17,10 @@ export interface Notice {
   app: string;
   object: string;
   recordId?: string;
+  /** In the first language of the app when it has `words`. */
   title: string;
+  /** Says the title in the language of who reads it (D-370). */
+  words?: TitleWords;
   /** App route of the record, e.g. /purchase_order/<id>. */
   link?: string;
 }
@@ -32,17 +36,17 @@ export const inAppChannel: Channel = {
   async deliver(tx, n) {
     for (const u of n.userIds)
       await tx.query(sql`INSERT INTO sd_core.notifications
-        (id, tenant_id, user_id, app, object, record_id, title, link)
+        (id, tenant_id, user_id, app, object, record_id, title, link, words)
         VALUES (${uuidv7()}, ${n.tenantId}, ${u}, ${n.app}, ${n.object}, ${n.recordId ?? null},
-          ${n.title}, ${n.link ?? null})`);
+          ${n.title}, ${n.link ?? null}, ${n.words ? JSON.stringify(n.words) : null}::jsonb)`);
   },
 };
 
-/** How an email says a title of the platform; in the app the screen itself puts it in words. */
+/** How an email says a title; in the app the screen itself puts it in words. */
 export interface NoticeWords {
   /** Language of somebody who chose none. */
   lang: string | undefined;
-  say(title: string, lang: string): string;
+  say(n: Pick<Notice, 'title' | 'object' | 'words'>, lang: string): string;
 }
 
 /** Email: one sd_core.outbox row per recipient, sent later by drainOutbox (faz-11/01). */
@@ -55,7 +59,7 @@ export const emailChannel = (words?: NoticeWords): Channel => ({
     );
     for (const u of users) {
       const lang = u.lang ?? words?.lang ?? null;
-      const title = words?.say(n.title, lang ?? 'en') ?? n.title;
+      const title = words?.say(n, lang ?? 'en') ?? n.title;
       await tx.query(sql`INSERT INTO sd_core.outbox
         (id, tenant_id, channel, recipient, subject, body, link, lang)
         VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${title}, ${title},
@@ -102,16 +106,4 @@ export async function noticeUsers(
   if (to === '$creator') return [String(doc['created_by'] ?? '')];
   if (def.fields.some((f) => f.name === to)) return [String(doc[to] ?? '')];
   return membersWithRole(tx, tenantId, to);
-}
-
-/** `{field}` placeholders filled with the record's values as text (numbers at their places). */
-export function fillTitle(title: string, doc: Record<string, unknown>, def?: ObjectDef): string {
-  return title.replace(/\{([^}]*)\}/g, (_, name: string) => {
-    const v = doc[name];
-    if (v === null || v === undefined) return '';
-    const f = def?.fields.find((x) => x.name === name);
-    const places = f ? placesOf(f) : undefined;
-    const d = places === undefined ? undefined : toDec(v);
-    return d ? decText(d, places) : String(v);
-  });
 }

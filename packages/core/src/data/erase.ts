@@ -215,7 +215,8 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       out.notices += await count(
         tx,
         sql`DELETE FROM sd_core.notifications
-          WHERE ${of} AND ${holds(sql`title`, patterns)} RETURNING id`,
+          WHERE ${of} AND (${holds(sql`title`, patterns)} OR ${holds(sql`words::text`, patterns)})
+          RETURNING id`,
       );
       // What a report told about, under a name it groups by.
       await tx.query(sql`DELETE FROM sd_core.watches

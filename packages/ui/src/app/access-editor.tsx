@@ -28,7 +28,13 @@ import {
 } from '../model/access-editor.js';
 import { condFields, linkedCondFields, type CondField } from '../model/conditions.js';
 import { sendViews } from '../model/send.js';
-import type { FieldRow, PatchOp } from '../model/object-editor.js';
+import {
+  noticeText,
+  withNoticeText,
+  type FieldRow,
+  type NoticeText,
+  type PatchOp,
+} from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { Choice } from './choice.js';
 import { Picks } from '../components/picks.js';
@@ -455,7 +461,7 @@ export function Notify({
 }: {
   tr: Pick<Transition, 'name' | 'notify'>;
   /** Text of a new notice. */
-  title: string;
+  title: NoticeText;
   people: string[];
   /** The last one stays: nobody told is no notice. */
   last?: boolean;
@@ -484,10 +490,11 @@ export function Notify({
           />
           <Input
             aria-label={`${name} ${i + 1} ${t('studio.notifyText', lang)}`}
-            defaultValue={x.title}
+            defaultValue={noticeText(x.title, lang)}
             onBlur={(e) => {
               const title = e.target.value.trim();
-              if (title && title !== x.title) set(i, { title });
+              if (title && title !== noticeText(x.title, lang))
+                set(i, { title: withNoticeText(x.title, title, lang) });
             }}
             className="w-64"
           />

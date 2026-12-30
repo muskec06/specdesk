@@ -181,10 +181,10 @@ export interface AmendRule {
   roles: string[];
 }
 
-/** `to`: a role, a link-to-user field of the object, or `$creator`; `title`: text with {field}. */
+/** `to`: a role, a link-to-user field of the object, or `$creator`; `title`: text with {field}, by language. */
 export interface NotifyRule {
   to: string;
-  title: string;
+  title: I18nText;
 }
 
 /**

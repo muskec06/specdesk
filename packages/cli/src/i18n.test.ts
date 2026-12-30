@@ -32,16 +32,17 @@ describe('specdesk check warnings', () => {
       "app.yaml:3 IN002 3 names have no label, so none in 'tr': 3 in objects/book.yaml",
       "objects/book.yaml:2 IN001 label has no 'tr' text",
       "objects/book.yaml:5 IN001 shelf.label has no 'tr' text",
+      "objects/book.yaml:18 IN001 notify.title has no 'tr' text",
       "views/book.yaml:6 IN001 card.title has no 'en' text",
       "views/book.yaml:8 IN001 card.footer has no 'tr' text",
-      'ok library: 1 objects, 3 fields, 1 views; 5 warnings',
+      'ok library: 1 objects, 3 fields, 1 views; 6 warnings',
     ]);
     const j = JSON.parse((await run(['check', dir, '--json'])).stdout) as {
       ok: boolean;
       warnings: { code: string }[];
     };
     expect(j.ok).toBe(true);
-    expect(j.warnings.map((w) => w.code)).toEqual(['IN002', 'IN001', 'IN001', 'IN001', 'IN001']);
+    expect(j.warnings.map((w) => w.code)).toEqual(['IN002', ...Array<string>(5).fill('IN001')]);
   });
 
   it("takes a plain text as the app's first language (D-237)", async () => {
@@ -74,6 +75,7 @@ describe('specdesk i18n', () => {
       'key,source,translation',
       'objects/book.yaml#label,Book,',
       'objects/book.yaml#fields.shelf.label,Shelf,',
+      'objects/book.yaml#workflow.transitions.close.notify.0.title,{record_name} closed,',
       'objects/book.yaml#fields.title.label,Title,',
       'objects/book.yaml#fields.status.options.0.label,Open,',
       'objects/book.yaml#fields.status.options.1.label,Closed,',
@@ -81,7 +83,7 @@ describe('specdesk i18n', () => {
     ]);
     const out = join(dir, 'out.csv');
     expect((await run(['i18n', 'export', dir, '--lang', 'tr', '--out', out])).stdout).toBe(
-      `wrote ${out}: 11 text(s), tr`,
+      `wrote ${out}: 12 text(s), tr`,
     );
   });
 
@@ -90,15 +92,17 @@ describe('specdesk i18n', () => {
       'objects/book.yaml#label,Book,Kitap',
       'objects/book.yaml#fields.shelf.label,Shelf,Raf',
       'objects/book.yaml#fields.status.label,Status,Durum',
+      'objects/book.yaml#workflow.transitions.close.notify.0.title,{record_name} closed,{record_name} kapandı',
       'views/book.yaml#views.card.footer,Thanks,"Sağ olun, iyi okumalar"',
     );
     const dry = await run(['i18n', 'import', dir, file, '--lang', 'tr', '--dry-run']);
-    expect(dry.stdout).toBe('i18n tr: would write 3 text(s) in 2 file(s); 3 still missing');
+    expect(dry.stdout).toBe('i18n tr: would write 4 text(s) in 2 file(s); 3 still missing');
     expect(readFileSync(join(dir, 'objects/book.yaml'), 'utf8')).toContain('label: Book');
     const r = await run(['i18n', 'import', dir, file, '--lang', 'tr']);
-    expect(r.stdout).toBe('i18n tr: wrote 3 text(s) in 2 file(s); 3 still missing');
+    expect(r.stdout).toBe('i18n tr: wrote 4 text(s) in 2 file(s); 3 still missing');
     const book = readFileSync(join(dir, 'objects/book.yaml'), 'utf8');
     expect(book).toContain('label: { en: Book, tr: Kitap }');
+    expect(book).toContain('title: { en: "{record_name} closed", tr: "{record_name} kapandı" }');
     expect(book).toContain('shelf: { type: text, label: { en: Shelf, tr: Raf } }');
     expect(readFileSync(join(dir, 'views/book.yaml'), 'utf8')).toContain(
       'footer: { en: Thanks, tr: "Sağ olun, iyi okumalar" }',

@@ -2096,7 +2096,16 @@ const NOTIFICATION: Json = {
     app: { type: 'string' },
     object: { type: 'string' },
     record_id: { type: ['string', 'null'], format: 'uuid' },
-    title: { type: 'string' },
+    title: { type: 'string', description: 'in the first language of the app' },
+    words: {
+      type: ['object', 'null'],
+      description: 'of a title the app gives: says it in the language of who reads it',
+      properties: {
+        text: { type: 'object', additionalProperties: { type: 'string' } },
+        values: { type: 'object', description: 'of the fields named in braces' },
+        linked: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+    },
     link: { type: ['string', 'null'], description: 'app route of the record' },
     created_at: { type: 'string', format: 'date-time' },
     read_at: { type: ['string', 'null'], format: 'date-time' },

@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-no-word-of-the-other-language
+**Next step:** 05a-notices-in-the-language-of-the-reader
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-38-ara.md](reports/2026-12-30-faz-38-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
@@ -60,7 +60,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
 | [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
 | [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | done | 051785c |
-| [05-no-word-of-the-other-language](steps/faz-38/05-no-word-of-the-other-language.md) | pending | |
+| [05a-notices-in-the-language-of-the-reader](steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | pending | |
+| [05b-no-name-from-the-files](steps/faz-38/05b-no-name-from-the-files.md) | pending | |
 | [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | pending | |
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { SheetObject, SheetSpec } from './sheet-objects.js';
 import type { Drafts } from './drafts.js';
+import type { TitleWords } from './notice-title.js';
 import type { PatchOp } from './object-editor.js';
 import type {
   BrokenRule,
@@ -365,6 +366,8 @@ export interface NotificationItem {
   object: string;
   record_id: string | null;
   title: string;
+  /** Of a title the app gives (D-370). */
+  words?: TitleWords | null;
   /** App route of the record. */
   link: string | null;
   created_at: string;

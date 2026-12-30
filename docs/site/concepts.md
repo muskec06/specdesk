@@ -844,7 +844,10 @@ specdesk i18n import my-app tr.csv --lang tr
 - The file has a line for each text: labels, titles, headings, messages, and the **names the app makes itself** where a label is
   left out, as `purchase_order` becomes "Purchase Order". On import those get a label in both languages.
 - `check` warns about a text that lacks a language (IN001), and in one line for each language how many names have no label (IN002).
-- Not in it: the titles of notices and the emails an object sends, which have one text for all, names of roles, and the texts of
+- Titles of notices are among them: `title: { en: '{name} is {status}', tr: '{name}: {status}' }`. Everybody reads a notice in the
+  language they have chosen, old ones too, and so does its email. A field in braces reads as on the screen: the label of an
+  option, an amount with its currency, a date, the title of a linked record. What the reader may not open stays empty.
+- Not in it: the emails an object sends to people outside, which have one text for all, names of roles, and the texts of
   packages. An option that is a number or a currency needs no label.
 
 ## Time zone
@@ -961,6 +964,7 @@ reminders:
 - `before` speaks up until the day itself, so a contract entered ten days before its end is announced
   at once. `after` and `before: 0` are caught up for a week when the server was down; older dates stay
   quiet, also when the reminder is new.
+- `title` is one text, or one for each [language](#languages).
 - `to` is a role, a field that links to a user, or `$creator`, as in the `notify` of a transition. Only
   people who may read the record are told, and a field they may not read stays empty in the text.
 - `where` limits it to some records with the filters of a row rule. Deleted records and those a

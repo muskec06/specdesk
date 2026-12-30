@@ -119,6 +119,15 @@ export function plainText(
   return !keys.length ? undefined : keys.length === 1 && keys[0] === plain ? by[plain] : by;
 }
 
+/** A text of a notice as the studio shows it in `lang`, and with a new one in that language. */
+export type NoticeText = string | Record<string, string>;
+export const noticeText = (x: NoticeText, lang: Lang): string => i18nLabel(textMap(x), lang);
+export const withNoticeText = (x: NoticeText, value: string, lang: Lang): NoticeText =>
+  plainText({ ...textMap(x), [lang]: value }) ?? '';
+/** As it is in the file. */
+export const readNoticeText = (x: unknown): NoticeText =>
+  x && typeof x === 'object' ? (x as Record<string, string>) : String(x ?? '');
+
 /** A label of the served model by language: there a plain string is under `en`. */
 export const servedText = (l: Record<string, string>): Record<string, string> =>
   Object.keys(l).join() === 'en' ? { [plain]: l['en']! } : l;
@@ -719,7 +728,7 @@ export interface ReminderRow {
   when: 'before' | 'after';
   days: number;
   where: string;
-  notify: { to: string; title: string }[];
+  notify: { to: string; title: NoticeText }[];
 }
 export const REMINDER_SETTINGS = ['date', 'before', 'after', 'where', 'notify'] as const;
 
@@ -736,7 +745,7 @@ export function remindersOf(text: string): ReminderRow[] {
       notify: (Array.isArray(r?.['notify']) ? r['notify'] : []).map(
         (n: { to?: unknown; title?: unknown }) => ({
           to: String(n.to ?? ''),
-          title: String(n.title ?? ''),
+          title: readNoticeText(n.title),
         }),
       ),
     }),

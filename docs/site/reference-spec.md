@@ -103,7 +103,7 @@ object key workflow: field*, initial, final, locked, transitions*, amend
   approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back
   not_by: [created_by | <link field to user> | <transition>]: these people, and who stands in for them, may not run it (two pairs of eyes; no hook)
   expressions: as computed, plus $user (acting user id) and now()
-  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
+  notify: [{to: role | user link field | $creator, title: "text {field}" | {en, tr}}]; the actor is skipped
   send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}
   no hook for a rule between fields: object key checks: {<name>: {must: "status != 'open' or room != null", message, field}}, asked by transitions too
   no hook for a total or a limit over other records (seats, stock, budget): count or sum with min, see schema without a topic

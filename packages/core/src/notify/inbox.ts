@@ -4,6 +4,7 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { DataError } from '../data/errors.js';
 import { isUuid } from '../data/uuid.js';
+import type { TitleWords } from './title.js';
 
 export type Notification = {
   id: string;
@@ -11,6 +12,8 @@ export type Notification = {
   object: string;
   record_id: string | null;
   title: string;
+  /** Of a title the app gives: says it in the language of who reads it. */
+  words: TitleWords | null;
   link: string | null;
   created_at: string;
   read_at: string | null;
@@ -45,7 +48,7 @@ export function createInbox(db: Db): Inbox {
         INBOX_LIMIT.max,
       );
       const unread = opts.unread ? sql` AND read_at IS NULL` : sql``;
-      return db.query<Notification>(sql`SELECT id, app, object, record_id, title, link,
+      return db.query<Notification>(sql`SELECT id, app, object, record_id, title, words, link,
           created_at, read_at FROM sd_core.notifications WHERE ${who(ctx)}${unread}
         ORDER BY (read_at IS NULL) DESC, created_at DESC, id DESC LIMIT ${limit}`);
     },

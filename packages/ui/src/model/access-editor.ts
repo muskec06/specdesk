@@ -6,7 +6,7 @@
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { parseFlow, redrawWorkflow, workflowLine, type FlowStep } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
-import { nameFrom, type PatchOp } from './object-editor.js';
+import { nameFrom, readNoticeText, type NoticeText, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export const OPS = ['read', 'create', 'update', 'delete'] as const;
@@ -84,7 +84,7 @@ export interface Transition {
   roles: string[];
   label: string;
   labelMap: boolean;
-  notify: { to: string; title: string }[];
+  notify: { to: string; title: NoticeText }[];
   /** Expression that must be true to run it; '' when none. */
   if: string;
   /** Fields that must have a value. */
@@ -158,7 +158,7 @@ export function workflowOf(
         notify: isSeq(notify)
           ? notify.items.map((n) => ({
               to: isMap(n) ? text(n.get('to', true)) : '',
-              title: isMap(n) ? text(n.get('title', true)) : '',
+              title: isMap(n) ? readNoticeText(n.toJSON().title) : '',
             }))
           : [],
         if: text(v.get('if', true)),
@@ -201,7 +201,7 @@ export interface TransitionEdit {
   to?: string;
   roles?: string[];
   label?: string;
-  notify?: { to: string; title: string }[];
+  notify?: { to: string; title: NoticeText }[];
   if?: string;
   require?: string[];
   approvals?: { need: string; when: string };
@@ -239,7 +239,9 @@ export function transitionOps(
     else ops.push({ at: tat(n, cur.labelMap ? `label.${lang}` : 'label'), set: l });
   }
   if (next.notify && JSON.stringify(next.notify) !== JSON.stringify(cur.notify)) {
-    const keep = next.notify.filter((x) => x.to.trim() && x.title.trim());
+    const keep = next.notify.filter(
+      (x) => x.to.trim() && (typeof x.title !== 'string' || x.title.trim()),
+    );
     ops.push(
       keep.length ? { at: tat(n, 'notify'), set: keep } : { at: tat(n, 'notify'), remove: true },
     );

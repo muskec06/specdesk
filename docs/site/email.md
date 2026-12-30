@@ -1,7 +1,7 @@
 # Email
 
 Workflow rules and hooks notify users in the app. With a mail server configured, every
-notification is also sent by email to each recipient.
+notification is also sent by email to each recipient, in the language they have chosen.
 
 ## Setting up
 

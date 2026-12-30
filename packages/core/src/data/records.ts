@@ -46,13 +46,8 @@ import {
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
-import {
-  createNotifier,
-  fillTitle,
-  membersWithRole,
-  noticeUsers,
-  type Notifier,
-} from '../notify/notify.js';
+import { createNotifier, membersWithRole, noticeUsers, type Notifier } from '../notify/notify.js';
+import { saidTitle, titleRefs } from '../notify/title.js';
 import { queueEmails } from '../notify/emails.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
@@ -103,6 +98,7 @@ import {
   tally,
   type ApprovalState,
 } from './approvals.js';
+import { ruleTitle } from './notices.js';
 import { representedBy, withStandIns, type Named, type Represented } from './stand-ins.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
@@ -1056,7 +1052,7 @@ export function createRecordService(
           userIds,
           app,
           object,
-          title,
+          ...saidTitle(title, model.app.languages?.[0]),
           ...(id ? { recordId: id, link: `/${object}/${id}` } : {}),
         },
         ctx.userId,
@@ -1909,19 +1905,24 @@ export function createRecordService(
             await noticeUsers(tx, ctx.tenantId, o.def, doc, rule.to),
             localDate(now, model.app.timezone),
           );
-          await notifier.notify(
-            tx,
-            {
-              tenantId: ctx.tenantId,
-              userIds,
-              app,
-              object,
-              recordId: id,
-              title: fillTitle(rule.title, doc, o.def),
-              link: `/${object}/${id}`,
-            },
-            ctx.userId,
+          // A linked record says its title only to who may read it: each by themselves then.
+          const links = titleRefs(rule.title).some((n) =>
+            o.def.fields.some((f) => f.name === n && f.type === 'link'),
           );
+          for (const to of links ? userIds.map((u) => [u]) : [userIds])
+            await notifier.notify(
+              tx,
+              {
+                tenantId: ctx.tenantId,
+                userIds: to,
+                app,
+                object,
+                recordId: id,
+                ...(await ruleTitle(tx, model, ctx, o.def, doc, rule.title, links ? to[0] : '')),
+                link: `/${object}/${id}`,
+              },
+              ctx.userId,
+            );
         }
         return shownTo(caller, o.def)(doc);
       });

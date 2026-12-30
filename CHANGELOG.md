@@ -24,7 +24,7 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 39 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 40 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
@@ -44,6 +44,11 @@ Phase 38 (sure by itself, being built):
   `int`) failed in PostgreSQL also when destroying was allowed, now the column is made anew; a new object could not have the old name of a
   renamed one; two objects such as `sale` and `sale_record` with a unique `name` could not be in one app.
 - For who works on specdesk: a failing pair is printed as the smallest YAML that shows it, with the line that runs it again.
+- Titles of notices (`notify` of a transition, `reminders`, `ctx.notify`) take a text for each language, `title: { en: ..., tr: ... }`;
+  everybody reads them in the language they have chosen, old ones too, on the screen and by email. `{field}` in them reads as on the
+  screen: the label of an option, an amount with its currency, a date, the title of a linked record (it was the id). `i18n export` lists
+  them, and `check` warns where one lacks a language (IN001). `GET /_notifications` has `words` next to `title`, which stays in the first
+  language of the app and has labels in place of stored options. Platform schema 40.
 
 Phase 37 (to the last mile):
 
@@ -849,6 +854,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 37 | 0.3.0 (Phase 35) | what the nightly look at the history found |
 | 38 | 0.3.0 (Phase 36) | the kind of file of a report email |
 | 39 | 0.3.0 (Phase 36) | notices of signals counted for all servers; keys of signals silenced for a time |
+| 40 | 0.3.0 (Phase 38) | what the titles of notices are made of |
 
 ## 0.1.0 — 2026-12-15
 

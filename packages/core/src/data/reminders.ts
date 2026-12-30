@@ -16,8 +16,9 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { SystemJob } from '../jobs/runner.js';
 import { queueEmails } from '../notify/emails.js';
-import { createNotifier, fillTitle, noticeUsers, type Notifier } from '../notify/notify.js';
+import { createNotifier, noticeUsers, type Notifier } from '../notify/notify.js';
 import { formatQueryIssue, parseQuery } from './query.js';
+import { ruleTitle } from './notices.js';
 import { memberView } from './record-access.js';
 import { createRecordService, physicalOf, type Ctx, type Doc } from './records.js';
 
@@ -92,7 +93,7 @@ export async function sendReminders(
             app,
             object: def.name,
             recordId: doc.id,
-            title: fillTitle(rule.title, m.doc, def),
+            ...(await ruleTitle(tx, model, ctx, def, m.doc, rule.title, id)),
             link: `/${def.name}/${doc.id}`,
           });
         }

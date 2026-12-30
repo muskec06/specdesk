@@ -30,6 +30,7 @@ const NAME_MAPS = new Set([
   'fields',
   'views',
   'transitions',
+  'reminders',
   'jobs',
   'permissions',
   'hooks',
@@ -71,8 +72,8 @@ export function textEntries(data: unknown, base = 'en'): TextEntry[] {
     if (Array.isArray(node)) node.forEach((v, i) => walk(v, [...path, i], false));
     else if (isPlainObject(node))
       for (const [k, v] of Object.entries(node)) {
-        // Notification titles and emails are templates in one language, not labels.
-        if (k === 'notify' || (k === 'emails' && !names && !path.length)) continue;
+        // Emails to people outside are templates in one language, not labels.
+        if (k === 'emails' && !names && !path.length) continue;
         // Who signs a report: each item is a text.
         if (k === 'sign' && !names && Array.isArray(v)) {
           v.forEach((s: unknown, i) => {

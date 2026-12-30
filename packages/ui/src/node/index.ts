@@ -3,7 +3,7 @@
 export { createRecordSource } from './record-source.js';
 export { createHttpSource } from '../model/source.js';
 export { loadRepeats } from '../model/repeats.js';
-export { sayNotice } from '../model/say-error.js';
+export { noticeTitle } from '../model/inbox.js';
 export { periodLabel } from '../model/format.js';
 export { fillSilence, loadSilence } from '../model/silence.js';
 export { watchModels, type WatchModel } from '../model/watch-texts.js';

@@ -3,6 +3,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import type { DataSource, NotificationItem } from './source.js';
+import { sayTitle } from './notice-title.js';
 import { sayNotice } from './say-error.js';
 
 export const INBOX_SIZE = 20;
@@ -23,6 +24,21 @@ export interface InboxViewModel {
   items: InboxItem[];
 }
 
+/** The title of a notice in the language of who reads it; for its email too. */
+export function noticeTitle(
+  model: Pick<SpecModel, 'app' | 'objects'>,
+  n: Pick<NotificationItem, 'title' | 'object' | 'words'>,
+  lang: Lang,
+): string {
+  if (!n.words) return sayNotice(n.title, lang, model.objects);
+  const { currency, timezone } = model.app;
+  return sayTitle(
+    n.words,
+    model.objects.find((o) => o.name === n.object),
+    { lang, ...(currency ? { currency } : {}), ...(timezone ? { timeZone: timezone } : {}) },
+  );
+}
+
 export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lang): InboxViewModel {
   const items = notes.map((n): InboxItem => {
     const def = model.objects.find((o) => o.name === n.object);
@@ -31,7 +47,7 @@ export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lan
     const item: InboxItem = {
       id: n.id,
       // Without a title: the record is gone or out of the reader's reach.
-      title: n.title ? sayNotice(n.title, lang, model.objects) : t('inbox.gone', lang),
+      title: n.title ? noticeTitle(model, n, lang) : t('inbox.gone', lang),
       // What the platform itself tells (`_history`) is of the app as a whole.
       object: from
         ? label(from.label, lang)

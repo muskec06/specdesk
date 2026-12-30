@@ -14,6 +14,7 @@ import { uuidv7 } from '../data/uuid.js';
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import type { HookRecords, Hooks, Untyped } from '../hooks/types.js';
+import { saidTitle } from '../notify/title.js';
 import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
 
 /** `JobContext<Objects>` knows the fields, as `HookContext` does. */
@@ -29,7 +30,7 @@ export interface JobContext<M = Untyped> {
   /** Notifies a user or every member with a role (D-076). */
   notify(
     to: { user: string } | { role: string },
-    title: string,
+    title: string | Record<string, string>,
     record?: { object: keyof M & string; id: string },
   ): Promise<void>;
 }
@@ -126,7 +127,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
               userIds,
               app,
               object: record?.object ?? '_job',
-              title,
+              ...saidTitle(title, o.model.app.languages?.[0]),
               ...(record ? { recordId: record.id, link: `/${record.object}/${record.id}` } : {}),
             });
           }),

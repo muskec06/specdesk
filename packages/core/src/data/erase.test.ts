@@ -177,6 +177,11 @@ describe('erasing a person (faz-26/03b)', () => {
       (id, tenant_id, user_id, app, object, record_id, title)
       VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record},
         'Jonas Weber-Kaya was assigned to you')`);
+    // Named only by what its title is made of.
+    await db.query(sql`INSERT INTO sd_core.notifications
+      (id, tenant_id, user_id, app, object, record_id, title, words)
+      VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record}, 'Sold',
+        ${JSON.stringify({ text: { en: 'Sold' }, values: { buyer: 'Jonas Weber-Kaya' } })}::jsonb)`);
     const propose = (operation: string, record: string | null, values: unknown, reason: string) =>
       db.query(sql`INSERT INTO sd_core.proposals
         (id, tenant_id, app, object, record_id, operation, "values", reason)

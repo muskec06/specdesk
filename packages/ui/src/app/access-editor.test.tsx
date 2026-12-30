@@ -22,8 +22,10 @@ import {
 } from '../model/access-editor.js';
 import {
   keepOf,
+  noticeText,
   objectHead,
   remindersOf,
+  withNoticeText,
   withTitle,
   type PatchOp,
 } from '../model/object-editor.js';
@@ -100,7 +102,15 @@ describe('workflow model', () => {
       roles: ['requester'],
       label: 'Gönder',
       labelMap: true,
-      notify: [{ to: 'approver', title: '{record_name} {subject} needs approval' }],
+      notify: [
+        {
+          to: 'approver',
+          title: {
+            en: '{record_name} {subject} needs approval',
+            tr: '{record_name} {subject} onay bekliyor',
+          },
+        },
+      ],
     });
     expect(finalStates(wf)).toEqual(['rejected', 'ordered']);
     expect(workflowOf(itemYaml)).toBeUndefined();
@@ -128,6 +138,13 @@ describe('workflow model', () => {
         at: 'workflow.transitions.order.notify',
         set: [{ to: 'approver', title: '{subject} ordered' }],
       },
+    ]);
+    // Said in another language, the text of the first one stays (D-370).
+    const both = withNoticeText('{subject} ordered', '{subject} ısmarlandı', 'tr');
+    expect(both).toEqual({ en: '{subject} ordered', tr: '{subject} ısmarlandı' });
+    expect([noticeText(both, 'en'), noticeText(both, 'tr')]).toEqual([
+      '{subject} ordered',
+      '{subject} ısmarlandı',
     ]);
     expect(transitionOps(tr('order'), { from: [] })).toMatch(/from state/);
     expect(addTransitionOps(wf, 'reopen', 'rejected', 'draft')).toEqual([
