@@ -2,7 +2,14 @@
 /** Studio: emails to people outside that go by themselves (`emails`, D-277), as rows and ops. */
 import type { SpecModel } from '@specdesk/spec/browser';
 import { isMap, parseDocument } from 'yaml';
-import { farRows, nameFrom, type FieldRow, type PatchOp } from './object-editor.js';
+import {
+  farRows,
+  nameFrom,
+  readNoticeText,
+  type FieldRow,
+  type NoticeText,
+  type PatchOp,
+} from './object-editor.js';
 
 /** `when`: `create`, `before` or `after` a date, or `on` a transition. */
 export interface EmailRow {
@@ -13,8 +20,8 @@ export interface EmailRow {
   days: number;
   where: string;
   to: string[];
-  subject: string;
-  text: string;
+  subject: NoticeText;
+  text: NoticeText;
   print: string;
 }
 export const EMAIL_SETTINGS = [
@@ -52,13 +59,15 @@ export function emailsOf(text: string): EmailRow[] {
         days: Number(e?.['after'] ?? e?.['before'] ?? 0),
         where: str(e?.['where']),
         to: [e?.['to'] ?? []].flat().map(str).filter(Boolean),
-        subject: str(e?.['subject']),
-        text: str(e?.['text']),
+        subject: readNoticeText(e?.['subject']),
+        text: readNoticeText(e?.['text']),
         print: str(e?.['print']),
       };
     },
   );
 }
+
+const trimmed = (x: NoticeText): NoticeText => (typeof x === 'string' ? x.trim() : x);
 
 /** Ops for one email; without `next` it goes, and the last one takes the key along. */
 export function emailOps(all: EmailRow[], name: string, next?: EmailRow): PatchOp[] {
@@ -70,8 +79,8 @@ export function emailOps(all: EmailRow[], name: string, next?: EmailRow): PatchO
       : { on: next.when === 'create' ? 'create' : next.on }),
     ...(next.where.trim() ? { where: next.where.trim() } : {}),
     to: next.to.length === 1 ? next.to[0]! : next.to,
-    subject: next.subject.trim(),
-    text: next.text.trim(),
+    subject: trimmed(next.subject),
+    text: trimmed(next.text),
     ...(next.print ? { print: next.print } : {}),
   };
   return [all.length ? { at: `emails.${name}`, set } : { at: 'emails', set: { [name]: set } }];
@@ -144,7 +153,11 @@ export function followEmails(all: EmailRow[], ops: PatchOp[]): PatchOp[] {
 
 function renamed(e: EmailRow, field: string, to: string): EmailRow {
   const ref = (r: string) => (r.split('.')[0] === field ? to + r.slice(field.length) : r);
-  const text = (s: string) => s.replace(/\{([a-z0-9_.]+)\}/g, (_, r: string) => `{${ref(r)}}`);
+  const one = (s: string) => s.replace(/\{([a-z0-9_.]+)\}/g, (_, r: string) => `{${ref(r)}}`);
+  const text = (x: NoticeText): NoticeText =>
+    typeof x === 'string'
+      ? one(x)
+      : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, one(v)]));
   return {
     ...e,
     date: ref(e.date),

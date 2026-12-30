@@ -99,6 +99,7 @@ import {
   type ApprovalState,
 } from './approvals.js';
 import { ruleTitle } from './notices.js';
+import { oldNames } from './old-names.js';
 import { representedBy, withStandIns, type Named, type Represented } from './stand-ins.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
@@ -2101,17 +2102,25 @@ export function createRecordService(
       );
       if (!row) throw new DataError(object, 'DA003', `record ${id} not found`);
       const q = { tenantId: ctx.tenantId, app, object, recordId: id };
+      const named = async (list: AuditEntry[]): Promise<AuditEntry[]> => {
+        const names = await oldNames(db, app, o.def, list);
+        return list.map((e, i) => (names[i] ? { ...e, names: names[i] } : e));
+      };
       const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
       if (await seesHistory(db, o.def, ctx, row)) {
         const hidden = hiddenFields(o.def, ctx.roles);
-        if (!hidden.length) return all;
+        if (!hidden.length) return named(all);
         const shown = shownTo(ctx, o.def);
         // A change of hidden fields only is not shown at all.
-        return all
-          .map((e) => ({ ...e, changes: shown(e.changes) }))
-          .filter((e, i) => Object.keys(e.changes).length || !Object.keys(all[i]!.changes).length);
+        return named(
+          all
+            .map((e) => ({ ...e, changes: shown(e.changes) }))
+            .filter(
+              (e, i) => Object.keys(e.changes).length || !Object.keys(all[i]!.changes).length,
+            ),
+        );
       }
-      return all.filter((e) => e.action !== 'update').map((e) => ({ ...e, changes: {} }));
+      return named(all.filter((e) => e.action !== 'update').map((e) => ({ ...e, changes: {} })));
     },
 
     async readable(ctx, object, ids) {

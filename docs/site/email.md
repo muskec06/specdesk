@@ -90,7 +90,10 @@ emails:
   read it again and turn it on. API keys and agents cannot turn one on.
 - It goes each time the transition runs, once. A record without an address gets none; neither do
   imported records and corrected copies (`on: create`), nor a change that did not go through.
-- It is written a few seconds after the change, in the first of the app's `languages`. Answers go to the
+- **In two languages:** `subject: { en: 'Booking {record_name}', tr: 'Rezervasyon {record_name}' }`, and the same for
+  `text`. A member of your organisation with this address gets it in the language they have chosen, with its numbers,
+  dates and PDF. Everybody else gets the first of the app's `languages`; so does everybody when one of the two is a plain text.
+- It is written a few seconds after the change. Answers go to the
   email of [your organisation](people.md#your-organisation).
 - **Limit:** `EMAILS_PER_HOUR` (100) for each organisation. The others wait for the next hour, and the
   admins are told, in case something went wrong: turning the email off drops the ones that wait. What waits

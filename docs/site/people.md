@@ -25,6 +25,9 @@ An invitation works for 7 days, a new link for someone who has a password for 24
 only once. Using it ends the person's other sessions; their API keys stay. When links are emailed,
 the sign-in page also has **Forgot password?**: it sends a link for one hour, and says the same
 whether or not the account exists.
+In an app with more than one language the admin chooses the one of the new person: the invitation, the screens and notices
+are in it until they choose another. `specdesk admin create-user` and `add-member` take `--lang tr`.
+
 Nobody makes a link for themselves: **Change password** on the account page asks for the old one.
 A password has 10 to 200 characters. The database keeps a hash of each link, not the link.
 

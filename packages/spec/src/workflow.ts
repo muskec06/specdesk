@@ -59,6 +59,18 @@ function updaters(o: ParsedObject): string[] {
     .map(([r]) => r);
 }
 
+/** The transitions of the file, with those that have a mistake: others may name them. */
+export function stepNames(o: ParsedObject): string[] {
+  const raw = isPlainObject(o.src.data) ? o.src.data['workflow'] : undefined;
+  const steps = isPlainObject(raw) ? raw['transitions'] : undefined;
+  return [
+    ...new Set([
+      ...Object.keys(o.def.workflow?.transitions ?? {}),
+      ...(isPlainObject(steps) ? Object.keys(steps) : []),
+    ]),
+  ];
+}
+
 /** Roles that may create and update the object: the default of `amend.roles`. */
 const amenders = (o: ParsedObject): string[] =>
   updaters(o).filter((r) => o.permissions[r]!.ops.includes('create'));
@@ -159,7 +171,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
     return f;
   };
   const roles = new Set(Object.keys(o.permissions));
-  const names = Object.keys(wf.transitions);
+  const names = stepNames(o);
   const people = peopleOf(o);
   for (const [tn, t] of Object.entries(wf.transitions)) {
     const tp = [...WF, 'transitions', tn];
@@ -234,7 +246,8 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         grew = true;
       }
   }
-  if (!states.includes(initial)) return;
+  // One that could not be read may lead there: it is told at its own mistake.
+  if (!states.includes(initial) || names.length > Object.keys(wf.transitions).length) return;
   const f = byName.get(wf.field)!;
   for (const s of states.filter((x) => !seen.has(x)))
     o.src.diag(

@@ -7,6 +7,7 @@ import type { ViewDef } from './model.js';
 import type { PathSeg } from './source.js';
 import { didYouMean } from './util.js';
 import { companyRef, farRef, type ObjectFields } from './views.js';
+import { stepNames } from './workflow.js';
 
 /** SD054 and the reference codes of `emails`; `where` is checked by the caller. */
 export function checkEmails(
@@ -19,7 +20,7 @@ export function checkEmails(
   if (!fields) return;
   for (const [name, e] of Object.entries(o.def.emails ?? {})) {
     const path = ['emails', name];
-    const transitions = Object.keys(o.def.workflow?.transitions ?? {});
+    const transitions = stepNames(o);
     const dated = e.date !== undefined || e.before !== undefined || e.after !== undefined;
     if ((e.on === undefined) === !dated)
       o.src.diag('SD054', path, `email '${name}' needs one of on and date`, { key: true });
@@ -64,10 +65,14 @@ export function checkEmails(
         });
     });
     for (const key of ['subject', 'text'] as const)
-      for (const [, r] of e[key].matchAll(SEND_REF)) {
-        if (r!.startsWith('company.')) companyRef(o.src, [...path, key], r!.slice(8));
-        else farRef(o.src, [...path, key], r!, fields, objects);
-      }
+      for (const [lang, text] of typeof e[key] === 'string'
+        ? [['', e[key]] as const]
+        : Object.entries(e[key]))
+        for (const [, r] of text.matchAll(SEND_REF)) {
+          const at = [...path, key, ...(lang ? [lang] : [])];
+          if (r!.startsWith('company.')) companyRef(o.src, at, r!.slice(8));
+          else farRef(o.src, at, r!, fields, objects);
+        }
     if (e.print !== undefined) {
       const prints = views.filter((v) => v.object === o.def.object && v.type === 'print');
       if (!prints.some((v) => v.name === e.print))

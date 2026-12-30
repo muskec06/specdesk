@@ -847,8 +847,10 @@ specdesk i18n import my-app tr.csv --lang tr
 - Titles of notices are among them: `title: { en: '{name} is {status}', tr: '{name}: {status}' }`. Everybody reads a notice in the
   language they have chosen, old ones too, and so does its email. A field in braces reads as on the screen: the label of an
   option, an amount with its currency, a date, the title of a linked record. What the reader may not open stays empty.
-- Not in it: the emails an object sends to people outside, which have one text for all, names of roles, and the texts of
-  packages. An option that is a number or a currency needs no label.
+- `subject` and `text` of the [emails an object sends](email.md#emails-that-go-by-themselves) are among them too.
+- The history of a record says a step or an option that has gone from the app by the last label it had, in the language of who
+  reads. What went before version 0.3.0 is said by its name.
+- Not in it: names of roles, and the texts of packages. An option that is a number or a currency needs no label.
 
 ## Time zone
 

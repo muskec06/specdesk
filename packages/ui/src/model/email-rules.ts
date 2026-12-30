@@ -1,11 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Emails that go by themselves (faz-28/01), in words. */
-import { humanize, type SpecModel } from '@specdesk/spec/browser';
+import { humanize, type EmailText, type SpecModel } from '@specdesk/spec/browser';
 import { t } from '../i18n-account.js';
 import { label, type Lang } from '../i18n.js';
 import type { EmailRuleRow } from './source.js';
 
 const defOf = (model: SpecModel, r: EmailRuleRow) => model.objects.find((o) => o.name === r.object);
+
+/**
+ * What leaves, once for each language it can leave in: the first of the app, and those both texts
+ * have. `lang` is '' when it is one for everybody.
+ */
+export function emailVersions(
+  model: SpecModel,
+  r: EmailRuleRow['rule'],
+): { lang: string; subject: string; text: string }[] {
+  const { subject, text } = r;
+  const first = model.app.languages?.[0] ?? 'en';
+  const both =
+    typeof subject === 'string' || typeof text === 'string'
+      ? []
+      : Object.keys(subject).filter((l) => l !== first && Object.hasOwn(text, l));
+  const say = (x: EmailText, lang: string) => (typeof x === 'string' ? x : label(x, lang as Lang));
+  return [first, ...both].map((l) => ({
+    lang: both.length ? l : '',
+    subject: say(subject, l),
+    text: say(text, l),
+  }));
+}
 
 /** `Booking: Confirmed`. */
 export const emailTitle = (model: SpecModel, r: EmailRuleRow, lang: Lang): string =>

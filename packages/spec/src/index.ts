@@ -118,7 +118,15 @@ export {
 export { parseFlow, type Flow, type FlowStep } from './flow.js';
 export { redrawWorkflow, workflowLine, type Redrawn, type RedrawOp } from './redraw.js';
 export { didYouMean } from './util.js';
-export { EMAIL_ON_CREATE, emailRefs, type EmailRule } from './emails.js';
+export {
+  EMAIL_ON_CREATE,
+  emailIn,
+  emailRefs,
+  emailSpeaks,
+  emailTexts,
+  type EmailRule,
+  type EmailText,
+} from './emails.js';
 export { KEEP_FOR, KEEP_UNITS, keepCutoff, type Keep } from './keep.js';
 export { personalFields, type PersonalField } from './personal.js';
 export { checkTranslations, madeNames, textEntries, type TextEntry } from './i18n.js';

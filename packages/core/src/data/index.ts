@@ -69,6 +69,7 @@ export {
 export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';
 export { countUnnumbered, numberRecords, type Numbered } from './number.js';
 export { readableNotices } from './notices.js';
+export { keepNames, type OldNames } from './old-names.js';
 export {
   access,
   allows,

@@ -935,6 +935,10 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "lang": {
+                    "type": "string",
+                    "description": "of screens, notices and emails, until they choose"
                   }
                 }
               }
@@ -19088,6 +19092,22 @@
           "transition": {
             "type": "string"
           },
+          "names": {
+            "type": "object",
+            "description": "labels of a step and of options that the app does not have any more",
+            "properties": {
+              "transition": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "options": {
+                "type": "object",
+                "description": "field → value → label"
+              }
+            }
+          },
           "behalf_of": {
             "allOf": [
               {
@@ -19432,6 +19452,22 @@
       "AuditEntry": {
         "type": "object",
         "properties": {
+          "names": {
+            "type": "object",
+            "description": "labels of a step and of options that the app does not have any more",
+            "properties": {
+              "transition": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "options": {
+                "type": "object",
+                "description": "field → value → label"
+              }
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"

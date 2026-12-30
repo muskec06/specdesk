@@ -53,7 +53,10 @@ describe('specdesk admin', () => {
       SPECDESK_PASSWORD: 'secret-pw',
     });
     expect(u.stdout).toMatch(/^user [0-9a-f-]{36} ann@acme\.test$/);
-    const agent = await run(['admin', 'create-user', 'bot@acme.test', ...db]);
+    const agent = await run(['admin', 'create-user', 'bot@acme.test', '--lang', 'tr', ...db]);
+    expect(
+      (await run(['admin', 'create-user', 'x@acme.test', '--lang', 'turkish', ...db])).stderr,
+    ).toMatch(/^cli --lang is a language of two letters/);
     expect(agent.stdout).toContain('(no password: API keys only)');
     expect((await run(['admin', 'create-user', 'ann@acme.test', ...db])).stderr).toBe(
       "user.email PL002 'ann@acme.test' is already registered",

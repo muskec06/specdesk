@@ -2,6 +2,7 @@
 import type { ObjectDef } from '@specdesk/spec';
 import { join, sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
+import type { OldNames } from './old-names.js';
 import { uuidv7 } from './uuid.js';
 
 export type AuditAction =
@@ -23,6 +24,8 @@ export type AuditEntry = {
   /** Who the user stood in for (faz-24/03c). */
   behalf_of?: string;
   changes: Changes;
+  /** What steps and options were called that the spec does not have any more. */
+  names?: OldNames;
 };
 
 export const HISTORY_LIMIT = { default: 50, max: 500 } as const;

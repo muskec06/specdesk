@@ -135,7 +135,7 @@ import {
   readLogo,
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
-import { emailLang } from './emails.js';
+import { emailLang, emailWords } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
@@ -636,7 +636,10 @@ export async function renderCommand(
         // In the language it goes out in, whoever looks.
         const lang = emailLang(model);
         const m = recordId
-          ? await fillMessage(source, model, object, recordId, e, { ...o, lang })
+          ? await fillMessage(source, model, object, recordId, emailWords(e, lang, lang), {
+              ...o,
+              lang,
+            })
           : undefined;
         if (!m) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
         const on =

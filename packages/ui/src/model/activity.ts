@@ -3,7 +3,8 @@
 import { humanize, type SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
-import type { DataSource, DocLike, TimelineEvent, TimelinePage } from './source.js';
+import { stepName, withOld } from './old-names.js';
+import type { DataSource, DocLike, OldNames, TimelineEvent, TimelinePage } from './source.js';
 import { fieldOf, fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
 
 /** One event: when, who, what, and the field changes as `Label: old → new`. */
@@ -44,12 +45,12 @@ export async function valueText(
   return {
     fmt,
     /** `record` says the currency of its amounts. */
-    value(name: string, v: unknown, record?: object): string {
+    value(name: string, v: unknown, record?: object, old?: OldNames): string {
       const f = def.fields.find((x) => x.name === name);
       if (v === null || v === undefined || v === '') return '—';
       if (f?.type === 'table')
         return t('activity.rows', o.lang, { n: String(Array.isArray(v) ? v.length : v) });
-      return (f ? formatValue(f, v, fmt, record) : String(v)) || '—';
+      return (f ? formatValue(withOld(f, v, old), v, fmt, record) : String(v)) || '—';
     },
     nameOf(name: string): string {
       const f =
@@ -67,13 +68,12 @@ export function proposalWhat(
   object: string,
   p: { operation: string; transition?: string | null },
   lang: ViewOptions['lang'],
+  old?: OldNames,
 ): string {
-  if (p.operation === 'transition') {
-    const tr = objectDef(model, object).workflow?.transitions.find((x) => x.name === p.transition);
+  if (p.operation === 'transition')
     return t('proposal.transition', lang, {
-      name: tr ? label(tr.label, lang) : (p.transition ?? ''),
+      name: stepName(objectDef(model, object), p.transition ?? '', lang, old),
     });
-  }
   return t(`proposal.${p.operation}` as 'proposal.insert', lang);
 }
 
@@ -86,6 +86,7 @@ export function proposedLines(
   text: Awaited<ReturnType<typeof valueText>>,
   p: { operation: string; values: Record<string, unknown> },
   record?: object,
+  old?: OldNames,
 ): string[] {
   if (p.operation === 'comment') return [];
   if (p.operation === 'send')
@@ -95,7 +96,7 @@ export function proposedLines(
     ];
   return Object.entries(p.values)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v, record)}`);
+    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v, record, old)}`);
 }
 
 /**
@@ -181,18 +182,11 @@ export async function activityModels(
       : '';
   const what = (e: TimelineEvent): string => {
     switch (e.kind) {
-      case 'transition': {
-        const tr = def.workflow?.transitions.find((x) => x.name === e.transition);
-        return t('activity.transition', o.lang, {
-          name: tr ? label(tr.label, o.lang) : (e.transition ?? ''),
+      case 'transition':
+      case 'approval':
+        return t(`activity.${e.kind}`, o.lang, {
+          name: stepName(def, e.transition ?? '', o.lang, e.names),
         });
-      }
-      case 'approval': {
-        const step = def.workflow?.transitions.find((x) => x.name === e.transition);
-        return t('activity.approval', o.lang, {
-          name: step ? label(step.label, o.lang) : (e.transition ?? ''),
-        });
-      }
       case 'amend':
         return t(e.changes?.['replaced_by']?.[1] ? 'activity.amend' : 'activity.unamend', o.lang);
       case 'sent':
@@ -218,6 +212,7 @@ export async function activityModels(
           object,
           { ...e.proposal!, transition: e.transition ?? null },
           o.lang,
+          e.names,
         );
       default:
         return t(`activity.${e.kind}` as 'activity.create', o.lang);
@@ -245,6 +240,7 @@ export async function activityModels(
               text,
               e.proposal!,
               proposedRecord(def, e.proposal!, trails.get(e.id)?.[1]),
+              e.names,
             ),
             t('proposal.reason', o.lang, { text: e.proposal!.reason }),
           ]
@@ -256,7 +252,7 @@ export async function activityModels(
               ? Object.keys(e.changes ?? {}).map(nameOf)
               : Object.entries(e.changes ?? {}).map(
                   ([k, [a, b]]) =>
-                    `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0])} → ${value(k, b, trails.get(e.id)?.[1])}`,
+                    `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0], e.names)} → ${value(k, b, trails.get(e.id)?.[1], e.names)}`,
                 ),
     ...(e.body !== undefined ? { body: e.body } : {}),
     ...(e.kind === 'proposed' &&

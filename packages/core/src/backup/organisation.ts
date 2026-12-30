@@ -67,6 +67,7 @@ export const ORGANISATION_LEFT_OUT = [
   'keeping',
   'login_failures',
   'meta',
+  'old_names',
   'outbox',
   'password_links',
   'rate_windows',

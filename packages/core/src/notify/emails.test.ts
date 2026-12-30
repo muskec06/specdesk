@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Emails that go by themselves (faz-28/01): the switch, the limit, once, and what stops them. */
-import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { emailIn, loadSpec, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTimeline } from '../data/timeline.js';
 import { createRecordService, type Ctx } from '../data/records.js';
@@ -58,8 +58,8 @@ const write: WriteEmail = async (tx, tenantId, object, id, rule) => {
   const fill = (s: string) => s.replace('{who}', String(doc['who']));
   return {
     to: String(doc['email'] ?? '').split(','),
-    subject: rule.subject,
-    text: fill(rule.text),
+    subject: emailIn(rule.subject, 'en'),
+    text: fill(emailIn(rule.text, 'en')),
     lang: 'en',
   };
 };

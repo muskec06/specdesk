@@ -3,7 +3,7 @@ import { loadSpec, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { emailWhen } from '../model/email-rules.js';
+import { emailVersions, emailWhen } from '../model/email-rules.js';
 import type { EmailRulesSource } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
@@ -31,6 +31,20 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   localStorage.clear();
+});
+
+it('shows each language it can leave in (faz-38/05b)', () => {
+  const rule = model.objects[0]!.emails![0]!;
+  expect(emailVersions(model, rule).map((v) => v.lang)).toEqual(['']);
+  const two = { en: 'A', tr: 'B' };
+  expect(emailVersions(model, { ...rule, subject: two, text: { ...two, tr: 'C' } })).toEqual([
+    { lang: 'en', subject: 'A', text: 'A' },
+    { lang: 'tr', subject: 'B', text: 'C' },
+  ]);
+  // One text for all in one of them: nobody gets a mix.
+  expect(emailVersions(model, { ...rule, subject: two })).toEqual([
+    { lang: '', subject: 'A', text: 'Dear {who}' },
+  ]);
 });
 
 it('shows what would leave and turns it on after asking (faz-28/01)', async () => {

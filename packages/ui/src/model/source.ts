@@ -354,6 +354,7 @@ export interface PeopleSource {
     email: string;
     full_name?: string;
     roles: string[];
+    lang?: string;
   }): Promise<{ person: PersonItem; link?: LinkResult }>;
   update(id: string, next: { roles?: string[]; active?: boolean }): Promise<PersonItem>;
   link(id: string): Promise<LinkResult>;
@@ -434,7 +435,15 @@ export interface AuditEntry {
     'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval' | 'erase';
   /** Workflow transition name (action 'transition'). */
   transition?: string;
+  names?: OldNames;
   changes: Record<string, [unknown, unknown]>;
+}
+
+/** Labels of a step and of options that the spec does not have any more (D-371). */
+export interface OldNames {
+  transition?: Record<string, string>;
+  /** Field → value → label. */
+  options?: Record<string, Record<string, Record<string, string>>>;
 }
 
 export interface NamedUser {
@@ -544,6 +553,7 @@ export interface TimelineEvent {
   record_id: string;
   user: { id: string; email: string; name: string | null } | null;
   transition?: string;
+  names?: OldNames;
   /** Who the user stood in for. */
   behalf_of?: NamedUser;
   /** The file of the import that did it, or that was taken back (faz-25/02b). */

@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import {
   MigrationError,
   NewerDatabaseError,
+  PLATFORM_SCHEMA_VERSION,
   checkPlatformSchema,
   applyMigration,
   createPgDb,
@@ -39,6 +40,7 @@ import {
   createNotifier,
   emailChannel,
   inAppChannel,
+  keepNames,
   toPhysical,
   type Db,
 } from '@specdesk/core';
@@ -182,7 +184,7 @@ export async function serveCommand(
   const notes: string[] = [];
   try {
     // A database from a newer specdesk is left untouched (D-120).
-    await checkPlatformSchema(db);
+    const platform = await checkPlatformSchema(db);
     if (parsed.values.migrate) {
       const plan = await applyMigration(db, physical, { model });
       const n = planText(plan).length;
@@ -196,6 +198,8 @@ export async function serveCommand(
           'database is behind the spec; run specdesk db apply or pass --migrate',
         ]);
       }
+      // A label changes without a migration; the history needs the last one (D-371).
+      if (platform === PLATFORM_SCHEMA_VERSION) await keepNames(db, model);
     }
   } catch (e) {
     if (e instanceof NewerDatabaseError) return fail([e.message]);

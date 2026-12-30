@@ -78,7 +78,7 @@ import { checkLiveCopies } from './copies.js';
 import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
 import { watchBlocked } from './watch-access.js';
 import { objectFields, parseViews } from './views.js';
-import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
+import { canonicalWorkflow, checkNotify, checkWorkflow, stepNames } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { hiddenFields } from './field-access.js';
@@ -1322,7 +1322,7 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
           ...(Object.values(o.def.workflow?.transitions ?? {}).some((t) => t.approvals)
             ? ['approval']
             : []),
-          ...Object.keys(o.def.workflow?.transitions ?? {}),
+          ...stepNames(o),
         ]),
       ];
       if (!events.includes(what))
@@ -1485,9 +1485,11 @@ function parsePermissions(
           ...(r.only ? { only: r.only } : {}),
           ...(r.where === undefined ? {} : { where: r.where }),
         };
+      else out[role] = { ops: permissionOps.parse('all') };
     } else {
       const ops = parseWith(src, permissionOps, v, path, () => []);
-      if (Array.isArray(ops)) out[role] = { ops };
+      // One that cannot be read is told here; what others say of the role is not wrong for it.
+      out[role] = { ops: Array.isArray(ops) ? ops : permissionOps.parse('all') };
     }
   }
   return out;

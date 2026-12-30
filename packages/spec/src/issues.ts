@@ -55,34 +55,67 @@ export function parseWith<S extends z.ZodType>(
   const r = schema.safeParse(value, { reportInput: true });
   if (r.success) return r.data;
   report(src, r.error.issues, base, keysAt);
-  return salvage(schema, value, r.error.issues);
+  return salvage(schema, value, r.error.issues, (p) => src.leftOut([...base, ...(p as PathSeg[])]));
 }
 
 /**
- * Best-effort value with the failing parts removed, so later checks can still run
- * and report every problem in one pass. Never used to build the canonical model.
+ * Best-effort value with the failing parts removed, so later checks can still run and report every
+ * problem in one pass, and none that is not there: an object with one wrong title is still an
+ * object (faz-38/05b). Takes away the smallest part that is wrong, then what lacks it. Never used
+ * to build the canonical model.
  */
 function salvage<S extends z.ZodType>(
   schema: S,
   value: unknown,
   issues: readonly z.core.$ZodIssue[],
+  leftOut: (path: PropertyKey[]) => void,
 ): z.infer<S> | undefined {
   if (!isPlainObject(value)) return undefined;
-  const drop = new Set<string>(); // "key" or "key.sub"
-  for (const issue of issues) {
-    const [k0, k1] = issue.path;
-    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) {
-      for (const k of issue.keys) drop.add(k);
-    } else if (typeof k0 === 'string') {
-      drop.add(typeof k1 === 'string' && isPlainObject(value[k0]) ? `${k0}.${k1}` : k0);
+  const copy = structuredClone(value);
+  let left = issues;
+  for (let round = 0; round < 8; round++) {
+    const paths = left.flatMap((x) =>
+      x.code === 'unrecognized_keys' ? x.keys.map((k) => [...x.path, k]) : [x.path],
+    );
+    const wrong = new Map<string, PropertyKey[]>();
+    for (const p of paths) {
+      const there = nearest(copy, p);
+      if (!there.length) return undefined;
+      wrong.set(JSON.stringify(there), there);
     }
+    // From the back, so that the places of a list still fit; a part of what goes too is gone.
+    const inner = (p: PropertyKey[]) =>
+      p.some((_, n) => n > 0 && wrong.has(JSON.stringify(p.slice(0, n))));
+    for (const p of [...wrong.values()].filter((x) => !inner(x)).toReversed()) {
+      leftOut(p);
+      remove(copy, p);
+    }
+    const again = schema.safeParse(copy);
+    if (again.success) return again.data;
+    left = again.error.issues;
   }
-  const without = (obj: Record<string, unknown>, prefix: string): Record<string, unknown> =>
-    Object.fromEntries(Object.entries(obj).filter(([k]) => !drop.has(prefix + k)));
-  const copy = without(value, '');
-  for (const [k, v] of Object.entries(copy)) if (isPlainObject(v)) copy[k] = without(v, `${k}.`);
-  const again = schema.safeParse(copy);
-  return again.success ? again.data : undefined;
+  return undefined;
+}
+
+/** The part of `path` that is in `root`: a missing key stands for what lacks it. */
+function nearest(root: unknown, path: readonly PropertyKey[]): PropertyKey[] {
+  let at = root;
+  const out: PropertyKey[] = [];
+  for (const key of path) {
+    if (at === null || typeof at !== 'object' || !Object.hasOwn(at, key)) break;
+    out.push(key);
+    at = (at as Record<PropertyKey, unknown>)[key];
+  }
+  return out;
+}
+
+function remove(root: Record<string, unknown>, path: readonly PropertyKey[]): void {
+  const key = path.at(-1)!;
+  const at = path
+    .slice(0, -1)
+    .reduce<unknown>((x, k) => (x as Record<PropertyKey, unknown>)[k], root);
+  if (Array.isArray(at)) at.splice(Number(key), 1);
+  else Reflect.deleteProperty(at as object, key);
 }
 
 /** Names agents often use for a key of another name (seen in eval runs, faz-9/08a). */

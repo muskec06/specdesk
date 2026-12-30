@@ -13,7 +13,7 @@ import {
   newEmail,
   type EmailRow,
 } from '../model/email-editor.js';
-import type { FieldRow } from '../model/object-editor.js';
+import { noticeText, withNoticeText, type FieldRow } from '../model/object-editor.js';
 import { workflowOf } from '../model/access-editor.js';
 import { Choice } from './choice.js';
 import { ConditionEditor } from './condition-editor.js';
@@ -63,11 +63,12 @@ export function EmailsEditor({
           /** An email needs a subject and a text: an emptied box goes back. */
           const words = (key: 'subject' | 'text') => ({
             'aria-label': of(t(key === 'subject' ? 'studio.sendSubject' : 'studio.sendText', lang)),
-            defaultValue: e[key],
+            defaultValue: noticeText(e[key], lang),
             onBlur: (x: { target: { value: string } }) => {
               const v = x.target.value.trim();
-              if (!v) x.target.value = e[key];
-              else if (v !== e[key].trim()) set({ [key]: v });
+              const was = noticeText(e[key], lang);
+              if (!v) x.target.value = was;
+              else if (v !== was.trim()) set({ [key]: withNoticeText(e[key], v, lang) });
             },
           });
           return (

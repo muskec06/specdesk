@@ -284,7 +284,7 @@ export function createPeople(db: Db, opts: PeopleOptions) {
     /** Adds a person; the link is there when they still have to choose a password. */
     async add(
       who: Actor,
-      input: { email: string; full_name?: string; roles: readonly string[] },
+      input: { email: string; full_name?: string; roles: readonly string[]; lang?: string },
     ): Promise<{ person: Person; link?: LinkResult }> {
       const wanted = checkRoles(input.roles);
       const email = input.email.trim();
@@ -304,7 +304,14 @@ export function createPeople(db: Db, opts: PeopleOptions) {
               'PL029',
               `'${email}' has an account in another tenant`,
             );
-        } else user = await pf.createUser({ email, ...(name ? { full_name: name } : {}) });
+          if (input.lang && !(await pf.userLang(user.id)))
+            await pf.setUserLang(user.id, input.lang);
+        } else
+          user = await pf.createUser({
+            email,
+            ...(name ? { full_name: name } : {}),
+            ...(input.lang ? { lang: input.lang } : {}),
+          });
         await pf.addMember(who.tenantId, user.id, wanted);
         await audit(tx, who, user.id, 'insert', {
           email: [null, user.email],

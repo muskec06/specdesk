@@ -8,11 +8,11 @@ import { useId, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { Button, IconButton } from '../components/button.js';
 import { Avatar, Badge, ErrorState, Spinner, type Tone } from '../components/feedback.js';
-import { Checkbox, Input } from '../components/fields.js';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
-import { type Lang } from '../i18n.js';
+import { LANG_NAMES, appLangs, type Lang } from '../i18n.js';
 import { peopleError, peopleView, personHistory, type PersonRow } from '../model/people.js';
 import { roleLabel } from '../model/role-label.js';
 import type { LinkResult, PersonItem } from '../model/source.js';
@@ -82,7 +82,7 @@ export function PeoplePage() {
       void client.invalidateQueries({ queryKey: ['members'] });
     }
   };
-  const add = (input: { email: string; full_name?: string; roles: string[] }) =>
+  const add = (input: { email: string; full_name?: string; roles: string[]; lang?: string }) =>
     run(async () => {
       const { person, link } = await api.add(input);
       setFresh({ name: nameOf(person), email: person.email, link });
@@ -413,16 +413,23 @@ function AddDialog({
   onClose,
   onAdd,
 }: FormDialogProps & {
-  onAdd: (input: { email: string; full_name?: string; roles: string[] }) => void;
+  onAdd: (input: { email: string; full_name?: string; roles: string[]; lang?: string }) => void;
 }) {
   const form = useId();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
+  const langs = appLangs(useApp().model);
+  const [reads, setReads] = useState<Lang>(langs[0]!);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const full = name.trim();
-    onAdd({ email: email.trim(), ...(full ? { full_name: full } : {}), roles: picked });
+    onAdd({
+      email: email.trim(),
+      ...(full ? { full_name: full } : {}),
+      roles: picked,
+      ...(langs.length > 1 ? { lang: reads } : {}),
+    });
   };
   return (
     <Dialog
@@ -461,6 +468,18 @@ function AddDialog({
           {t('people.fullName', lang)}
           <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        {langs.length > 1 ? (
+          <label className="flex flex-col gap-1 text-sm">
+            {t('print.language', lang)}
+            <NativeSelect value={reads} onChange={(e) => setReads(e.target.value as Lang)}>
+              {langs.map((l) => (
+                <option key={l} value={l}>
+                  {LANG_NAMES[l]}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        ) : null}
         <RoleBoxes roles={roles} value={picked} onChange={setPicked} lang={lang} />
         {error ? <ErrorState lang={lang} lines={[error]} /> : null}
       </form>

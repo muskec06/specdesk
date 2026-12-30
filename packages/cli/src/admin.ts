@@ -35,16 +35,16 @@ import type { CliResult } from './index.js';
 
 export const ADMIN_USAGE = [
   'usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)',
-  '  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role',
+  '  init <app-dir> --email <e> [--tenant <name>] [--lang <l>]   first run: tenant + admin with every app role',
   '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
   '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
   '  take-out <app-dir> --out <file.zip> [--tenant <id>]   everything of one organisation',
   '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
   '  keeping <app-dir>                               records past their keeping time, and what is on',
   '  create-tenant <name>',
-  '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
+  '  create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password',
   '  set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one',
-  '  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant',
+  '  add-member <tenant-id> <email> <role,role> [--lang <l>] [--shared]   shared: an account of another tenant',
   '  reset-second-step <email>                  for an admin without device and recovery codes',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
   '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
@@ -123,6 +123,7 @@ export async function adminCommand(
       options: {
         pglite: { type: 'string' },
         name: { type: 'string' },
+        lang: { type: 'string' },
         password: { type: 'string' },
         roles: { type: 'string' },
         'key-name': { type: 'string' },
@@ -159,6 +160,8 @@ export async function adminCommand(
   } else if (pos.length !== arity) return usage(`${cmd} needs ${arity} argument(s)`);
   const days = parsed.values.days === undefined ? undefined : Number(parsed.values.days);
   if (days !== undefined && !(days > 0)) return usage(`invalid --days '${parsed.values.days}'`);
+  if (parsed.values.lang !== undefined && !/^[a-z]{2}$/.test(parsed.values.lang))
+    return usage(`--lang is a language of two letters, e.g. tr, not '${parsed.values.lang}'`);
   const status = parsed.values.status;
   if (status !== undefined && !['queued', 'sent', 'failed'].includes(status))
     return usage(`invalid --status '${status}' (queued, sent, failed)`);
@@ -267,6 +270,7 @@ export async function adminCommand(
           email: parsed.values.email!,
           password,
           ...(parsed.values.name === undefined ? {} : { full_name: parsed.values.name }),
+          ...(parsed.values.lang === undefined ? {} : { lang: parsed.values.lang }),
         });
         await pf.addMember(t.id, u.id, roles);
         const lines = [`tenant ${t.id} ${t.name}`, `admin ${u.email} roles ${roles.join(',')}`];
@@ -308,6 +312,7 @@ export async function adminCommand(
           email: pos[0]!,
           ...(password === undefined ? {} : { password }),
           ...(parsed.values.name === undefined ? {} : { full_name: parsed.values.name }),
+          ...(parsed.values.lang === undefined ? {} : { lang: parsed.values.lang }),
         });
         const note = password === undefined ? ' (no password: API keys only)' : '';
         return { code: 0, stdout: `user ${u.id} ${u.email}${note}`, stderr: '' };
@@ -406,6 +411,7 @@ export async function adminCommand(
               '  hint: ask the owner if the account is theirs and to reset the password, then add --shared',
           );
         await pf.addMember(pos[0]!, u.id, roles);
+        if (parsed.values.lang !== undefined) await pf.setUserLang(u.id, parsed.values.lang);
         return { code: 0, stdout: `member ${u.email} roles ${roles.join(',')}`, stderr: '' };
       }
       case 'reset-second-step': {

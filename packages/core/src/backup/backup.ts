@@ -19,6 +19,7 @@ import { countOf } from '../data/naming.js';
 import { ident, sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { FileStore } from '../files/store.js';
+import { keepNames } from '../data/old-names.js';
 import { applyMigration } from '../migrate/store.js';
 import { CHAINED_SINCE, PLATFORM_SCHEMA_VERSION, checkPlatformSchema } from '../platform/schema.js';
 import { toPhysical } from '../schema/physical.js';
@@ -359,6 +360,8 @@ async function fill(
       tenants.push(...rows.map((j) => (JSON.parse(j) as { id: string }).id));
   const result: RestoreResult = { header, tenants, tables: 0, rows: 0, files: 0, dropped };
   await db.transaction(async (tx) => {
+    // The migration above noted those of this spec: the backup brings its own, and more.
+    await tx.query(sql`DELETE FROM sd_core.old_names`);
     for (const t of await insertOrder(
       tx,
       [...data.keys()].filter((t) => existing.has(t)),
@@ -390,6 +393,7 @@ async function fill(
       }
     }
     for (const t of data.keys()) if (!existing.has(t)) dropped.push(t);
+    await keepNames(tx, model);
     if (header.platform_schema < CHAINED_SINCE) await sealAudit(tx);
   });
   if (!data.has(SERIES)) await countAgain(db, model);

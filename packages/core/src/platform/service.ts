@@ -294,6 +294,8 @@ export function createPlatform(db: Db) {
       email: string;
       password?: string;
       full_name?: string;
+      /** Of the screens, notices and emails; none: the first of the app until they choose. */
+      lang?: string;
     }): Promise<User> {
       const email = input.email.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -305,8 +307,8 @@ export function createPlatform(db: Db) {
       if (dup) throw new PlatformError('user.email', 'PL002', `'${email}' is already registered`);
       const id = uuidv7();
       const hash = input.password === undefined ? null : await hashPassword(input.password);
-      await db.query(sql`INSERT INTO sd_core.users (id, email, full_name, password_hash)
-        VALUES (${id}, ${email}, ${input.full_name ?? null}, ${hash})`);
+      await db.query(sql`INSERT INTO sd_core.users (id, email, full_name, password_hash, lang)
+        VALUES (${id}, ${email}, ${input.full_name ?? null}, ${hash}, ${input.lang ?? null})`);
       return { id, email, full_name: input.full_name ?? null, active: true };
     },
 

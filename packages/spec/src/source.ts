@@ -42,6 +42,15 @@ export class SourceFile {
     this.data = doc.errors.length ? undefined : doc.toJS();
   }
 
+  /** Places told already as unreadable: what is missing there now is no mistake of its own. */
+  private readonly unread = new Set<string>();
+
+  /** The part at `path` could not be read and is told; what holds it lacks it from now on. */
+  leftOut(path: readonly PathSeg[]): void {
+    this.unread.add(JSON.stringify(path));
+    if (path.length > 2) this.unread.add(JSON.stringify(path.slice(0, -1)));
+  }
+
   /**
    * Position of the value at `path` (or of its key with `key: true`).
    * Falls back to the deepest existing ancestor.
@@ -78,6 +87,7 @@ export class SourceFile {
     message: string,
     opts: { key?: boolean; hint?: string | undefined } = {},
   ): void {
+    if (this.unread.has(JSON.stringify(path))) return;
     const { line, col } = this.at(path, opts);
     const d: Diagnostic = { file: this.path, line, col, code, message };
     if (opts.hint !== undefined) d.hint = opts.hint;

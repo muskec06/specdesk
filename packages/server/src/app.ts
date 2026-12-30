@@ -832,6 +832,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         passwordLogin: opts.passwordLogin ?? true,
         limiter,
         onError: (e) => app.log.error(e),
+        languages: model.app.languages ?? ['en', 'tr'],
       });
 
       // Liveness and readiness for containers (D-118): public, touches the database.

@@ -10,6 +10,12 @@ import { SEND_REF, SEND_TO_MAX } from './company-text.js';
 export const EMAIL_ON_CREATE = 'create';
 
 const ref = z.string().min(1);
+/** One text, or one for each language of the app. */
+const words = (max: number) =>
+  z.union([
+    z.string().min(1).max(max),
+    z.record(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/), z.string().min(1).max(max)),
+  ]);
 
 export const emailSchema = z.strictObject({
   /** `create` or a transition; without it `date` with `before` or `after`. */
@@ -22,12 +28,23 @@ export const emailSchema = z.strictObject({
   /** Text fields with the addresses: `email`, or `customer.email` through a link. */
   to: z.union([ref, z.array(ref).min(1).max(SEND_TO_MAX)]),
   /** Templates: `{field}`, `{link.field}`, `{company.name}`. */
-  subject: z.string().min(1).max(200),
-  text: z.string().min(1).max(5000),
+  subject: words(200),
+  text: words(5000),
   /** A print view whose PDF goes with it. */
   print: z.string().optional(),
 });
 export type EmailInput = z.infer<typeof emailSchema>;
+
+export type EmailText = string | Record<string, string>;
+/** The texts of a subject or a body, in whichever language. */
+export const emailTexts = (x: EmailText): string[] =>
+  typeof x === 'string' ? [x] : Object.values(x);
+/** The one in `lang`, else in the first language of the app. */
+export const emailIn = (x: EmailText, lang: string, first = 'en'): string =>
+  typeof x === 'string' ? x : (x[lang] ?? x[first] ?? Object.values(x)[0] ?? '');
+/** Whether it speaks a language in both: a text for everybody does not change with the reader. */
+export const emailSpeaks = (e: Pick<EmailRule, 'subject' | 'text'>, lang: string): boolean =>
+  [e.subject, e.text].every((x) => typeof x !== 'string' && Object.hasOwn(x, lang));
 
 export interface EmailRule {
   name: string;
@@ -37,8 +54,9 @@ export interface EmailRule {
   after?: number;
   where?: string;
   to: string[];
-  subject: string;
-  text: string;
+  /** One text for everybody, or by language: that of the member with this address. */
+  subject: EmailText;
+  text: EmailText;
   print?: string;
 }
 
@@ -46,6 +64,7 @@ export interface EmailRule {
 export const emailRefs = (e: Pick<EmailRule, 'subject' | 'text'>): string[] => [
   ...new Set(
     [e.subject, e.text]
+      .flatMap(emailTexts)
       .flatMap((x) => [...x.matchAll(SEND_REF)].map((m) => m[1]!))
       .filter((r) => !r.startsWith('company.')),
   ),

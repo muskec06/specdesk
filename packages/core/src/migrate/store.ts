@@ -5,6 +5,7 @@ import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
+import { keepNames } from '../data/old-names.js';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
 import { countLeft } from './left.js';
@@ -183,6 +184,7 @@ async function apply(
       INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
       ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);
     if (!opts.model) return plan;
+    await keepNames(tx, opts.model);
     return { ...plan, search: { ...(await createSearchIndexes(tx, opts.model, next)), dropped } };
   });
 }

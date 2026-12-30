@@ -4,6 +4,7 @@ export { createRecordSource } from './record-source.js';
 export { createHttpSource } from '../model/source.js';
 export { loadRepeats } from '../model/repeats.js';
 export { noticeTitle } from '../model/inbox.js';
+export { activityModels } from '../model/activity.js';
 export { periodLabel } from '../model/format.js';
 export { fillSilence, loadSilence } from '../model/silence.js';
 export { watchModels, type WatchModel } from '../model/watch-texts.js';

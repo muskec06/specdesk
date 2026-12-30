@@ -13,6 +13,7 @@ import { PlatformError } from '../platform/service.js';
 import type { Changes } from './audit.js';
 import { auditMisfits, type AuditMisfit } from './audit-chain.js';
 import { DataError } from './errors.js';
+import { oldNames, type OldNames } from './old-names.js';
 import { rowCondition } from './conditions.js';
 import { checkLimits, demand, historyAccess, seesHistory, type Access } from './permissions.js';
 import { readableRecord } from './record-access.js';
@@ -68,6 +69,8 @@ export interface TimelineEvent {
   user: TimelineUser | null;
   /** Workflow transition name (kinds 'transition' and 'approval'). */
   transition?: string;
+  /** What steps and options were called that the spec does not have any more. */
+  names?: OldNames;
   /** Who the user stood in for (faz-24/03c). */
   behalf_of?: TimelineUser;
   /** The file of the import that did it, or that was taken back (faz-25/02b). */
@@ -278,8 +281,15 @@ export function createTimeline(db: Db, model: SpecModel) {
     const more = rows.length > limit;
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
+    const events = shown.flatMap((r) => event(seen, r, seesTo));
+    const names = await oldNames(
+      db,
+      app,
+      seen,
+      events.map((e) => ({ ...e, ...(e.proposal ? { values: e.proposal.values } : {}) })),
+    );
     return {
-      data: shown.flatMap((r) => event(seen, r, seesTo)),
+      data: events.map((e, i) => (names[i] ? { ...e, names: names[i] } : e)),
       next: more && last ? `${last.us}~${last.id}` : null,
     };
   }

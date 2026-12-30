@@ -25,7 +25,8 @@ import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
 import { sendViews } from '../model/send.js';
 import { rememberRecord } from '../model/recent.js';
-import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
+import { stepName, withOld } from '../model/old-names.js';
+import { SourceError, type ApiIssue, type DocLike, type OldNames } from '../model/source.js';
 import {
   formView,
   farOfForm,
@@ -247,17 +248,13 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
     doc,
     newest.map((e) => e.changes),
   );
-  const show = (name: string, v: unknown, record: object | undefined) => {
+  const show = (name: string, v: unknown, record: object | undefined, old?: OldNames) => {
     const f = def.fields.find((x) => x.name === name);
-    return f ? formatValue(f, v, fmt, record) || '—' : String(v ?? '—');
+    return f ? formatValue(withOld(f, v, old), v, fmt, record) || '—' : String(v ?? '—');
   };
   const nameOf = (name: string) => {
     const f = def.fields.find((x) => x.name === name);
     return f ? label(f.label, lang) : name;
-  };
-  const transitionLabel = (name: string) => {
-    const tr = def.workflow?.transitions.find((x) => x.name === name);
-    return tr ? label(tr.label, lang) : name;
   };
   return (
     <details className={PANEL} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -276,7 +273,7 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
                   : `history.${e.action}`,
                 lang,
               )}
-              {e.transition !== undefined ? ` ${transitionLabel(e.transition)}` : null}
+              {e.transition !== undefined ? ` ${stepName(def, e.transition, lang, e.names)}` : null}
             </p>
             {e.action === 'erase' && Object.keys(e.changes).length ? (
               <p className="ml-4 text-xs">{Object.keys(e.changes).map(nameOf).join(', ')}</p>
@@ -285,7 +282,8 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
               <ul className="ml-4 list-disc text-xs">
                 {Object.entries(e.changes).map(([k, [a, b]]) => (
                   <li key={k}>
-                    {nameOf(k)}: {show(k, a, trail[i]?.[0])} → {show(k, b, trail[i]?.[1])}
+                    {nameOf(k)}: {show(k, a, trail[i]?.[0], e.names)} →{' '}
+                    {show(k, b, trail[i]?.[1], e.names)}
                   </li>
                 ))}
               </ul>

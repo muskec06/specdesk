@@ -7,9 +7,9 @@ import { Button } from '../components/button.js';
 import { Badge, ErrorState } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-account.js';
-import { label, t as uiText } from '../i18n.js';
+import { LANG_NAMES, label, t as uiText, type Lang } from '../i18n.js';
 import { stepError } from '../model/account.js';
-import { emailTitle, emailWhen } from '../model/email-rules.js';
+import { emailTitle, emailVersions, emailWhen } from '../model/email-rules.js';
 import type { EmailRuleRow } from '../model/source.js';
 import { useApp } from './context.js';
 
@@ -98,8 +98,18 @@ export function EmailsPage() {
           </div>
           {r.changed ? <p className="text-warning">{t('emails.changed', lang)}</p> : null}
           <div className="rounded-sd-sm border border-border p-2">
-            <p className="font-medium break-words">{r.rule.subject}</p>
-            <p className="break-words whitespace-pre-line">{r.rule.text}</p>
+            {emailVersions(model, r.rule).map((v) => (
+              <div
+                key={v.lang}
+                className="[&+&]:mt-2 [&+&]:border-t [&+&]:border-border [&+&]:pt-2"
+              >
+                {v.lang ? (
+                  <p className="text-xs text-muted">{LANG_NAMES[v.lang as Lang] ?? v.lang}</p>
+                ) : null}
+                <p className="font-medium break-words">{v.subject}</p>
+                <p className="break-words whitespace-pre-line">{v.text}</p>
+              </div>
+            ))}
             {r.rule.print ? (
               <p className="mt-1 text-muted">{t('emails.pdf', lang, { name: printName(r) })}</p>
             ) : null}

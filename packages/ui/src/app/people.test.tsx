@@ -85,6 +85,10 @@ describe('people screen (faz-20/02b)', () => {
     expect(await dialog.findByText('This person is already in the list.')).toBeTruthy();
     await userEvent.clear(dialog.getByLabelText('Email'));
     await userEvent.type(dialog.getByLabelText('Email'), 'fay@acme.test');
+    // The first of the app until the admin chooses (faz-38/05b).
+    const reads = dialog.getByRole('combobox', { name: 'Language' });
+    expect(reads).toHaveProperty('value', 'en');
+    await userEvent.selectOptions(reads, 'tr');
     await userEvent.click(dialog.getByRole('button', { name: 'Add' }));
     expect((await screen.findByLabelText('password link')).textContent).toBe(
       `${location.origin}/set-password#sdl_fake1`,

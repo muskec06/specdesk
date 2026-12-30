@@ -341,4 +341,18 @@ describe('people of a tenant (faz-20/02a)', () => {
     );
     await demo.close();
   });
+
+  it('writes to a new person in the language the admin chose (faz-38/05b)', async () => {
+    const body = { email: 'lale@x.test', roles: ['requester'], lang: 'tr' };
+    expect(err(await call('POST', '/_admin/people', admin, { ...body, lang: 'xx' }, mailing))).toBe(
+      '400 AP001',
+    );
+    expect((await call('POST', '/_admin/people', admin, body, mailing)).status).toBe(201);
+    const [mail] = await db.query<{ body: string; lang: string }>(
+      sql`SELECT o.body, u.lang FROM sd_core.outbox o, sd_core.users u
+        WHERE o.recipient = 'lale@x.test' AND u.email = o.recipient`,
+    );
+    expect(mail!.lang).toBe('tr');
+    expect(mail!.body).toMatch(/uygulamasına eklendiniz/);
+  });
 });

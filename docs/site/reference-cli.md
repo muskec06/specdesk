@@ -93,16 +93,16 @@ usage: specdesk upgrade <dir> --check [--pglite <path>]
 
 ```text
 usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
-  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role
+  init <app-dir> --email <e> [--tenant <name>] [--lang <l>]   first run: tenant + admin with every app role
   backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file
   restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)
   take-out <app-dir> --out <file.zip> [--tenant <id>]   everything of one organisation
   backups [<dir>]                                 backup files (default BACKUP_DIR), newest first
   keeping <app-dir>                               records past their keeping time, and what is on
   create-tenant <name>
-  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
+  create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password
   set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one
-  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant
+  add-member <tenant-id> <email> <role,role> [--lang <l>] [--shared]   shared: an account of another tenant
   reset-second-step <email>                  for an admin without device and recovery codes
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]
   integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]

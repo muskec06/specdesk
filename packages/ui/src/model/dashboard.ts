@@ -38,6 +38,7 @@ import {
   type ComponentData,
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
+import { stepName, withOld } from './old-names.js';
 import { loadAttention, type AttentionList } from './attention.js';
 import { loadStrip, type StripModel } from './status.js';
 import { tonesOf, type StateTone } from './workflow.js';
@@ -74,6 +75,7 @@ import {
   type AuditEntry,
   type DataSource,
   type DocLike,
+  type OldNames,
 } from './source.js';
 import {
   cell as valueCell,
@@ -1084,22 +1086,23 @@ async function recordBlock(
     }),
   };
   if (b.history) {
-    const show = (name: string, v: unknown) =>
+    const show = (name: string, v: unknown, old?: OldNames) =>
       def.fields.some((f) => f.name === name)
-        ? formatValue(fieldOf(def, name, o.lang), v, fmt, doc) || '—'
+        ? formatValue(withOld(fieldOf(def, name, o.lang), v, old), v, fmt, doc) || '—'
         : String(v ?? '—');
     const entries = (await source.history(b.object, doc.id)).slice(-b.history).reverse();
     out.history = entries.map((e) => {
-      const tr = e.transition && def.workflow?.transitions.find((x) => x.name === e.transition);
       return {
         at: formatValue({ ...COUNT_FIELD, name: 'at', type: 'datetime' }, e.at, fmt),
         action: e.action,
-        what: tr ? label(tr.label, o.lang) : t(`history.${e.action}`, o.lang),
+        what: e.transition
+          ? stepName(def, e.transition, o.lang, e.names)
+          : t(`history.${e.action}`, o.lang),
         changes:
           e.action === 'update' || e.action === 'transition'
             ? Object.entries(e.changes).map(
                 ([k, [a, z]]) =>
-                  `${label(fieldOf(def, k, o.lang).label, o.lang)}: ${show(k, a)} → ${show(k, z)}`,
+                  `${label(fieldOf(def, k, o.lang).label, o.lang)}: ${show(k, a, e.names)} → ${show(k, z, e.names)}`,
               )
             : [],
       };

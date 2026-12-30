@@ -1608,7 +1608,15 @@ const AUTH_PATHS: Json = {
       summary:
         'Add a person; `link` tells whether the invitation was emailed, or holds its path once',
       requestBody: bodyOf(
-        { email: { type: 'string', format: 'email' }, full_name: { type: 'string' }, roles: ROLES },
+        {
+          email: { type: 'string', format: 'email' },
+          full_name: { type: 'string' },
+          roles: ROLES,
+          lang: {
+            type: 'string',
+            description: 'of screens, notices and emails, until they choose',
+          },
+        },
         ['email', 'roles'],
       ),
       responses: {
@@ -2088,6 +2096,15 @@ const filterBody = (required: string[]): Json => ({
     },
   },
 });
+
+const OLD_NAMES: Json = {
+  type: 'object',
+  description: 'labels of a step and of options that the app does not have any more',
+  properties: {
+    transition: { type: 'object', additionalProperties: { type: 'string' } },
+    options: { type: 'object', description: 'field → value → label' },
+  },
+};
 
 const NOTIFICATION: Json = {
   type: 'object',
@@ -3213,6 +3230,7 @@ export function toOpenApi(model: SpecModel): Json {
         record_id: { type: 'string', format: 'uuid' },
         user: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
         transition: { type: 'string' },
+        names: OLD_NAMES,
         behalf_of: { allOf: [ref('TimelineUser')], description: 'who the user stood in for' },
         import: { type: 'string', description: 'file of the import that did it or was taken back' },
         changes: {
@@ -3330,6 +3348,7 @@ export function toOpenApi(model: SpecModel): Json {
     AuditEntry: {
       type: 'object',
       properties: {
+        names: OLD_NAMES,
         id: { type: 'string', format: 'uuid' },
         at: { type: 'string', format: 'date-time' },
         user_id: { type: ['string', 'null'], format: 'uuid' },

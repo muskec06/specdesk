@@ -4,7 +4,7 @@
  * permission checks, without the YAML/zod loader or file system access.
  */
 export type * from './model.js';
-export type { EmailRule } from './emails.js';
+export type { EmailRule, EmailText } from './emails.js';
 export { SEARCH_TYPES, searchFields } from './search.js';
 export {
   daySpans,

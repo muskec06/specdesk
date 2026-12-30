@@ -16,6 +16,8 @@ export interface PeopleRouteOptions {
   /** Counts "forgot password" requests, and clears the failures after a reset. */
   limiter: LoginLimiter;
   onError: (e: unknown) => void;
+  /** Those the app names; a new person may get one from the start. */
+  languages: readonly string[];
 }
 
 export function peopleRoutes(api: FastifyInstance, people: People, opts: PeopleRouteOptions): void {
@@ -38,6 +40,11 @@ export function peopleRoutes(api: FastifyInstance, people: People, opts: PeopleR
     const v = b[key];
     if (typeof v !== 'string' || !v.trim() || v.length > 320)
       throw new ApiError(key, 'AP001', `${key} must be a text`);
+    return v;
+  };
+  const language = (v: unknown): string => {
+    if (typeof v !== 'string' || !opts.languages.includes(v))
+      throw new ApiError('lang', 'AP001', `'lang' must be one of ${opts.languages.join(', ')}`);
     return v;
   };
   const roleList = (v: unknown): string[] => {
@@ -64,6 +71,7 @@ export function peopleRoutes(api: FastifyInstance, people: People, opts: PeopleR
         ? {}
         : { full_name: text(b, 'full_name') }),
       roles: roleList(b['roles']),
+      ...(b['lang'] === undefined ? {} : { lang: language(b['lang']) }),
     });
     reply.header('cache-control', 'no-store');
     return reply.code(201).send({ data: added });
