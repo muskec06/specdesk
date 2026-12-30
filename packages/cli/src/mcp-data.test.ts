@@ -216,7 +216,7 @@ describe('specdesk mcp (database and data tools)', () => {
       fields: 'title:text!,hours:int',
     });
     expect(o.text).toMatch(
-      /^wrote objects\/job.yaml, views\/job.yaml, views\/_app.yaml \(menu: \+ job\)\nok /,
+      /^wrote objects\/job.yaml, views\/job.yaml, views\/_app.yaml \(menu: \+ job\)\napp.yaml:\d+ IN002 .* 3 in objects\/job.yaml\n.*\nok /,
     );
     expect(
       (await call('scaffold', { kind: 'workflow', object: 'job', states: 'open,done' })).error,

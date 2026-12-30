@@ -87,7 +87,7 @@ it('is in the text form', async () => {
     lang: 'en',
     roles: ['approver'],
   });
-  expect(renderForm(vm!)).toMatch(/approvals approve: 1 of 2 approvals · ada@x\.test \(/);
+  expect(renderForm(vm!)).toMatch(/approvals Approve: 1 of 2 approvals · ada@x\.test \(/);
   // The last one runs it, so the fields it writes are asked about.
   expect(vm!.transitions!.find((x) => x.name === 'approve')!.sets).not.toEqual([]);
 });
@@ -115,7 +115,7 @@ it('runs for somebody the user stands in for, once more asked', async () => {
     roles: ['approver'],
   });
   expect(renderForm(vm!)).toContain('Ada for Zoe');
-  expect(renderForm(vm!)).toContain('approve (Approve for Cem) -> approved');
+  expect(renderForm(vm!)).toContain('Approve for Cem [approve] -> Approved');
   render(<App source={src} initialPath="/purchase_order/o1" />);
   await userEvent.click(await screen.findByRole('button', { name: 'Approve for Cem' }));
   await userEvent.click(
