@@ -239,7 +239,7 @@ const TYPED_HOOK = `import type { HookContext, HookDoc } from '@specdesk/core';
 import type { Objects } from './_types.d.ts';
 
 export function check_due(ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Objects, 'loan'>): void {
-  if (doc.due && doc.due < ctx.today) ctx.fail('due', 'LN001', 'the due date is in the past');
+  if (doc.due && doc.due < ctx.today) ctx.fail('due', 'XX001', 'the due date is in the past');
 }`;
 
 function hooksPage(): string {

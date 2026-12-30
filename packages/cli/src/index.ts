@@ -273,7 +273,10 @@ export async function checkDir(
     file?: string;
   } = {},
 ): Promise<CliResult> {
-  const { model, diagnostics, warnings = [], allowed } = await loadSpecDir(dir, opts.overrides);
+  const loaded = await loadSpecDir(dir, opts.overrides);
+  const { model, diagnostics, allowed } = loaded;
+  // A proposed change brings the types along when it is written.
+  const warnings = (loaded.warnings ?? []).filter((w) => !opts.overrides || w.code !== 'HK004');
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
     ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} page${model.pages.length === 1 ? '' : 's'}` : ''}`
