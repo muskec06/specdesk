@@ -126,7 +126,7 @@ describe('filters that know the record and the user', () => {
     setup('/ticket?due_at[lt]=$now');
     expect(await screen.findByText('Subject t1')).toBeTruthy();
     expect(screen.queryByText('Subject t2')).toBeNull();
-    expect(screen.getByText(/Due At before \/ less than now/i)).toBeTruthy();
+    expect(screen.getByText(/Due At before now/i)).toBeTruthy();
   });
 
   it('says which part of a date a chart led to', async () => {
