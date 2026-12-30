@@ -27,8 +27,14 @@ import {
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
-import { RECORD_USAGE, recordCommand } from './data-record.js';
-import { badServer, exportFromServer, sendCommand } from './data-server.js';
+import { RECORD_COMMANDS, RECORD_USAGE, recordCommand } from './data-record.js';
+import {
+  badServer,
+  exportFromServer,
+  importAtServer,
+  sendCommand,
+  silenceCommand,
+} from './data-server.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
@@ -38,6 +44,7 @@ export const DATA_USAGE = [
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
+  '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
   '       specdesk data import <dir> --from-db <postgresql://...|VARIABLE> --user <email>',
   '         [--schema public] [--tables a,b] [--map <table>[.<column>]=<object|field>,...] [--dry-run]',
@@ -55,13 +62,13 @@ const usage = (message: string): CliResult => ({
 });
 const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line });
 
-/** `specdesk data export`, `import` and `seed` (D-105); the rest is in data-record.ts. */
+/** `specdesk data export`, `import` and `seed` (D-105); the rest: data-record.ts, data-server.ts. */
 export async function dataCommand(
   args: readonly string[],
   env: Record<string, string | undefined> = process.env,
 ): Promise<CliResult> {
-  if (args[0] === 'transition' || args[0] === 'attach')
-    return recordCommand(args[0], args.slice(1), env);
+  const one = RECORD_COMMANDS.find((c) => c === args[0]);
+  if (one) return recordCommand(one, args.slice(1), env);
   let parsed;
   try {
     parsed = parseArgs({
@@ -87,6 +94,7 @@ export async function dataCommand(
         count: { type: 'string' },
         pool: { type: 'string' },
         server: { type: 'string' },
+        hours: { type: 'string' },
       },
     });
   } catch (e) {
@@ -95,6 +103,9 @@ export async function dataCommand(
   const token = env['SPECDESK_TOKEN'];
   if (parsed.positionals[0] === 'send')
     return sendCommand(parsed.positionals.slice(1), parsed.values.server, token);
+  if (parsed.positionals[0] === 'silence')
+    return silenceCommand(parsed.positionals.slice(1), parsed.values.server, token);
+  if (parsed.values.hours !== undefined) return usage('--hours goes with data silence');
   const [sub, dir, object, ...extra] = parsed.positionals;
   if (sub !== 'export' && sub !== 'import' && sub !== 'seed')
     return usage(`unknown data command '${sub ?? ''}'`);
@@ -127,12 +138,20 @@ export async function dataCommand(
     return usage(`unknown format '${format}'`);
   if (format === 'xlsx' && !v.out) return usage('data export --format xlsx needs --out <file>');
   if (v.server !== undefined) {
-    if (sub !== 'export')
-      return usage(`data ${sub} works on the database, not at a server; --server goes with export`);
+    if (sub === 'seed' || moves)
+      return usage(
+        `data ${moves ? 'import --from-db' : sub} works on the database, not at a server`,
+      );
     if (v.user ?? v.tenant ?? v.pglite)
       return usage('the server knows the user by the key, and has the database');
     const bad = badServer(v.server, token);
     if (bad) return usage(bad);
+    if (csvFile !== undefined)
+      return importAtServer(v.server, token!, object!, csvFile, {
+        dryRun: v['dry-run'] ?? false,
+        ...(v.upsert ? { upsert: v.upsert } : {}),
+        ...(v.sheet ? { sheet: v.sheet } : {}),
+      });
     return exportFromServer(v.server, token!, object!, {
       filter: v.filter ?? '',
       format,

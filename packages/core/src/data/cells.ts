@@ -104,3 +104,20 @@ export const plain = (s: string): string =>
     .normalize('NFKD')
     .replace(/ı/g, 'i')
     .replace(/[^\p{L}\p{N}]/gu, '');
+
+const placesOf = new Map<string, number>();
+/** Decimals of an amount in this currency: 2 of euro, none of yen, 3 of dinar. */
+export function placesOfCurrency(currency: string): number {
+  let n = placesOf.get(currency);
+  if (n === undefined) {
+    try {
+      n =
+        new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+          .maximumFractionDigits ?? 2;
+    } catch {
+      n = 2;
+    }
+    placesOf.set(currency, n);
+  }
+  return n;
+}

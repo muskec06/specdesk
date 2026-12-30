@@ -18889,6 +18889,10 @@
           "updated": {
             "type": "integer"
           },
+          "unchanged": {
+            "type": "integer",
+            "description": "found, and already as the file says"
+          },
           "columns": {
             "type": "array",
             "items": {

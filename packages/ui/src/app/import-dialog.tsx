@@ -231,6 +231,7 @@ export function ImportDialog({
         {done ? (
           <p role="status" className="text-success">
             {t('import.done', lang, { i: done.inserted, u: done.updated })}
+            {unchanged(done, lang)}
           </p>
         ) : null}
         {done && source.imports && source.undoImport ? <ImportList def={def} /> : null}
@@ -238,6 +239,9 @@ export function ImportDialog({
     </Dialog>
   );
 }
+
+const unchanged = (r: ImportResult, lang: Lang): string =>
+  r.unchanged ? t('import.same', lang, { n: r.unchanged }) : '';
 
 function Check({
   def,
@@ -342,7 +346,8 @@ function Check({
       {result.ok ? (
         <p role="status" className={result.rows ? 'text-success' : 'text-warning'}>
           {result.rows
-            ? t('import.ready', lang, { n: result.rows, i: result.inserted, u: result.updated })
+            ? t('import.ready', lang, { n: result.rows, i: result.inserted, u: result.updated }) +
+              unchanged(result, lang)
             : t('import.empty', lang)}
         </p>
       ) : (

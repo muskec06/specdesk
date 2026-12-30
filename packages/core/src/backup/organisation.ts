@@ -11,7 +11,7 @@ import { join as joinPath } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import { currencyOf, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { csvCell, csvText, linkTitles, TEXT_TYPES } from '../data/export.js';
 import { recordTitle } from '../data/record-access.js';
 import { createRecordService, type Doc } from '../data/records.js';
@@ -285,7 +285,9 @@ export async function takeOrganisationOut(
             [
               r.id,
               r.record_name,
-              ...fields.map((f) => csvText(f, r[f.name], titles, def.timezone)),
+              ...fields.map((f) =>
+                csvText(f, r[f.name], titles, def.timezone, currencyOf(f, r, model.app.currency)),
+              ),
             ],
             [true, true, ...fields.map((f) => TEXT_TYPES.has(f.type))],
           );

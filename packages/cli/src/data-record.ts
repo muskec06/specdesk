@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * `specdesk data transition` and `data attach` (faz-35/06, D-351): one step or one file of a
- * record, with the rights of a user of the database or of an API key at a running server.
+ * `specdesk data insert`, `update` (faz-37/03), `transition` and `attach` (faz-35/06, D-351): one
+ * record, one step or one file of it, with the rights of a user of the database or of an API key at a running server.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
@@ -27,10 +27,14 @@ import { actingUser } from './acting-user.js';
 import { fileStoreFor } from './serve.js';
 
 export const RECORD_USAGE = [
+  '       specdesk data insert <dir> <object> --values <json> --user <email>',
+  '       specdesk data update <dir> <object> <record> --values <json> --user <email>',
+  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
-  '  record: its number, title, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
+  '       specdesk data silence <dir> <signal|object> <record|key> [--server <url>]   (where a person silences its alerts)',
+  '  record: its number, title, unique value, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
   '  for a server that runs (a --pglite folder is open in one program at a time)',
   '  --tenant <id> with every data command: which organisation, for a user of several',
 ];
@@ -65,12 +69,20 @@ export async function find(at: Where, def: ObjectDef, ref: string): Promise<Doc 
   const value = encodeURIComponent(ref);
   const [numbered] = await at.list(`limit=1&record_name=${value}`);
   if (numbered) return numbered;
+  // Who may not read the field is told of no record, not of the field.
+  const by = (field: string) =>
+    at.list(`limit=6&${field}=${value}`).catch((e: unknown) => {
+      if (e instanceof DataError || e instanceof ValidationError || e instanceof Refused) return [];
+      throw e;
+    });
+  // A value that only one record can have, as a code.
+  for (const f of def.fields) {
+    if (!f.unique || f.type !== 'text' || f.hidden) continue;
+    const [one, ...more] = await by(f.name);
+    if (one && !more.length) return one;
+  }
   if (!def.title_field) return none;
-  // Who may not read the title is told of no record, not of the field.
-  const titled = await at.list(`limit=6&${def.title_field}=${value}`).catch((e: unknown) => {
-    if (e instanceof DataError || e instanceof ValidationError || e instanceof Refused) return [];
-    throw e;
-  });
+  const titled = await by(def.title_field);
   if (titled.length < 2) return titled[0] ?? none;
   const names = titled.slice(0, 5).map((d) => d.record_name);
   return `${none.replace('not found', 'is not one alone')}\n  hint: ${names.join(', ')}${titled.length > 5 ? ', ...' : ''}`;
@@ -90,6 +102,8 @@ export interface Where {
   list(query: string): Promise<Doc[]>;
   transition(doc: Doc, name: string, values: Record<string, unknown>): Promise<Doc>;
   attach(doc: Doc, field: string, file: string): Promise<Doc>;
+  insert(values: Record<string, unknown>): Promise<Doc>;
+  update(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
 }
 
 export class Refused extends Error {}
@@ -115,8 +129,10 @@ export function atServer(server: string, token: string, object: string): Where {
     };
     if (res.ok && json.data !== undefined) return json.data;
     throw new Refused(
-      json.errors?.map((e) => `${e.target} ${e.code} ${e.message}`).join('\n') ??
-        `${server} answered ${res.status}`,
+      json.errors
+        // Shown in a terminal: it does not get to steer it.
+        ?.map((e) => `${e.target} ${e.code} ${e.message}`.replace(/\p{Cc}/gu, ' '))
+        .join('\n') ?? `${server} answered ${res.status}`,
     );
   };
   return {
@@ -139,6 +155,14 @@ export function atServer(server: string, token: string, object: string): Where {
         new Uint8Array(readFileSync(file)),
         typeOf(file),
       ),
+    insert: (values) => call('POST', '', JSON.stringify(values), 'application/json'),
+    update: (doc, values) =>
+      call(
+        'PATCH',
+        `/${doc.id}`,
+        JSON.stringify({ ...values, version: doc.version }),
+        'application/json',
+      ),
   };
 }
 
@@ -148,8 +172,17 @@ const said = (def: ObjectDef, doc: Doc): string => {
   return `${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`;
 };
 
+export const RECORD_COMMANDS = ['insert', 'update', 'transition', 'attach'] as const;
+type RecordCommand = (typeof RECORD_COMMANDS)[number];
+const NEEDS: Record<RecordCommand, string> = {
+  insert: "<dir> <object> --values '<json>'",
+  update: "<dir> <object> <record> --values '<json>'",
+  transition: '<dir> <object> <record> <transition>',
+  attach: '<dir> <object> <record> <field> <file>',
+};
+
 export async function recordCommand(
-  sub: 'transition' | 'attach',
+  sub: RecordCommand,
   args: readonly string[],
   env: Record<string, string | undefined>,
 ): Promise<CliResult> {
@@ -171,16 +204,14 @@ export async function recordCommand(
     return usage((e as Error).message.split('\n')[0]!);
   }
   const { values: v, positionals } = parsed;
-  const [dir, object, ref, what, file, ...extra] = positionals;
-  if (!dir || !object || !ref || !what || extra.length || (sub === 'attach') !== !!file)
-    return usage(
-      sub === 'attach'
-        ? 'data attach needs <dir> <object> <record> <field> <file>'
-        : 'data transition needs <dir> <object> <record> <transition>',
-    );
+  const [dir = '', object = '', ref = '', what = '', file] = positionals;
+  const many = { insert: 2, update: 3, transition: 4, attach: 5 }[sub];
+  const writes = sub === 'insert' || sub === 'update';
+  if (positionals.length !== many || positionals.includes('') || (writes && v.values === undefined))
+    return usage(`data ${sub} needs ${NEEDS[sub]}`);
   if (sub === 'attach' && v.values !== undefined)
-    return usage('--values goes with data transition');
-  if (sub === 'transition' && v.files !== undefined) return usage('--files goes with data attach');
+    return usage('--values goes with data insert, update and transition');
+  if (sub !== 'attach' && v.files !== undefined) return usage('--files goes with data attach');
   let values: Record<string, unknown> = {};
   if (v.values !== undefined) {
     try {
@@ -191,6 +222,7 @@ export async function recordCommand(
       return usage(`--values takes an object in JSON: '{"reason":"broken"}'`);
     }
   }
+  if (sub === 'update' && !Object.keys(values).length) return usage('--values names no field');
   if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
@@ -215,8 +247,12 @@ export async function recordCommand(
       `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
     );
   const act = async (at: Where): Promise<CliResult> => {
+    if (sub === 'insert')
+      return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };
     const doc = await find(at, def, ref);
     if (typeof doc === 'string') return fail(doc);
+    if (sub === 'update')
+      return { code: 0, stdout: `updated ${said(def, await at.update(doc, values))}`, stderr: '' };
     const flow = sub === 'transition' ? def.workflow : undefined;
     const state = flow && String(doc[flow.field]);
     const step = flow?.transitions.find((t) => t.name === what);
@@ -278,6 +314,9 @@ async function onDatabase(
         records.transition(ctx, object, doc.id, name, doc.version, {
           ...(Object.keys(values).length ? { values } : {}),
         }),
+      insert: (values) => records.insert(ctx, object, values),
+      update: (doc, values) =>
+        records.update(ctx, object, doc.id, { ...values, version: doc.version }),
       attach: (doc, field, file) =>
         createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
           ctx,

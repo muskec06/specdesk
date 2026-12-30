@@ -31,6 +31,7 @@ usage: specdesk <command>
   jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now
   data export|import <dir> <object> [<file.csv>] --user <email>
                                  rows to CSV/JSON, or CSV into the app (run for options)
+  data insert|update|transition|attach <dir> <object> ...   one record, also at a server
   i18n export|import <dir> --lang <l>
                                  texts as CSV for translators, or the CSV back into the spec
   openapi <dir>                  print the OpenAPI 3.1 document of the REST API
@@ -137,6 +138,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
        specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]
+         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   import: columns by field name or label; all rows or none (problems as file:line field CODE)
        specdesk data import <dir> --from-db <postgresql://...|VARIABLE> --user <email>
          [--schema public] [--tables a,b] [--map <table>[.<column>]=<object|field>,...] [--dry-run]
@@ -144,10 +146,14 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   each object whole or not at all; a row that was moved before is not moved again
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
+       specdesk data insert <dir> <object> --values <json> --user <email>
+       specdesk data update <dir> <object> <record> --values <json> --user <email>
+  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
-  record: its number, title, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
+       specdesk data silence <dir> <signal|object> <record|key> [--server <url>]   (where a person silences its alerts)
+  record: its number, title, unique value, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
   for a server that runs (a --pglite folder is open in one program at a time)
   --tenant <id> with every data command: which organisation, for a user of several
 ```

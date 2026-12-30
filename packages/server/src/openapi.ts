@@ -3105,6 +3105,7 @@ export function toOpenApi(model: SpecModel): Json {
         rows: { type: 'integer' },
         inserted: { type: 'integer' },
         updated: { type: 'integer' },
+        unchanged: { type: 'integer', description: 'found, and already as the file says' },
         columns: { type: 'array', items: { type: 'object' }, description: 'header and its field' },
         unmatched: {
           type: 'array',

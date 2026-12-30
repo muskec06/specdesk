@@ -725,30 +725,38 @@ is written: rules, hooks and rights hold as for a form.
   another file is refused with its cell. 15 MB and 100 000 rows at most.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON
   `{ csv, columns: { "Shelf": null, "What": "item_name" }, values: { "unit": { "boxes": "pcs" } } }`;
-  `?dry_run=true` only checks. An Excel file goes into `xlsx` as base64 in place of `csv`.
+  `?dry_run=true` only checks. A record that is as the file says already is not written, and counted as unchanged. An Excel file goes into `xlsx` as base64 in place of `csv`.
 - The window lists the earlier imports of the object, and "Take back" undoes one as a whole: what it added
   is deleted (and can be restored), what it updated gets its values from before. Rights and hooks hold as
   for a form. If a record was changed since, nothing is written and the record is named. Over the API:
   `GET /<object>/_imports`, `POST /<object>/_imports/<id>/_undo`. A record's activity names the file.
 
 "Export" writes the list as it is filtered, as Excel or CSV (`GET /<object>?format=xlsx`). In Excel amounts
-and days are numbers and dates, times stand on the app's clock, and an import reads the file back.
+and days are numbers and dates, times stand on the app's clock, and an import reads the file back. In CSV an amount has the
+decimals of its currency: `12.50` euro, `1250` yen.
 
 ## From the command line
 
 What a person does on a record, a script or an agent does with the same rights and the same rules:
 
 ```bash
+specdesk data insert shop item --values '{"item_code":"BOLT-10","item_name":"Bolt","unit":"pcs"}' --user ann@example.com --pglite .data/shop
+specdesk data update shop item BOLT-10 --values '{"item_name":"Bolt M10"}' --user ann@example.com --pglite .data/shop
 specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@example.com --pglite .data/shop
 specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
 ```
 
-A local database is open in one program at a time. While its server runs, both take `--server http://localhost:3000` in
-place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
-it prints the screen that the user of the key sees, with live values. And so does
-`specdesk data export`.
+A link in `--values` is the number, the title or a unique value of its record.
 
-A record is meant by its number, by its title when only one has it, by its id, or by `@3`, the third of its list.
+A local database is open in one program at a time. While its server runs, all of them take `--server http://localhost:3000` in
+place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
+it prints the screen that the user of the key sees, with live values. And so do
+`specdesk data export` and `specdesk data import`, so that a program with a key needs no HTTP of its own.
+
+Who silenced an alert is a name that others read, so a person does it: `specdesk data silence shop <signal or object> <record>`
+refuses, and gives the address of the page to do it on.
+
+A record is meant by its number, by a unique value such as a code, by its title when only one has it, by its id, or by `@3`, the third of its list.
 
 An object that gets `naming` later has records without a number. `specdesk db apply` says how many, and
 `specdesk db number shop order` gives them theirs, in the order they were made; the history of each says so.

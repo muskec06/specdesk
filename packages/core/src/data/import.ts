@@ -13,7 +13,16 @@ import { faultOf } from '../db/faults.js';
 import { HookError, HookFailure, hookFailed } from '../hooks/types.js';
 import { readXlsx } from '../xlsx/read.js';
 import { SHEET_TEXT_MAX } from '../xlsx/write.js';
-import { FALSE, TRUE, commaNumbers, plain, readDay, slashOrder, type SlashOrder } from './cells.js';
+import {
+  FALSE,
+  TRUE,
+  commaNumbers,
+  placesOfCurrency,
+  plain,
+  readDay,
+  slashOrder,
+  type SlashOrder,
+} from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
 import { TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
@@ -123,6 +132,8 @@ export interface ImportResult {
   rows: number;
   inserted: number;
   updated: number;
+  /** Records found by the key that are as the file says already; nothing was written for them. */
+  unchanged: number;
   /** Column header → field name (undefined: not imported). */
   columns: {
     header: string;
@@ -152,17 +163,31 @@ export function formatImport(r: ImportResult, file = 'import.csv'): string {
   const skipped = r.columns.filter((c) => c.skipped).map((c) => c.field);
   if (skipped.length && r.ok) lines.push(`skipped (not writable): ${skipped.join(', ')}`);
   const n = r.issues.length;
+  const same = r.unchanged ? `, ${r.unchanged} unchanged` : '';
+  const none = r.unchanged > 0 && r.inserted + r.updated === 0;
   lines.push(
     !r.ok
       ? `${n}${n >= IMPORT_MAX_ISSUES ? '+' : ''} problem(s) in ${r.rows} row(s); nothing written`
-      : r.dryRun
-        ? `dry run ok: ${r.rows} row(s), ${r.inserted} to insert, ${r.updated} to update; nothing written`
-        : `ok: ${r.rows} row(s), ${r.inserted} inserted, ${r.updated} updated`,
+      : none
+        ? `${r.dryRun ? 'dry run ok' : 'ok'}: ${r.rows} row(s), nothing to change: the records are as the file says`
+        : r.dryRun
+          ? `dry run ok: ${r.rows} row(s), ${r.inserted} to insert, ${r.updated} to update${same}; nothing written`
+          : `ok: ${r.rows} row(s), ${r.inserted} inserted, ${r.updated} updated${same}`,
   );
   return lines.join('\n');
 }
 
 class Rollback extends Error {}
+/** The write of a row that left its record as it was, taken back. */
+class Same extends Error {}
+
+/** Whether a save changed nothing but who saved it last. */
+function same(before: Doc, after: Doc): boolean {
+  const own = new Set(['version', 'updated_at', 'updated_by']);
+  return Object.keys(before).every(
+    (k) => own.has(k) || !(k in after) || JSON.stringify(before[k]) === JSON.stringify(after[k]),
+  );
+}
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -228,6 +253,7 @@ export async function importRows(
     rows: data.length,
     inserted: 0,
     updated: 0,
+    unchanged: 0,
     columns: [],
     unmatched: [],
     issues: [],
@@ -337,6 +363,14 @@ export async function importRows(
     data.pop();
     result.rows = data.length;
   }
+  /** What the amount of a row is in: its own column says it, else the app. */
+  const moneyOf = (row: CsvRow, f: Field): string | undefined => {
+    const at = f.currency_field
+      ? heads.findIndex((h) => typeof h === 'object' && h.name === f.currency_field)
+      : -1;
+    const own = row.cells[at]?.trim().toUpperCase();
+    return own && /^[A-Z]{3}$/.test(own) ? own : model.app.currency;
+  };
   const missing = new Set<string>();
   const unmatched = (field: string, value: string) => {
     const k = JSON.stringify([field, norm(value)]);
@@ -378,6 +412,7 @@ export async function importRows(
             zone: def.timezone,
             options: choices.get(f.name),
             unmatched,
+            currency: moneyOf(row, f),
           });
           if (v instanceof DataError) {
             issue(row.line, f.name, v.code, v.detail);
@@ -402,10 +437,11 @@ export async function importRows(
               ).rows;
               if (found[0]) {
                 const patch = Object.fromEntries(Object.entries(values).filter(([k]) => k !== kn));
-                await svc.update(writes, object, found[0].id, {
+                const now = await svc.update(writes, object, found[0].id, {
                   ...patch,
                   version: found[0].version,
                 });
+                if (same(found[0], now)) throw new Same();
                 result.updated++;
                 return;
               }
@@ -414,12 +450,18 @@ export async function importRows(
             result.inserted++;
           });
         } catch (e) {
+          if (e instanceof Same) {
+            result.unchanged++;
+            continue;
+          }
           for (const x of rowIssues(e, object)) issue(row.line, x.target, x.code, x.message);
         }
       }
       result.ok = result.issues.length === 0;
-      if (!result.ok) result.inserted = result.updated = 0;
+      if (!result.ok) result.inserted = result.updated = result.unchanged = 0;
       if (!result.ok || !id) throw new Rollback();
+      // Nothing to take back: no entry in the list of imports.
+      if (result.unchanged && !result.inserted && !result.updated) throw new Rollback();
       await finishImport(tx, id, result);
       result.id = id;
     });
@@ -459,6 +501,7 @@ export async function importFile(
     rows: Math.max(0, rows.length - 1),
     inserted: 0,
     updated: 0,
+    unchanged: 0,
     columns: [],
     unmatched: [],
     issues: problems.map((p) => ({
@@ -506,6 +549,8 @@ async function convert(
     zone: string | undefined;
     options: Map<string, string> | undefined;
     unmatched: (field: string, value: string) => void;
+    /** Of an amount. */
+    currency: string | undefined;
   },
 ): Promise<unknown> {
   // Export guards text that starts like a formula with a quote: take it off again.
@@ -525,7 +570,8 @@ async function convert(
       const s = v.trim().replace(/\s/g, '');
       const n = how.comma ? s.replace(/\./g, '').replace(',', '.') : s;
       // 1.250 is 1250 for many people: with fewer places than that, nobody writes 1.25 so.
-      const places = placesOf(f) ?? 0;
+      const places =
+        f.type === 'money' && how.currency ? placesOfCurrency(how.currency) : (placesOf(f) ?? 0);
       if (!how.comma && !how.number && places < 3 && /^-?\d{1,3}\.\d{3}$/.test(n))
         return new DataError(
           f.name,

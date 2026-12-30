@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  currencyOf,
   isFileRef,
   markOf,
   modelFor,
@@ -12,6 +13,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec';
 import { SHEET_ROWS_MAX, xlsxFile, type SheetCell, type SheetColumn } from '../xlsx/write.js';
+import { placesOfCurrency } from './cells.js';
 import { DataError } from './errors.js';
 import { readFar } from './far.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
@@ -129,7 +131,12 @@ export async function* exportRows(
       for (const r of rows) {
         const cells = [csvCell(r.record_name, true)];
         for (const f of fields)
-          cells.push(csvCell(csvText(f, r[f.name], titles, def.timezone), TEXT_TYPES.has(f.type)));
+          cells.push(
+            csvCell(
+              csvText(f, r[f.name], titles, def.timezone, currencyOf(f, r, model.app.currency)),
+              TEXT_TYPES.has(f.type),
+            ),
+          );
         out += cells.join(',') + '\r\n';
       }
       size = out.length;
@@ -156,13 +163,27 @@ export async function* exportRows(
   if (lead || end) yield lead + end;
 }
 
+/** `10.0000` as `10.00`, or `10` in yen; an amount that has more digits keeps them all. */
+function moneyText(v: unknown, currency: string | undefined): string {
+  const text = String(v);
+  const m = currency && /^(-?\d+)(?:\.(\d*?)0*)?$/.exec(text);
+  if (!m) return text;
+  const places = placesOfCurrency(currency);
+  const digits = m[2] ?? '';
+  if (digits.length > places) return text;
+  return places ? `${m[1]!}.${digits.padEnd(places, '0')}` : m[1]!;
+}
+
 export function csvText(
   f: Field,
   v: unknown,
   titles: Map<string, string>,
   zone: string | undefined,
+  /** Of the record; without it an amount goes out as it is stored. */
+  currency?: string,
 ): string {
   if (v === null || v === undefined) return '';
+  if (f.type === 'money') return moneyText(v, currency);
   if (f.type === 'datetime') return zonedIso(new Date(v as string), zone);
   if (f.type === 'link') return titles.get(`${f.to}:${String(v)}`) ?? String(v);
   if (f.type === 'attachment')

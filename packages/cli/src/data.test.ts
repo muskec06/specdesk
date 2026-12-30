@@ -56,6 +56,10 @@ describe('specdesk data export and import', () => {
     expect(file.stdout).toBe(`wrote ${out} (2 row(s))`);
     expect(readFileSync(out, 'utf8').split('\r\n')[0]).toBe('\ufeffrecord_name,item_code');
 
+    // By its code, though that is not its title (faz-37/03).
+    const nut = ['data', 'update', APP, 'item', 'N-8', '--user', 'ann@acme.test', ...db];
+    expect((await run([...nut, '--values', '{"unit":"pcs"}'])).stdout).toMatch(/^updated item /);
+
     const imp = ['data', 'import', APP, 'item'];
     const full = join(tmp, 'all.csv');
     await run([...base, '--out', full]);
@@ -71,7 +75,7 @@ describe('specdesk data export and import', () => {
     ]);
     expect(dry.stdout.split('\n')).toEqual([
       'skipped (not writable): last_price, image',
-      'dry run ok: 2 row(s), 0 to insert, 2 to update; nothing written',
+      'dry run ok: 2 row(s), nothing to change: the records are as the file says',
     ]);
     const bad = join(tmp, 'bad.csv');
     writeFileSync(bad, 'Code,Name,Default supplier\nQ-1,Q,Nobody\n');

@@ -234,7 +234,7 @@ describe('importRows', () => {
     const r = await importRows(db, model, service, ctx, 'item', csv(text), { key: 'record_name' });
     expect(formatImport(r).split('\n')).toEqual([
       'skipped (not writable): last_price, image',
-      'ok: 3 row(s), 0 inserted, 3 updated',
+      'ok: 3 row(s), nothing to change: the records are as the file says',
     ]);
   });
 });

@@ -1104,6 +1104,8 @@ export interface ImportResult {
   rows: number;
   inserted: number;
   updated: number;
+  /** Records that are already as the file says. */
+  unchanged?: number;
   /**
    * Column header → field name (none: not in the object, with a close one as `suggested`;
    * skipped: not writable; left: left out by choice).

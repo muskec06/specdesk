@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Rows out of a running server, and a value of a signal to it (faz-36/03a). */
-import { createWriteStream } from 'node:fs';
+/** Rows out of a running server and into it, and a value of a signal to it (faz-36/03a, 37/03). */
+import { createWriteStream, readFileSync } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { formatDiagnostic, loadSpecDir, type SignalDef } from '@specdesk/spec';
+import { formatDiagnostic, loadSpecDir, type Block, type SignalDef } from '@specdesk/spec';
 import { atServer, find, Refused } from './data-record.js';
 import type { CliResult } from './index.js';
 
@@ -23,11 +24,16 @@ export const badServer = (server: string, token: string | undefined): string | u
       ? undefined
       : '--server needs an API key in SPECDESK_TOKEN';
 
-async function ask(url: string, token: string, body?: string): Promise<Response> {
+async function ask(
+  url: string,
+  token: string,
+  body?: string | Uint8Array<ArrayBuffer>,
+  type = 'application/json',
+): Promise<Response> {
   return fetch(url, {
     headers: {
       authorization: `Bearer ${token}`,
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(body === undefined ? {} : { 'content-type': type }),
     },
     ...(body === undefined ? {} : { method: 'POST', body }),
   }).catch(() => {
@@ -96,6 +102,103 @@ export async function exportFromServer(
       return fail(`the answer of ${server} was cut off; nothing written`);
     }
     return { code: 0, stdout: `wrote ${v.out} (${size} bytes)`, stderr: '' };
+  } catch (e) {
+    if (e instanceof Refused) return fail(e.message);
+    throw e;
+  }
+}
+
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** `specdesk data import ... --server <url>`: all rows or none, as in the browser. */
+export async function importAtServer(
+  server: string,
+  token: string,
+  object: string,
+  path: string,
+  v: { dryRun: boolean; upsert?: string; sheet?: string },
+): Promise<CliResult> {
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(path);
+  } catch {
+    return fail(`${path} IM006 cannot read the file`);
+  }
+  const q = new URLSearchParams({ file: basename(path) });
+  if (v.dryRun) q.set('dry_run', 'true');
+  if (v.upsert) q.set('upsert', v.upsert);
+  if (v.sheet) q.set('sheet', v.sheet);
+  const excel = bytes.subarray(0, 2).toString('latin1') === 'PK';
+  try {
+    const res = await ask(
+      `${base(server)}/${encodeURIComponent(object)}/_import?${q.toString()}`,
+      token,
+      new Uint8Array(bytes),
+      excel ? XLSX : 'text/csv',
+    );
+    const body = (await res.json().catch(() => ({}))) as Errors & {
+      data?: { ok: boolean; text: string };
+    };
+    if (!res.ok || !body.data) return fail(told(body, res.status));
+    const stdout = body.data.text.replace(/[^\P{Cc}\n]/gu, ' ');
+    return { code: body.data.ok ? 0 : 1, stdout, stderr: '' };
+  } catch (e) {
+    if (e instanceof Refused) return fail(e.message);
+    throw e;
+  }
+}
+
+/** Every block of a page, also those in groups and tabs. */
+const blocksOf = (blocks: readonly Block[]): Block[] =>
+  blocks.flatMap((b) => [
+    b,
+    ...('blocks' in b ? blocksOf(b.blocks) : []),
+    ...('tabs' in b ? b.tabs.flatMap((x) => blocksOf(x.blocks)) : []),
+  ]);
+
+/**
+ * `specdesk data silence`: others read who silenced an alert, so a person does it and no key
+ * (as the API has it, D-345); it says where.
+ */
+export async function silenceCommand(
+  args: readonly string[],
+  server: string | undefined,
+  token: string | undefined,
+): Promise<CliResult> {
+  const [dir, name, ref, ...extra] = args;
+  if (!dir || !name || !ref || extra.length)
+    return usage('data silence needs <dir> <signal or object> <record or key>');
+  const bad = server === undefined ? undefined : badServer(server, token);
+  if (bad) return usage(bad);
+  const { model, diagnostics } = await loadSpecDir(dir);
+  if (!model) return fail(diagnostics.map(formatDiagnostic).join('\n'));
+  const signals = model.app.signals ?? [];
+  const signal = signals.find((s) => s.name === name);
+  const object = model.objects.find((o) => o.name === (signal ? signal.of : name));
+  if (!signals.some((s) => (signal ? s === signal : s.of === object?.name) && s.alerts?.length))
+    return fail(
+      `${name} SG001 no signal or object with alerts '${name}'\n  hint: signals: ${
+        signals
+          .filter((s) => s.alerts?.length)
+          .map((s) => s.name)
+          .join(', ') || 'none'
+      }`,
+    );
+  const site = server?.replace(/\/+$/, '') ?? '';
+  const refused = (where: string) =>
+    fail(`${name} AU014 a person silences alerts, no command and no key: ${where}`);
+  if (!object) {
+    const pages = (model.pages ?? []).filter((p) =>
+      blocksOf(p.blocks).some((b) => 'signal' in b && b.signal === name),
+    );
+    const at = pages.map((p) => `${site}/p/${p.name}`).join(' or ');
+    return refused(at ? `beside '${ref}' on ${at}` : `no page shows '${name}'`);
+  }
+  if (server === undefined) return refused(`on the page of ${object.name} ${ref}`);
+  try {
+    const doc = await find(atServer(server, token!, object.name), object, ref);
+    if (typeof doc === 'string') return fail(doc);
+    return refused(`${site}/${object.name}/${doc.id}`);
   } catch (e) {
     if (e instanceof Refused) return fail(e.message);
     throw e;

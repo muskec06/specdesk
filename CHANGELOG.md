@@ -36,6 +36,11 @@ Phase 37 (to the last mile, being built):
 - `i18n export` also lists the names the app makes itself where a label is left out (objects, fields, options, steps, states, views,
   pages, live values, forms), and headings of forms, groups of the menu, subtitles and messages of patterns, which it left out until
   now; `import` writes their labels. `check` counts the names without one for a second language (IN002, a warning).
+- `specdesk data insert` and `data update` write one record, `data import` a file, at a database or with `--server <url>` and a key.
+- `specdesk data silence` says where a person silences an alert; no key does.
+- **Changed:** an import that finds a record as the file says leaves it alone (no new version, no entry in the history) and
+  counts it as `unchanged`; one that changes nothing at all is not in the list of imports.
+- **Changed:** amounts in CSV have the decimals of their currency (`12.50`, `1250` yen) in place of four; more digits are kept.
 - A report can have a text below its table and lines to sign on paper: `footer`, and `sign: [Prepared by, Approved by]`.
 - `paper: Letter` in app.yaml: the paper of prints, reports and the PDFs of emails, where nobody chose another.
 - The text form of a report has the subtotals of its groups, as the screen and the PDF have.

@@ -68,6 +68,37 @@ describe('specdesk data transition and attach', () => {
     expect((await step('begin', ...chief)).stderr).toMatch(/transitions: /);
   }, 60_000);
 
+  it('adds and changes a record', async () => {
+    const write = (sub: string, ...more: string[]) =>
+      dataCommand([sub, APP, 'machine', ...more, ...chief], {});
+    const values = (v: object) => ['--values', JSON.stringify(v)];
+    expect((await write('insert', ...values({ name: 'Drill', hall: 'south' }))).stdout).toMatch(
+      /^added machine /,
+    );
+    expect((await write('update', 'Drill', ...values({ hall: 'north' }))).stdout).toMatch(
+      /^updated machine /,
+    );
+    const rows = await dataCommand(
+      [
+        'export',
+        APP,
+        'machine',
+        '--names',
+        '--columns',
+        'hall',
+        '--filter',
+        'name=Drill',
+        ...chief,
+      ],
+      {},
+    );
+    expect(rows.stdout.split('\r\n')[1]).toMatch(/,north$/);
+    expect((await write('insert', ...values({ hall: 'west' }))).stderr).toMatch(/machine\.hall DV/);
+    expect((await write('update', 'Saw', ...values({ hall: 'north' }))).stderr).toMatch(/DA003/);
+    expect((await write('update', 'Drill', '--values', '{}')).stderr).toMatch(/names no field/);
+    expect((await write('insert')).stderr).toMatch(/data insert needs <dir> <object> --values/);
+  }, 60_000);
+
   it('puts a file on a record', async () => {
     const attach = (...more: string[]) =>
       dataCommand(['attach', APP, 'machine', machine, ...more, ...chief], {});
@@ -137,7 +168,8 @@ it('does the same at a running server, and shows its screens', async () => {
     const rows = (...more: string[]) =>
       dataCommand(['export', APP, 'machine', ...at, ...more], env);
     const json = JSON.parse((await rows('--format', 'json')).stdout) as { id: string }[];
-    expect(json.map((r) => r.id)).toEqual([machine]);
+    expect(json).toHaveLength(2);
+    expect(json[1]!.id).toBe(machine);
     expect((await rows('--names', '--columns', 'name', '--filter', 'name=Mill')).stdout).toBe(
       '\ufeffrecord_name,name',
     );
@@ -157,6 +189,55 @@ it('does the same at a running server, and shows its screens', async () => {
     expect((await send('warm')).stderr).toMatch(/^values/);
     expect((await send('70', 'cy@x.test')).code).toBe(1);
     expect((await send('70', 'wil@x.test', 'Mill')).stderr).toMatch(/DA003/);
+
+    // The script of a program that has a key, and no curl (faz-37/03).
+    const cli = (...a: string[]) => dataCommand([...a, ...at], env);
+    const call = await cli(
+      'insert',
+      APP,
+      'fault',
+      '--values',
+      '{"title":"Belt slips","machine":"Lathe"}',
+    );
+    expect(call.stdout).toMatch(/^added fault F-\d{4}-\d{4} is reported$/);
+    const no = call.stdout.split(' ')[2]!;
+    expect((await cli('update', APP, 'fault', no, '--values', '{"weight":"stops"}')).stdout).toBe(
+      `updated fault ${no} is reported`,
+    );
+    expect((await cli('transition', APP, 'fault', no, 'start')).stdout).toBe(
+      `fault ${no} is repair`,
+    );
+    expect((await cli('update', APP, 'fault', no, '--values', '{"weight":"bad"}')).stderr).toMatch(
+      /^fault\.weight DV/,
+    );
+    const csv = join(tmp, 'halls.csv');
+    writeFileSync(csv, 'name,hall\nLathe,south\nSaw,north\n');
+    const load = (...more: string[]) =>
+      cli('import', APP, 'machine', csv, '--upsert', 'name', ...more);
+    expect((await load('--dry-run')).stdout).toBe(
+      'dry run ok: 2 row(s), 1 to insert, 1 to update; nothing written',
+    );
+    expect((await load()).stdout).toBe('ok: 2 row(s), 1 inserted, 1 updated');
+    expect((await load()).stdout).toBe(
+      'ok: 2 row(s), nothing to change: the records are as the file says',
+    );
+    writeFileSync(csv, 'name,hall\nLathe,west\n');
+    expect(await load()).toMatchObject({
+      code: 1,
+      stdout: expect.stringMatching(/^halls\.csv:2 hall IM003 [^]*nothing written$/) as string,
+    });
+    expect((await cli('seed', APP, 'machine', '--count', '2')).stderr).toMatch(/not at a server/);
+    // Who silences an alert is a person: the command says where.
+    const quiet = `AU014 a person silences alerts, no command and no key: ${url}/machine/${machine}`;
+    for (const what of ['temperature', 'machine'])
+      expect(await cli('silence', APP, what, 'Lathe', '--hours', '4')).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: `${what} ${quiet}`,
+      });
+    expect((await cli('silence', APP, 'speed', 'Lathe')).stderr).toMatch(
+      /signals: temperature, mode/,
+    );
 
     const show = (route: string, e = env, ...more: string[]) =>
       renderCommand(['--text', APP, route, ...at, ...more], e);

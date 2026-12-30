@@ -147,6 +147,20 @@ describe('import dialog', () => {
     expect(within(dialog).getByText(/1 row ready/)).toBeTruthy();
   });
 
+  it('says how many records are as in the file already (faz-37/03)', async () => {
+    const source = setup();
+    const dialog = await open();
+    const ask = source.importFile!.bind(source);
+    source.importFile = async (...a) => ({ ...(await ask(...a)), unchanged: 2 });
+    await userEvent.upload(
+      within(dialog).getByLabelText('Excel or CSV file'),
+      csv('item_code,item_name,unit\nNUT,Nut,pcs\n'),
+    );
+    expect((await within(dialog).findByRole('status')).textContent).toMatch(
+      /1 row ready.*; 2 are already as in the file$/,
+    );
+  });
+
   it('lists earlier imports and takes one back, or names what is in the way', async () => {
     const source = setup();
     const one = (id: string, file: string) => ({
