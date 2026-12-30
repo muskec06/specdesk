@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-silence-one-of-many
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-phase-37-close
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-37-ara.md](reports/2026-12-30-faz-37-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
@@ -60,10 +60,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | done | 909d851 |
 | [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | done | 311cdba |
 | [05-a-workflow-drawn-again](steps/faz-37/05-a-workflow-drawn-again.md) | done | ac646fb |
-| [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | pending | |
+| [06-silence-one-of-many](steps/faz-37/06-silence-one-of-many.md) | done | 72969a8 |
 | [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/06 — done (72969a8)
+
+- What: bars of a signal without `of` silence one key or all: `SilenceMenu` takes `keys`, `DropdownMenu` takes items with `items` (a menu in a menu; long ones scroll).
+- `GET /_silences` lists silenced records of signals with `of` too (`ofRecords` in core live/silence.ts), for who may read them; `keySilence` (ui model/silence.ts) puts them in words for every block, `fillSilence` for the text form.
+- A key without a value: `keysThere`; `KeyInput` in the page editor offers them, `render --text` names them, `check` names keys of other blocks.
+- For the next step: 07 is the acceptance of the phase and the plan of phase 38 (docs/steps/faz-38 is written; look at it again).
+- Run: `npx vitest run packages/ui/src/node/silence-text.test.ts packages/ui/src/app/silence.test.tsx packages/server/src/silence.test.ts`
+- Decision: D-364 (extends D-357).
+- Open: the start package has 2.5 KB left of its 240; a row of a menu in a menu is tried with a mouse only in scripts/ui-signals.mjs, not in jsdom.
 
 ### faz-37/05 — done (ac646fb)
 
@@ -84,15 +94,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/page-filter-far.test.ts`
 - Decision: D-362 (changes D-355).
 - Open: a page asks for the values of a text filter each time it loads; a text to start with is set in the file, not in the studio.
-
-### faz-37/03 — done (909d851)
-
-- What: `data insert`, `data update` (data-record.ts, also with `--server`), `importAtServer`, `silenceCommand` (data-server.ts); `ImportResult.unchanged`; `csvText` writes amounts by `placesOfCurrency` (cells.ts)
-- For the next step: `find` (data-record.ts) knows a record by number, unique text, title, id or `@n`
-- Run: `npx vitest run packages/cli/src/data-record.test.ts`
-- Decision: D-361
-- Checked: the script of the acceptance run works at a running server without curl; an export of three currencies read back changes nothing
-- Left out: moving a database and seeding at a server; an update from the command line that changes nothing still makes a version
 
 ## Tried and dropped
 - (none)

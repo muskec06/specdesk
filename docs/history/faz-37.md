@@ -18,3 +18,12 @@
 - Checked: 28 to 45 rows, with and without a total: the lines to sign always share a page with the last line of the table
 - Mended: the long test of 37/01 ran out of its 20 seconds on CI (main was red from c5a76ca until this push; c5a76ca itself was pushed with three tests that expected the old words); it has 60 now
 - Left out: subtotals in CSV and Excel; a paper of its own for one report
+
+### faz-37/03 — done (909d851)
+
+- What: `data insert`, `data update` (data-record.ts, also with `--server`), `importAtServer`, `silenceCommand` (data-server.ts); `ImportResult.unchanged`; `csvText` writes amounts by `placesOfCurrency` (cells.ts)
+- For the next step: `find` (data-record.ts) knows a record by number, unique text, title, id or `@n`
+- Run: `npx vitest run packages/cli/src/data-record.test.ts`
+- Decision: D-361
+- Checked: the script of the acceptance run works at a running server without curl; an export of three currencies read back changes nothing
+- Left out: moving a database and seeding at a server; an update from the command line that changes nothing still makes a version
