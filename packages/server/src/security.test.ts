@@ -114,17 +114,15 @@ describe('an API key does not outgrow itself', () => {
 
 it('the time of a failed sign-in does not tell who has an account', async () => {
   const pf = createPlatform(db);
-  const fastest = async (email: string) => {
-    let best = Infinity;
-    for (let i = 0; i < 5; i++) {
+  const best = { 'bob@x.test': Infinity, 'nobody@x.test': Infinity };
+  // In turns: a machine that is busy for a moment is so for both.
+  for (let i = 0; i < 8; i++)
+    for (const email of ['bob@x.test', 'nobody@x.test'] as const) {
       const t = performance.now();
       await pf.checkPassword(email, 'wrong');
-      best = Math.min(best, performance.now() - t);
+      best[email] = Math.min(best[email], performance.now() - t);
     }
-    return best;
-  };
-  const known = await fastest('bob@x.test');
-  expect(await fastest('nobody@x.test')).toBeGreaterThan(known / 3);
+  expect(best['nobody@x.test']).toBeGreaterThan(best['bob@x.test'] / 3);
 });
 
 describe('object limits of a key hold beyond the record itself', () => {
