@@ -30,7 +30,9 @@ zekâ ajanlarının az token ile hatasız uygulama kurabilmesi. Ayrıntı: docs/
 ## Komutlar (Faz 0'da kurulur)
 - pnpm install                      (konteyner geçici: HER oturumun başında)
 - pnpm check                        (tsc + eslint, sessiz)
-- pnpm test                         (vitest, hızlı testler)
+- pnpm test                         (vitest, hızlı testler: push'tan önce hepsi)
+- pnpm test:changed                 (adım içinde: origin/main'den beri değişenin dokunduğu testler; --since HEAD yalnız
+                                     commit'lenmemişler, --list yalnız liste)
 - pnpm specdesk check examples/purchasing   (spec doğrulama)
 - python3 scripts/progress.py       (ilerleme özeti; rapor için ham veri)
 

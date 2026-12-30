@@ -31,6 +31,11 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 38 (sure by itself, being built):
+
+- For who works on specdesk: `pnpm test:changed` runs the tests that the files changed since `origin/main` can touch, over all
+  packages, apps and fixtures.
+
 Phase 37 (to the last mile):
 
 - `i18n export` also lists the names the app makes itself where a label is left out (objects, fields, options, steps, states, views,

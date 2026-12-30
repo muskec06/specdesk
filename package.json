@@ -11,6 +11,7 @@
     "build": "tsc -b",
     "check": "tsc -b --pretty false && tsc -p examples/purchasing/components --pretty false && tsc -p examples/inventory/components --pretty false && tsc -p examples/workshop/components --pretty false && eslint . --quiet && prettier --check . --log-level warn",
     "test": "vitest run --reporter=dot",
+    "test:changed": "node scripts/test-changed.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "specdesk": "tsc -b && node packages/cli/bin/specdesk.js",

@@ -42,6 +42,7 @@ Requires Node 22 and pnpm 10 (`corepack enable` picks the pinned version).
 pnpm install          # install workspace dependencies
 pnpm check            # type-check (tsc -b), lint (eslint), format check (prettier)
 pnpm test             # run unit tests (vitest)
+pnpm test:changed     # only those that your changes since origin/main can touch (--since <ref>, --list)
 pnpm format           # apply prettier formatting
 pnpm specdesk check <app-dir>        # validate an app spec (--json, --all)
 pnpm specdesk explain [<code>]       # explain a diagnostic code, e.g. SD030
