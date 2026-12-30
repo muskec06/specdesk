@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-a-hook-asks-the-platform
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-a-hook-knows-its-fields
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-37-faz-sonu.md](reports/2026-12-30-faz-37-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
@@ -57,7 +57,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-only-the-tests-a-change-touches](steps/faz-38/01-only-the-tests-a-change-touches.md) | done | 1a7bbce |
-| [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | pending | |
+| [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
 | [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | pending | |
 | [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | pending | |
 | [05-no-word-of-the-other-language](steps/faz-38/05-no-word-of-the-other-language.md) | pending | |
@@ -65,6 +65,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/02 — done (d156f2b)
+
+- What: `checkHookCode` (packages/spec/src/hook-check.ts) finds what a hook asks the machine (clock, chance, network, files, settings) and gives HK003; it blanks comments, texts and patterns first, code inside `${}` counts.
+- `// allow HK003: <reason>` on the line or alone before it lets it pass; `check --json` lists these under `allowed`. `hooks/_jobs.ts` is refused only clock and chance; `_shared.ts` counts as a hook.
+- For the next step: `ctx.now`, `ctx.today` are as before; the hook reference and `schema hooks` have the rule in one sentence.
+- Run: `npx vitest run packages/spec/src/hook-check.test.ts packages/cli/src/index.test.ts`
+- Decision: D-367.
+- Open: files that hooks import from outside `hooks/` are not looked at, nor a clock reached by another name (`const D = Date`); it finds mistakes, not malice.
 
 ### faz-38/01 — done (1a7bbce)
 
@@ -85,16 +94,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/import-hook.test.ts packages/core/src/migrate/left.test.ts packages/server/src/silence.test.ts`
 - Decision: D-365.
 - Open: the changed texts were not run again with a model.
-
-### faz-37/06 — done (72969a8)
-
-- What: bars of a signal without `of` silence one key or all: `SilenceMenu` takes `keys`, `DropdownMenu` takes items with `items` (a menu in a menu; long ones scroll).
-- `GET /_silences` lists silenced records of signals with `of` too (`ofRecords` in core live/silence.ts), for who may read them; `keySilence` (ui model/silence.ts) puts them in words for every block, `fillSilence` for the text form.
-- A key without a value: `keysThere`; `KeyInput` in the page editor offers them, `render --text` names them, `check` names keys of other blocks.
-- For the next step: 07 is the acceptance of the phase and the plan of phase 38 (docs/steps/faz-38 is written; look at it again).
-- Run: `npx vitest run packages/ui/src/node/silence-text.test.ts packages/ui/src/app/silence.test.tsx packages/server/src/silence.test.ts`
-- Decision: D-364 (extends D-357).
-- Open: the start package has 2.5 KB left of its 240; a row of a menu in a menu is tried with a mouse only in scripts/ui-signals.mjs, not in jsdom.
 
 ## Tried and dropped
 - (none)
