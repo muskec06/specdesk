@@ -18,8 +18,8 @@
 ### Upgrading from 0.2.0
 
 1. Run `specdesk check` with the new version on your app. It finds what is refused now: filter values the
-   API would not take (VW004, SD044), fields named `q`, `sort`, `limit` or `offset` (SD032), and copies of
-   fields that others may not see (SD048).
+   API would not take (VW004, SD044), fields named `q`, `sort`, `limit` or `offset` (SD032), copies of
+   fields that others may not see (SD048), and hooks that ask the machine for the time or another program (HK003).
 2. Read the **Breaking** notes below when you have hooks (values they write are checked), users with
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
@@ -33,6 +33,9 @@
 
 Phase 38 (sure by itself, being built):
 
+- **Breaking:** `specdesk check` refuses hooks that ask the machine for the time, for chance, for files, settings or another program
+  (HK003): use `ctx.now`, `ctx.today` and `ctx.records`, or end the line with `// allow HK003: <reason>`. An app with such a hook does
+  not start until one or the other is done. Jobs may ask other programs.
 - For who works on specdesk: `pnpm test:changed` runs the tests that the files changed since `origin/main` can touch, over all
   packages, apps and fixtures.
 

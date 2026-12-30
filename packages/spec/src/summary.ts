@@ -180,6 +180,7 @@ export function hooksSummary(): string {
     '  before_save: doc is the whole record to be written, change its fields in place (checked like user input); prev: the stored record on update (undefined on insert)',
     '  after_save, transition: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',
     'ctx: tenantId, userId, roles, now (Date), object, event, transition',
+    'time and records come from ctx only: Date.now(), new Date(), Math.random(), fetch, process.env, node:fs are refused (HK003; in a job only clock and chance)',
     "ctx.fail(field, 'XX001', message): stops the write with a field error",
     'ctx.notify({user: id} | {role: name}, title): inbox message about this record',
     'ctx.attachPdf(field, {view, lang, paper, name}): files the print as PDF (after_save, transition)',

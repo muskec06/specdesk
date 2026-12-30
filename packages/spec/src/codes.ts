@@ -264,6 +264,12 @@ export const CODES = {
     explain:
       "Hook files are loaded by Node with its type stripping: plain TypeScript whose types can simply be erased. Syntax errors and syntax that needs compiling (enum, namespace, constructor parameter properties) stop the server from loading the file.\nExample: 'enum Level { Low, High }' -> 'const Level = { Low: 0, High: 1 } as const'",
   },
+  HK003: {
+    title: 'a hook asks the machine',
+    hint: 'use ctx: now, today, records; or end the line with // allow HK003: <reason>',
+    explain:
+      "A hook gets time and records from ctx, so the same input gives the same result in a test, in a replay and on every server. In hooks/ these are refused: Date.now(), new Date() without an argument, performance.now(), Math.random(), random values of crypto, fetch, process.env, and imports of fs, child_process, net, http, https and their like. A job (hooks/_jobs.ts) may ask other programs; there only the clock and chance are refused. A line that has to do it says why in a comment on it or on the line before: // allow HK003: <reason>; check --json lists these lines.\nExample: 'doc.closed_at = new Date().toISOString()' -> 'doc.closed_at = ctx.now.toISOString()'",
+  },
   SC001: {
     title: 'bad compact field',
     hint: 'write name:type, then >target for links, =a|b for selects, ! for required',

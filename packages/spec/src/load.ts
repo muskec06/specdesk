@@ -52,6 +52,7 @@ import {
   type ObjectInput,
   type SignalInput,
 } from './schema.js';
+import { checkHookCode, type AllowedLine } from './hook-check.js';
 import { checkFieldCodes, checkViewCodes } from './code-check.js';
 import { checkForms } from './public-forms.js';
 import {
@@ -102,6 +103,8 @@ export interface LoadResult {
   diagnostics: Diagnostic[];
   /** Problems that do not stop the app (IN001), only with a model. */
   warnings?: Diagnostic[];
+  /** Lines of hooks that may ask the machine, with their reasons (HK003); only when there are any. */
+  allowed?: AllowedLine[];
 }
 
 export interface ParsedField {
@@ -150,6 +153,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const comps = readComponents(sources.filter((s) => isComponent(s.path)));
   const extra: Diagnostic[] = [...comps.diagnostics];
   const hookExports = new Map<string, Set<string>>();
+  const allowed: AllowedLine[] = [];
   for (const s of sources.filter((x) => isHook(x.path))) {
     const stem = HOOK_FILE.exec(s.path)![1]!;
     if (s.package !== undefined && stem === '_jobs')
@@ -162,6 +166,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
         hint: "move the job hooks to the app's hooks/_jobs.ts",
       });
     hookExports.set(`${s.package ?? ''}:${stem}`, exportsOf(s.text));
+    const code = checkHookCode(s.path, s.text);
+    extra.push(...code.diagnostics);
+    allowed.push(...code.allowed);
   }
   const apps: { src: SourceFile; def: AppInput }[] = [];
   const objects: ParsedObject[] = [];
@@ -359,7 +366,12 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       app?.src,
     ),
   ]);
-  return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
+  return {
+    diagnostics,
+    model,
+    ...(warnings.length ? { warnings } : {}),
+    ...(allowed.length ? { allowed } : {}),
+  };
 }
 
 /**

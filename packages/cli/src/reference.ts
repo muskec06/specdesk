@@ -243,7 +243,8 @@ function hooksPage(): string {
     GENERATED(`${types} and ${jobs}`),
     'A hook is a function exported by `hooks/<object>.ts` and named in the spec ' +
       '(`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are ' +
-      'exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Import the types with ' +
+      'exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from ' +
+      '`ctx`, never from the machine (HK003). Import the types with ' +
       "`import type { HookContext, HookDoc } from '@specdesk/core'`.",
     '## HookFn',
     block(declaration(types, 'HookFn'), 'ts'),

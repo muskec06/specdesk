@@ -816,6 +816,16 @@ input; await the calls of `ctx.records` (one
 you forget still belongs to the write, and fails it if it fails). The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
 
+A hook asks the platform, not the machine: the time is `ctx.now` (a `Date`) and `ctx.today`, records come from `ctx.records`. So
+the same input gives the same result in a test and on every server. `specdesk check` refuses `Date.now()`, `new Date()` without an
+argument, `Math.random()`, `fetch`, `process.env` and modules such as `node:fs` in `hooks/` (HK003). What another program knows is
+sent by a webhook or asked by a job in `hooks/_jobs.ts`, where only the clock and chance are refused. A line that has to do it all the
+same says why, on the line or before it, and `check --json` lists it:
+
+```ts
+const started = performance.now(); // allow HK003: measures only this function
+```
+
 ## Languages
 
 `languages: [en, tr]` in app.yaml names the languages of the app, the first is the one a plain text is in. A text in

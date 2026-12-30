@@ -114,6 +114,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | --- | --- | --- |
 | HK001 | hook not found | export a function with this name from hooks/\<object\>.ts or hooks/_shared.ts |
 | HK002 | hook file does not parse | fix the syntax; use only erasable TypeScript (no enum, namespace or parameter properties) |
+| HK003 | a hook asks the machine | use ctx: now, today, records; or end the line with // allow HK003: \<reason\> |
 
 ## JB — Jobs
 

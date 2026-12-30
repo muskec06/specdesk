@@ -136,6 +136,38 @@ describe('specdesk explain', () => {
   });
 });
 
+describe('hooks that ask the machine (HK003)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'specdesk-hk-'));
+  mkdirSync(join(dir, 'objects'));
+  mkdirSync(join(dir, 'hooks'));
+  writeFileSync(join(dir, 'app.yaml'), 'app: hk\nroles: [boss]\n');
+  writeFileSync(
+    join(dir, 'objects/doc.yaml'),
+    'object: doc\nfields: { at: datetime }\nhooks: { before_save: stamp }\npermissions: { boss: all }\n',
+  );
+  const check = async (line: string, ...opts: string[]) => {
+    writeFileSync(join(dir, 'hooks/doc.ts'), `export function stamp(ctx, doc) {\n  ${line}\n}\n`);
+    return run(['check', dir, ...opts]);
+  };
+
+  it('are refused with their place and what to use', async () => {
+    const r = await check('doc.at = new Date(Date.now());');
+    expect(r.code).toBe(1);
+    expect(r.stdout).toMatch(/hooks\/doc\.ts:2 HK003 Date\.now asks the machine/);
+    expect(r.stdout).toContain('hint: use ctx.now');
+  });
+
+  it('pass with ctx.now, in a comment and with a reason that --json lists', async () => {
+    expect((await check('doc.at = ctx.now; // not Date.now()')).code).toBe(0);
+    const line = 'doc.at = new Date(Date.now()); // allow HK003: a clock on the wall';
+    expect((await check(line)).stdout).toBe('ok hk: 1 objects, 1 fields');
+    const out = JSON.parse((await check(line, '--json')).stdout) as { allowed: object[] };
+    expect(out.allowed).toMatchObject([
+      { line: 2, what: 'Date.now', reason: 'a clock on the wall' },
+    ]);
+  });
+});
+
 describe('specdesk schema', () => {
   it('describes every field type within a small budget', async () => {
     const r = await run(['schema']);
@@ -181,7 +213,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2470); // +120 what needs no hook (23/06), +30 copies that follow (29/02)
+    expect(r.stdout.length).toBeLessThan(2610); // +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
   });
 
   it('describes the workflow language on request', async () => {
