@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-every-word
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-a-report-to-sign
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-36-faz-sonu.md](reports/2026-12-30-faz-36-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 
@@ -55,7 +55,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-every-word](steps/faz-37/01-every-word.md) | pending | |
+| [01-every-word](steps/faz-37/01-every-word.md) | done | 39ac9a3 |
 | [02-a-report-to-sign](steps/faz-37/02-a-report-to-sign.md) | pending | |
 | [03-records-at-a-server](steps/faz-37/03-records-at-a-server.md) | pending | |
 | [04-pages-by-any-field](steps/faz-37/04-pages-by-any-field.md) | pending | |
@@ -64,6 +64,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-37-close](steps/faz-37/07-phase-37-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-37/01 — done (39ac9a3)
+
+- What: `madeNames` (spec i18n.ts) gives the names an app makes itself, `i18n export`/`import` take them, IN002 counts them (`checkMadeNames`); `textEntries` also finds headings of forms, menu groups, subtitles, pattern messages; `TransitionModel.toLabel`, the text form writes `Label [name] -> State`
+- For the next step: a new translatable key has to be known to `textEntries`
+- Run: `npx vitest run packages/cli/src/i18n.test.ts`
+- Decision: D-359
+- Checked: a lift service without a label (packages/cli/fixtures/lifts) is Turkish on nine screens after one export and import
+- Left out: titles of notices and texts of emails (one text for all), names of roles, texts of packages
 
 ### faz-36/07 — done (1268d1b)
 
@@ -82,15 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/live/alerts.test.ts`
 - Decision: D-357. The rule of D-343 stays, so a first hour of a source gone mad has up to 23 notices (twelve at once, then one in five minutes); every later hour has twelve. Three servers on PostgreSQL told 35 in two hours, one server 35
 - Open: bars silence all keys they show, one of them only by a figure or the API; a block about records says nothing of a silence, their page does
-
-### faz-36/05 — done (1158b66)
-
-- What exists: `reportPdf`, `reportPaper` (ui `node/report-pdf.ts`), `reportChart` (`node/report-chart.ts`, all six charts), `filterText` (`model/filter-text.ts`, also the chips of the filter bar), `drawCompany`, `drawFoot`, `companyLogo` (`node/pdf.ts`).
-- For the next step: `ReportFile` of the server takes `{ format, lang, paper }`; `report_mails.format` is `xlsx` or `pdf`, platform schema 38.
-- Run: `npx vitest run packages/cli/src/report-pdf.test.ts` (reads the PDF back: the same numbers as the text of the screen, in both languages); to look at one: `specdesk render examples/purchasing /purchase_order/views/spend --pdf out.pdf`
-- Decision: D-356 (upright, across the page, smaller, then in parts; all filters named).
-- Fixed on the way: a demo refused the Excel file of a report.
-- Open: the page and the emails give A4; Letter only by the API (`paper=Letter`) and the command line.
 
 ## Tried and dropped
 - (none)

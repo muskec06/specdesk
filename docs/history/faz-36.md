@@ -81,3 +81,12 @@
 - Decision: D-358 (long texts on paper)
 - Checked: the gate; `scripts/breaks.mjs` not run again, no storage changed since 36/06
 - Open: the eval was not run again with the changed texts of `schema`
+
+### faz-36/05 — done (1158b66)
+
+- What exists: `reportPdf`, `reportPaper` (ui `node/report-pdf.ts`), `reportChart` (`node/report-chart.ts`, all six charts), `filterText` (`model/filter-text.ts`, also the chips of the filter bar), `drawCompany`, `drawFoot`, `companyLogo` (`node/pdf.ts`).
+- For the next step: `ReportFile` of the server takes `{ format, lang, paper }`; `report_mails.format` is `xlsx` or `pdf`, platform schema 38.
+- Run: `npx vitest run packages/cli/src/report-pdf.test.ts` (reads the PDF back: the same numbers as the text of the screen, in both languages); to look at one: `specdesk render examples/purchasing /purchase_order/views/spend --pdf out.pdf`
+- Decision: D-356 (upright, across the page, smaller, then in parts; all filters named).
+- Fixed on the way: a demo refused the Excel file of a report.
+- Open: the page and the emails give A4; Letter only by the API (`paper=Letter`) and the command line.
