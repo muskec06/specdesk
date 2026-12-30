@@ -22,7 +22,7 @@ Hours to resolve = —
 Resolved in time = —
 Internal Notes: Cedar notes for record 3.
 actions: save, delete, copy
-transitions: open -> open
+transitions: Open [open] -> Open
 >> Ticket (0) · by customer · new
 comments: none
 activity (1):

@@ -82,3 +82,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-359 | 2026-12-30 | faz-37/01 | A name the app makes itself (no label) is a text to translate, at the path its label would have; `i18n import` writes the label in both languages. IN002 counts them, one line a language, own files only. A list view called `list` is a word of the platform (List, Liste). Options that are numbers or currencies are no words. The text form writes a step as `Label [name] -> State`. | A second language had English words nobody was told of; a warning for each would bury the rest |

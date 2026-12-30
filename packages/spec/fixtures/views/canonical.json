@@ -377,7 +377,8 @@
       "object": "purchase_order",
       "name": "list",
       "label": {
-        "en": "List"
+        "en": "List",
+        "tr": "Liste"
       },
       "type": "list",
       "columns": [

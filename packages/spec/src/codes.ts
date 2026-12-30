@@ -708,6 +708,12 @@ export const CODES = {
     explain:
       "app.yaml `languages` lists the app's languages (first = default). Every label, title, footer and page text should have each of them; a missing one shows another language. This is a warning: the app still runs.\nExample: 'label: { en: Supplier }' -> 'label: { en: Supplier, tr: Tedarikçi }'",
   },
+  IN002: {
+    title: 'names without a label in a second language (warning)',
+    hint: 'specdesk i18n export <dir> --lang <l> --missing lists them; import writes their labels',
+    explain:
+      "Without a label the app makes a name itself: purchase_order -> Purchase Order. That is one language only. In an app with several `languages` the names of objects, fields, options, steps, views and pages need a label in each. One line for a language, with the files that have most.\nExample: 'options: [open]' -> 'options: [{ value: open, label: { en: Open, tr: Açık } }]'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

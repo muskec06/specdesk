@@ -162,6 +162,11 @@ function valueNode(doc: Document, parent: unknown, value: unknown, existing?: un
     node.flow = true;
     return node;
   }
+  // An option that gets a label stays on its line: `- open` -> `- { value: open, label: .. }`.
+  if (isScalar(existing) && isSeq(parent) && isMap(node)) {
+    node.flow = true;
+    return node;
+  }
   // Replacing a list or map whose items were one-line collections: new items look the same.
   if ((isSeq(existing) || isMap(existing)) && (isSeq(node) || isMap(node))) {
     const old = existing.items.map((i) => (isPair(i) ? i.value : i));

@@ -8,7 +8,7 @@ fields:
       sample: [First aid in the workshop, Fire safety for wardens, Forklift basics, Working at height, Food hygiene refresher, First aid for schools] }
   course: { type: link, to: course, label: { en: Course, tr: Kurs }, required: true }
   photo: { type: attachment, label: { en: Picture, tr: Resim }, accept: [image/*] }
-  room: { type: select, label: { en: Room, tr: Salon }, required: true, options: [hall, workshop, yard] }
+  room: { type: select, label: { en: Room, tr: Salon }, required: true, options: [{ value: hall, label: { en: Hall, tr: Salon } }, { value: workshop, label: { en: Workshop, tr: Atölye } }, { value: yard, label: { en: Yard, tr: Avlu } }] }
   starts_at: { type: datetime, label: { en: Starts, tr: Başlangıç }, required: true }
   seats: { type: int, label: { en: Seats, tr: Kontenjan }, required: true, min: 1, sample: [3, 4, 2, 5, 6] }
   taken: { type: int, label: { en: Booked, tr: Dolu }, count: booking, where: cancelled=false }

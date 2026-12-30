@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * `specdesk i18n export|import` (D-115): the app's texts as CSV (key, source, translation) so
- * translators work outside YAML; import writes through patchYaml, keeping lines and comments.
+ * translators work outside YAML; import writes through patchYaml, keeping lines and comments. Names
+ * the app makes itself are among them (D-359): their labels are written on import.
  */
 import { existsSync } from 'node:fs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseCsv } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, textEntries, type TextEntry } from '@specdesk/spec';
+import {
+  formatDiagnostic,
+  loadSpecDir,
+  madeNames,
+  textEntries,
+  type TextEntry,
+} from '@specdesk/spec';
 import { parse } from 'yaml';
 import type { CliResult } from './index.js';
 import { patchYaml } from './mcp-write.js';
@@ -32,7 +39,11 @@ interface FileTexts {
 }
 
 /** The app's YAML spec files (relative paths) with their translatable texts. */
-async function specTexts(dir: string, base: string): Promise<FileTexts[]> {
+async function specTexts(
+  dir: string,
+  base: string,
+  changed: Record<string, string> = {},
+): Promise<FileTexts[]> {
   const rel: string[] = [];
   for (const name of ['app.yaml', 'app.yml']) if (existsSync(join(dir, name))) rel.push(name);
   for (const sub of ['objects', 'views'])
@@ -45,8 +56,9 @@ async function specTexts(dir: string, base: string): Promise<FileTexts[]> {
       );
   return Promise.all(
     rel.map(async (file) => {
-      const text = await readFile(join(dir, file), 'utf8');
-      return { file, text, entries: textEntries(parse(text), base) };
+      const text = changed[join(dir, file)] ?? (await readFile(join(dir, file), 'utf8'));
+      const data: unknown = parse(text);
+      return { file, text, entries: [...textEntries(data, base), ...madeNames(data, base)] };
     }),
   );
 }
@@ -129,10 +141,14 @@ export async function i18nCommand(args: readonly string[]): Promise<CliResult> {
     const at = hit.e.path.join('.');
     const list = ops.get(hit.f) ?? [];
     // A plain string label becomes a language map: the string is the default language.
+    const both = { [base]: sourceOf(hit.e, base), [lang]: tr };
+    const value = hit.e.made?.value;
     list.push(
-      hit.e.plain
-        ? { at, set: { [base]: sourceOf(hit.e, base), [lang]: tr } }
-        : { at: `${at}.${lang}`, set: tr },
+      value !== undefined
+        ? { at: at.replace(/\.label$/, ''), set: { value, label: both } }
+        : hit.e.plain || hit.e.made
+          ? { at, set: both }
+          : { at: `${at}.${lang}`, set: tr },
     );
     ops.set(hit.f, list);
     changed++;
@@ -151,7 +167,9 @@ export async function i18nCommand(args: readonly string[]): Promise<CliResult> {
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
   if (!v['dry-run']) for (const [path, text] of Object.entries(texts)) await writeFile(path, text);
-  const left = (check.warnings ?? []).filter((w) => w.message.includes(`'${lang}'`)).length;
+  const left = (await specTexts(dir, base, texts))
+    .flatMap((f) => f.entries)
+    .filter((e) => !e.text[lang]?.trim()).length;
   const verb = v['dry-run'] ? 'would write' : 'wrote';
   return {
     code: 0,

@@ -478,6 +478,8 @@ export interface TransitionModel {
   name: string;
   label: string;
   to: string;
+  /** The state it leads to, in words. */
+  toLabel: string;
   allowed: boolean;
   reason?: string;
   /** Fields the transition sets (the form asks before running it). */
@@ -1479,11 +1481,15 @@ export function formView(
           label(def.fields.find((f) => f.name === n)?.label ?? { en: n }, o.lang),
         );
       };
+      const states = def.fields.find((f) => f.name === def.workflow!.field)?.options;
+      const stateLabel = (s: string) =>
+        label(states?.find((x) => x.value === s)?.label ?? { en: s }, o.lang);
       vm.transitions = own.map(({ transition: t, blockers }) => {
         const m: TransitionModel = {
           name: t.name,
           label: label(t.label, o.lang),
           to: t.to,
+          toLabel: stateLabel(t.to),
           allowed: blockers.length === 0,
           sets: sets(t),
           ...(t.send ? { send: t.send } : {}),
@@ -1536,6 +1542,7 @@ export function formView(
               person: p.name ?? p.email,
             }),
             to: t.to,
+            toLabel: stateLabel(t.to),
             allowed: true,
             sets: sets(t),
             behalf: p.id,

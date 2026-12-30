@@ -108,7 +108,7 @@ describe('a rule between fields', () => {
       '  a: { must: seats > 0, message: { en: Some, tr: Olsun } }\n  b: { must: seats > secret, message: { en: More } }\n',
       'languages: [en, tr]\n',
     );
-    expect((warnings ?? []).map((w) => w.code)).toEqual(['IN001']);
+    expect((warnings ?? []).map((w) => w.code)).toEqual(['IN002', 'IN001']);
     expect(model!.objects[0]!.checks).toEqual([
       { name: 'a', must: 'seats > 0', message: { en: 'Some', tr: 'Olsun' }, field: 'seats' },
       { name: 'b', must: 'seats > secret', message: { en: 'More' }, field: 'seats' },

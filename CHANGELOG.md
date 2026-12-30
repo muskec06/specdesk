@@ -31,6 +31,13 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 37 (to the last mile, being built):
+
+- `i18n export` also lists the names the app makes itself where a label is left out (objects, fields, options, steps, states, views,
+  pages, live values, forms), and headings of forms, groups of the menu, subtitles and messages of patterns, which it left out until
+  now; `import` writes their labels. `check` counts the names without one for a second language (IN002, a warning).
+- `render --text` names the steps of a workflow and the states they lead to in the language asked for: `Planla [plan] -> Planlandı`.
+
 Phase 36 (the first hour):
 
 - `scaffold workflow --states "draft > send:sent > accept:accepted | decline:declined"`: a workflow with branches from one line;

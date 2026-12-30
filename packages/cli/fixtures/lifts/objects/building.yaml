@@ -1,0 +1,4 @@
+object: building
+title_field: name
+fields: { name: { type: text, required: true }, city: text, inspected: bool }
+permissions: { office: all, technician: [read] }

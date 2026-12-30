@@ -29,18 +29,19 @@ describe('specdesk check warnings', () => {
     expect(r.code).toBe(0);
     const lines = r.stdout.split('\n').filter((l) => !l.startsWith('  '));
     expect(lines.map((l) => l.replace(`${dir}/`, ''))).toEqual([
+      "app.yaml:3 IN002 3 names have no label, so none in 'tr': 3 in objects/book.yaml",
       "objects/book.yaml:2 IN001 label has no 'tr' text",
       "objects/book.yaml:5 IN001 shelf.label has no 'tr' text",
       "views/book.yaml:6 IN001 card.title has no 'en' text",
       "views/book.yaml:8 IN001 card.footer has no 'tr' text",
-      'ok library: 1 objects, 3 fields, 1 views; 4 warnings',
+      'ok library: 1 objects, 3 fields, 1 views; 5 warnings',
     ]);
     const j = JSON.parse((await run(['check', dir, '--json'])).stdout) as {
       ok: boolean;
       warnings: { code: string }[];
     };
     expect(j.ok).toBe(true);
-    expect(j.warnings.map((w) => w.code)).toEqual(['IN001', 'IN001', 'IN001', 'IN001']);
+    expect(j.warnings.map((w) => w.code)).toEqual(['IN002', 'IN001', 'IN001', 'IN001', 'IN001']);
   });
 
   it("takes a plain text as the app's first language (D-237)", async () => {
@@ -73,11 +74,14 @@ describe('specdesk i18n', () => {
       'key,source,translation',
       'objects/book.yaml#label,Book,',
       'objects/book.yaml#fields.shelf.label,Shelf,',
+      'objects/book.yaml#fields.title.label,Title,',
+      'objects/book.yaml#fields.status.options.0.label,Open,',
+      'objects/book.yaml#fields.status.options.1.label,Closed,',
       'views/book.yaml#views.card.footer,Thanks,',
     ]);
     const out = join(dir, 'out.csv');
     expect((await run(['i18n', 'export', dir, '--lang', 'tr', '--out', out])).stdout).toBe(
-      `wrote ${out}: 8 text(s), tr`,
+      `wrote ${out}: 11 text(s), tr`,
     );
   });
 
@@ -89,17 +93,17 @@ describe('specdesk i18n', () => {
       'views/book.yaml#views.card.footer,Thanks,"Sağ olun, iyi okumalar"',
     );
     const dry = await run(['i18n', 'import', dir, file, '--lang', 'tr', '--dry-run']);
-    expect(dry.stdout).toBe('i18n tr: would write 3 text(s) in 2 file(s); 0 still missing');
+    expect(dry.stdout).toBe('i18n tr: would write 3 text(s) in 2 file(s); 3 still missing');
     expect(readFileSync(join(dir, 'objects/book.yaml'), 'utf8')).toContain('label: Book');
     const r = await run(['i18n', 'import', dir, file, '--lang', 'tr']);
-    expect(r.stdout).toBe('i18n tr: wrote 3 text(s) in 2 file(s); 0 still missing');
+    expect(r.stdout).toBe('i18n tr: wrote 3 text(s) in 2 file(s); 3 still missing');
     const book = readFileSync(join(dir, 'objects/book.yaml'), 'utf8');
     expect(book).toContain('label: { en: Book, tr: Kitap }');
     expect(book).toContain('shelf: { type: text, label: { en: Shelf, tr: Raf } }');
     expect(readFileSync(join(dir, 'views/book.yaml'), 'utf8')).toContain(
       'footer: { en: Thanks, tr: "Sağ olun, iyi okumalar" }',
     );
-    expect((await run(['check', dir])).stdout).toMatch(/; 1 warning$/);
+    expect((await run(['check', dir])).stdout).toMatch(/; 2 warnings$/);
   });
 
   it('refuses unknown keys, bad headers and the default language', async () => {
@@ -128,5 +132,81 @@ describe('specdesk i18n', () => {
     expect((await run(['i18n', 'translate', dir])).stderr).toMatch(
       /^cli i18n needs export or import/,
     );
+  });
+});
+
+/** A lift service whose names have no label: the words a translator has to see (faz-37/01). */
+const LIFTS = fileURLToPath(new URL('../fixtures/lifts', import.meta.url));
+const WORDS: Record<string, string> = {
+  Lifts: 'Asansörler',
+  'Motor Current': 'Motor akımı',
+  Building: 'Bina',
+  Name: 'Ad',
+  City: 'Şehir',
+  Inspected: 'Denetlendi',
+  Lift: 'Asansör',
+  Code: 'Kod',
+  'Max Current': 'En yüksek akım',
+  Call: 'Çağrı',
+  Problem: 'Arıza',
+  'Say more': 'Biraz daha yazın',
+  Cost: 'Maliyet',
+  Status: 'Durum',
+  Reported: 'Bildirildi',
+  Planned: 'Planlandı',
+  'Needs Part': 'Parça bekliyor',
+  Fixed: 'Onarıldı',
+  Parts: 'Parçalar',
+  Part: 'Parça',
+  Size: 'Boy',
+  Small: 'Küçük',
+  Large: 'Büyük',
+  Plan: 'Planla',
+  'Need Part': 'Parça iste',
+  Fix: 'Onar',
+  'What happened': 'Ne oldu',
+  Bill: 'Fatura',
+  'Open Calls': 'Açık çağrılar',
+  'Cost By Lift': 'Asansöre göre maliyet',
+  Home: 'Ana sayfa',
+  'What waits today': 'Bugün bekleyenler',
+  Papers: 'Belgeler',
+  Work: 'İş',
+  'What to do first': 'Önce yapılacaklar',
+};
+
+describe('names the app makes itself (D-359)', () => {
+  it('are Turkish on every screen after one export and import', async () => {
+    cpSync(LIFTS, dir, { recursive: true, force: true });
+    rmSync(join(dir, 'objects/book.yaml'));
+    rmSync(join(dir, 'views/book.yaml'));
+    expect((await run(['check', dir])).stdout).toMatch(
+      /app\.yaml:4 IN002 \d+ names have no label, so none in 'tr': \d+ in objects\/call\.yaml, /,
+    );
+    const out = (await run(['i18n', 'export', dir, '--lang', 'tr', '--missing'])).stdout;
+    const rows = out
+      .split('\n')
+      .slice(1)
+      .map((r) => r.split(','));
+    expect(new Set(rows.map((r) => r[1]))).toEqual(new Set(Object.keys(WORDS)));
+    const file = csv(...rows.map(([key, source]) => `${key},${source},${WORDS[source!]}`));
+    expect((await run(['i18n', 'import', dir, file, '--lang', 'tr'])).stdout).toMatch(
+      new RegExp(`wrote ${rows.length} text\\(s\\) in 6 file\\(s\\); 0 still missing$`),
+    );
+    expect((await run(['check', dir])).stdout).toMatch(/^ok lifts: [^;]*$/);
+    // The files stay as somebody would write them.
+    const call = readFileSync(join(dir, 'objects/call.yaml'), 'utf8');
+    expect(call).toContain('cost: { type: money, label: { en: Cost, tr: Maliyet } }');
+    expect(call).toContain('{ value: needs_part, label: { en: Needs Part, tr: Parça bekliyor } }');
+
+    const english = new RegExp(`(?<![\\p{L}_])(${Object.keys(WORDS).join('|')})(?![\\p{L}_])`, 'u');
+    expect((await run(['render', '--text', dir, '/call'])).stdout).toMatch(english);
+    const screens = ['/', '/call', '/call/new', '/call/@1', '/call/views/open_calls', '/lift/@1'];
+    for (const at of [...screens, '/building/new', '/call/views/cost_by_lift', '/p/home']) {
+      const r = await run(['render', '--text', dir, at, '--lang', 'tr']);
+      expect(r.code, `${at}: ${r.stderr}`).toBe(0);
+      expect(r.stdout.match(english)?.[0], `${at}\n${r.stdout}`).toBeUndefined();
+      if (at === '/call/@1') expect(r.stdout).toMatch(/transitions: Planla \[plan\] -> Planlandı/);
+    }
   });
 });

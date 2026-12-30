@@ -1,0 +1,6 @@
+app: lifts
+roles: [technician, office]
+currency: EUR
+languages: [en, tr]
+signals:
+  motor_current: { type: decimal, unit: A, of: lift, write: [office], sample: [12] }

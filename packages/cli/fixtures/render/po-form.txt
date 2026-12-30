@@ -18,7 +18,7 @@ Total = €204.00
 Approved by: — (read-only)
 Notes: Call before delivery.
 actions: save, delete, copy
-transitions: submit -> pending_approval, cancel -> cancelled
+transitions: Submit for approval [submit] -> Pending approval, Cancel [cancel] -> Cancelled
 comments: none
 activity (1):
   Jan 15, 2027, 9:00 AM · Sample User created the record

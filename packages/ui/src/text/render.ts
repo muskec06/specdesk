@@ -237,10 +237,10 @@ export function renderForm(vm: FormViewModel): string {
     );
   if (vm.canAmend) actions.push('correct');
   lines.push(`actions: ${actions.join(', ')}`);
-  for (const x of vm.approvals ?? []) lines.push(`approvals ${x.name}: ${x.text}`);
+  for (const x of vm.approvals ?? []) lines.push(`approvals ${x.label}: ${x.text}`);
   if (vm.transitions?.length)
     lines.push(
-      `transitions: ${vm.transitions.map((t) => `${t.name}${t.behalf ? ` (${t.label})` : ''} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,
+      `transitions: ${vm.transitions.map((t) => `${t.label} [${t.name}] -> ${t.toLabel}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,
     );
   for (const r of vm.related ?? []) {
     lines.push(`>> ${r.title} (${r.total}) · by ${r.linkField}${r.newHref ? ' · new' : ''}`);

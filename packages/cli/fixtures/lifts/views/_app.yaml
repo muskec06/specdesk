@@ -1,0 +1,12 @@
+menu:
+  - items: [page:home, call, building, lift]
+  - { group: Papers, items: [call/cost_by_lift] }
+pages:
+  home:
+    type: dashboard
+    header: { subtitle: What waits today }
+    blocks:
+      - kpi: { object: call, measure: count, filter: status=reported }
+      - chart: { object: call, chart: bar, group: status }
+      - chart: { signal: motor_current, chart: bar }
+      - section: { label: Work, description: What to do first, blocks: [{ list: { object: call, view: open_calls } }] }

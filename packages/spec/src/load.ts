@@ -82,7 +82,7 @@ import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { hiddenFields } from './field-access.js';
 import { checkFieldRules } from './field-rules.js';
 import { can } from './permissions.js';
-import { checkTranslations } from './i18n.js';
+import { checkMadeNames, checkTranslations } from './i18n.js';
 import { namesClash, namingTokens } from './form-fields.js';
 import { checkPersonalCopies } from './personal.js';
 import { checkAsked, COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
@@ -344,6 +344,14 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ...clashing,
     ...views.unseen,
     ...(languages ? checkTranslations(files, languages) : []),
+    // A package has its own translators.
+    ...(languages && app
+      ? checkMadeNames(
+          app.src,
+          files.filter((f) => !pkgOf.has(f)),
+          languages,
+        )
+      : []),
     ...checkPersonalCopies(
       model.objects,
       (name) => objects.find((o) => o.def.object === name)?.src,

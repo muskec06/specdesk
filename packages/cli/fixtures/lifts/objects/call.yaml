@@ -1,0 +1,17 @@
+object: call
+naming: 'SC-{####}'
+fields:
+  lift: { type: link, to: lift, required: true }
+  problem: { type: text, pattern: '.{3,}', pattern_message: Say more }
+  cost: money
+  status: { type: select, options: [reported, planned, needs_part, fixed], default: reported, readonly: true }
+  parts:
+    type: table
+    fields: { part: text, size: { type: select, options: [small, large, '10'] } }
+permissions: { office: all, technician: [read, update] }
+workflow:
+  field: status
+  transitions:
+    plan: { from: [reported, needs_part], to: planned }
+    need_part: { from: planned, to: needs_part }
+    fix: { from: planned, to: fixed }

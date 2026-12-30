@@ -1,0 +1,6 @@
+object: call
+views:
+  list: { type: list, columns: [lift, problem, status, cost] }
+  form: { type: form, layout: [{ section: What happened, fields: [lift, problem, status] }, { tab: Bill, fields: [cost, parts] }] }
+  open_calls: { type: list, columns: [lift, status], filter: status=reported }
+  cost_by_lift: { type: report, group_by: [lift], measures: [count, 'sum:cost'] }

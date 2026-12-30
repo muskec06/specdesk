@@ -1,0 +1,4 @@
+object: lift
+title_field: code
+fields: { code: text, building: { type: link, to: building }, max_current: decimal }
+permissions: { office: all, technician: [read] }

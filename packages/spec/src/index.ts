@@ -119,7 +119,7 @@ export { didYouMean } from './util.js';
 export { EMAIL_ON_CREATE, emailRefs, type EmailRule } from './emails.js';
 export { KEEP_FOR, KEEP_UNITS, keepCutoff, type Keep } from './keep.js';
 export { personalFields, type PersonalField } from './personal.js';
-export { checkTranslations, textEntries, type TextEntry } from './i18n.js';
+export { checkTranslations, madeNames, textEntries, type TextEntry } from './i18n.js';
 export * from './approvals.js';
 export * from './transitions.js';
 export * from './labels.js';

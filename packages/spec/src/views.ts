@@ -947,7 +947,13 @@ function checkView(
   fields: Map<string, FieldInfo>,
   objects: ObjectFields,
 ): ViewDef | undefined {
-  const base = { object, name, label: i18n(v['label'] as string | undefined, name) };
+  // The list everybody writes first: its name is a word of the platform (D-359).
+  const own = v['label'] === undefined && name === 'list' && v['type'] === 'list';
+  const base = {
+    object,
+    name,
+    label: own ? { en: 'List', tr: 'Liste' } : i18n(v['label'] as string | undefined, name),
+  };
   const copy = (keys: string[]) => {
     const out: Record<string, unknown> = {};
     for (const k of keys) if (v[k] !== undefined) out[k] = v[k];

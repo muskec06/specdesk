@@ -377,6 +377,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | IN001 | missing translation (warning) | add the language to the text, or use specdesk i18n export/import |
+| IN002 | names without a label in a second language (warning) | specdesk i18n export \<dir\> --lang \<l\> --missing lists them; import writes their labels |
 
 ## BK — Backups
 

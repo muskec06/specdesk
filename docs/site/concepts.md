@@ -769,6 +769,22 @@ input; await the calls of `ctx.records` (one
 you forget still belongs to the write, and fails it if it fails). The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
 
+## Languages
+
+`languages: [en, tr]` in app.yaml names the languages of the app, the first is the one a plain text is in. A text in
+several is a map: `label: { en: Order, tr: Sipariş }`. The screens themselves speak English and Turkish.
+
+```bash
+specdesk i18n export my-app --lang tr --missing --out tr.csv
+specdesk i18n import my-app tr.csv --lang tr
+```
+
+- The file has a line for each text: labels, titles, headings, messages, and the **names the app makes itself** where a label is
+  left out, as `purchase_order` becomes "Purchase Order". On import those get a label in both languages.
+- `check` warns about a text that lacks a language (IN001), and in one line for each language how many names have no label (IN002).
+- Not in it: the titles of notices and the emails an object sends, which have one text for all, names of roles, and the texts of
+  packages. An option that is a number or a currency needs no label.
+
 ## Time zone
 
 ```yaml

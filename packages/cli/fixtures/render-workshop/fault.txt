@@ -7,7 +7,7 @@ Fitter: Sample User
 Note: —
 Status: Reported (read-only)
 actions: save, delete, copy
-transitions: start -> repair
+transitions: Start the repair [start] -> In repair
 comments: none
 activity (1):
   Jan 15, 2027, 9:00 AM · Sample User created the record
