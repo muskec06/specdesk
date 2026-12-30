@@ -98,7 +98,7 @@ describe('parseQuery', () => {
       "limit QL005 invalid limit '900' | limit 1..500, offset >= 0",
       "offset QL005 invalid offset '-1' | limit 1..500, offset >= 0",
       "owner[null] QL004 'yes' is not valid for [null] | use true or false",
-      "due QL004 '2027-13-45' is not valid for due | expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w",
+      "due QL004 '2027-13-45' is not valid for due | expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w; first days: $week, $month, $quarter, $year, $month-1",
     ]);
   });
 

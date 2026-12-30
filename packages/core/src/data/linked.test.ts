@@ -188,9 +188,23 @@ describe('row rules over links', () => {
     const blind: Ctx = { ...who.bo, roles: ['r0'] };
     expect((await svc.list(blind, 'session')).total).toBeGreaterThan(0);
     expect(await asked(blind, who.bo.userId)).toBe(0);
+    // Over two links (D-362) the same: as many as a rule finds, and none past an object unread.
+    const inBonn = (ctx: Ctx) =>
+      svc.list(ctx, 'session', { filter: { 'trainer.school.city': 'Bonn' } }).then((r) => r.total);
+    const byRule: Ctx = {
+      ...who.office,
+      roles: [`r${RULES.indexOf('trainer.school.city=Bonn')}`],
+    };
+    const found = (await svc.list(byRule, 'session')).total;
+    expect(found).toBeGreaterThan(0);
+    expect(await inBonn(who.office)).toBe(found);
+    // A trainer reads their sessions and trainers, but no school.
+    expect((await svc.list(who.ann, 'session')).total).toBeGreaterThan(0);
+    expect(await inBonn(who.ann)).toBe(0);
+    expect(await inBonn(blind)).toBe(0);
     await expect(
-      svc.list(who.office, 'session', { filter: { 'trainer.school.city': 'Bonn' } }),
-    ).rejects.toThrow(/trainer\.school\.city/);
+      svc.list(who.office, 'session', { filter: { 'trainer.school.nope': 'Bonn' } }),
+    ).rejects.toThrow(/trainer\.school\.nope/);
     const doc = (await svc.get(who.ann, 'session', session['Safety']!))!;
     expect(Object.keys(doc).filter((k) => k.includes('.'))).toEqual([]);
   });
