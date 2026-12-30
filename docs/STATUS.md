@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05a-notices-in-the-language-of-the-reader
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05b-no-name-from-the-files
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-30-faz-38-ara.md](reports/2026-12-30-faz-38-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 
@@ -60,12 +60,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-a-hook-asks-the-platform](steps/faz-38/02-a-hook-asks-the-platform.md) | done | d156f2b |
 | [03-a-hook-knows-its-fields](steps/faz-38/03-a-hook-knows-its-fields.md) | done | 5a3f23e |
 | [04-any-two-specs](steps/faz-38/04-any-two-specs.md) | done | 051785c |
-| [05a-notices-in-the-language-of-the-reader](steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | pending | |
+| [05a-notices-in-the-language-of-the-reader](steps/faz-38/05a-notices-in-the-language-of-the-reader.md) | done | d854279 |
 | [05b-no-name-from-the-files](steps/faz-38/05b-no-name-from-the-files.md) | pending | |
 | [06-records-that-follow-a-change](steps/faz-38/06-records-that-follow-a-change.md) | pending | |
 | [07-phase-38-close](steps/faz-38/07-phase-38-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-38/05a — done (d854279)
+
+- What there is: core/notify/title.ts (`titleWords`, `plainTitle`, `saidTitle`), `ruleTitle` and `readableWords` in core/data/notices.ts, column `notifications.words` (platform schema 40), `sayTitle` in ui/model/notice-title.ts, `noticeTitle` in ui/model/inbox.ts for the bell and the emails; `title` of `notify`, `reminders` and `ctx.notify` by language; studio keeps the other languages (`withNoticeText`).
+- For the next step: `emails` of an object still take one text (packages/spec/src/emails.ts, cli/src/emails.ts `emailLang`); i18n.ts skips `emails` until then.
+- Run: `npx vitest run packages/cli/src/notice-titles.test.ts`
+- Decision: D-370. The step was split: 05b has the history, `--lang`, `emails` and one error for one mistake.
+- Open: notices from before this version keep their one text; a title of a platform notice (`Acme needs your approval`) names records as before.
 
 ### faz-38/04 — done (051785c)
 
@@ -84,15 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/types.test.ts packages/spec/src/hook-types.test.ts`
 - Decision: D-368.
 - Open: only `tsc` or an editor checks a hook against the types, `specdesk check` does not; `where` values are not typed by field; linked paths in filters are not known.
-
-### faz-38/02 — done (d156f2b)
-
-- What: `checkHookCode` (packages/spec/src/hook-check.ts) finds what a hook asks the machine (clock, chance, network, files, settings) and gives HK003; it blanks comments, texts and patterns first, code inside `${}` counts.
-- `// allow HK003: <reason>` on the line or alone before it lets it pass; `check --json` lists these under `allowed`. `hooks/_jobs.ts` is refused only clock and chance; `_shared.ts` counts as a hook.
-- For the next step: `ctx.now`, `ctx.today` are as before; the hook reference and `schema hooks` have the rule in one sentence.
-- Run: `npx vitest run packages/spec/src/hook-check.test.ts packages/cli/src/index.test.ts`
-- Decision: D-367.
-- Open: files that hooks import from outside `hooks/` are not looked at, nor a clock reached by another name (`const D = Date`); it finds mistakes, not malice.
 
 ## Tried and dropped
 - (none)
