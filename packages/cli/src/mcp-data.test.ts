@@ -85,8 +85,16 @@ describe('specdesk mcp (database and data tools)', () => {
 
     // What a tool does not know or do is refused, not dropped in silence (faz-20/06).
     const cold = { op: 'insert', object: 'tag', values: { tag_name: 'cold' } };
-    expect((await call('data', { ...cold, dry_run: true })).text).toContain(
-      'dry_run works with import only; nothing done',
+    const get = { op: 'get', object: 'tag', id: 'urgent', dry_run: true };
+    expect((await call('data', get)).text).toContain(
+      'dry_run works with insert, update, transition, import; nothing done',
+    );
+    // A write is tried as on the command line: refused as it would be, or done and taken back.
+    const tried = (await call('data', { ...cold, dry_run: true })).text;
+    expect(tried).toMatch(/^[0-9a-f-]{36} v1 tag_name=cold\n/);
+    expect(tried).toMatch(/nothing/);
+    expect((await call('data', { ...cold, values: {}, dry_run: true })).text).toBe(
+      "tag.tag_name DV001 'tag_name' is required",
     );
     const typo = await call('data', { ...cold, dryrun: true });
     expect(typo.error).toBe(true);

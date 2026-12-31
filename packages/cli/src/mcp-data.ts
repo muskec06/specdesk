@@ -47,6 +47,7 @@ import { z } from 'zod';
 import type { CliResult } from './index.js';
 import { sheetIn } from './scaffold-sheet.js';
 import { toolText } from './mcp-write.js';
+import { trial } from './trial.js';
 
 /** The user the tools act as when the server starts with --pglite and no --user. */
 export const DEV_USER = 'agent@example.com';
@@ -296,8 +297,9 @@ async function dataCall(
       `objects: ${model.objects.map((x) => x.name).join(', ')}`,
     );
   // Said out loud, or the write would be a real one (faz-20/06).
-  if (a.dry_run && a.op !== 'import')
-    return fail('dry_run works with import only; nothing done', `leave it out to ${a.op}`);
+  const TRIED = ['insert', 'update', 'transition', 'import'];
+  if (a.dry_run && !TRIED.includes(a.op))
+    return fail(`dry_run works with ${TRIED.join(', ')}; nothing done`, `leave it out to ${a.op}`);
   if (a.op === 'import' && !a.csv)
     return fail('import needs csv', 'header row, then one row per record');
   if (a.op !== 'list' && a.op !== 'insert' && a.op !== 'import' && !a.id)
@@ -317,6 +319,11 @@ async function dataCall(
     return fail('data send only proposes an email, on a real database', 'a person sends it');
   if (propose && a.op === 'import')
     return fail('data import is off on a real database', 'propose records one by one');
+  if (propose && a.dry_run)
+    return fail(
+      'dry_run works on a database of your own; nothing done',
+      'leave it out: a proposal changes nothing until a person approves it',
+    );
   if (propose && !a.reason?.trim())
     return fail(`data ${a.op} on a real database needs reason`, 'say why; a person approves it');
 
@@ -421,15 +428,23 @@ async function dataCall(
           return d ? one(d) : { code: 1, stdout: `${o.name} DA003 no record ${a.id}`, stderr: '' };
         }
         case 'insert':
-          return one(await svc.insert(ctx, o.name, a.values ?? {}));
         case 'update':
-          return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
-        case 'transition':
-          return one(
-            await svc.transition(ctx, o.name, a.id!, a.name!, a.version, {
-              ...(a.values ? { values: a.values } : {}),
-            }),
+        case 'transition': {
+          const write = (at: typeof svc) =>
+            a.op === 'insert'
+              ? at.insert(ctx, o.name, a.values ?? {})
+              : a.op === 'update'
+                ? at.update(ctx, o.name, a.id!, { ...a.values, version: a.version! })
+                : at.transition(ctx, o.name, a.id!, a.name!, a.version, {
+                    ...(a.values ? { values: a.values } : {}),
+                  });
+          if (!a.dry_run) return one(await write(svc));
+          // As `specdesk data --dry-run`: done and taken back, with who would hear of it.
+          const { value, lines } = await trial(db, model, opts.dir, (tx, notifier) =>
+            write(createRecordService(tx, model, { hooks, notifier })),
           );
+          return ok([recordText(model, o.name, value), ...lines].join('\n'));
+        }
         case 'amend':
           return one(
             await svc.amend(ctx, o.name, a.id!, a.version, {
