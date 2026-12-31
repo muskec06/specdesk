@@ -34,7 +34,7 @@ export const VALIDATION_CODES = {
   DV011: { title: 'table needs rows', hint: 'add at least one row' },
   DV012: {
     title: 'invalid date',
-    hint: 'use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes',
+    hint: 'a date is 2026-01-31, a time 2026-01-31T09:30Z or with an offset; specdesk data takes 2026-01-31T09:30 on the clock of the app too',
   },
   DV013: {
     title: 'linked record not allowed',

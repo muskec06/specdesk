@@ -302,6 +302,8 @@ export async function rowTexts(
   columns: readonly string[],
   rows: readonly Doc[],
   lang: string,
+  /** Names of users by id, for links to them. */
+  people: ReadonlyMap<string, string> = new Map(),
 ): Promise<Map<string, string[]>> {
   const { objects } = modelFor(model, ctx.roles);
   const def = objects.find((o) => o.name === object)!;
@@ -315,6 +317,7 @@ export async function rowTexts(
     columns.filter((c) => c.includes('.')),
   );
   const titles = await linkTitles(records, model, ctx, fields, full);
+  for (const [id, name] of people) titles.set(`user:${id}`, name);
   const word = (f: Field, v: unknown): string => {
     const option = (x: unknown) => {
       const l = f.options?.find((o) => o.value === x)?.label;

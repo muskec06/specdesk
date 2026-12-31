@@ -1021,3 +1021,25 @@ see, four reports; then an object, two fields and an option with other names and
 - A week by person has no hours; a copy takes measured values along.
 
 These are steps 01 to 04 of phase 42. Mended after it: saved lists follow an option with another name; the command line knows old names.
+
+## 2026-12-31 — Hours and people (faz-42/06)
+
+File: `2026-12-31-subagent-hours-and-people.jsonl`; `seconds` has the wait before scoring in it, both tasks took 87 together.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, pass | 17/17 | 8 | days with `ctx.addDays` and `ctx.daysBetween`; not tried before it stopped |
+| hook-rule | Haiku, pass | 4/4 | 6 | tried the refusal by itself |
+
+**Acceptance run: a letting agency.** Sonnet got the words of a customer, the command line and the docs: flats, leases with a last day and a
+deposit worked out, a rent due every month, payments in parts, a page for each landlord, viewings by agent; then an option and a field with
+other names and a field that goes. About 140 commands in 7 minutes. Imports, sums, copies, hidden fields, the day by agent and the change
+went without code; the saved list, the report email and the calendar address went on without the field that had gone. Code: leases that
+start and end, the monthly rent, the fee. Left open:
+
+- A job cannot run a transition, though the docs say so: the workflow was taken out for it.
+- Second tries: reserved names of objects, a sum of sums, a formula with a comma in `{ }`, a filter by a linked name, a day as people type it.
+- Reminders of days before the data came are never sent; waiting emails are counted but not listed; saved things need the API.
+
+These are steps 01 to 03 of phase 43. Mended after it: names of people in calendar addresses, the end of an entry over midnight, the notes of
+`serve` about emails and the clock of jobs, how the address of a week or a day is written.

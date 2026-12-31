@@ -51,6 +51,9 @@ Phase 42 (what the clinic missed):
 - `group_by: <select or link>` on a calendar adds the day with a column for each person or room, also who has nothing: all options, or the linked records of that
   week. A phone lists them one under the other.
 - The history names a changed row of a table by its first link or text: "Drugs, row 2: Amoxicillin · Dose 1 → 2".
+- Calendar addresses say people by name. `serve` warns of waiting emails only without a mail server, and says the clock of the jobs. The address of a week or a day
+  (`?_mode=day&_at=2027-01-14`) is in the docs.
+- Hooks: `ctx.addDays` and `ctx.addMonths` refuse 30 February and years beyond 9999. `data` and imports refuse a time on a day there is not, in place of moving it.
 
 Phase 41 (to be relied on):
 

@@ -45,7 +45,7 @@ export interface CalendarEvent {
   group?: string;
   /** Minutes from midnight of the first day, on the app's clock; over 1440 on a later day. */
   clock?: { from: number; to: number };
-  /** The end as the record has it, HH:MM, when it is later on the same day. */
+  /** The end as the record has it, HH:MM, when that is less than a day later. */
   till?: string;
   /** Stored values of the date (and end) field, for moves. */
   value: string;
@@ -276,7 +276,7 @@ export function toEvent(
       till && till.length > 10
         ? daysBetween(start, till.slice(0, 10)) * 1440 + minutes(till.slice(11, 16))
         : 0;
-    if (to > 0 && to !== from && to <= 1440) ev.till = clockText(to);
+    if (to > from ? to - from < 1440 : to > 0 && to !== from) ev.till = clockText(to % 1440);
     ev.clock = { from, to: to > from ? to : from + 30 };
   }
   const color = v.colorBy ? def.fields.find((f) => f.name === v.colorBy) : undefined;

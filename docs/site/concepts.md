@@ -394,6 +394,9 @@ name adds a tab at `/<object>/views/<name>`:
 | `report` | groups, measures (counts, sums, averages, shares), totals and a chart; `columns` puts [one group across](#a-group-across) |
 | `print` | a print format, also as PDF |
 
+The address of a calendar says what it shows: `/<object>/views/<view>?_mode=month|week|day&_at=2027-01-14`, also for
+`specdesk render <dir> "<address>" --text`.
+
 Views name fields of linked records by their path, over one or two links, without a copy on the record. That goes for
 columns and groups of lists, columns of trees, fields of a form, cards, entries of a calendar (`show`), groups of reports
 and of charts on pages, prints, and

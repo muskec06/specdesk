@@ -115,4 +115,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 42 — Klinikte eksik kalanlar (kurallarda saat ve günler, uyan kayıtlı listeler, uçbirimde elle çalışma, saatli hafta, 0.3.0 sürümü).
+Faz 43 — Taşınma ve ilerleme (iş akışını yürüten kod, takılınan yerde doğru söz, geç gelen verinin hatırlatmaları, 0.3.0 sürümü).

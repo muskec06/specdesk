@@ -18,6 +18,7 @@ import {
   type Doc,
   type ExportFormat,
   type ListQuery,
+  createPlatform,
 } from '@specdesk/core';
 import { localDate, modelFor, type ObjectDef } from '@specdesk/spec';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -41,6 +42,7 @@ export function listRoutes(
   api: FastifyInstance,
   { db, model, opts, records, object, rates, limitOf }: AppParts,
 ): void {
+  const platform = createPlatform(db);
   /** An object as the caller sees it: a message never names a field hidden from them. */
   const seenObject = (ctx: Ctx, name: string): ObjectDef => {
     object(name);
@@ -107,8 +109,14 @@ export function listRoutes(
         }
         const lang = f.lang ?? 'en';
         const docs = [...rows.values()];
+        const people = new Map(
+          (view.show ? await platform.membersOf(ctx.tenantId, true) : []).map((u) => [
+            u.id,
+            u.full_name ?? u.email,
+          ]),
+        );
         const says = view.show
-          ? await rowTexts(records, model, ctx, def.name, view.show, docs, lang)
+          ? await rowTexts(records, model, ctx, def.name, view.show, docs, lang, people)
           : undefined;
         const lost = gone.length
           ? ` (${lang === 'tr' ? 'artık yok' : 'gone'}: ${gone.join(', ')})`

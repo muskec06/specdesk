@@ -166,7 +166,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV009 | field cannot be set | readonly and computed fields are set by the platform, one with write by the roles named there |
 | DV010 | linked record not found | link to an existing record of the same tenant |
 | DV011 | table needs rows | add at least one row |
-| DV012 | invalid date | use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes |
+| DV012 | invalid date | a date is 2026-01-31, a time 2026-01-31T09:30Z or with an offset; specdesk data takes 2026-01-31T09:30 on the clock of the app too |
 | DV013 | linked record not allowed | pick a record that matches the link field's filter |
 | DV014 | changes only through transitions | run a workflow transition: POST /\<object\>/\<id\>/_transition/\<name\> |
 | DV015 | transition not from this state | list allowed ones with GET /\<object\>/\<id\>/_transitions |

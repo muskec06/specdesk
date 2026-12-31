@@ -404,7 +404,7 @@ export async function serveCommand(
     notes.push(
       `sign-in: ${config.oidc.name} (${config.oidc.issuer})${config.passwordLogin ? '' : ', passwords off'}`,
     );
-  else {
+  if (!config.mail) {
     const queued = await queuedEmails(db);
     if (queued) notes.push(`warning: ${queued} queued email(s) wait; SMTP_URL is not set`);
   }
@@ -421,7 +421,9 @@ export async function serveCommand(
   if (parsed.values.studio)
     notes.push(`studio API on ${address}/api/v1/_studio (role ${studioRole})`);
   if (model.app.jobs?.length)
-    notes.push(`jobs: ${model.app.jobs.map((j) => `${j.name} (${j.cron} UTC)`).join(', ')}`);
+    notes.push(
+      `jobs: ${model.app.jobs.map((j) => `${j.name} (${j.cron} ${model.app.timezone ?? 'UTC'})`).join(', ')}`,
+    );
   return {
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.

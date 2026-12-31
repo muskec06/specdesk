@@ -100,6 +100,7 @@ it('puts each entry at its hours, those at once in lanes', async () => {
   expect(text).toContain('  - 09:30–10:30 · Mia · side by side 2/2');
   expect(text).toMatch(/Stay · 2027-01-12\.\.2027-01-14 · all day/);
   expect(text).toContain('  - 14:00 · Bo\n');
+  expect(text).toContain('  - 22:00–06:30 · Night · 2027-01-13..2027-01-14');
   expect(text).not.toContain('Jan 16');
 });
 

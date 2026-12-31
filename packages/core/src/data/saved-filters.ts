@@ -126,7 +126,9 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       out.name = name;
     }
     if (input.query !== undefined) {
-      const p = new URLSearchParams(String(input.query));
+      if (typeof input.query !== 'string')
+        throw new PlatformError('filter.query', 'PL008', 'query must be a text like status=open');
+      const p = new URLSearchParams(input.query);
       p.delete('offset');
       const q = parseQuery(def, p, ctx, seen(ctx));
       if (Array.isArray(q)) {

@@ -34,6 +34,7 @@ fields:
   at: { type: datetime }
   open: { type: bool, default: true }
   place: { type: link, to: place }
+  who: { type: link, to: user }
 permissions:
   staff: { ops: [create, read, update, delete], where: open=true }
 `,
@@ -52,6 +53,7 @@ views:
     date_field: day
     end_field: until
   times: { type: calendar, date_field: at }
+  people: { type: calendar, date_field: day, show: [name, who] }
   said: { type: calendar, date_field: day, show: [place.city, name, at, place.kind] }
 `,
     },
@@ -212,6 +214,11 @@ describe('calendar addresses', () => {
       at: '2027-01-04T10:00:00Z',
       place: place.id,
     });
+    const people = await subscribe('people', 'name=With Ann');
+    await svc.insert(ann(), 'visit', { name: 'With Ann', day: day(1), who: ann().userId });
+    const said = parse((await read(people.path)).body).entries.map((e) => e['SUMMARY']);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^With Ann · .*ann/i);
     const { path } = await subscribe('said', 'name=Tour');
     const words = parse((await read(path)).body).entries[0]!['SUMMARY'];
     expect(words).toMatch(/^Oslo · Tour · 2027-01-04 \d\d:00 · (Head office|Merkez)$/);
