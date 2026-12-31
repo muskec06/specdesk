@@ -86,3 +86,12 @@
 - Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
 - Decision: D-385.
 - Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.
+
+### faz-40/05 — done (7760b0f, f236769)
+
+- What there is: evals of `packages/evals/results` (2026-12-31, less code), an acceptance run with a catering kitchen, a review of the phase (one high, four medium, five low, all mended), the plan of phase 41.
+- Mended: `withComputed` says nothing of a worked out value the person may not read; `askOthers` (core/src/data/records.ts) locks the pair of objects where values do not do, leaves out corrected records, asks on reopening and, with `on`, where the step led; `data` of MCP tries writes with `dry_run`; `plainLines` (cli/src/email-text.ts); idle connections stay 125 s (`KEEP_ALIVE_MS`, server/src/host.ts), browser runs broke off for the 5 s of Node.
+- For the next step: nothing in core/src/migrate touches `sd_core`; about twenty tables there have a column `object` (platform/schema.ts).
+- Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
+- Decision: D-386.
+- Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.

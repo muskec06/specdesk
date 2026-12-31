@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-lines-of-a-table-in-the-history
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-lines-that-know-their-record
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
@@ -61,13 +61,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | done | b99a3da |
 | [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | done | 5d31c4f |
-| [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | pending | |
+| [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | done | 1222a02 |
 | [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
 | [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
 | [05-release-0-3](steps/faz-41/05-release-0-3.md) | waits for the user | |
 | [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02b-lines-of-a-table-in-the-history — done (1222a02)
+- What is there: `data/audit.ts` (`diffLines`, `keptLines`, `lineSides`, type `LineChange`), read by `erase.ts`/`personal.ts` (`inLines`), `renameAudit` (`rows`), `old-names.ts` (`<table>.<field>`), `moveAll`; words in `ui/model/lines.ts` (`lineTexts`) and `rowLines` in `cli/trial.ts`
+- For the next step: `changes[table]` is `[n, m, rows?]`; the start bundle is at 239.9 of 240 KB, so 03 has to save before it adds (texts of `i18n.ts` are in it)
+- Run: `npx vitest run --project node packages/core/src/data/audit-lines.test.ts`
+- Decision: D-389 (shape and limits; changes D-035)
+- Measured: comparing 500 rows takes 4 to 6 ms a save, an entry at most about 20 KB
 
 ### 02a-said-while-changing — done (5d31c4f)
 - What is there: `core/migrate/limits.ts` (`countOutside` MG017, `countUnasked`), `stoppedRules` in `migrate/names.ts`, `readMoves`/`moveAll` in `migrate/move-values.ts` (one line of history for all moves of a field), `RecordService.lines`, `lines` of `exportRows`/`exportXlsx` (`data export --lines`, `_lines` in the API)
@@ -82,15 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/migrate/names.test.ts`
 - Decision: D-387 (names are rewritten, chains made anew; changes D-371)
 - Open: a draft kept in a browser under an old name is not moved; a history of 100,000 entries takes about 6 s in the migration
-
-### faz-40/05 — done (7760b0f, f236769)
-
-- What there is: evals of `packages/evals/results` (2026-12-31, less code), an acceptance run with a catering kitchen, a review of the phase (one high, four medium, five low, all mended), the plan of phase 41.
-- Mended: `withComputed` says nothing of a worked out value the person may not read; `askOthers` (core/src/data/records.ts) locks the pair of objects where values do not do, leaves out corrected records, asks on reopening and, with `on`, where the step led; `data` of MCP tries writes with `dry_run`; `plainLines` (cli/src/email-text.ts); idle connections stay 125 s (`KEEP_ALIVE_MS`, server/src/host.ts), browser runs broke off for the 5 s of Node.
-- For the next step: nothing in core/src/migrate touches `sd_core`; about twenty tables there have a column `object` (platform/schema.ts).
-- Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
-- Decision: D-386.
-- Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.
 
 ## Tried and dropped
 - (none)
