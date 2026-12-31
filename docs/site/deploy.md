@@ -52,10 +52,45 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 - **First run:** `specdesk admin init <app-dir> --email you@example.com [--tenant <name>]`
   creates the first tenant and an admin with every app role and prints a generated
   password once (or uses `SPECDESK_PASSWORD`). It refuses a database that has tenants.
+  With every role the admin also hears every notice; `--roles a,b` gives `admin` and these alone.
 
 ```bash
 docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
+```
+
+## Setting up by commands
+
+What an admin decides on a screen can be decided by a script too. Each command takes `--pglite <path>` or
+`DATABASE_URL`; `--user` is the email of the admin who decides, for the history, and `--tenant <id>` the organisation
+where that admin has several.
+
+| Screen | Command |
+| --- | --- |
+| People | `admin invite`, `create-user`, `add-member` |
+| Organisation | `admin organisation name='Acme Ltd' 'address=Main St 1\nParis' --logo logo.png --user <admin>` |
+| Automatic emails | `admin emails <app-dir> on booking.confirm --user <admin> --apply` |
+| Personal data, keeping times | `admin keeping <app-dir> on ticket --user <admin> --apply` |
+| People, rules for signing in | `admin sign-in <app-dir> --second-step everybody --new-device-mail on --user <admin>` |
+| Organisation, everything as a file | `admin take-out` |
+| Integrations | `admin integration add` |
+
+Without `on` or `off`, or without a change, each prints how things are. `on` without `--apply` shows what it would do: the text of
+the email and how many would go at the next look, or the records that would go in the coming night. The commands read `SMTP_URL` and
+`SECRET_KEY` as the server does, so run them with the same settings (`docker compose exec` has them).
+
+Only on a screen: finding, taking out and erasing the data of a person, deactivating somebody, and what people set for
+themselves. API keys and agents can do none of all this over the API or MCP.
+
+A new app that sends its first email, into a folder:
+
+```bash
+export SMTP_URL=file:./mails MAIL_FROM=desk@example.com
+specdesk admin init visits --email you@example.com --pglite .data/visits
+specdesk db apply visits --pglite .data/visits
+specdesk admin emails visits on visit.welcome --user you@example.com --apply --pglite .data/visits
+specdesk data insert visits visit --values '{"name":"Eve","address":"eve@example.com"}' --user you@example.com --pglite .data/visits
+specdesk serve visits --pglite .data/visits
 ```
 
 ## Installing the app

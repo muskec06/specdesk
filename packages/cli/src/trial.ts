@@ -9,6 +9,7 @@ import {
   emailRuleKey,
   PLATFORM_SCHEMA_VERSION,
   platformSchemaVersion,
+  sendReminders,
   sql,
   uuidv7,
   writeDueEmails,
@@ -104,6 +105,38 @@ export async function trial<T>(
   }
 }
 const TRIES = 3;
+
+/** How many emails of one rule would be written at a look, were it on; nothing is kept. */
+export async function emailsAt(
+  db: Db,
+  model: SpecModel,
+  at: Date,
+  of: { tenantId: string; object: string; rule: string },
+): Promise<number> {
+  // Only this rule: the other looks of the day are not its answer, and take time.
+  const alone: SpecModel = {
+    ...model,
+    objects: model.objects.map((o) => {
+      const def = { ...o };
+      delete def.reminders;
+      if (o.name === of.object) def.emails = o.emails?.filter((e) => e.name === of.rule) ?? [];
+      else delete def.emails;
+      return def;
+    }),
+  };
+  const { value } = await trial(db, alone, '', async (tx) => {
+    const mark = uuidv7();
+    await sendReminders(tx, alone, at);
+    const [n] = await tx.query<{ n: number }>(sql`SELECT count(*)::int AS n FROM sd_core.sendings
+        WHERE tenant_id = ${of.tenantId} AND app = ${model.app.name} AND object = ${of.object}
+          AND rule = ${of.rule} AND status = 'due' AND id > ${mark}`);
+    await tx.query(
+      sql`DELETE FROM sd_core.sendings WHERE app = ${model.app.name} AND id > ${mark}`,
+    );
+    return n!.n;
+  });
+  return value;
+}
 
 type Tenant = { id: string; name: string };
 

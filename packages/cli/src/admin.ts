@@ -20,15 +20,20 @@ import {
   retryOutbox,
   createIntegrations,
   createSecondStep,
-  createKeeping,
   ORGANISATION_DATA,
   restoreFolderFiles,
   takeOrganisationOut,
-  KEEPING_AHEAD,
   type IssuedToken,
   type Db,
   type OutboxStatus,
 } from '@specdesk/core';
+import {
+  SETTINGS,
+  SETTINGS_USAGE,
+  noticesOf,
+  settingsArgs,
+  settingsCommand,
+} from './admin-settings.js';
 import { emailText } from './email-text.js';
 import { appFiles, formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fileStoreFor } from './serve.js';
@@ -37,12 +42,13 @@ import type { CliResult } from './index.js';
 
 export const ADMIN_USAGE = [
   'usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)',
-  '  init <app-dir> --email <e> [--tenant <name>] [--lang <l>]   first run: tenant + admin with every app role',
+  '  init <app-dir> --email <e> [--tenant <name>] [--lang <l>] [--roles a,b]   first run: tenant + admin,',
+  '      with every app role, or the ones of --roles',
   '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
   '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
   '  take-out <app-dir> --out <file.zip> [--tenant <id>]   everything of one organisation',
   '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
-  '  keeping <app-dir>                               records past their keeping time, and what is on',
+  ...SETTINGS_USAGE,
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password',
   '  set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one',
@@ -66,7 +72,10 @@ const COMMANDS: Record<string, number> = {
   'take-out': 1,
   'set-password': 1,
   backups: -1,
-  keeping: 1,
+  emails: -1,
+  keeping: -1,
+  organisation: -1,
+  'sign-in': -1,
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
@@ -144,6 +153,11 @@ export async function adminCommand(
         read: { type: 'string' },
         write: { type: 'string' },
         rate: { type: 'string' },
+        user: { type: 'string' },
+        apply: { type: 'boolean' },
+        logo: { type: 'string' },
+        'second-step': { type: 'string' },
+        'new-device-mail': { type: 'string' },
       },
     });
   } catch (e) {
@@ -157,7 +171,10 @@ export async function adminCommand(
     if (pos.length > 1) return usage('backups takes one directory');
     return backupsList(pos[0] ?? env['BACKUP_DIR']);
   }
-  if (cmd === 'integration') {
+  if (SETTINGS.includes(cmd)) {
+    const wrong = settingsArgs(cmd, pos, parsed.values);
+    if (wrong) return usage(wrong);
+  } else if (cmd === 'integration') {
     const sub = pos[0];
     const want = sub === 'list' ? 2 : sub === 'add' || sub === 'rotate' || sub === 'revoke' ? 3 : 0;
     if (!want) return usage(`integration needs add, list, rotate or revoke`);
@@ -183,7 +200,11 @@ export async function adminCommand(
   if (parsed.values.show !== undefined && cmd !== 'outbox') return usage('--show goes with outbox');
   if (cmd === 'init' && parsed.values.email === undefined)
     return usage('init needs --email <address>');
-  if (['init', 'backup', 'restore', 'keeping', 'take-out', 'invite'].includes(cmd!)) {
+  if (
+    ['init', 'backup', 'restore', 'emails', 'keeping', 'sign-in', 'take-out', 'invite'].includes(
+      cmd,
+    )
+  ) {
     const loaded = await loadSpecDir(pos[0]!);
     const diagnostics = loaded.diagnostics;
     model = loaded.model;
@@ -195,8 +216,14 @@ export async function adminCommand(
     }
   }
   if (cmd === 'init' && model) {
-    // The admin gets every app role and the studio role (D-091).
-    roles = [...new Set([...model.app.roles, 'admin'])];
+    // The admin gets every app role and the studio role (D-091), or the ones asked for.
+    const asked = parsed.values.roles?.split(',').filter(Boolean) ?? model.app.roles;
+    const bad = asked.find((r) => r !== 'admin' && !model!.app.roles.includes(r));
+    if (bad !== undefined)
+      return fail(
+        `roles PL028 no role '${bad}' in the app\n  hint: ${[...new Set([...model.app.roles, 'admin'])].join(', ')}`,
+      );
+    roles = [...new Set([...asked, 'admin'])];
     parsed.values.tenant ??= model.app.company?.name ?? model.app.name;
   }
 
@@ -264,6 +291,8 @@ export async function adminCommand(
       if (!u) throw new PlatformError('user.email', 'PL004', `no user '${email}'`);
       return u;
     };
+    if (SETTINGS.includes(cmd))
+      return await settingsCommand(db, model, cmd, pos, parsed.values, env);
     switch (cmd) {
       case 'init': {
         const [row] = await db.query<{ n: number }>(
@@ -283,31 +312,16 @@ export async function adminCommand(
         await pf.addMember(t.id, u.id, roles);
         const lines = [`tenant ${t.id} ${t.name}`, `admin ${u.email} roles ${roles.join(',')}`];
         if (given === undefined) lines.push(`password ${password}`, '(shown once; store it now)');
-        return { code: 0, stdout: lines.join('\n'), stderr: '' };
-      }
-      case 'keeping': {
-        const keeping = createKeeping(db, model!);
-        const tenants = await db.query<{ id: string; name: string }>(
-          sql`SELECT id, name FROM sd_core.tenants ORDER BY name, id`,
-        );
-        const lines: string[] = [];
-        for (const x of tenants)
-          for (const r of await keeping.list(x.id)) {
-            const { after, then, where } = r.keep;
-            const state = r.on ? 'on' : r.changed ? 'off (the rule changed)' : 'off';
-            lines.push(
-              `${x.name}: ${r.object} ${then} ${r.keep.for} after ${after}${where ? ` where ${where}` : ''}: ${state}; ${r.due} past the time${r.linked ? ` (${r.linked} linked, stay)` : ''}, ${r.soon} more in ${KEEPING_AHEAD} days`,
-              ...r.rows.map(
-                (d) =>
-                  `  ${d.date} ${d.id} ${d.title}${d.deleted ? ' (deleted)' : ''}${d.linked ? ' (linked)' : ''}`,
-              ),
-            );
-          }
-        lines.push(
-          lines.length
-            ? 'an admin turns them on at /admin/personal'
-            : 'no object with a keeping time (keep in the object file)',
-        );
+        const heard = noticesOf(model!, roles);
+        if (heard.length) {
+          const some = heard.slice(0, 8).join(', ');
+          lines.push(
+            `these roles are told about ${some}${heard.length > 8 ? ` and ${heard.length - 8} more` : ''}` +
+              (parsed.values.roles === undefined
+                ? '; people hear less with fewer roles (--roles a,b here, later the People screen)'
+                : ''),
+          );
+        }
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
       case 'create-tenant': {

@@ -113,8 +113,8 @@ specdesk admin init library --email you@example.com --pglite .data/library
 specdesk serve library --pglite .data/library --migrate --studio
 ```
 
-`admin init` creates the first tenant and an admin with every role of the app and
-prints the password once. `--migrate` creates the tables; `--studio` turns on the
+`admin init` creates the first tenant and an admin with every role of the app (`--roles a,b`: only
+these) and prints the password once. `--migrate` creates the tables; `--studio` turns on the
 editor. Open the address that `serve` prints and sign in.
 
 ## 5. Change it in the studio

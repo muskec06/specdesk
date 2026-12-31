@@ -159,7 +159,8 @@ keep: { after: resolved_at, for: 2 years, then: erase, where: status=closed }
 many records are past their time, how many follow within 30 days, and the first of them. After **Turn
 on** the server works every night at 03:10 UTC, in small steps. When the app changes the rule, it stops
 until an admin has looked again. The history notes who turned it on or off. For the operator,
-`specdesk admin keeping <app-dir>` prints the same list for every organisation and changes nothing.
+`specdesk admin keeping <app-dir>` prints the same list for every organisation; with `on <object> --user <admin> --apply`
+it [turns one on](deploy.md#setting-up-by-commands).
 
 - Closed (locked) and deleted records go like the others; no hooks run.
 - A record that another record links to is not deleted; it stays, marked in the list, until the last

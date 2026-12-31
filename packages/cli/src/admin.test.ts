@@ -37,7 +37,7 @@ describe('specdesk admin', () => {
         [
           'Acme: note delete 1 year after day: off; 1 past the time, 0 more in 30 days',
           '  2001-02-03 0193a000-0000-7000-8000-000000000001 N1',
-          'an admin turns them on at /admin/personal',
+          'turn on: specdesk admin keeping <app-dir> on <object> --user <admin>, or at /admin/personal',
         ].join('\n'),
       );
   }, 30_000);

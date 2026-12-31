@@ -91,7 +91,8 @@ emails:
 - **Nothing leaves until an admin turns it on** under **Automatic emails** (`/admin/emails`). The screen
   shows when it goes, to which field and the whole text, and warns when it tells something not everybody
   here may read. When the app changes the email or its print, it stops and the admins are told; they
-  read it again and turn it on. API keys and agents cannot turn one on.
+  read it again and turn it on. API keys and agents cannot turn one on. By command:
+  [`specdesk admin emails`](deploy.md#setting-up-by-commands).
 - It goes each time the transition runs, once. A record without an address gets none; neither do
   imported records and corrected copies (`on: create`), nor a change that did not go through.
 - **In two languages:** `subject: { en: 'Booking {record_name}', tr: 'Rezervasyon {record_name}' }`, and the same for

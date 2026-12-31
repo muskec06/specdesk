@@ -38,6 +38,10 @@ Phase 40 (less code for the usual, being built):
   value; the form says which it is. Lines of a table take one as well. A text default that starts with `=` is read as an expression now.
 - Rules about other records: `checks: { free: { none: booking, where: "room={room}&starts[lt]={ends}&ends[gt]={starts}", message } }`
   refuses while such a record is there, for a new record, a changed one or the transitions named with `on`. No hook is needed.
+- What only a screen did has a command: `specdesk admin emails` and `admin keeping` turn an automatic email or a keeping time on and off
+  (`on` first says what it would do, `--apply` does it), `admin organisation` fills in name, address and logo, `admin sign-in` sets the
+  second step and the email about a new device. `--user` names the admin who decides.
+- `specdesk admin init --roles a,b` gives the first admin these roles and not all; without it, it says which notices all of them bring.
 
 Phase 39 (told in time):
 

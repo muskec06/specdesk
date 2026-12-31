@@ -96,12 +96,17 @@ usage: specdesk upgrade <dir> --check [--pglite <path>]
 
 ```text
 usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
-  init <app-dir> --email <e> [--tenant <name>] [--lang <l>]   first run: tenant + admin with every app role
+  init <app-dir> --email <e> [--tenant <name>] [--lang <l>] [--roles a,b]   first run: tenant + admin,
+      with every app role, or the ones of --roles
   backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file
   restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)
   take-out <app-dir> --out <file.zip> [--tenant <id>]   everything of one organisation
   backups [<dir>]                                 backup files (default BACKUP_DIR), newest first
-  keeping <app-dir>                               records past their keeping time, and what is on
+  emails <app-dir> [on|off <object>.<email> --user <admin>] [--apply]   automatic emails: what leaves, on or off
+  keeping <app-dir> [on|off <object> --user <admin>] [--apply]   records past their keeping time, on or off
+      on: prints what it would do; --apply turns it on
+  organisation [<key>=<text> ...] [--logo <file>|none] --user <admin>   name, address, tax_no, phone, email, website
+  sign-in <app-dir> [--second-step a,b|everybody|none] [--new-device-mail on|off] --user <admin>
   create-tenant <name>
   create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password
   set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one
