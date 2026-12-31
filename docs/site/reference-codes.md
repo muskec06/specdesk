@@ -116,6 +116,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | HK002 | hook file does not parse | fix the syntax; use only erasable TypeScript (no enum, namespace or parameter properties) |
 | HK003 | a hook asks the machine | use ctx: now, today, records; or end the line with // allow HK003: \<reason\> |
 | HK004 | the types of hooks are behind the spec | write them again: specdesk types \<dir\> |
+| HK005 | a hook names what the app does not have | objects, fields and options as in the spec; what each holds is in hooks/_types.d.ts |
 
 ## JB — Jobs
 

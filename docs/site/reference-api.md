@@ -2,7 +2,7 @@
 
 <!-- Generated from specdesk openapi examples/purchasing by packages/cli/src/reference.ts; do not edit. -->
 
-Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the full OpenAPI 3.1 document with request and response schemas. Requests carry a token (`Authorization: Bearer <token>`) or the session cookie; those who sign in, `/api/v1/_health`, `/api/v1/_brand` and the [public forms](forms.md) (`/api/v1/_forms/<name>`) need neither. Errors are `{"errors": [{"target", "code", "message", "hint"}]}`; `target` is the field or parameter.
+Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the full OpenAPI 3.1 document with request and response schemas. Requests carry a token (`Authorization: Bearer <token>`) or the session cookie; those who sign in, `/api/v1/_health`, `/api/v1/_brand` and the [public forms](forms.md) (`/api/v1/_forms/<name>`) need neither. Errors are `{"errors": [{"target", "code", "message", "hint", "text"}]}`; `target` is the field or parameter, `text` says it to a person in their language (their choice, else `Accept-Language`).
 
 ## In short
 

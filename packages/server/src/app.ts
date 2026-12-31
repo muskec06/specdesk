@@ -121,7 +121,8 @@ import {
   buildShell,
   type Shell,
 } from './pwa.js';
-import { ApiError, QueryError, toHttp } from './errors.js';
+import { acceptedLang } from './accept-language.js';
+import { ApiError, QueryError, toHttp, type ApiIssue, type IssueWords } from './errors.js';
 import { databaseRoom } from './room.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -151,6 +152,8 @@ export interface ServerOptions {
   emailOutbox?: boolean;
   /** Puts the platform's own notices in the words of who gets the email (faz-29/04). */
   noticeWords?: NoticeWords;
+  /** Words of a refusal for a person, sent as `text` beside its `message` (faz-39/02a). */
+  issueWords?: IssueWords;
   /** Puts alerts of signals in words (D-340). */
   alertWords?: SayAlert;
   /** Password links go out by email: a sender and a public address are set (faz-20/02a). */
@@ -533,11 +536,25 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   app.decorateRequest('ctx', null as unknown as Ctx);
   app.decorateRequest('auth', null as unknown as FastifyRequest['auth']);
   const room = databaseRoom(db);
+  const langs = model.app.languages ?? ['en', 'tr'];
+  /** Their choice, else what the browser asks for, else the first language of the app. */
+  const langOf = (req: FastifyRequest): string =>
+    (req.ctx as Ctx | null)?.lang ??
+    acceptedLang(req.headers['accept-language'], langs) ??
+    langs[0]!;
+  const worded = (errors: ApiIssue[], req: FastifyRequest): ApiIssue[] => {
+    if (!opts.issueWords) return errors;
+    const lang = langOf(req);
+    return errors.map((i) => {
+      const text = opts.issueWords!(i, lang);
+      return text === undefined ? i : { ...i, text };
+    });
+  };
   app.setErrorHandler((e, req, reply) => {
     const { status, errors } = toHttp(e);
     if (status >= 500) req.log.error(e);
     room.met(e);
-    return reply.code(status).send({ errors });
+    return reply.code(status).send({ errors: worded(errors, req) });
   });
   const shell = opts.uiDir
     ? buildShell({
@@ -638,7 +655,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     const { status, errors } = toHttp(
       new ApiError(req.url, 'AP003', `no route ${req.method} ${req.url}`),
     );
-    return reply.code(status).send({ errors });
+    return reply.code(status).send({ errors: worded(errors, req) });
   });
 
   // Shared by every server process on this database (faz-13/04a).
@@ -694,6 +711,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             tenantId: tctx.tenantId,
             userId: tctx.userId,
             roles: tctx.roles,
+            lang: tctx.lang ?? langOf(req),
             ...(tctx.limits ? { limits: tctx.limits } : {}),
             ...(tctx.agent ? { agent: true } : {}),
           };
@@ -709,6 +727,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           tenantId: ctx.tenantId,
           userId: ctx.userId,
           roles: ctx.roles,
+          lang: ctx.lang ?? langOf(req),
           ...(ctx.limits ? { limits: ctx.limits } : {}),
           ...(ctx.agent ? { agent: true } : {}),
         };

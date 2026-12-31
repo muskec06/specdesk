@@ -18926,6 +18926,10 @@
                 },
                 "hint": {
                   "type": "string"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "the same for a person, in their language (their choice, else Accept-Language)"
                 }
               }
             }

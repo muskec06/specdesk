@@ -27,7 +27,7 @@ export const titleRefs = (text: I18nText): string[] => [
   ...new Set(Object.values(text).flatMap((x) => [...x.matchAll(PLACE)].map((m) => m[1]!))),
 ];
 
-const inLang = (text: I18nText, lang: string): string =>
+export const inLang = (text: I18nText, lang: string): string =>
   text[lang] ?? text['en'] ?? Object.values(text)[0] ?? '';
 
 /** The words of a rule's title for one record. */

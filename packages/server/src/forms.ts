@@ -30,6 +30,7 @@ import {
 } from '@specdesk/spec';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { body } from './auth.js';
+import { acceptedLang } from './accept-language.js';
 import { ApiError, FormError, type ApiIssue } from './errors.js';
 
 /** A field people do not see: only a program fills it in. No spec field can have this name. */
@@ -438,7 +439,11 @@ export function formRoutes(o: FormRouteOptions) {
           if (type.get(n) === 'attachment' ? !files[n]?.length : empty(input[n]))
             issues.push({ target: n, code: 'DV001', message: 'required' });
         if (issues.length) throw new FormError(issues.slice(0, 20));
-        const ctx: Ctx = { tenantId, roles: [form.role] };
+        const lang = acceptedLang(
+          req.headers['accept-language'],
+          model.app.languages ?? ['en', 'tr'],
+        );
+        const ctx: Ctx = { tenantId, roles: [form.role], ...(lang ? { lang } : {}) };
         const offers = Object.fromEntries(
           Object.entries(form.offer ?? {}).map(([n, x]) => [n, offerFilter(def, n, x)]),
         );

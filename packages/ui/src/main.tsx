@@ -32,7 +32,7 @@ if (preview) {
     createRoot(root).render(<PreviewFrame />);
   });
 } else {
-  const kept = keepingSource(createHttpSource(), {
+  const kept = keepingSource(createHttpSource({ lang: () => document.documentElement.lang }), {
     store: globalThis.indexedDB ? indexedDbKeepStore(globalThis.indexedDB) : undefined,
     storage: globalThis.localStorage,
     onClear: forgetRecords,

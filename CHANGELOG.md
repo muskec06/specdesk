@@ -37,6 +37,9 @@ Phase 39 (told in time, being built):
   warning): fields, objects, options. It needs no tsconfig and no install, and reads hooks without types too. The MCP tool
   `hook_write` does the same for the file it writes. A `check` of an app with hooks takes about a second longer.
 - `scaffold hook` writes the types with the first hook of an app.
+- `ctx.fail` takes a text for each language (`{ en, tr }`), as `ctx.notify` does: the person gets theirs.
+- Every error of the API has a `text` beside its `message`: the same in words for a person, as the screens say it, in the language they
+  chose, else of `Accept-Language`, else the first of the app. `code`, `target` and `message` did not change.
 
 Phase 38 (sure by itself):
 

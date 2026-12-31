@@ -182,7 +182,7 @@ export function hooksSummary(): string {
     '  after_save: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',
     'ctx: tenantId, userId, roles, now (Date), today (YYYY-MM-DD), object, event, transition',
     'time and records come from ctx only: Date.now(), new Date(), Math.random(), fetch, process.env, node:fs are refused (HK003; in a job only clock and chance)',
-    "ctx.fail(field, 'XX001', message): stops the write with a field error",
+    "ctx.fail(field, 'XX001', message | {en, tr}): stops the write with a field error",
     'ctx.notify({user: id} | {role: name}, title | {en, tr}): inbox message about this record',
     'ctx.attachPdf(field, {view, lang, paper, name}): files the print as PDF (after_save)',
     'ctx.records: same transaction, all permissions, may set readonly fields; all calls are async',

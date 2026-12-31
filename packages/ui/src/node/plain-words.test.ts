@@ -87,9 +87,15 @@ beforeAll(async () => {
   const u = await pf.createUser({ email: 'ann@x.test' });
   await pf.addMember(t.id, u.id, ['clerk']);
   const { token } = await pf.issueToken(t.id, u.id, { kind: 'api_key' });
-  app = await createServer({ db, model: model.model!, files: memoryStore() });
+  app = await createServer({
+    db,
+    model: model.model!,
+    files: memoryStore(),
+    issueWords: (i, lang) => sayIssue(i, lang as Lang, objects),
+  });
   source = createHttpSource({
     token,
+    lang: () => 'tr',
     fetch: async (url, init = {}) => {
       const r = new Request(`http://x${String(url)}`, init);
       const body = Buffer.from(await r.arrayBuffer());
@@ -132,6 +138,12 @@ const refused = async (work: () => Promise<unknown>): Promise<unknown> => {
     await work();
   } catch (e) {
     expect(e).toBeInstanceOf(SourceError);
+    // Who shows an answer of the API without these screens finds the words in it (faz-39/02a).
+    for (const { text } of (e as SourceError).issues) {
+      expect(text).toBeTruthy();
+      expect(text).not.toMatch(LEAK);
+      expect(text).not.toMatch(ENGLISH);
+    }
     return e;
   }
   throw new Error('nothing was refused');

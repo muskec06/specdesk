@@ -58,7 +58,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-a-hook-is-checked-where-it-is-written](steps/faz-39/01-a-hook-is-checked-where-it-is-written.md) | pending | |
-| [02-refused-in-their-language](steps/faz-39/02-refused-in-their-language.md) | pending | |
+| [02a-refused-in-their-language](steps/faz-39/02a-refused-in-their-language.md) | pending | |
+| [02b-roles-and-commands-in-their-language](steps/faz-39/02b-roles-and-commands-in-their-language.md) | pending | |
 | [03-a-change-in-one-go](steps/faz-39/03-a-change-in-one-go.md) | pending | |
 | [04-seen-before-it-is-sent](steps/faz-39/04-seen-before-it-is-sent.md) | pending | |
 | [05-days-that-count](steps/faz-39/05-days-that-count.md) | pending | |

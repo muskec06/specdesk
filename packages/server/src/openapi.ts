@@ -3119,6 +3119,11 @@ export function toOpenApi(model: SpecModel): Json {
               code: { type: 'string', description: 'e.g. DV001; see specdesk explain' },
               message: { type: 'string' },
               hint: { type: 'string' },
+              text: {
+                type: 'string',
+                description:
+                  'the same for a person, in their language (their choice, else Accept-Language)',
+              },
             },
           },
         },

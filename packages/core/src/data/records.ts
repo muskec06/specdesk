@@ -48,7 +48,7 @@ import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import { createNotifier, membersWithRole, noticeUsers, type Notifier } from '../notify/notify.js';
-import { saidTitle, titleRefs } from '../notify/title.js';
+import { inLang, saidTitle, titleRefs } from '../notify/title.js';
 import { memberView } from './record-access.js';
 import { queueEmails } from '../notify/emails.js';
 import { queueWebhooks } from '../notify/webhook.js';
@@ -125,6 +125,8 @@ export interface Ctx {
    * trusted code with full access (D-034); the API always sets it.
    */
   roles?: string[];
+  /** The language of the person: a hook refuses in it (faz-39/02a). */
+  lang?: string;
   /** Objects an integration key may read/write (faz-11/03a); undefined = no limit. */
   limits?: { read?: string[]; write?: string[] };
   /** An agent key (faz-15/05a): reads, and its writes become proposals (D-176). */
@@ -1052,7 +1054,11 @@ export function createRecordService(
       event: transition === undefined ? (event as HookEvent) : 'transition',
       records,
       fail: (field, code, message) => {
-        throw new HookFailure(`${object}.${field}`, code, message);
+        const text =
+          typeof message === 'string'
+            ? message
+            : (message[ctx.lang ?? ''] ?? inLang(message, model.app.languages?.[0] ?? 'en'));
+        throw new HookFailure(`${object}.${field}`, code, text);
       },
       notify: (to, title) => calls.call('ctx.notify', () => notify(to, title)),
     };

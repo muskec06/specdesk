@@ -248,9 +248,10 @@ export function createPlatform(db: Db) {
       rate_limit: number | null;
       agent: boolean;
       needs_second_step: boolean;
+      lang: string | null;
     }>(sql`
         SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
-          t.rate_limit, t.agent,
+          t.rate_limit, t.agent, u.lang,
           (t.kind = 'session' AND NOT t.sso AND u.password_hash IS NOT NULL
             AND ('*' = ANY(tn.second_step) OR tn.second_step && m.roles)
             AND NOT EXISTS (SELECT 1 FROM sd_core.second_steps s
@@ -271,6 +272,7 @@ export function createPlatform(db: Db) {
       roles,
       tokenId: row.id,
       kind: row.kind,
+      ...(row.lang ? { lang: row.lang } : {}),
       ...(row.objects ? { limits: row.objects } : {}),
       ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
       ...(row.agent ? { agent: true } : {}),

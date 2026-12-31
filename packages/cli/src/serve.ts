@@ -48,7 +48,7 @@ import { Tracer, createAppHost, createServer } from '@specdesk/server';
 import { appFiles, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
-import { noticeWords } from './notice-words.js';
+import { issueWords, noticeWords } from './notice-words.js';
 import { alertWords } from './alert-words.js';
 import { historyWords, watchWords } from './watch-words.js';
 import type { CliResult } from './index.js';
@@ -246,6 +246,7 @@ export async function serveCommand(
       queryTimeout: config.queryTimeout,
       emailOutbox: config.mail !== undefined,
       noticeWords: noticeWords(served),
+      issueWords: issueWords(served),
       alertWords: alertWords(served),
       emailLinks: config.mail !== undefined && config.publicUrl !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,

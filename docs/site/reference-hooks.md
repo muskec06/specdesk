@@ -48,8 +48,11 @@ export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
   event: HookEvent | 'transition';
   transition?: string;
   records: HookRecords<M>;
-  /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
-  fail(field: FieldPath<M[O]>, code: string, message: string): never;
+  /**
+   * Stops the write with a field error: 422 `<object>.<field> <code> <message>`.
+   * `message`: a text, or one for each language (`{ en, tr }`): the person reads theirs.
+   */
+  fail(field: FieldPath<M[O]>, code: string, message: string | Record<string, string>): never;
   /**
    * Notifies a user or every member with a role about this record (D-076); never the actor.
    * `title`: a text, or one for each language (`{ en, tr }`): everybody reads theirs.

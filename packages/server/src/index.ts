@@ -4,7 +4,15 @@ export { BUCKETS, RequestMetrics, databaseMetrics, type MetricsOptions } from '.
 export { Tracer, parseTraceparent, type Span, type TracingOptions } from './tracing.js';
 export { API_PREFIX, APP_ASSETS, PACKAGE_ASSETS, SESSION_COOKIE } from './constants.js';
 export { toOpenApi } from './openapi.js';
-export { API_CODES, ApiError, QueryError, toHttp, type ApiCode, type ApiIssue } from './errors.js';
+export {
+  API_CODES,
+  ApiError,
+  QueryError,
+  toHttp,
+  type ApiCode,
+  type ApiIssue,
+  type IssueWords,
+} from './errors.js';
 export { LOGIN_LIMIT, LoginLimiter } from './auth.js';
 export { OidcClient, OidcError, oidcRoutes, type OidcOptions } from './oidc.js';
 export { KeyRateLimiter, integrationRoutes } from './integrations.js';

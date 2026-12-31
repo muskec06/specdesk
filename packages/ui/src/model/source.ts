@@ -56,6 +56,8 @@ export interface ApiIssue {
   code: string;
   message: string;
   hint?: string;
+  /** The same in words, in the language of the person (faz-39/02a). */
+  text?: string;
 }
 
 export interface Member {
@@ -1309,6 +1311,8 @@ export interface HttpSourceOptions {
   /** API key or session token; without it the session cookie is used. */
   token?: string;
   fetch?: typeof fetch;
+  /** The language of the screen: refusals come back in it. */
+  lang?: () => string;
 }
 
 /** DataSource over the REST API. */
@@ -1339,13 +1343,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       return send<T>(...request);
     }
   }
+  /** Who asks, and the language of the screen: what a hook refuses comes back in it. */
+  const who = (): Record<string, string> => {
+    const lang = opts.lang?.();
+    return {
+      ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+      ...(lang ? { 'accept-language': lang } : {}),
+    };
+  };
   async function send<T>(
     method: string,
     path: string,
     body?: unknown,
     extra: Record<string, string> = {},
   ): Promise<T> {
-    const headers: Record<string, string> = { accept: 'application/json', ...extra };
+    const headers: Record<string, string> = { accept: 'application/json', ...who(), ...extra };
     const lost = (e: unknown): never => {
       const message = `the server cannot be reached (${e instanceof Error ? e.message : String(e)})`;
       throw new SourceError(0, [{ target: path, code: 'HTTP', message }]);
@@ -1353,7 +1365,6 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     // The browser writes the type of a form itself: it holds the boundary of the parts.
     const parts = body instanceof FormData;
     if (body !== undefined && !parts) headers['content-type'] = 'application/json';
-    if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     const res = await doFetch(`${base}${path}`, {
       method,
       headers,
@@ -1396,8 +1407,8 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     const headers: Record<string, string> = {
       accept: 'application/json',
       'content-type': type || 'application/octet-stream',
+      ...who(),
     };
-    if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     return doFetch(url, { method, headers, credentials: 'same-origin', body: file });
   };
   const sendFile = async <T>(

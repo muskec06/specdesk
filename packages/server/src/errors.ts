@@ -17,7 +17,12 @@ export interface ApiIssue {
   code: string;
   message: string;
   hint?: string;
+  /** The same in words for a person, in their language (faz-39/02a); `message` is for programs. */
+  text?: string;
 }
+
+/** Words for an issue in a language; undefined when there are none. */
+export type IssueWords = (issue: ApiIssue, lang: string) => string | undefined;
 
 export const API_CODES = {
   AU001: { status: 401, title: 'not signed in', hint: 'send Authorization: Bearer <token>' },

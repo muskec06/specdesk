@@ -3,6 +3,7 @@
 export { createRecordSource } from './record-source.js';
 export { createHttpSource } from '../model/source.js';
 export { loadRepeats } from '../model/repeats.js';
+export { sayIssue } from '../model/say-error.js';
 export { noticeTitle } from '../model/inbox.js';
 export { activityModels } from '../model/activity.js';
 export { periodLabel } from '../model/format.js';
