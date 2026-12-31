@@ -260,6 +260,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | MG013 | records have the same values | correct or delete one of them, then apply again; nothing was changed |
 | MG014 | records have an option that goes | specdesk db move \<dir\> \<object\>.\<field\> \<old\>=\<new\> --user \<email\> gives them another one; or keep the option; nothing was changed |
 | MG015 | values cannot be moved | specdesk db move \<dir\> \<object\>.\<field\> \<old\>=\<new\> [...], or =\<value\> for empty ones; nothing was changed |
+| MG016 | records have no value for a required field | specdesk db apply \<dir\> --fill \<object\>.\<field\>=\<value\> --user \<email\> gives them one; or leave out required; nothing was changed |
 
 ## PL — Platform
 

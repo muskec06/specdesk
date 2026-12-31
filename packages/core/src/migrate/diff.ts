@@ -63,6 +63,10 @@ export const MIGRATION_CODES = {
     title: 'values cannot be moved',
     hint: 'specdesk db move <dir> <object>.<field> <old>=<new> [...], or =<value> for empty ones; nothing was changed',
   },
+  MG016: {
+    title: 'records have no value for a required field',
+    hint: 'specdesk db apply <dir> --fill <object>.<field>=<value> --user <email> gives them one; or leave out required; nothing was changed',
+  },
   MG011: {
     title: 'recompute needs the spec',
     hint: 'apply with the spec model (specdesk db apply does); nothing was changed',

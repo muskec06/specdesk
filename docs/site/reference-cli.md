@@ -77,7 +77,8 @@ usage: specdesk package new <dir> [--name <name>]   start a package (specdesk.ya
 ```text
 usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]
        specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)
-       specdesk db move <dir> <object>.<field> <old>=<new> [...] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)
+       specdesk db apply <dir> --move <object>.<field>:<old>=<new>[,<field>=<value>] --fill <object>.<field>=<value> --user <email>   (the records with it, in one go; db plan with the same tries it)
+       specdesk db move <dir> <object>.<field> <old>=<new> [...] [--set <field>=<value>] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)
        specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)
   database: --pglite <path> (local file database) or DATABASE_URL
 ```

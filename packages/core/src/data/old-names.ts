@@ -3,7 +3,7 @@
  * What steps and options were called (faz-38/05b, D-371). A migration notes the labels of the spec;
  * the history says one that has gone since by its last label, not by its name in the files.
  */
-import type { I18nText, ObjectDef, SpecModel } from '@specdesk/spec';
+import { humanize, type I18nText, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 
@@ -32,14 +32,20 @@ export async function keepNames(db: Db, model: SpecModel): Promise<void> {
       })),
     ),
   ]);
-  if (!rows.length) return;
-  await db.query(sql`
+  const insert = (some: typeof rows) => sql`
     INSERT INTO sd_core.old_names AS n (app, object, field, name, label)
     SELECT ${model.app.name}, r.object, r.field, r.name, r.label
-    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+    FROM jsonb_to_recordset(${JSON.stringify(some)}::jsonb)
       AS r(object text, field text, name text, label jsonb)
-    ON CONFLICT (app, object, field, name) DO UPDATE SET label = excluded.label
+    ON CONFLICT (app, object, field, name)`;
+  // One the platform made of the name says less than the last a person wrote.
+  const byHand = (r: (typeof rows)[number]) =>
+    Object.values(r.label).some((l) => l !== humanize(r.name));
+  const [said, made] = [rows.filter(byHand), rows.filter((r) => !byHand(r))];
+  if (said.length)
+    await db.query(sql`${insert(said)} DO UPDATE SET label = excluded.label
       WHERE n.label <> excluded.label`);
+  if (made.length) await db.query(sql`${insert(made)} DO NOTHING`);
 }
 
 /** A field may be named like something every object has, such as `constructor`. */

@@ -292,7 +292,7 @@ it('says in a line that the database is behind, and what a new required field ne
   ]);
   after('  soil: text\n  done: { type: bool }\n  shop: { type: text, required: true }\n');
   const no = await db('apply');
-  expect(no.stdout + no.stderr).toContain('=<value> --user <email>, then add it');
+  expect(no.stdout + no.stderr).toContain('--fill <object>.<field>=<value> --user <email>');
 }, 60_000);
 
 it('renders in the language of the person, unless told another', async () => {

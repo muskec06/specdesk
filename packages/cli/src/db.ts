@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import {
   MigrationError,
   PLATFORM_SCHEMA_VERSION,
+  applyChange,
   applyMigration,
   auditMisfits,
   sql,
@@ -14,6 +15,8 @@ import {
   createPlatform,
   moveValues,
   type EmptyValues,
+  type FieldMoves,
+  type MovedValues,
   numberRecords,
   takenLine,
   createPgDb,
@@ -35,7 +38,8 @@ import type { CliResult } from './index.js';
 export const DB_USAGE = [
   'usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '       specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)',
-  '       specdesk db move <dir> <object>.<field> <old>=<new> [...] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)',
+  '       specdesk db apply <dir> --move <object>.<field>:<old>=<new>[,<field>=<value>] --fill <object>.<field>=<value> --user <email>   (the records with it, in one go; db plan with the same tries it)',
+  '       specdesk db move <dir> <object>.<field> <old>=<new> [...] [--set <field>=<value>] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)',
   '       specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '  database: --pglite <path> (local file database) or DATABASE_URL',
 ].join('\n');
@@ -73,6 +77,9 @@ export async function dbCommand(
         'allow-destructive': { type: 'boolean' },
         sql: { type: 'boolean' },
         user: { type: 'string' },
+        move: { type: 'string', multiple: true },
+        fill: { type: 'string', multiple: true },
+        set: { type: 'string', multiple: true },
         'dry-run': { type: 'boolean' },
       },
     });
@@ -87,8 +94,18 @@ export async function dbCommand(
   if (sub !== 'plan' && sub !== 'apply' && sub !== 'number' && sub !== 'move')
     return usage(`unknown db command '${sub ?? ''}'`);
   const { user, 'dry-run': dryRun } = parsed.values;
-  if (sub !== 'move' && (user !== undefined || dryRun))
-    return usage('--user and --dry-run go with db move');
+  const { move = [], fill = [], set = [] } = parsed.values;
+  if (sub !== 'move' && (dryRun || set.length)) return usage('--dry-run and --set go with db move');
+  if ((move.length || fill.length) && sub !== 'plan' && sub !== 'apply')
+    return usage('--move and --fill go with db plan and db apply');
+  const changes = changesOf(move, fill);
+  if (typeof changes === 'string') return usage(changes);
+  if (user !== undefined && sub !== 'move' && !changes.length)
+    return usage('--user goes with db move, and with --move and --fill');
+  if (sub === 'apply' && changes.length && !user)
+    return usage('pass --user <email>: the history says who moved them');
+  const beside = setOf(set);
+  if (typeof beside === 'string') return usage(beside);
   const [path, ...moves] = sub === 'move' ? extra.splice(0) : [];
   if (sub === 'move') {
     if (
@@ -163,21 +180,37 @@ export async function dbCommand(
         physical,
         path,
         // The new one is a value of the spec; an old one may be any text.
-        moves.map((m) => ({
-          from: m.startsWith('=') ? '' : m.slice(0, m.lastIndexOf('=')),
-          to: m.startsWith('=') ? m.slice(1) : m.slice(m.lastIndexOf('=') + 1),
-        })),
+        moves.map((m) => ({ ...pairOf(m), ...(set.length ? { set: beside } : {}) })),
         { ...(by ? { userId: by } : {}), dryRun: dryRun === true },
       );
       return {
         code: 0,
         stdout: [
-          ...done.map(
-            (m) =>
-              `${path}: ${m.count} record${m.count === 1 ? '' : 's'} ${m.from ? `'${m.from}' -> '${m.to}'` : `empty -> '${m.to}'`}` +
-              (m.deleted ? ` (${m.deleted} deleted)` : ''),
-          ),
+          ...movedLines(path, done),
           dryRun ? 'dry run: nothing written' : 'moved; the history of each record says so',
+        ].join('\n'),
+        stderr: '',
+      };
+    }
+    if (changes.length) {
+      const by = user === undefined ? undefined : await userOf(db, user);
+      if (user !== undefined && !by)
+        return { code: 1, stdout: '', stderr: `user PL004 no active user '${user}'` };
+      const empty = await countEmpty(db, model, physical);
+      const { plan, moved } = await applyChange(db, model, physical, changes, {
+        ...opts,
+        ...(by ? { userId: by } : {}),
+        dryRun: sub === 'plan',
+      });
+      return {
+        code: 0,
+        stdout: [
+          ...(sub === 'plan' ? planLines(plan, parsed.values.sql === true) : planText(plan)),
+          ...(plan.search ? searchIndexText(plan.search) : []),
+          ...moved.flatMap((m) => movedLines(m.path, m.done)),
+          ...(sub === 'plan' ? [] : await brokenLines(db, model, physical)),
+          ...emptyLines(stillEmpty(empty, moved), dir),
+          countLine(plan, sub === 'plan' ? 'planned' : 'applied'),
         ].join('\n'),
         stderr: '',
       };
@@ -256,6 +289,68 @@ async function verifyHistory(pglite: string | undefined, url: string | undefined
     await db.close();
   }
 }
+
+/** `old=new`, or `=new` for those that are empty: the new one is a value of the spec, an old one any text. */
+const pairOf = (m: string): { from: string; to: string } =>
+  m.startsWith('=')
+    ? { from: '', to: m.slice(1) }
+    : { from: m.slice(0, m.lastIndexOf('=')), to: m.slice(m.lastIndexOf('=') + 1) };
+
+/** `field=value` of `--set`; a text says what is wrong. */
+function setOf(set: readonly string[]): Record<string, string> | string {
+  const out: Record<string, string> = {};
+  for (const s of set) {
+    const m = /^(\w+)=([^]+)$/.exec(s);
+    if (!m) return `--set takes <field>=<value>, not '${s}'`;
+    out[m[1]!] = m[2]!;
+  }
+  return out;
+}
+
+/** What `--move` and `--fill` ask, field by field; a text says what is wrong. */
+function changesOf(move: readonly string[], fill: readonly string[]): FieldMoves[] | string {
+  const out = new Map<string, FieldMoves['moves']>();
+  const add = (path: string, m: FieldMoves['moves'][number]) =>
+    out.set(path, [...(out.get(path) ?? []), m]);
+  for (const s of move) {
+    const m = /^(\w+(?:\.\w+)+):([^=]+=[^=,]+)(?:,((?:\w+=[^,]+,?)+))?$/.exec(s);
+    const set = m?.[3] === undefined ? undefined : setOf(m[3].split(','));
+    if (!m || typeof set === 'string')
+      return `--move takes <object>.<field>:<old>=<new>[,<field>=<value>], not '${s}'`;
+    add(m[1]!, { ...pairOf(m[2]!), ...(set ? { set } : {}) });
+  }
+  for (const s of fill) {
+    const m = /^(\w+(?:\.\w+)+)=([^]+)$/.exec(s);
+    if (!m) return `--fill takes <object>.<field>=<value>, not '${s}'`;
+    add(m[1]!, { from: '', to: m[2]! });
+  }
+  return [...out].map(([path, moves]) => ({ path, moves }));
+}
+
+/** What is empty after the moves: those that were filled, or set beside a move, are not. */
+const stillEmpty = (
+  found: readonly EmptyValues[],
+  moved: readonly { path: string; done: MovedValues[] }[],
+): EmptyValues[] =>
+  found
+    .filter((e) => !moved.some((m) => m.path === e.path && m.done.some((d) => !d.from)))
+    .map((e) => {
+      const set = moved
+        .flatMap((m) => m.done.map((d) => ({ ...d, object: m.path.split('.')[0]! })))
+        .filter((d) => Object.keys(d.set ?? {}).some((f) => `${d.object}.${f}` === e.path));
+      return { ...e, count: e.count - set.reduce((n, d) => n + d.count, 0) };
+    })
+    .filter((e) => e.count > 0);
+
+const movedLines = (path: string, done: readonly MovedValues[]): string[] =>
+  done.map(
+    (m) =>
+      `${path}: ${m.count} record${m.count === 1 ? '' : 's'} ${m.from ? `'${m.from}' -> '${m.to}'` : `empty -> '${m.to}'`}` +
+      Object.entries(m.set ?? {})
+        .map(([f, v]) => `, ${f} '${v}'`)
+        .join('') +
+      (m.deleted ? ` (${m.deleted} deleted)` : ''),
+  );
 
 /** Who does it, for the history: it is of all organisations, so no membership is asked for. */
 async function userOf(db: Db, email: string): Promise<string | undefined> {

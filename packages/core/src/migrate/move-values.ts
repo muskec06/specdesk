@@ -25,6 +25,8 @@ import { MIGRATE_LOCK, MigrationError, readSnapshot, storeSnapshot } from './sto
 export interface ValueMove {
   from: string;
   to: string;
+  /** Other fields of the same records and their values: a state may become a tick. */
+  set?: Record<string, string>;
 }
 
 export interface MovedValues extends ValueMove {
@@ -92,8 +94,16 @@ export async function moveValues(
   const field = second === undefined ? top : top?.fields?.find((f) => f.name === second);
   if (!def || !top || !field || rest.length)
     return refuse(path, `no field '${path}' in the spec; name it as <object>.<field>`);
-  const values = checked(path, field, moves);
   const child = second !== undefined;
+  const values = checked(path, field, moves).map((m) => ({
+    ...m,
+    also: Object.entries(m.set ?? {}).map(([name, to]) => {
+      const f = child ? undefined : def.fields.find((x) => x.name === name);
+      if (!f || f === field)
+        return refuse(path, `no other field '${name}' in ${object} to set beside it`);
+      return { field: f, value: checked(`${object}.${name}`, f, [{ from: '', to }])[0]!.value };
+    }),
+  }));
   const tableName = child ? `${object}__${first}` : object;
   const out: MovedValues[] = [];
   const run = async (tx: Db) => {
@@ -113,6 +123,24 @@ export async function moveValues(
       const to = values.map((m) => String(m.value));
       await admit(tx, next.schema, at, to);
     }
+    // What is set beside it, as it is in the database now.
+    const beside = (f: Field) => {
+      const c = placeNow(old, next, tableName, f.name);
+      if (
+        c?.column.type !==
+        next.tables.find((t) => t.name === tableName)!.columns.find((x) => x.name === f.name)!.type
+      )
+        return refuse(
+          `${object}.${f.name}`,
+          'the database does not have it yet: db apply --move does both',
+        );
+      return c;
+    };
+    for (const m of values)
+      for (const a of m.also) {
+        const c = beside(a.field);
+        if (a.field.options) await admit(tx, next.schema, c, [String(a.value)]);
+      }
     for (const m of values)
       out.push(
         await one(
@@ -123,6 +151,7 @@ export async function moveValues(
           field,
           at,
           m,
+          m.also.map((a) => ({ ...a, column: beside(a.field).column.name })),
           opts.userId,
         ),
       );
@@ -213,7 +242,8 @@ async function one(
   of: { object: string; table: string; child: boolean },
   field: Field,
   at: { table: Table; column: Column },
-  { from, to, value }: Checked,
+  { from, to, value, set }: Checked,
+  also: { field: Field; value: unknown; column: string }[],
   userId: string | undefined,
 ): Promise<MovedValues> {
   const T = ident(schema, at.table.name);
@@ -221,7 +251,7 @@ async function one(
   const main = of.child ? ident(schema, at.table.parent!.table) : T;
   const has = from ? sql`${C} = ${from}` : sql`${C} IS NULL`;
   const id = unsafeRaw(of.child ? 'parent_id' : 'id');
-  const out: MovedValues = { from, to, count: 0, deleted: 0 };
+  const out: MovedValues = { from, to, ...(set ? { set } : {}), count: 0, deleted: 0 };
   let last: string | undefined;
   for (;;) {
     const rows = await tx.query<{ id: string }>(sql`SELECT DISTINCT ${id} AS id FROM ${T}
@@ -229,6 +259,15 @@ async function one(
     if (!rows.length) return out;
     last = rows.at(-1)!.id;
     const ids = rows.map((r) => r.id);
+    const was = new Map<string, Record<string, unknown>>();
+    for (const a of also) {
+      const A = ident(a.column);
+      const old = await tx.query<{ id: string; v: unknown }>(
+        sql`SELECT id, ${A} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[]) AND ${A} IS DISTINCT FROM ${a.value}`,
+      );
+      for (const r of old) was.set(r.id, { ...was.get(r.id), [a.field.name]: r.v });
+      await tx.query(sql`UPDATE ${T} SET ${A} = ${a.value} WHERE id = ANY(${ids}::uuid[])`);
+    }
     await tx.query(
       sql`UPDATE ${T} SET ${C} = ${value} WHERE ${id} = ANY(${ids}::uuid[]) AND ${has}`,
     );
@@ -254,7 +293,16 @@ async function one(
         recordId: d.id,
         action: 'update',
         // A table says how many rows it has, as after any other change of a row (D-035).
-        changes: lines ? { [of.table]: [n, n] } : { [field.name]: [from || null, value] },
+        changes: lines
+          ? { [of.table]: [n, n] }
+          : {
+              [field.name]: [from || null, value],
+              ...Object.fromEntries(
+                also
+                  .filter((a) => was.get(d.id) && Object.hasOwn(was.get(d.id)!, a.field.name))
+                  .map((a) => [a.field.name, [was.get(d.id)![a.field.name], a.value]]),
+              ),
+            },
       });
       out.count++;
       if (d.gone) out.deleted++;

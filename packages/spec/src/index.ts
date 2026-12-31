@@ -117,7 +117,7 @@ export {
 } from './summary.js';
 export { parseFlow, type Flow, type FlowStep } from './flow.js';
 export { redrawWorkflow, workflowLine, type Redrawn, type RedrawOp } from './redraw.js';
-export { didYouMean } from './util.js';
+export { didYouMean, humanize } from './util.js';
 export {
   EMAIL_ON_CREATE,
   emailIn,

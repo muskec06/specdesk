@@ -202,12 +202,22 @@ describe('migrations of an existing schema', () => {
   });
 
   it('rolls back everything when a statement fails', async () => {
+    const short = ITEM.replace('required: true }', 'required: true, max_length: 1 }');
+    const next = schema({ item: short + '  extra: { type: text }\n' });
+    const err = await applyMigration(db, next).catch((e: unknown) => e);
+    expect((err as MigrationError).issues[0]).toMatchObject({ code: 'MG010' });
+    expect((await planMigration(db, next)).ops.map((o) => o.summary)).toContain(
+      '+ column item.extra text',
+    );
+  });
+
+  it('refuses a new required field that records have no value for', async () => {
     const next = schema({ item: ITEM + '  note: { type: text, required: true }\n' });
     const err = await applyMigration(db, next).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MigrationError);
     expect((err as MigrationError).issues[0]).toMatchObject({
-      target: '+ column item.note text',
-      code: 'MG010',
+      target: 'item.note',
+      code: 'MG016',
     });
     const cols = await db.query(
       sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'app_shop' AND column_name = 'note'`,

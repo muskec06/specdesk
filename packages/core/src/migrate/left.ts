@@ -9,6 +9,39 @@ import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { MigrationIssue } from './diff.js';
 
+/** Fields that must have a value now, and that records there do not have (faz-39/03). */
+export async function countMissing(
+  db: Db,
+  old: PhysicalSchema | undefined,
+  next: PhysicalSchema,
+): Promise<MigrationIssue[]> {
+  const out: MigrationIssue[] = [];
+  for (const t of next.tables) {
+    const before =
+      old?.tables.find((x) => x.name === t.name) ??
+      old?.tables.find((x) => x.name === t.renamedFrom);
+    for (const c of before ? t.columns : []) {
+      if (c.nullable || c.system || c.fill !== undefined || c.computed !== undefined) continue;
+      const was =
+        before!.columns.find((x) => x.name === c.name) ??
+        before!.columns.find((x) => x.name === c.renamedFrom);
+      if (was && !was.nullable) continue;
+      const [r] = await db.query<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM ${ident(old!.schema, before!.name)}
+          ${was ? sql`WHERE ${ident(was.name)} IS NULL` : sql``}`,
+      );
+      if (!r!.n) continue;
+      const path = `${t.name.replace('__', '.')}.${c.name}`;
+      out.push({
+        target: path,
+        code: 'MG016',
+        message: `${r!.n} record${r!.n === 1 ? ' has' : 's have'} no value, and it is required now`,
+      });
+    }
+  }
+  return out;
+}
+
 export async function countLeft(
   db: Db,
   old: PhysicalSchema | undefined,

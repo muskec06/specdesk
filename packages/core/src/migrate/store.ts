@@ -8,7 +8,7 @@ import type { SpecModel } from '@specdesk/spec';
 import { keepNames } from '../data/old-names.js';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
-import { countLeft } from './left.js';
+import { countLeft, countMissing } from './left.js';
 import { countTaken, takenLine } from './taken.js';
 import {
   diffSchemas,
@@ -80,7 +80,11 @@ export async function planMigration(
   const plan = diffSchemas(old, next, opts);
   return {
     ...plan,
-    refused: [...plan.refused, ...(await countLeft(db, old, next, opts.tenantId))],
+    refused: [
+      ...plan.refused,
+      ...(await countLeft(db, old, next, opts.tenantId)),
+      ...(await countMissing(db, old, next)),
+    ],
   };
 }
 
@@ -146,7 +150,10 @@ async function apply(
     await ensurePlatformSchema(tx);
     const old = await readSnapshot(tx, next.schema);
     const plan = diffSchemas(old, next, opts);
-    plan.refused.push(...(await countLeft(tx, old, next, opts.tenantId)));
+    plan.refused.push(
+      ...(await countLeft(tx, old, next, opts.tenantId)),
+      ...(await countMissing(tx, old, next)),
+    );
     if (plan.refused.length) throw new MigrationError(plan.refused);
     if (old) await renameOldKeys(tx, old);
     const dropped = opts.model ? await dropSearchIndexes(tx, opts.model, next) : [];
@@ -163,12 +170,7 @@ async function apply(
                 (e as { code?: string }).code === '23505' && /^CREATE UNIQUE/.test(stmt)
                   ? 'MG013'
                   : 'MG010',
-              message:
-                message.split('\n')[0]! +
-                // A new required field, or one that became required.
-                ((e as { code?: string }).code === '23502'
-                  ? '; leave out required first, fill it with specdesk db move <dir> <object>.<field> =<value> --user <email>, then add it'
-                  : ''),
+              message: message.split('\n')[0]!,
             },
           ]);
         }
