@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-worked-out-in-rows
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-31-faz-39-faz-sonu.md](reports/2026-12-31-faz-39-faz-sonu.md)
+**Next step:** 03-what-only-a-screen-does
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-31-faz-40-ara.md](reports/2026-12-31-faz-40-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
 
 ## Phases
@@ -61,12 +61,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-rules-that-know-the-week](steps/faz-40/01a-rules-that-know-the-week.md) | done | 02f57d8 |
 | [01b-not-while-another-is-open](steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
 | [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
-| [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | pending | |
+| [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | done | d92f375 |
 | [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | pending | |
 | [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | pending | |
 | [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-40/02b — done (d92f375)
+
+- What there is: `default: "= …"` on fields of a table: `computeRows(def, table, rows, now, { rows, made, stored })`, `rowWorkedOut`, `bareRows` and `bareDoc` (copies, corrections) in spec/src/compute.ts; `withComputed` in core/src/data/records.ts remembers the rows of its first pass for hooks; `rows[].worked` of `FormField`, `raw` and `bare` of `TableEditor`.
+- For the next step: 40/03 is about commands and needs nothing of this; the start package is at 239.4 of 240 KB, so 40/04 has to take something out before it puts words in.
+- Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
+- Decision: D-383.
+- Open: a worked out cell of a line has no mark of its own, only a typed one tells what it would be.
 
 ### faz-40/02a — done (7e52af4, cf433a1)
 
@@ -83,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/others.test.ts packages/ui/src/app/checks-editor.test.tsx`
 - Decision: D-381.
 - Open: a record that begins to meet the filter by a change of its own is not looked for; `tool-loans` keeps its hook, as its brief wants an error code of its own.
-
-### faz-40/01a — done (02f57d8)
-
-- What there is: `weekday(d)` (1 Monday to 7 Sunday), `month(d)`, `year(d)` in spec/src/expr.ts (`DAY_PARTS`), of a day or of a time on the clock of the app.
-- For the next step: a set of a transition reads them (`packages/core/src/data/week.test.ts`).
-- Run: `npx vitest run packages/spec/src/expr.test.ts packages/core/src/data/week.test.ts`
-- Decision: D-380.
-- Open: step 01 was split, 01b has the rule about other records.
 
 ## Tried and dropped
 - (none)
