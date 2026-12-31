@@ -49,7 +49,7 @@ export async function platformFits(db: Db): Promise<string | undefined> {
 
 class Undo extends Error {}
 
-/** `parts[2]: grams 80 -> 90`: by the names of the files, as the other lines. */
+/** `parts[2] Bread: grams 80 -> 90`: by the names of the files, as the other lines. */
 function rowLines(
   field: string,
   rows: NonNullable<Changes[string][2]>,
@@ -67,7 +67,12 @@ function rowLines(
     if (!l.was) return `${at} added: ${values(l.is ?? {})}`;
     if (!l.is) return `${at} removed: ${values(l.was)}`;
     const { was, is } = l;
-    return `${at}: ${Object.keys(is)
+    // What did not change says which row it is.
+    const same = (k: string) => JSON.stringify(was[k]) === JSON.stringify(is[k]);
+    const keys = Object.keys(is);
+    const who = keys.filter(same).map((k) => ` ${short(is[k], typeOf(k))}`);
+    return `${at}${who.join('')}: ${keys
+      .filter((k) => !same(k))
       .map((k) => `${k} ${short(was[k], typeOf(k))} -> ${short(is[k], typeOf(k))}`)
       .join(', ')}`;
   });

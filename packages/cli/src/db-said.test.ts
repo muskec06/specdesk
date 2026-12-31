@@ -208,7 +208,7 @@ it('says in a dry run what would change in the rows of a table', async () => {
   );
   expect(r.stderr).toBe('');
   expect(r.stdout).toContain(
-    '  parts[1]: grams 80 -> 90\n  parts[2]: what Oil -> Salt, grams 900 -> -',
+    '  parts[1] Bread: grams 80 -> 90\n  parts[2]: what Oil -> Salt, grams 900 -> -',
   );
 }, 60_000);
 
