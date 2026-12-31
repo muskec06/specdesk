@@ -13,12 +13,8 @@ import {
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Lang } from '../i18n.js';
-import {
-  loadDashboard,
-  type BlockModel,
-  type ChartModel,
-  type KpiModel,
-} from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { BlockModel, ChartModel, KpiModel } from '../model/dashboard-models.js';
 import { openOf } from '../model/picks.js';
 import { renderDashboard } from '../text/render.js';
 import { createRecordSource } from './record-source.js';

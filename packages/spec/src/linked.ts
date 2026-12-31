@@ -4,7 +4,7 @@
  * and row rules compare, over one or two links (D-278).
  */
 import { filterField, filterTerms, type FilterField } from './filter.js';
-import type { ParsedField } from './load.js';
+import type { ParsedField } from './load-fields.js';
 import type { ObjectDef } from './model.js';
 
 /** A path of a row rule, resolved by the loader so that a rule needs only its object. */

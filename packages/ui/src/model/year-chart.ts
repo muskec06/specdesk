@@ -14,7 +14,8 @@ import {
 } from '@specdesk/spec/browser';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
-import { COUNT_FIELD, cell, measureOf, type ChartModel, type ChartPoint } from './dashboard.js';
+import { COUNT_FIELD, measureOf } from './dashboard.js';
+import { cell, type ChartModel, type ChartPoint } from './dashboard-models.js';
 import { formatValue, measured } from './format.js';
 import { measureText } from './measure-label.js';
 import type { Period } from './page-filters.js';

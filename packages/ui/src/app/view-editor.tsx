@@ -33,7 +33,6 @@ import {
   selfLinks,
   treeParent,
   relatedLists,
-  reportSettings,
   sectionOps,
   viewLabelOps,
   viewRolesOps,
@@ -41,17 +40,20 @@ import {
   VIEW_KINDS,
   calendarSettings,
   ganttSettings,
-  printSettings,
-  viewCode,
-  viewCodeOps,
   type FormSection,
   type KanbanSettings,
   type ListSettings,
+  type ViewKind,
+} from '../model/view-editor.js';
+import {
+  reportSettings,
+  printSettings,
+  viewCode,
+  viewCodeOps,
   GROUP_TYPES,
   GROUP_UNITS,
   NUMBER_TYPES,
-  type ViewKind,
-} from '../model/view-editor.js';
+} from '../model/view-editor-paper.js';
 import { condFields, type CondField } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import { SourceError } from '../model/source.js';

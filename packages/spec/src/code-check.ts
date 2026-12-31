@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A code that is scanned has to find its record (D-312): SD061 on a field, VW021 on a view. */
-import type { ParsedObject } from './load.js';
+import type { ParsedObject } from './load-fields.js';
 import type { SpecModel } from './model.js';
 import { searchFields } from './search.js';
 import type { SourceFile } from './source.js';

@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { z } from 'zod';
 import { SIGNAL_TEXT_MAX, SIGNAL_TYPES } from './signals.js';
-import { PAGE_CHARTS, DATE_UNITS, REPORT_MAX_GROUPS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
+import {
+  PAGE_CHARTS,
+  DATE_UNITS,
+  REPORT_MAX_GROUPS,
+  VIEW_SCHEMAS,
+  VIEW_TYPES,
+} from './view-schemas.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,

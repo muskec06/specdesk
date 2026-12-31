@@ -3,7 +3,7 @@
 import type { z } from 'zod';
 import { checkExpr, ExprError, exprRefs, parseExpr, type Expr, type ExprScope } from './expr.js';
 import { filterRefs } from './filter.js';
-import type { ParsedObject } from './load.js';
+import type { ParsedObject } from './load-fields.js';
 import type { checkSchema } from './schema.js';
 import type { PathSeg } from './source.js';
 import { didYouMean } from './util.js';

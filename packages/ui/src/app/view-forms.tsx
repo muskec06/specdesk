@@ -9,8 +9,6 @@ import { addressFields } from '../model/email-editor.js';
 import type { FarRow, FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addPrintSectionOps,
-  calendarOps,
-  ganttOps,
   movePrintSectionOps,
   printOps,
   printSectionOps,
@@ -20,9 +18,9 @@ import {
   type PrintSize,
   printTableOps,
   removePrintSectionOps,
-  type CalendarSettings,
   type PrintSettings,
-} from '../model/view-editor.js';
+} from '../model/view-editor-paper.js';
+import { calendarOps, ganttOps, type CalendarSettings } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';

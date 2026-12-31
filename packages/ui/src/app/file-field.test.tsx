@@ -5,7 +5,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DocLike } from '../model/source.js';
-import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
+import { fakeSource, withoutViews } from '../testing/fake-source.js';
+import { fakeUser } from '../testing/fake-parts.js';
 import { App } from './app.js';
 
 let model: SpecModel;

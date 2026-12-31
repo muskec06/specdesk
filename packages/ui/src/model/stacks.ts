@@ -5,7 +5,7 @@
  */
 import type { Block, SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
-import type { ChartModel, ChartPoint } from './dashboard.js';
+import type { ChartModel, ChartPoint } from './dashboard-models.js';
 import { tonesOf } from './workflow.js';
 import type { AggregateRow, DataSource } from './source.js';
 import { fieldAt, fmtOf, groupText, loadTitles, objectDef, type ViewOptions } from './views.js';

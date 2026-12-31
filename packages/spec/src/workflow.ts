@@ -2,11 +2,11 @@
 /** Workflow (state machine) checks and canonical form (D-072). */
 import { checkExpr, ExprError, exprTypeOf, parseExpr, type ExprScope } from './expr.js';
 import { AMEND_FIELDS } from './filter.js';
-import type { ParsedField, ParsedObject } from './load.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import type { I18nText, Transition, Workflow } from './model.js';
 import { isRollup } from './rollup.js';
 import type { PathSeg } from './source.js';
-import type { ObjectFields } from './views.js';
+import type { ObjectFields } from './view-fields.js';
 import { didYouMean, humanize, isPlainObject } from './util.js';
 
 const WF = ['workflow'];

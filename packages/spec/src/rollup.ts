@@ -6,7 +6,7 @@
  */
 import { exprRefs, parseExpr, workedText, ExprError } from './expr.js';
 import { filterTerms } from './filter.js';
-import type { ParsedField } from './load.js';
+import type { ParsedField } from './load-fields.js';
 import type { Field, ObjectDef, SpecModel } from './model.js';
 
 export interface Rollup {

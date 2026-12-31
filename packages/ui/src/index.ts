@@ -109,16 +109,15 @@ export {
   type BulkResult,
   type ListViewModel,
 } from './model/list-view.js';
+export { addPeriods, periodStart } from './model/dashboard.js';
+export { loadDashboard } from './model/dashboard.js';
 export {
-  addPeriods,
-  loadDashboard,
-  periodStart,
   type BlockModel,
   type ChartModel,
   type ChartPoint,
   type DashboardModel,
   type KpiModel,
-} from './model/dashboard.js';
+} from './model/dashboard-models.js';
 export type {
   CalendarDay,
   CalendarEvent,

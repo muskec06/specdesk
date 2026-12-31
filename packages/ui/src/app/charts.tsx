@@ -12,7 +12,7 @@ import { partColors, SERIES } from './colors.js';
 import { lazyPage } from './lazy-page.js';
 import { t } from '../i18n-more.js';
 import type { Lang } from '../i18n.js';
-import type { ChartModel, ChartPoint } from '../model/dashboard.js';
+import type { ChartModel, ChartPoint } from '../model/dashboard-models.js';
 
 const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));
 const HeatChart = lazyPage(() => import('./heat-chart.js').then((m) => m.HeatChart));

@@ -7,7 +7,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { peopleView, personHistory } from '../model/people.js';
 import { SourceError } from '../model/source.js';
 import type { PersonItem } from '../model/source-people.js';
-import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { fakeUser } from '../testing/fake-parts.js';
 import { renderPeople } from '../text/render.js';
 import { App } from './app.js';
 

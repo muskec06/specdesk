@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { cn } from '../cn.js';
 import type { Lang } from '../i18n.js';
-import type { ChartModel, ChartPoint } from '../model/dashboard.js';
+import type { ChartModel, ChartPoint } from '../model/dashboard-models.js';
 import { DataTable, barLook, idOf, isPicked, useParts } from './charts.js';
 import { Key, PartsTable, Says, stackColors } from './stack-chart.js';
 

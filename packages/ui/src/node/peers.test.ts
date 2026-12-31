@@ -14,7 +14,8 @@ import {
 } from '@specdesk/core';
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { loadDashboard, type ChartModel, type DashboardModel } from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { ChartModel, DashboardModel } from '../model/dashboard-models.js';
 import { readings, signalChart, type SignalModel } from '../model/signal-values.js';
 import { limitWords } from '../model/peers.js';
 import { watchNotice } from '../model/watch-notice.js';

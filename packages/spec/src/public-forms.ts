@@ -14,7 +14,7 @@ import {
   OFFER_REFUSALS,
   offerRefusal,
 } from './form-fields.js';
-import type { ParsedField, ParsedObject } from './load.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import { filterRefs } from './filter.js';
 import { walkFields } from './linked.js';
 import type { Field } from './model.js';

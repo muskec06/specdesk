@@ -8,7 +8,8 @@ import { ACCOUNT_MESSAGES } from '../i18n-account.js';
 import { accountView } from '../model/account.js';
 import { peopleView } from '../model/people.js';
 import type { AccountData, PersonItem } from '../model/source-people.js';
-import { fakeSource, fakeUser, type FakeOptions } from '../testing/fake-source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { fakeUser, type FakeOptions } from '../testing/fake-parts.js';
 import { renderAccount, renderPeople } from '../text/render.js';
 import { App } from './app.js';
 

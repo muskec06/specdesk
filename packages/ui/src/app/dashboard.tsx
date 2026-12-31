@@ -17,15 +17,14 @@ import { Button } from '../components/button.js';
 import { t } from '../i18n-more.js';
 import type { MessageKey } from '../i18n.js';
 import { parseMarkdown } from '../model/markdown.js';
-import {
-  loadDashboard,
-  type BlockModel,
-  type News,
-  type DashboardModel,
-  type Picture,
-  type SectionModel,
-  type TabsModel,
-} from '../model/dashboard.js';
+import { loadDashboard, type News } from '../model/dashboard.js';
+import type {
+  BlockModel,
+  DashboardModel,
+  Picture,
+  SectionModel,
+  TabsModel,
+} from '../model/dashboard-models.js';
 import { chooseOpen, choosePick, OPEN, PICK, pickValue } from '../model/picks.js';
 import { Chart, Trend } from './charts.js';
 import { ActivityItem } from './activity.js';

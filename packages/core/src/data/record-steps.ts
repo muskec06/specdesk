@@ -37,7 +37,7 @@ import { representedBy, withStandIns, type Represented } from './stand-ins.js';
 import { uuidv7 } from './uuid.js';
 import { validateRecord, ValidationError } from './validate.js';
 
-export const BLOCKER_CODES = {
+const BLOCKER_CODES = {
   state: 'DV015',
   if: 'DV016',
   require: 'DV017',
@@ -46,7 +46,7 @@ export const BLOCKER_CODES = {
   not_by: 'DV031',
 } as const;
 
-export function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][number] {
+function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][number] {
   return {
     code: BLOCKER_CODES[b.kind],
     target: b.field === undefined ? object : `${object}.${b.field}`,

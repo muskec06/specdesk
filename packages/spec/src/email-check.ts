@@ -2,11 +2,11 @@
 /** Checks of `emails` in an object file (faz-28/01). */
 import { SEND_REF } from './company-text.js';
 import { EMAIL_ON_CREATE } from './emails.js';
-import type { ParsedObject } from './load.js';
+import type { ParsedObject } from './load-fields.js';
 import type { ViewDef } from './model.js';
 import type { PathSeg } from './source.js';
 import { didYouMean } from './util.js';
-import { companyRef, farRef, type ObjectFields } from './views.js';
+import { companyRef, farRef, type ObjectFields } from './view-fields.js';
 import { stepNames } from './workflow.js';
 
 /** SD054 and the reference codes of `emails`; `where` is checked by the caller. */

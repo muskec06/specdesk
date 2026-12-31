@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import type { Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import type { ReactNode } from 'react';
-import type { ChartModel } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 import { ONE_SERIES } from './charts.js';
 
 export function Funnel({ c, id, lang }: { c: ChartModel; id: string; lang: Lang }) {

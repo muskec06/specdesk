@@ -14,7 +14,8 @@ import {
 } from '@specdesk/core';
 import { loadSpec, modelFor } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadDashboard, type AttentionModel } from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { AttentionModel } from '../model/dashboard-models.js';
 import { renderDashboard } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

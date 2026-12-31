@@ -2,7 +2,7 @@
 /** The numbers of a chart that are not in the table of its report (D-348), for files and emails. */
 import type { Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import type { ChartModel } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 
 export interface ChartTable {
   columns: { label: string; type: 'text' | 'number' | 'percent' }[];

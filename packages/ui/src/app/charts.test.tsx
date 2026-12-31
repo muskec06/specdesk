@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChartModel } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 import { MemoryRouter, useLocation } from 'react-router';
 import { Chart } from './charts.js';
 import { partColors, seriesColor } from './colors.js';

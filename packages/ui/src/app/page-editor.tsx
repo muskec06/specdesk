@@ -44,7 +44,8 @@ import {
   type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
-import { GROUP_TYPES, NUMBER_TYPES, sortKeys, sortText } from '../model/view-editor.js';
+import { GROUP_TYPES, NUMBER_TYPES } from '../model/view-editor-paper.js';
+import { sortKeys, sortText } from '../model/view-editor.js';
 import { limitFields } from './limit-value.js';
 import { MarksEditor } from './marks-editor.js';
 import { Sources } from './attention-editor.js';

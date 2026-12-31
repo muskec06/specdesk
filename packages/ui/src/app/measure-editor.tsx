@@ -7,7 +7,7 @@ import { MEASURE_FNS, parseMeasure } from '@specdesk/spec/browser';
 import { Button } from '../components/button.js';
 import { t } from '../i18n-studio.js';
 import type { CondField } from '../model/conditions.js';
-import { measureText, type Measure } from '../model/view-editor.js';
+import { measureText, type Measure } from '../model/view-editor-paper.js';
 import { Choice } from './choice.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';

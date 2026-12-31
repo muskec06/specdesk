@@ -6,7 +6,7 @@ import { Badge } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import { countText } from '../model/attention.js';
-import type { AttentionModel } from '../model/dashboard.js';
+import type { AttentionModel } from '../model/dashboard-models.js';
 import { useApp } from './context.js';
 
 export function Attention({ block: b }: { block: AttentionModel }) {

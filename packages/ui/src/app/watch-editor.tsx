@@ -3,7 +3,7 @@ import { WATCH_FOR } from '@specdesk/spec/browser';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { roleLabel } from '../model/role-label.js';
-import type { WatchSetting } from '../model/view-editor.js';
+import type { WatchSetting } from '../model/view-editor-paper.js';
 import { useApp } from './context.js';
 
 const TIMES = ['30m', '1h', '2h', '4h', '1d', '3d', '7d'];

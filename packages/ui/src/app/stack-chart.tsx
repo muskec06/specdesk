@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
-import type { ChartModel, ChartPoint, StackPart } from '../model/dashboard.js';
+import type { ChartModel, ChartPoint, StackPart } from '../model/dashboard-models.js';
 import {
   FOCUS,
   H,

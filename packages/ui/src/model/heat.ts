@@ -11,7 +11,8 @@ import {
 import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { crossColumns, groupName, partLabel } from './cross.js';
-import { COUNT_FIELD, cell, measureOf, type ChartModel } from './dashboard.js';
+import { COUNT_FIELD, measureOf } from './dashboard.js';
+import { cell, type ChartModel } from './dashboard-models.js';
 import { formatValue, measured } from './format.js';
 import { measureText } from './measure-label.js';
 import { groupFilter } from './periods.js';

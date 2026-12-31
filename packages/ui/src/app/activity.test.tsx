@@ -8,7 +8,8 @@ import { activityModels } from '../model/activity.js';
 import { loadDashboard } from '../model/dashboard.js';
 import type { AuditEntry, DocLike, LiveChange, TimelineEvent } from '../model/source.js';
 import { loadFormView } from '../model/form-view.js';
-import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
+import { fakeSource, withoutViews } from '../testing/fake-source.js';
+import { fakeUser } from '../testing/fake-parts.js';
 import { renderDashboard, renderForm } from '../text/render.js';
 import { App } from './app.js';
 

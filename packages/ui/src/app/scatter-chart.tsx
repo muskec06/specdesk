@@ -3,7 +3,7 @@
 import { useState, type PointerEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { t, type Lang } from '../i18n.js';
-import type { ChartModel } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 import { ONE_SERIES, useWidth } from './charts.js';
 
 const H = 260;

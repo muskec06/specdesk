@@ -18,16 +18,15 @@ export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';
 export { loadSearch, type SearchViewModel } from '../model/search.js';
+export { addPeriods, periodStart } from '../model/dashboard.js';
+export { loadDashboard } from '../model/dashboard.js';
 export {
-  addPeriods,
-  loadDashboard,
-  periodStart,
   type BlockModel,
   type ChartModel,
   type ChartPoint,
   type DashboardModel,
   type KpiModel,
-} from '../model/dashboard.js';
+} from '../model/dashboard-models.js';
 export { pageFilters } from '../model/page-filters.js';
 export { OPEN, PICK, openOf, openedPage, pickOf } from '../model/picks.js';
 export { MAIL_ROWS, reportMail } from '../text/report-mail.js';
@@ -173,10 +172,6 @@ export {
   addSectionOps,
   formLayout,
   kanbanOps,
-  measureLabel,
-  reportOps,
-  reportSettings,
-  type ReportSettings,
   kanbanSettings,
   listOps,
   moveFieldOps,
@@ -197,6 +192,12 @@ export {
   type SortKey,
   type ViewRow,
 } from '../model/view-editor.js';
+export {
+  measureLabel,
+  reportOps,
+  reportSettings,
+  type ReportSettings,
+} from '../model/view-editor-paper.js';
 export {
   OPS,
   addTransitionOps,

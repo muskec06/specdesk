@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { modelFor } from './field-access.js';
 import { textEntries } from './i18n.js';
-import { loadSpec, toCanonicalJson } from './load.js';
+import { loadSpec } from './load.js';
+import { toCanonicalJson } from './canonical.js';
 import { signalMisfit, signalTime } from './signals.js';
 
 const MACHINE = {

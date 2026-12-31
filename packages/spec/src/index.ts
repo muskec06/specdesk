@@ -18,7 +18,8 @@ export {
   type ResolvedPackage,
 } from './packages.js';
 export { HOOK_TYPES, hookTypes, sameTypes } from './hook-types.js';
-export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './load.js';
+export { loadSpec, type LoadResult, type SpecSource } from './load.js';
+export { toCanonicalJson } from './canonical.js';
 export type * from './model.js';
 export { SEARCH_TYPES, searchFields } from './search.js';
 export {
@@ -116,7 +117,7 @@ export {
   SIGNAL_BLOCKS,
   VIEW_SCHEMAS,
   VIEW_TYPES,
-} from './views.js';
+} from './view-schemas.js';
 export {
   hooksSummary,
   QUERY_SYNTAX,

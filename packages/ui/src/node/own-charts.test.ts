@@ -16,7 +16,8 @@ import {
 } from '@specdesk/core';
 import { loadSpec, modelFor } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadDashboard, type ChartModel } from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 import { axisOf } from '../model/own-charts.js';
 import { renderDashboard, renderReport } from '../text/render.js';
 import { loadReportView } from '../model/report.js';

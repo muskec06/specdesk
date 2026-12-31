@@ -19,7 +19,7 @@ import {
 import { label, type Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { SignalNow } from './components.js';
-import { cell, type Cell, type ChartModel } from './dashboard.js';
+import { cell, type Cell, type ChartModel } from './dashboard-models.js';
 import { fixedPlaces, formatValue, recordTitle } from './format.js';
 import { markBars } from './peers.js';
 import type { KeptValue, Watched } from './signals.js';

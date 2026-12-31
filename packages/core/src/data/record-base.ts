@@ -25,7 +25,7 @@ import { type FieldIssue } from './validate.js';
 
 export const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
-export const physicals = new WeakMap<SpecModel, PhysicalSchema>();
+const physicals = new WeakMap<SpecModel, PhysicalSchema>();
 
 /** The physical schema of a model, built once (hooks create services per write). */
 export function physicalOf(model: SpecModel): PhysicalSchema {

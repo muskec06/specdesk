@@ -4,7 +4,7 @@
  * table; the newest value of each key is kept while the server runs. Here: what one may say.
  */
 import type { Diagnostic } from './diagnostics.js';
-import type { ParsedObject } from './load.js';
+import type { ParsedObject } from './load-fields.js';
 import type { SignalAlert } from './model.js';
 import type { AppInput, SignalInput } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';

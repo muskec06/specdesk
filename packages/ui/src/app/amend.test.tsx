@@ -9,7 +9,8 @@ import { boardQuery } from '../model/board.js';
 import { SourceError, type DocLike } from '../model/source.js';
 import { loadFormView } from '../model/form-view.js';
 import { loadListView } from '../model/list-view.js';
-import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { fakeUser } from '../testing/fake-parts.js';
 import { renderForm } from '../text/render.js';
 import { App } from './app.js';
 

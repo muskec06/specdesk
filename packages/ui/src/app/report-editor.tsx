@@ -17,12 +17,11 @@ import {
   reportOps,
   reportSignOps,
   SIGN_MAX,
-  sortKeys,
-  sortText,
   type ReportGroupSetting,
   type ReportMeasureSetting,
   type ReportSettings,
-} from '../model/view-editor.js';
+} from '../model/view-editor-paper.js';
+import { sortKeys, sortText } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { WatchEditor } from './watch-editor.js';

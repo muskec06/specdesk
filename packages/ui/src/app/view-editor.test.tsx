@@ -20,19 +20,21 @@ import {
   sectionOps,
   listOps,
   listSettings,
-  measureLabel,
   objectViews,
+  removeViewOps,
+  renderViews,
+  viewRolesOps,
+  viewRoute,
+} from '../model/view-editor.js';
+import {
+  measureLabel,
   reportFooterOps,
   reportOps,
   reportSignOps,
   printSettings,
   reportSettings,
   measureText,
-  removeViewOps,
-  renderViews,
-  viewRolesOps,
-  viewRoute,
-} from '../model/view-editor.js';
+} from '../model/view-editor-paper.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 

@@ -7,7 +7,8 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 import { firstDays, loadRepeats } from '../model/repeats.js';
 import { SourceError, type RepeatItem } from '../model/source.js';
-import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { fakeUser } from '../testing/fake-parts.js';
 import { renderRepeats } from '../text/render.js';
 import { App } from './app.js';
 

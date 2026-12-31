@@ -4,7 +4,7 @@
  * what the linked record says now. Without `live` a copy stays as it was, as a price must.
  */
 import { walkFields, walkPath } from './linked.js';
-import type { ParsedField, ParsedObject } from './load.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import type { Field, ObjectDef, SpecModel } from './model.js';
 import { behind, isRollup, rollupInput } from './rollup.js';
 

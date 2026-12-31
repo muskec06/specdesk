@@ -18,14 +18,6 @@ import { modelRows, objectFields } from '../model/object-editor.js';
 import { pageOf, pictureOps } from '../model/page-editor.js';
 import {
   addPrintSectionOps,
-  calendarOps,
-  calendarSettings,
-  kanbanOps,
-  kanbanSettings,
-  newViewOps,
-  newViewsFile,
-  objectViews,
-  openView,
   printOps,
   printSectionOps,
   printSendOps,
@@ -34,6 +26,16 @@ import {
   viewCodeOps,
   printTableOps,
   removePrintSectionOps,
+} from '../model/view-editor-paper.js';
+import {
+  calendarOps,
+  calendarSettings,
+  kanbanOps,
+  kanbanSettings,
+  newViewOps,
+  newViewsFile,
+  objectViews,
+  openView,
   renderViews,
   VIEW_KINDS,
   viewRoute,

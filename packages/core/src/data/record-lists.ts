@@ -35,7 +35,7 @@ export const someRows = (def: ObjectDef): boolean =>
   Object.values(def.permissions).some((p) => p.only !== undefined || p.where !== undefined);
 
 /** Adds the sums of a list to its page: the same sums as those of a report over these records. */
-export async function addTotals(
+async function addTotals(
   service: Pick<RecordService, 'aggregate'>,
   ctx: Ctx,
   object: string,
@@ -71,19 +71,19 @@ export async function addTotals(
 }
 
 /** What a list in groups adds to its rows. */
-export const GROUP_COLUMNS = ['sd_n', 'sd_key', 'sd_rank', 'sd_at', 'sd_of'];
+const GROUP_COLUMNS = ['sd_n', 'sd_key', 'sd_rank', 'sd_at', 'sd_of'];
 
 /**
  * What a select sorts by (D-214): the place of its value among the options as written, so that
  * low, normal, high is that order. A value that is none of them has no place: it comes last.
  */
-export function optionRank(f: Field | undefined, col: Sql): Sql {
+function optionRank(f: Field | undefined, col: Sql): Sql {
   if (f?.type !== 'select' || !f.options) return col;
   return sql`array_position(${f.options.map((o) => o.value)}::text[], ${col}::text)`;
 }
 
 /** Ranks rows by the first search field: starts with the words, contains them, other. */
-export function searchRank(c: Condition & { op: 'search' }): Sql {
+function searchRank(c: Condition & { op: 'search' }): Sql {
   const first = ident(c.fields[0]!);
   const text = c.value.map(escapeLike).join(' ');
   return sql`CASE WHEN ${first}::text ILIKE ${`${text}%`} THEN 0 WHEN ${first}::text ILIKE ${`%${text}%`} THEN 1 ELSE 2 END`;

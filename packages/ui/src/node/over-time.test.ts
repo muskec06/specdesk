@@ -12,12 +12,8 @@ import {
 } from '@specdesk/core';
 import { loadSpec, type Block, type PageDef } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  loadDashboard,
-  type BlockModel,
-  type ChartModel,
-  type KpiModel,
-} from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { BlockModel, ChartModel, KpiModel } from '../model/dashboard-models.js';
 import { renderDashboard } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

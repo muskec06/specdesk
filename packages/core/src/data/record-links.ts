@@ -19,7 +19,7 @@ import {
 } from './validate.js';
 
 /** The links of a stored record, its child rows included, as `<object>:<id>`. */
-export function storedLinks(def: ObjectDef, doc: Doc): Set<string> {
+function storedLinks(def: ObjectDef, doc: Doc): Set<string> {
   const out = new Set<string>();
   const scan = (fields: readonly Field[], row: Record<string, unknown>) => {
     for (const f of fields) {
@@ -34,7 +34,7 @@ export function storedLinks(def: ObjectDef, doc: Doc): Set<string> {
 }
 
 /** A filter as people read it: `customer=Acme Ltd`, not `customer=Acme%20Ltd`. */
-export function plainFilter(filter: string): string {
+function plainFilter(filter: string): string {
   try {
     return decodeURIComponent(filter);
   } catch {

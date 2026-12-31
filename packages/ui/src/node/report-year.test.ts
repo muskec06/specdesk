@@ -13,7 +13,8 @@ import {
 } from '@specdesk/core';
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadDashboard, type ChartModel } from '../model/dashboard.js';
+import { loadDashboard } from '../model/dashboard.js';
+import type { ChartModel } from '../model/dashboard-models.js';
 import { loadReportView, reportCsv } from '../model/report.js';
 import { reportSheet } from '../text/report-sheet.js';
 import { renderReport } from '../text/render.js';

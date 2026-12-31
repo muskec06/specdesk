@@ -9,7 +9,7 @@ import {
 } from '@specdesk/spec/browser';
 import type { Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import type { ChartModel } from './dashboard.js';
+import type { ChartModel } from './dashboard-models.js';
 import { markPeers, marksFor, signed, type Mark } from './marks.js';
 
 export const hasPeers = (marks: Marks | undefined): boolean =>

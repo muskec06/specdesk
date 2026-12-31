@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n-more.js';
-import { componentContext, type ComponentBlockModel } from '../model/dashboard.js';
+import { componentContext } from '../model/dashboard.js';
+import type { ComponentBlockModel } from '../model/dashboard-models.js';
 import { componentView, Guarded } from './component-view.js';
 import { useApp } from './context.js';
 import { FirstSignals } from './follow-signals.js';

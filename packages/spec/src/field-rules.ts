@@ -7,7 +7,7 @@
 import { exprRefs, parseExpr, workedText } from './expr.js';
 import { mayReadField, mayWriteField } from './field-access.js';
 import { filterRefs, filterTerms } from './filter.js';
-import type { ParsedField, ParsedObject } from './load.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import { walkFields } from './linked.js';
 import type { Field } from './model.js';
 import { isRollup, rollupInput, rollupParts } from './rollup.js';

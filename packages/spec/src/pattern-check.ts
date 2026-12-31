@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Checks of `pattern` on a text (SD060) and of an object's `unique` (SD059), faz-31/05. */
-import type { ParsedField, ParsedObject } from './load.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import { fits, parsePattern, PatternError, PATTERN_TEXT_MAX } from './pattern.js';
 import type { FieldInput } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';

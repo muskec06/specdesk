@@ -1,118 +1,84 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import fastifyStatic from '@fastify/static';
 import {
-  DataError,
-  createPlatform,
-  databaseFull,
-  createSecondStep,
-  createSessions,
-  createEraser,
+  ADMIN_ROLE,
+  LIVE_TICKET_SECONDS,
+  SESSION_TTL_SECONDS,
+  createAssignments,
+  createComments,
   createEmailRules,
+  createEraser,
+  createFileService,
+  createInbox,
   createKeeping,
-  createTakeOuts,
-  type TakeOutOptions,
+  createLiveHub,
+  createNotifier,
+  createOrganisations,
+  createPeople,
   createPersonalData,
+  createPlatform,
+  createProposals,
   createRateStore,
   createRecordService,
-  type Hooks,
-  type PdfRenderer,
-  createSavedFilters,
-  type SavedFilterInput,
-  type ViewColumn,
-  type Density,
-  createComments,
-  createAssignments,
-  createProposals,
-  createCalendarFeeds,
-  createImports,
-  createStandIns,
-  createOpenWatches,
-  myApprovals,
-  myWork,
-  createTimeline,
-  createFileService,
-  renamedObjects,
-  storeWithNames,
-  type FileStore,
-  createInbox,
-  readableNotices,
-  createNotifier,
-  ADMIN_ROLE,
-  createOrganisations,
-  createSendings,
-  createPeople,
   createRepeats,
-  createReportMails,
-  emailChannel,
-  type NoticeWords,
-  type SayAlert,
-  inAppChannel,
-  parseAggregate,
-  runReport,
-  parseQuery,
-  exportRows,
-  exportXlsx,
-  importFile,
-  type ImportOptions,
-  formatImport,
-  EXPORT_FORMATS,
-  type ExportFormat,
-  LIST_LIMIT,
-  type ListQuery,
-  SEARCH_LIMIT,
-  searchApp,
-  type QueryIssue,
-  type Ctx,
-  type Db,
-  type Doc,
-  type TokenKind,
-  createLiveHub,
+  createSavedFilters,
+  createSecondStep,
+  createSendings,
+  createSessions,
   createSignalAlerts,
   createSignalHub,
-  REPORT_FORMATS,
-  type ReportFormat,
-  rowTexts,
-  type LiveHub,
-  limitedRows,
+  createTakeOuts,
+  createTimeline,
+  databaseFull,
+  emailChannel,
+  inAppChannel,
+  renamedObjects,
+  storeWithNames,
   withTimeLimit,
+  type Ctx,
+  type Db,
+  type FileStore,
+  type Hooks,
+  type LiveHub,
+  type NoticeWords,
+  type PdfRenderer,
+  type SayAlert,
+  type TakeOutOptions,
+  type TokenKind,
 } from '@specdesk/core';
-import { Answers, holding, PARTS, type AnswerLimits } from './answers.js';
-import {
-  DEFAULT_MAX_FILE_SIZE,
-  localDate,
-  modelFor,
-  PRINT_MAX,
-  type ObjectDef,
-  type SpecModel,
-} from '@specdesk/spec';
-import { Readable } from 'node:stream';
-import fastifyStatic from '@fastify/static';
+import { DEFAULT_MAX_FILE_SIZE, modelFor, type SpecModel } from '@specdesk/spec';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import {
-  FEED_ENTRIES,
-  calendarFeedRoutes,
-  feedEntries,
-  feedQueries,
-  labelOf,
-  toIcs,
-} from './calendar-feeds.js';
-import { liveRoute } from './live.js';
-import { signalRoutes } from './signals.js';
-import { addressKey, formRoutes, type FormLimits } from './forms.js';
-import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie, signedIn } from './auth.js';
-import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
-import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
-import { parseTraceparent, type Span, type Tracer } from './tracing.js';
-import { LIVE_TICKET_SECONDS, SESSION_TTL_SECONDS } from '@specdesk/core';
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { acceptedLang } from './accept-language.js';
+import { accountRoutes } from './account.js';
+import { Answers, type AnswerLimits } from './answers.js';
+import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
+import { labelOf } from './calendar-feeds.js';
+import { confirmRoutes, createConfirm, needConfirmed } from './confirm.js';
 import {
   API_PREFIX,
   APP_ASSETS,
   APP_COMPONENTS,
   PACKAGE_ASSETS,
   SESSION_COOKIE,
-  XLSX_TYPE,
 } from './constants.js';
+import { moveSignals } from './demo-signals.js';
+import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
+import { emailRuleRoutes } from './email-rules.js';
+import { ApiError, toHttp, type IssueWords } from './errors.js';
+import { fileRoutes } from './files.js';
+import { formRoutes, type FormLimits } from './forms.js';
+import { historyCheckRoutes } from './history-check.js';
+import { KeyRateLimiter, integrationRoutes } from './integrations.js';
+import { keepingRoutes } from './keeping.js';
+import { liveRoute } from './live.js';
+import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
+import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
+import { toOpenApi } from './openapi.js';
+import { organisationRoutes } from './organisation.js';
+import { peopleRoutes } from './people.js';
+import { personalRoutes } from './personal.js';
 import {
   ICON_PATH,
   MANIFEST_PATH,
@@ -123,29 +89,22 @@ import {
   buildShell,
   type Shell,
 } from './pwa.js';
-import { acceptedLang } from './accept-language.js';
-import { ApiError, QueryError, toHttp, type IssueWords } from './errors.js';
-import { databaseRoom } from './room.js';
-import { toOpenApi } from './openapi.js';
-import { fileRoutes } from './files.js';
-import { studioRoutes, type StudioOptions } from './studio.js';
-import { KeyRateLimiter, integrationRoutes } from './integrations.js';
-import { organisationRoutes } from './organisation.js';
-import { peopleRoutes } from './people.js';
-import { emailRuleRoutes } from './email-rules.js';
-import { historyCheckRoutes } from './history-check.js';
-import { keepingRoutes } from './keeping.js';
-import { confirmRoutes, createConfirm, needConfirmed } from './confirm.js';
-import { takeOutRoutes } from './take-outs.js';
-import { personalRoutes } from './personal.js';
-import { accountRoutes } from './account.js';
-import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
+import { databaseRoom } from './room.js';
+import type { AppParts } from './route-parts.js';
+import { type ReportFile } from './route-parts.js';
+import { everydayRoutes } from './routes-everyday.js';
+import { importRoutes } from './routes-imports.js';
+import { listRoutes } from './routes-lists.js';
+import { printRoutes } from './routes-print.js';
+import { recordRoutes } from './routes-records.js';
+import { workRoutes } from './routes-work.js';
+import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
+import { signalRoutes } from './signals.js';
 import { silenceRoutes } from './silence.js';
-import { sendingRoutes } from './sendings.js';
-import { reportMailRoutes } from './report-mails.js';
-import { moveSignals } from './demo-signals.js';
-import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
+import { studioRoutes, type StudioOptions } from './studio.js';
+import { takeOutRoutes } from './take-outs.js';
+import { parseTraceparent, type Span, type Tracer } from './tracing.js';
 
 export interface ServerOptions {
   db: Db;
@@ -282,86 +241,6 @@ export const UI_CSP = [
 
 /** That page may be framed by this server's own pages, and by nobody else. */
 const PREVIEW_CSP = UI_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
-
-/** Version from the body or an `If-Match: "<n>"` header. */
-function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {
-  if (typeof body['version'] === 'number') return body['version'];
-  const m = /^(?:W\/)?"?(\d+)"?$/.exec(String(req.headers['if-match'] ?? '').trim());
-  return m ? Number(m[1]) : undefined;
-}
-
-/** Columns and density of a saved view as sent (null clears them); checked by the service. */
-function viewPart(b: Record<string, unknown>): Pick<SavedFilterInput, 'columns' | 'density'> {
-  const out: Pick<SavedFilterInput, 'columns' | 'density'> = {};
-  if (b['columns'] !== undefined) out.columns = b['columns'] as (ViewColumn | string)[] | null;
-  if (b['density'] !== undefined) out.density = b['density'] as Density | null;
-  return out;
-}
-
-function bodyObject(req: FastifyRequest): Record<string, unknown> {
-  const b = req.body;
-  if (b === null || typeof b !== 'object' || Array.isArray(b)) {
-    throw new ApiError('body', 'AP001', 'body must be a JSON object');
-  }
-  return b as Record<string, unknown>;
-}
-
-function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
-  return reply.code(status).header('etag', `"${doc.version}"`).send({ data: doc });
-}
-
-/** A Fastify app serving one app spec as a REST API (D-032). */
-/** The file of an import, alone or with the fields and options chosen for its columns and cells. */
-const XLSX = XLSX_TYPE;
-/** Makes the file of a report with the rights of `ctx`. */
-export type ReportFile = (
-  db: Db,
-  ctx: Ctx,
-  report: { object: string; view: string; query: string },
-  o: { format: ReportFormat; lang: string | null; paper?: 'A4' | 'Letter' },
-) => Promise<Buffer>;
-const EXPORT_TYPES: Record<ExportFormat, string> = {
-  csv: 'text/csv; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  xlsx: XLSX,
-};
-
-/** The file of an import: as it is, or in JSON with the chosen columns and values. */
-function importBody(
-  body: unknown,
-): { data: string | Buffer } & Pick<ImportOptions, 'columns' | 'values'> {
-  if (typeof body === 'string' || Buffer.isBuffer(body)) return { data: body };
-  const map = (v: unknown): v is Record<string, unknown> =>
-    typeof v === 'object' && v !== null && !Array.isArray(v);
-  const file = map(body) ? (body['xlsx'] ?? body['csv']) : undefined;
-  if (!map(body) || typeof file !== 'string')
-    throw new ApiError(
-      'body',
-      'AP001',
-      'send the file (text/csv or .xlsx), or { csv | xlsx (base64), columns, values }',
-    );
-  const { columns, values } = body;
-  if (
-    columns !== undefined &&
-    !(map(columns) && Object.values(columns).every((v) => v === null || typeof v === 'string'))
-  )
-    throw new ApiError('columns', 'AP001', 'columns: { <header>: <field> or null }');
-  if (
-    values !== undefined &&
-    !(
-      map(values) &&
-      Object.values(values).every(
-        (m) => map(m) && Object.values(m).every((v) => typeof v === 'string'),
-      )
-    )
-  )
-    throw new ApiError('values', 'AP001', 'values: { <field>: { <text>: <option> } }');
-  return {
-    data: body['xlsx'] === undefined ? file : Buffer.from(file, 'base64'),
-    ...(columns ? { columns: columns as Record<string, string | null> } : {}),
-    ...(values ? { values: values as Record<string, Record<string, string>> } : {}),
-  };
-}
 
 /** Milliseconds a statement of a request may take, and how many times that for the long ones. */
 const QUERY_MS = 30_000;
@@ -720,6 +599,24 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         mail: opts.emailLinks ?? false,
       });
   const studioRole = opts.studio ? (opts.studio.role ?? ADMIN_ROLE) : undefined;
+  const parts: AppParts = {
+    db,
+    model,
+    opts,
+    notifier,
+    records,
+    inbox,
+    filters,
+    comments,
+    assignments,
+    proposals,
+    timeline,
+    object,
+    worded,
+    page,
+    rates,
+    limitOf,
+  };
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
@@ -952,19 +849,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         openapi.set(seen, doc);
         return doc;
       });
-
-      // Saved list filters (D-053): the caller's own and the shared ones of an object.
-      api.get<{ Querystring: { limit?: string; unread?: string } }>(
-        '/_notifications',
-        async (req) => {
-          const limit = Number(req.query.limit);
-          const rows = await inbox.list(req.ctx, {
-            ...(Number.isFinite(limit) && req.query.limit !== undefined ? { limit } : {}),
-            unread: req.query.unread === 'true',
-          });
-          return { data: await readableNotices(db, model, req.ctx, rows) };
-        },
-      );
+      everydayRoutes(api, parts);
       // A short-lived ticket for /_live?ticket= (faz-16/04b), for clients with a bearer token.
       api.post('/_live/ticket', async (req, reply) => {
         const ticket = await platform.liveTicket(req.auth.tokenId);
@@ -985,338 +870,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         },
       });
       if (model.app.signals?.length) signalRoutes(api, signals);
-      api.get('/_notifications/count', async (req) => ({
-        data: { unread: await inbox.unread(req.ctx) },
-      }));
-      api.post('/_notifications/read-all', async (req) => ({
-        data: { read: await inbox.markAllRead(req.ctx) },
-      }));
-      api.post<{ Params: { id: string } }>('/_notifications/:id/read', async (req, reply) => {
-        await inbox.markRead(req.ctx, req.params.id);
-        return reply.code(204).send();
-      });
-
-      api.get<{ Querystring: { object?: string } }>('/_views/filters', async (req) => ({
-        data: await filters.list(req.ctx, String(req.query.object ?? '')),
-      }));
-      api.post('/_views/filters', async (req, reply) => {
-        const b = bodyObject(req);
-        const f = await filters.create(req.ctx, {
-          object: String(b['object'] ?? ''),
-          name: String(b['name'] ?? ''),
-          query: String(b['query'] ?? ''),
-          ...(b['shared'] === undefined ? {} : { shared: b['shared'] as boolean }),
-          ...viewPart(b),
-        });
-        return reply.code(201).send({ data: f });
-      });
-      api.patch<{ Params: { id: string } }>('/_views/filters/:id', async (req) => {
-        const b = bodyObject(req);
-        const patch: Partial<Omit<SavedFilterInput, 'object'>> = viewPart(b);
-        if (b['name'] !== undefined) patch.name = String(b['name']);
-        if (b['query'] !== undefined) patch.query = String(b['query']);
-        if (b['shared'] !== undefined) patch.shared = b['shared'] as boolean;
-        return { data: await filters.update(req.ctx, req.params.id, patch) };
-      });
-      // A user's default list view (faz-16/03a): any filter they see, or none.
-      api.post<{ Params: { id: string } }>('/_views/filters/:id/default', async (req) => ({
-        data: await filters.setDefault(req.ctx, req.params.id),
-      }));
-      api.delete<{ Querystring: { object?: string } }>('/_views/default', async (req, reply) => {
-        await filters.clearDefault(req.ctx, String(req.query.object ?? ''));
-        return reply.code(204).send();
-      });
-      api.delete<{ Params: { id: string } }>('/_views/filters/:id', async (req, reply) => {
-        await filters.remove(req.ctx, req.params.id);
-        return reply.code(204).send();
-      });
-
-      /** An object as the caller sees it: a message never names a field hidden from them. */
-      const seenObject = (ctx: Ctx, name: string): ObjectDef => {
-        object(name);
-        return modelFor(model, ctx.roles).objects.find((o) => o.name === name)!;
-      };
-      const report = async (ctx: Ctx, of: string, name: string, query: URLSearchParams) => {
-        const def = seenObject(ctx, of);
-        const view = modelFor(model, ctx.roles).views?.find(
-          (v) => v.object === def.name && v.name === name,
-        );
-        if (view?.type !== 'report')
-          throw new ApiError(`${def.name}.${name}`, 'AP003', `no report '${name}' on ${def.name}`);
-        const r = await runReport(
-          records,
-          ctx,
-          def,
-          view,
-          query,
-          undefined,
-          modelFor(model, ctx.roles).objects,
-        );
-        if (Array.isArray(r)) throw new QueryError(r);
-        return r;
-      };
-      // Calendars for other programs (faz-24/05); a demo gives out no lasting keys.
-      if (!opts.demo)
-        calendarFeedRoutes(api, createCalendarFeeds(db, model.app.name), {
-          rates,
-          address: (req) => addressKey(req.ip),
-          empty: () => toIcs(labelOf(model.app.label, 'en'), []),
-          read: async (ctx, f, req) => {
-            const def = seenObject(ctx, f.object);
-            const view = modelFor(model, ctx.roles).views?.find(
-              (v) => v.object === def.name && v.name === f.view,
-            );
-            if (view?.type !== 'calendar')
-              throw new ApiError(
-                `${def.name}.${f.view}`,
-                'AP003',
-                `no calendar '${f.view}' on ${def.name}`,
-              );
-            const rows = new Map<string, Doc>();
-            for (const q of feedQueries(def, view, f.query, model.app.timezone)) {
-              const parsed = parseQuery(
-                def,
-                new URLSearchParams(q),
-                ctx,
-                modelFor(model, ctx.roles).objects,
-              );
-              if (Array.isArray(parsed)) throw new QueryError(parsed);
-              for (let offset = 0; rows.size < FEED_ENTRIES; offset += LIST_LIMIT.max) {
-                const page = await records.list(ctx, def.name, {
-                  ...parsed,
-                  limit: LIST_LIMIT.max,
-                  offset,
-                });
-                for (const d of page.rows) if (rows.size < FEED_ENTRIES) rows.set(d.id, d);
-                if (page.rows.length < LIST_LIMIT.max) break;
-              }
-            }
-            const lang = f.lang ?? 'en';
-            const docs = [...rows.values()];
-            const says = view.show
-              ? await rowTexts(records, model, ctx, def.name, view.show, docs, lang)
-              : undefined;
-            return toIcs(
-              `${labelOf(model.app.label, lang)} · ${labelOf(view.label, lang)}`,
-              feedEntries(def, view, docs, {
-                app: model.app.name,
-                zone: model.app.timezone,
-                url: (id) => `${req.protocol}://${req.host}/${def.name}/${id}`,
-                says: (d) => says?.get(d.id)?.join(' · '),
-              }),
-            );
-          },
-        });
-      if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app), report);
-      api.get<{ Params: { object: string; view: string } }>(
-        '/_reports/:object/:view',
-        async (req, reply) => {
-          const query = new URLSearchParams(req.url.split('?')[1] ?? '');
-          const { object: o, view } = req.params;
-          const format = query.get('format');
-          if (format === null) return { data: await report(req.ctx, o, view, query) };
-          const kind = REPORT_FORMATS.find((x) => x === format);
-          if (!kind || !opts.reportFile)
-            throw new ApiError('format', 'AP001', `a report has no format '${format}'`);
-          const lang = query.get('lang');
-          const paper = query.get('paper') ?? model.app.paper ?? 'A4';
-          if (paper !== 'A4' && paper !== 'Letter')
-            throw new ApiError('paper', 'AP001', 'paper is A4 or Letter');
-          for (const k of ['format', 'lang', 'paper']) query.delete(k);
-          // Refuses a wrong one with a status, before the file is made.
-          await report(req.ctx, o, view, query);
-          const file = await opts.reportFile(
-            db,
-            req.ctx,
-            { object: o, view, query: query.toString() },
-            { format: kind, lang, paper },
-          );
-          const stamp = localDate(new Date(), model.app.timezone);
-          return reply
-            .header('content-type', kind === 'pdf' ? 'application/pdf' : XLSX)
-            .header('content-disposition', `attachment; filename="${o}-${view}-${stamp}.${kind}"`)
-            .header('cache-control', 'no-store')
-            .send(file);
-        },
-      );
-
-      api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
-        const def = seenObject(req.ctx, req.params.object);
-        const q = parseAggregate(
-          def,
-          new URLSearchParams(req.url.split('?')[1] ?? ''),
-          req.ctx,
-          modelFor(model, req.ctx.roles).objects,
-        );
-        if (Array.isArray(q)) throw new QueryError(q);
-        return { data: await records.aggregate(req.ctx, def.name, q) };
-      });
-
-      const listed = async (
-        req: FastifyRequest,
-        def: ObjectDef,
-        params: URLSearchParams,
-        more: Pick<ListQuery, 'deleted' | 'tree'> = {},
-      ) => {
-        const q = parseQuery(def, params, req.ctx, modelFor(model, req.ctx.roles).objects);
-        if (Array.isArray(q)) throw new QueryError(q);
-        const r = await records.list(req.ctx, def.name, { ...q, ...more });
-        return {
-          data: r.rows,
-          total: r.total,
-          limit: q.limit ?? LIST_LIMIT.default,
-          offset: q.offset ?? 0,
-          ...(r.children ? { children: r.children } : {}),
-          ...(r.loops?.length ? { loops: r.loops } : {}),
-          ...(r.groups ? { groups: r.groups } : {}),
-          ...(r.totals ? { totals: r.totals } : {}),
-          ...(r.totals_problem ? { totals_problem: r.totals_problem } : {}),
-        };
-      };
-      api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
-        const def = seenObject(req.ctx, req.params.object);
-        const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
-        if (qs.has('format')) return sendExport(req, reply, def, qs);
-        return listed(req, def, qs);
-      });
-      // Deleted records (faz-21/02a), for who may delete them.
-      api.get<{ Params: { object: string } }>('/:object/_deleted', async (req) =>
-        listed(
-          req,
-          seenObject(req.ctx, req.params.object),
-          new URLSearchParams(req.url.split('?')[1] ?? ''),
-          { deleted: true },
-        ),
-      );
+      listRoutes(api, parts);
 
       repeatRoutes(api, repeats, object);
       silenceRoutes(api, db, model, object);
-
-      // One level of a tree view (faz-22/04): `under` a record, or the top of the tree.
-      api.get<{ Params: { object: string; field: string } }>(
-        '/:object/_tree/:field',
-        async (req) => {
-          const params = new URLSearchParams(req.url.split('?')[1] ?? '');
-          const under = params.get('under');
-          params.delete('under');
-          const def = seenObject(req.ctx, req.params.object);
-          return listed(req, def, params, {
-            tree: { field: req.params.field, ...(under === null ? {} : { under }) },
-          });
-        },
-      );
-
-      /** `GET /<object>?format=csv|json|xlsx` (D-105, D-261): every matching row, streamed. */
-      const sendExport = async (
-        req: FastifyRequest,
-        reply: FastifyReply,
-        def: ObjectDef,
-        qs: URLSearchParams,
-      ) => {
-        const format = qs.get('format')!;
-        if (!(EXPORT_FORMATS as readonly string[]).includes(format))
-          throw new ApiError(
-            'format',
-            'AP001',
-            `unknown export format '${format}' (use ${EXPORT_FORMATS.join(' or ')})`,
-          );
-        const headers = qs.get('headers') === 'names' ? 'names' : 'labels';
-        const lang = qs.get('lang') ?? 'en';
-        const columns = qs.get('columns')?.split(',').filter(Boolean);
-        const view = qs.get('_view');
-        const lines = qs.get('_lines');
-        for (const k of 'format headers lang columns _view _lines limit offset'.split(' '))
-          qs.delete(k);
-        const q = parseQuery(def, qs, req.ctx, modelFor(model, req.ctx.roles).objects);
-        if (Array.isArray(q)) throw new QueryError(q);
-        const how = {
-          headers,
-          lang,
-          ...(columns?.length ? { columns } : {}),
-          ...(view ? { view } : {}),
-          ...(lines ? { lines } : {}),
-        } as const;
-        const rows: AsyncGenerator<string | Buffer> =
-          format === 'xlsx'
-            ? await exportXlsx(records, model, req.ctx, def.name, q, how)
-            : exportRows(records, model, req.ctx, def.name, q, {
-                ...how,
-                format: format === 'json' ? 'json' : 'csv',
-              });
-        // The first chunk runs the permission check and the first query, so errors still
-        // answer with a status and a body instead of a cut-off download.
-        const head = await rows.next();
-        const stream = Readable.from(
-          (async function* () {
-            if (!head.done) yield head.value;
-            yield* limitedRows(limitOf(req), rows);
-          })(),
-        );
-        // Some hundred rows of long texts are more than a part should be: what is held is counted.
-        const first = head.done ? 0 : head.value.length;
-        holding(stream, Math.max(PARTS.rows, 2 * first));
-        const stamp = localDate(new Date(), def.timezone);
-        return reply
-          .header('content-type', EXPORT_TYPES[format as ExportFormat])
-          .header('content-disposition', `attachment; filename="${def.name}-${stamp}.${format}"`)
-          .header('cache-control', 'no-store')
-          .send(stream);
-      };
-
-      api.post<{ Params: { object: string } }>('/:object', async (req, reply) => {
-        const def = object(req.params.object);
-        // The same key again answers with the record it made (D-256).
-        const key = req.headers['idempotency-key'];
-        const doc = await records.insert(
-          req.ctx,
-          def.name,
-          bodyObject(req),
-          typeof key === 'string' ? { key } : {},
-        );
-        return sendDoc(reply, doc, 201);
-      });
-
-      api.get<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
-        const def = object(req.params.object);
-        const doc = await records.get(req.ctx, def.name, req.params.id);
-        if (!doc) throw notFound(def.name, req.params.id);
-        return sendDoc(reply, doc);
-      });
-
-      api.patch<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
-        const def = object(req.params.object);
-        const body = bodyObject(req);
-        const version = versionOf(req, body);
-        if (version === undefined) {
-          throw new ApiError(`${def.name}.version`, 'AP002', 'PATCH needs the record version');
-        }
-        const patch = Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
-        const same = (req.query as Record<string, unknown>)['same'];
-        if (same !== undefined && same !== 'keep')
-          throw new ApiError(`${def.name}.same`, 'AP001', "same takes 'keep'");
-        const doc = await records.update(
-          req.ctx,
-          def.name,
-          req.params.id,
-          { ...patch, version },
-          same ? { keepSame: true } : {},
-        );
-        return sendDoc(reply, doc);
-      });
-
-      api.delete<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
-        const def = object(req.params.object);
-        await records.remove(req.ctx, def.name, req.params.id, versionOf(req, {}));
-        return reply.code(204).send();
-      });
-
-      api.post<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_restore',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          return sendDoc(reply, await records.restore(req.ctx, def.name, req.params.id));
-        },
-      );
+      recordRoutes(api, parts);
 
       if (files)
         api.register(
@@ -1327,480 +885,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             opts.demo ? (opts.demo.maxUpload ?? DEMO_MAX_UPLOAD) : undefined,
           ),
         );
-
-      // A record's print format as PDF (D-114): read permission of the record.
-      const pdf = opts.pdf;
-      if (pdf) {
-        /** What to print, checked: the object, its view, language and paper. */
-        const printing = (
-          ctx: Ctx,
-          name: string,
-          o: { view?: unknown; lang?: unknown; paper?: unknown; first?: unknown; zpl?: unknown },
-        ) => {
-          const def = object(name);
-          const { view, lang = 'en', paper = model.app.paper ?? 'A4', first, zpl } = o;
-          const spec = modelFor(model, ctx.roles).views?.find(
-            (v) => v.type === 'print' && v.object === def.name && (!view || v.name === view),
-          );
-          if (view !== undefined && !spec)
-            throw new ApiError(
-              `${def.name}.${String(view)}`,
-              'AP003',
-              `no print view '${String(view)}' on ${def.name}`,
-            );
-          if (lang !== 'en' && lang !== 'tr')
-            throw new ApiError('lang', 'AP001', `unknown language '${String(lang)}'; en or tr`);
-          if (paper !== 'A4' && paper !== 'Letter')
-            throw new ApiError('paper', 'AP001', `unknown paper '${String(paper)}'; A4 or Letter`);
-          if (first !== undefined) {
-            const sheet = spec?.type === 'print' ? spec.sheet : undefined;
-            const places = sheet ? sheet.columns * sheet.rows : 1;
-            if (!Number.isInteger(first) || Number(first) < 1 || Number(first) > places)
-              throw new ApiError(
-                'first',
-                'AP001',
-                sheet ? `a place from 1 to ${places}` : 'this print is no sheet of labels',
-              );
-          }
-          if (zpl !== undefined && zpl !== 203 && zpl !== 300)
-            throw new ApiError('zpl', 'AP001', 'dots an inch of the label printer: 203 or 300');
-          if (zpl && !(spec?.type === 'print' && spec.paper))
-            throw new ApiError('zpl', 'AP001', 'only for a print view with paper: {width, height}');
-          return {
-            def,
-            opts: {
-              ...(view === undefined ? {} : { view: String(view) }),
-              lang,
-              paper: paper as 'A4' | 'Letter',
-              ...(first === undefined ? {} : { first: Number(first) }),
-              ...(zpl === undefined ? {} : { zpl: zpl as 203 | 300 }),
-            },
-          };
-        };
-        const sendPrint = (reply: FastifyReply, bytes: Uint8Array, name: string, zpl?: number) =>
-          reply
-            .type(zpl ? 'application/zpl' : 'application/pdf')
-            .header(
-              'content-disposition',
-              `${zpl ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(`${name}.${zpl ? 'zpl' : 'pdf'}`)}`,
-            )
-            .header('x-content-type-options', 'nosniff')
-            .header('cache-control', 'private, no-store')
-            .send(Buffer.from(bytes));
-        const origin = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
-        const printPdf = async (
-          req: FastifyRequest<{
-            Params: { object: string; id: string; view?: string };
-            Querystring: { lang?: string; paper?: string; first?: string; zpl?: string };
-          }>,
-          reply: FastifyReply,
-        ) => {
-          const { lang, paper, first, zpl } = req.query;
-          const { def, opts: o } = printing(req.ctx, req.params.object, {
-            view: req.params.view,
-            lang,
-            paper,
-            ...(first === undefined ? {} : { first: Number(first) }),
-            ...(zpl === undefined ? {} : { zpl: Number(zpl) }),
-          });
-          const doc = await records.get(req.ctx, def.name, req.params.id);
-          if (!doc) throw notFound(def.name, req.params.id);
-          const bytes = await pdf(db, req.ctx, def.name, doc.id, { ...o, origin: origin(req) });
-          if (!bytes) throw notFound(def.name, req.params.id);
-          return sendPrint(reply, bytes, String(doc.record_name ?? doc.id), o.zpl);
-        };
-        // The chosen records of a list as one PDF (D-319). A POST for the length of the list only.
-        api.post<{ Params: { object: string } }>('/:object/_pdf', async (req, reply) => {
-          const body = (req.body ?? {}) as Record<string, unknown>;
-          const { def, opts: o } = printing(req.ctx, req.params.object, body);
-          const ids = body['ids'];
-          if (
-            !Array.isArray(ids) ||
-            !ids.length ||
-            ids.length > PRINT_MAX ||
-            !ids.every((x) => typeof x === 'string')
-          )
-            throw new ApiError('ids', 'AP001', `1 to ${PRINT_MAX} record ids`);
-          // Each one with the caller's rights, before anything is drawn: all of them or none.
-          for (const id of new Set(ids as string[]))
-            if (!(await records.get(req.ctx, def.name, id))) throw notFound(def.name, id);
-          const bytes = await pdf(db, req.ctx, def.name, ids as string[], {
-            ...o,
-            origin: origin(req),
-          });
-          if (!bytes) throw notFound(def.name, String(ids[0]));
-          return sendPrint(reply, bytes, def.name, o.zpl);
-        });
-        api.get('/:object/:id/pdf', printPdf);
-        api.get('/:object/:id/pdf/:view', printPdf);
-        if (opts.emailOutbox) sendingRoutes(api, createSendings(db, model, pdf));
-      }
-
-      const writing = (tx: Db) =>
-        createRecordService(tx, model, opts.hooks ? { hooks: opts.hooks, notifier } : { notifier });
-      // Imports as one thing, to take back (faz-25/02b).
-      const imports = createImports(db, model, writing);
-      api.get<{ Params: { object: string } }>('/:object/_imports', async (req) => ({
-        data: await imports.list(req.ctx, object(req.params.object).name),
-      }));
-      api.post<{ Params: { object: string; id: string } }>(
-        '/:object/_imports/:id/_undo',
-        async (req) => {
-          const def = object(req.params.object);
-          const r = await imports.undo(req.ctx, def.name, req.params.id);
-          return { data: { ...r, problems: worded(r.problems, req, def.name) } };
-        },
-      );
-
-      // CSV import (D-106): the body is the file; the answer is the report, written or not.
-      api.register(async (csv) => {
-        csv.addContentTypeParser(
-          ['text/csv', 'text/plain'],
-          { parseAs: 'string', bodyLimit: 20 * 1024 * 1024 },
-          (_req, body, done) => done(null, body),
-        );
-        csv.addContentTypeParser(
-          XLSX,
-          { parseAs: 'buffer', bodyLimit: 15 * 1024 * 1024 },
-          (_req, body, done) => done(null, body),
-        );
-        // With chosen columns and values: { csv, columns, values } (faz-25/02a).
-        csv.removeContentTypeParser('application/json');
-        csv.addContentTypeParser(
-          'application/json',
-          { parseAs: 'string', bodyLimit: 22 * 1024 * 1024 },
-          csv.getDefaultJsonParser('error', 'error'),
-        );
-        csv.post<{
-          Params: { object: string };
-          Querystring: { dry_run?: string; upsert?: string; file?: string; sheet?: string };
-        }>('/:object/_import', async (req) => {
-          const def = object(req.params.object);
-          const { data, ...choices } = importBody(req.body);
-          const result = await importFile(db, model, writing, req.ctx, def.name, data, {
-            dryRun: req.query.dry_run === 'true',
-            ...(req.query.upsert ? { key: req.query.upsert } : {}),
-            ...(req.query.file ? { file: req.query.file } : {}),
-            ...(req.query.sheet ? { sheet: req.query.sheet } : {}),
-            ...choices,
-          });
-          return {
-            data: {
-              ...result,
-              issues: worded(result.issues, req, def.name),
-              text: formatImport(result, req.query.file ?? 'import.csv'),
-            },
-          };
-        });
-      });
-
-      api.get<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_transitions',
-        async (req) => {
-          const def = object(req.params.object);
-          return { data: await records.transitions(req.ctx, def.name, req.params.id) };
-        },
-      );
-
-      api.post<{ Params: { object: string; id: string; name: string } }>(
-        '/:object/:id/_transition/:name',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          const body =
-            req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-              ? (req.body as Record<string, unknown>)
-              : {};
-          const version = versionOf(req, body);
-          if (version === undefined)
-            throw new ApiError(
-              `${def.name}.version`,
-              'AP002',
-              'a transition needs the record version',
-            );
-          const { values } = body;
-          if (
-            values !== undefined &&
-            (typeof values !== 'object' || !values || Array.isArray(values))
-          )
-            throw new ApiError(
-              `${def.name}.values`,
-              'AP002',
-              'values is an object of field values',
-            );
-          if (body['for'] !== undefined)
-            signedIn(req, `${def.name}.for`, 'something on behalf of a person');
-          const doc = await records.transition(
-            req.ctx,
-            def.name,
-            req.params.id,
-            req.params.name,
-            version,
-            {
-              ...(values === undefined ? {} : { values: values as Record<string, unknown> }),
-              ...(body['for'] === undefined ? {} : { for: String(body['for']) }),
-            },
-          );
-          return sendDoc(reply, doc);
-        },
-      );
-
-      // A corrected record in place of a closed one (D-250).
-      api.post<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_amend',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          const body = req.body === undefined || req.body === null ? {} : bodyObject(req);
-          const version = versionOf(req, body);
-          if (version === undefined)
-            throw new ApiError(
-              `${def.name}.version`,
-              'AP002',
-              'a correction needs the record version',
-            );
-          const { values } = body;
-          if (
-            values !== undefined &&
-            (typeof values !== 'object' || !values || Array.isArray(values))
-          )
-            throw new ApiError(
-              `${def.name}.values`,
-              'AP002',
-              'values is an object of field values',
-            );
-          const doc = await records.amend(
-            req.ctx,
-            def.name,
-            req.params.id,
-            version,
-            values === undefined ? {} : { values: values as Record<string, unknown> },
-          );
-          return sendDoc(reply, doc, 201);
-        },
-      );
-
-      // Comments on a record (faz-15/01a).
-      type CommentParams = { object: string; id: string; comment: string };
-      api.get<{ Params: { object: string; id: string } }>('/:object/:id/_comments', async (req) => {
-        const def = object(req.params.object);
-        return { data: await comments.list(req.ctx, def.name, req.params.id) };
-      });
-      api.post<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_comments',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          const c = await comments.add(req.ctx, def.name, req.params.id, bodyObject(req)['body']);
-          return reply.code(201).send({ data: c });
-        },
-      );
-      api.patch<{ Params: CommentParams }>('/:object/:id/_comments/:comment', async (req) => {
-        const def = object(req.params.object);
-        const p = req.params;
-        return {
-          data: await comments.edit(req.ctx, def.name, p.id, p.comment, bodyObject(req)['body']),
-        };
-      });
-      api.delete<{ Params: CommentParams }>(
-        '/:object/:id/_comments/:comment',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          await comments.remove(req.ctx, def.name, req.params.id, req.params.comment);
-          return reply.code(204).send();
-        },
-      );
-
-      // Assignments of a record (faz-15/02a).
-      // What waits for the caller (faz-17/03): open assignments, proposals to decide.
-      const watches = createOpenWatches(db, model);
-      api.get('/_work', async (req) => ({
-        data: await myWork(req.ctx, {
-          assignments,
-          proposals,
-          watches,
-          approvals: (ctx) => myApprovals(db, model, records, ctx),
-        }),
-      }));
-
-      // Numbers past their limit (faz-31/07b): of a report, and silencing one for a time.
-      api.get<{ Querystring: { object?: unknown; view?: unknown } }>('/_watches', async (req) => {
-        const { object, view } = req.query;
-        if (typeof object !== 'string' || typeof view !== 'string')
-          throw new ApiError('view', 'AP001', 'name the report: ?object=&view=');
-        return { data: await watches.list(req.ctx, { object, view }) };
-      });
-      const silence = async (req: FastifyRequest<{ Params: { id: string } }>, hours: unknown) => {
-        // Others read who silenced it: a person does, not a key.
-        signedIn(req, 'watch', 'who is told of a limit');
-        return { data: await watches.silence(req.ctx, req.params.id, hours as number | null) };
-      };
-      api.put<{ Params: { id: string } }>('/_watches/:id/silence', (req) =>
-        silence(req, bodyObject(req)['hours'] ?? 0),
-      );
-      api.delete<{ Params: { id: string } }>('/_watches/:id/silence', (req) => silence(req, null));
-
-      // Who runs transitions for the caller while they are away (faz-24/03c). Naming somebody
-      // hands over rights, so a key does not do it.
-      const standIns = createStandIns(db, model);
-      api.get('/_stand_in', async (req) => ({ data: await standIns.get(req.ctx) }));
-      api.put('/_stand_in', async (req) => {
-        signedIn(req, 'stand_in', 'who stands in for a person');
-        return { data: await standIns.set(req.ctx, bodyObject(req)) };
-      });
-      api.delete('/_stand_in', async (req) => {
-        signedIn(req, 'stand_in', 'who stands in for a person');
-        return { data: await standIns.end(req.ctx) };
-      });
-
-      type AssignmentParams = { object: string; id: string; assignment: string };
-      api.get<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_assignments',
-        async (req) => {
-          const def = object(req.params.object);
-          return { data: await assignments.list(req.ctx, def.name, req.params.id) };
-        },
-      );
-      api.post<{ Params: { object: string; id: string } }>(
-        '/:object/:id/_assignments',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          const b = bodyObject(req);
-          const a = await assignments.assign(req.ctx, def.name, req.params.id, {
-            user: String(b['user'] ?? ''),
-            ...(b['due_date'] === undefined ? {} : { due_date: b['due_date'] as string | null }),
-          });
-          return reply.code(201).send({ data: a });
-        },
-      );
-      api.patch<{ Params: AssignmentParams }>(
-        '/:object/:id/_assignments/:assignment',
-        async (req) => {
-          const def = object(req.params.object);
-          const b = bodyObject(req);
-          const patch: { due_date?: string | null; done?: true } = {};
-          if ('due_date' in b) patch.due_date = b['due_date'] as string | null;
-          if ('done' in b) patch.done = b['done'] as true;
-          const p = req.params;
-          return { data: await assignments.update(req.ctx, def.name, p.id, p.assignment, patch) };
-        },
-      );
-      api.delete<{ Params: AssignmentParams }>(
-        '/:object/:id/_assignments/:assignment',
-        async (req, reply) => {
-          const def = object(req.params.object);
-          await assignments.remove(req.ctx, def.name, req.params.id, req.params.assignment);
-          return reply.code(204).send();
-        },
-      );
-
-      // Search across the app (faz-16/02): a few hits per readable object.
-      api.get<{ Querystring: { q?: string; limit?: string } }>('/_search', async (req) => {
-        const limit = req.query.limit === undefined ? undefined : Number(req.query.limit);
-        if (
-          limit !== undefined &&
-          !(Number.isInteger(limit) && limit >= 1 && limit <= SEARCH_LIMIT.max)
-        )
-          throw new QueryError([
-            {
-              target: 'limit',
-              code: 'QL005',
-              message: `invalid limit '${req.query.limit}'`,
-              hint: `limit 1..${SEARCH_LIMIT.max}`,
-            },
-          ]);
-        const r = await searchApp(records, model, req.ctx, req.query.q ?? '', limit);
-        if (r.length && 'code' in r[0]!) throw new QueryError(r as QueryIssue[]);
-        return { data: r };
-      });
-
-      // Proposals (faz-15/05a): agents propose, people approve or reject.
-      api.get<{
-        Querystring: { object?: string; id?: string; status?: string; limit?: string };
-      }>('/_proposals', async (req) => {
-        const q = req.query;
-        const status = q.status ?? 'open';
-        if (!['open', 'approved', 'rejected', 'all'].includes(status))
-          throw new ApiError('status', 'AP001', 'status must be open, approved, rejected or all');
-        const limit = q.limit === undefined ? NaN : Number(q.limit);
-        const data = await proposals.list(req.ctx, {
-          status: status as 'open',
-          ...(q.object ? { object: q.object } : {}),
-          ...(q.id ? { id: q.id } : {}),
-          ...(Number.isFinite(limit) ? { limit } : {}),
-        });
-        return { data };
-      });
-      api.post('/_proposals', async (req, reply) => {
-        const b = bodyObject(req);
-        const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : undefined);
-        const p = await proposals.propose(req.ctx, {
-          object: str('object') ?? '',
-          operation: (str('operation') ?? '') as 'insert',
-          reason: str('reason') ?? '',
-          ...(str('id') ? { id: str('id')! } : {}),
-          ...(str('transition') ? { transition: str('transition')! } : {}),
-          ...(typeof b['version'] === 'number' ? { version: b['version'] } : {}),
-          ...(b['values'] === undefined ? {} : { values: b['values'] as Record<string, unknown> }),
-        });
-        return reply.code(201).send({ data: p });
-      });
-      api.get<{ Params: { proposal: string } }>('/_proposals/:proposal', async (req) => ({
-        data: await proposals.get(req.ctx, req.params.proposal),
-      }));
-      api.post<{ Params: { proposal: string } }>('/_proposals/:proposal/approve', async (req) => {
-        // What leaves by email needs a signed-in person (D-264).
-        if ((await proposals.get(req.ctx, req.params.proposal)).operation === 'send')
-          signedIn(req, 'send', 'what leaves by email');
-        const r = await proposals.approve(req.ctx, req.params.proposal);
-        return { data: r.proposal };
-      });
-      api.post<{ Params: { proposal: string } }>('/_proposals/:proposal/reject', async (req) => {
-        const b = req.body === undefined || req.body === null ? {} : bodyObject(req);
-        return { data: await proposals.reject(req.ctx, req.params.proposal, b['note']) };
-      });
-
-      api.get<{ Params: { object: string; id: string }; Querystring: { limit?: string } }>(
-        '/:object/:id/history',
-        async (req) => {
-          const def = object(req.params.object);
-          const limit = req.query.limit === undefined ? undefined : Number(req.query.limit);
-          const data = await records.history(
-            req.ctx,
-            def.name,
-            req.params.id,
-            limit === undefined || Number.isNaN(limit) ? {} : { limit },
-          );
-          return { data };
-        },
-      );
-
-      type TimelineQuery = { limit?: string; before?: string };
-      const pageOpts = (q: TimelineQuery) => {
-        const limit = q.limit === undefined ? NaN : Number(q.limit);
-        return {
-          ...(Number.isFinite(limit) ? { limit } : {}),
-          ...(q.before ? { before: q.before } : {}),
-        };
-      };
-      api.get<{ Params: { object: string }; Querystring: TimelineQuery }>(
-        '/:object/_timeline',
-        async (req) => {
-          const def = object(req.params.object);
-          return timeline.object(req.ctx, def.name, pageOpts(req.query));
-        },
-      );
-      api.get<{ Params: { object: string; id: string }; Querystring: TimelineQuery }>(
-        '/:object/:id/_timeline',
-        async (req) => {
-          const def = object(req.params.object);
-          return timeline.record(req.ctx, def.name, req.params.id, pageOpts(req.query));
-        },
-      );
+      printRoutes(api, parts);
+      importRoutes(api, parts);
+      workRoutes(api, parts);
     },
     { prefix: API_PREFIX },
   );
   return app;
-}
-
-/** Same error as the record service gives for update/remove (no existence leak). */
-function notFound(object: string, id: string): DataError {
-  return new DataError(object, 'DA003', `record ${id} not found`);
 }

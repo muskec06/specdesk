@@ -6,7 +6,7 @@
 import { contrast, parseHex, toHex } from '@specdesk/spec';
 import type { Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import type { Axis, ChartModel, ChartPoint } from '../model/dashboard.js';
+import type { Axis, ChartModel, ChartPoint } from '../model/dashboard-models.js';
 import { SHADES, stepOf } from '../model/heat.js';
 import { fitLine } from './fit-line.js';
 

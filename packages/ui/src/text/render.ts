@@ -32,7 +32,7 @@ import {
   type ChartModel,
   type DashboardModel,
   type Picture,
-} from '../model/dashboard.js';
+} from '../model/dashboard-models.js';
 import type { PageFilterModel } from '../model/page-filters.js';
 import type { PrintItem, PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
