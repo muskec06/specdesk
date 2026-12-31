@@ -365,7 +365,7 @@ it('says the usual mistakes in plain words, in both languages', async () => {
   expect(all('en')).toEqual([
     'The column “colour” does not belong here.',
     'Please fill this in.',
-    '“abc” cannot be read here.',
+    '“abc” is not a number.',
     '“gold” is not one of the choices: Cash Money, Card Money.',
     'There is no Course called “Nowhere”.',
   ]);
