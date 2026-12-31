@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-said-where-it-is-asked
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-after-moving-in
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-42-faz-sonu.md](reports/2026-12-31-faz-42-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
 
@@ -62,12 +62,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-code-that-moves-a-workflow](steps/faz-43/01-code-that-moves-a-workflow.md) | done | 8d2010f |
-| [02-said-where-it-is-asked](steps/faz-43/02-said-where-it-is-asked.md) | pending | |
+| [02-said-where-it-is-asked](steps/faz-43/02-said-where-it-is-asked.md) | done | 6ea20a0 |
 | [03-after-moving-in](steps/faz-43/03-after-moving-in.md) | pending | |
 | [04-release-0-3](steps/faz-43/04-release-0-3.md) | waits for the user | |
 | [05-phase-43-close](steps/faz-43/05-phase-43-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-said-where-it-is-asked — done (6ea20a0)
+- What exists: `byName` in core/src/data/query.ts (QL004 of a link: `landlord.name=...`), `partsHint` (SD055, spec/src/load-fields.ts), `CUT_FORMULA` (spec/src/expr.ts), DV028 with what there is now (`BrokenLimit`, core/src/data/rollups.ts), `linkNames` (cli/src/trial.ts), hints in `render`.
+- For the next step: `nameOf` and `readDay` are exported from core; `trial()` tells what a run would do; the start of the screens has 0.3 KB left, so new texts go to i18n-more.ts.
+- Run: `npx vitest run --project node packages/core/src/data/query.test.ts packages/spec/src/rollup.test.ts`
+- Decision: a link filter keeps asking for the id: a name nobody has would be an empty list instead of an error. The first column of an export stays the id where there is no number, so an import finds the record.
+- Open: nothing.
 
 ### 01-code-that-moves-a-workflow — done (8d2010f)
 - What exists: `ctx.records.transition(object, id, name, values?)` in hooks and jobs (core/src/hooks/records.ts; `system` of `RecordService.transition` in record-steps.ts), names of steps in `hooks/_types.d.ts` (`HookRecord<Steps>`), HK005 for a wrong one, `HOOKS_DEEP` = 50 (record-hooks.ts), DV014 with the call for code.
@@ -83,13 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/data/fit-query.test.ts packages/core/src/hooks/days.test.ts`
 - Decision: none new; D-393 to D-398 are in the archive and the digest.
 - Open: 43/04 waits for the user's five answers.
-
-### 04c-a-column-for-each-person — done (ed511ec)
-- What exists: `group_by` of a calendar and its mode `day` (`columns`, `groupBy`, `newHref(date, group)` in ui/src/model/calendar.ts); the studio has "Columns of a day"; `render --text "/<object>/views/<view>?_mode=day&_at=<day>"` says who is free.
-- `rowName` (core/src/data/audit.ts): a changed row keeps its first link or text on both sides; `lineTexts` (ui/src/model/lines.ts) says what did not change as the name.
-- For the next step: 05 waits for the user, so 06 (evals, acceptance run, review, plan of phase 43) is next.
-- Run: `npx vitest run --project ui packages/ui/src/app/calendar packages/ui/src/model/lines.test.ts`
-- Decision: D-397, D-398.
 
 ## Tried and dropped
 - (none)
