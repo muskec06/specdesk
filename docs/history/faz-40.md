@@ -77,3 +77,12 @@
 - Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
 - Decision: D-384.
 - Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.
+
+### faz-40/04 — done (ec1f389)
+
+- What there is: `sayImport` (ui/src/model/import-words.ts) and `inWords` (cli/src/notice-words.ts) for `data`; `worded` in server/src/app.ts words the lines of `_import` and `_undo`; `role_labels` in `GET /_demo`; `admitValues` (core/src/schema/physical.ts), `movedSql` and `hasSql` (core/src/migrate/move-values.ts) and `countLeft` know multiselects.
+- The nightly run of 40/02b found that a renamed object could take the name of a rule that had not gone yet (MG010): `diffColumns` drops the rules that go first.
+- For the next step: a bulk action sends one request for each record, so its lines had their `text` already; `data --server` prints the program's lines only.
+- Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
+- Decision: D-385.
+- Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.

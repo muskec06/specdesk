@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-said-while-changing
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-lines-of-a-table-in-the-history
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
@@ -60,7 +60,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | done | b99a3da |
-| [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | pending | |
+| [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | done | 5d31c4f |
 | [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | pending | |
 | [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
 | [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
@@ -68,6 +68,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02a-said-while-changing — done (5d31c4f)
+- What is there: `core/migrate/limits.ts` (`countOutside` MG017, `countUnasked`), `stoppedRules` in `migrate/names.ts`, `readMoves`/`moveAll` in `migrate/move-values.ts` (one line of history for all moves of a field), `RecordService.lines`, `lines` of `exportRows`/`exportXlsx` (`data export --lines`, `_lines` in the API)
+- For the next step: a table still says `[n, m]` in `sd_core.audit.changes`, written by `diffRecords` and by `moveAll`; readers and rewriters are listed in the step file of 02b
+- Run: `npx vitest run --project node packages/cli/src/db-said.test.ts`
+- Decision: D-388 (counted before the migration, not read out of an error)
+- Split: 02b has the lines of a table in the history; it touches erasing, rights and renames
 
 ### 01-a-new-name-keeps-everything — done (b99a3da)
 - What is there: `core/migrate/names.ts` (`renamedIn`, `renamedBefore`, `moveNames`, `NAMED_COLUMNS`), `renameAudit` in `data/audit-chain.ts`, `data/renames.ts` (`renamedObjects`, `storeWithNames`), `migrate/strays.ts` (`findStrays`, `giveNames`), `specdesk db names`; `app.renamed` in `_spec` for old addresses
@@ -84,15 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
 - Decision: D-386.
 - Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.
-
-### faz-40/04 — done (ec1f389)
-
-- What there is: `sayImport` (ui/src/model/import-words.ts) and `inWords` (cli/src/notice-words.ts) for `data`; `worded` in server/src/app.ts words the lines of `_import` and `_undo`; `role_labels` in `GET /_demo`; `admitValues` (core/src/schema/physical.ts), `movedSql` and `hasSql` (core/src/migrate/move-values.ts) and `countLeft` know multiselects.
-- The nightly run of 40/02b found that a renamed object could take the name of a rule that had not gone yet (MG010): `diffColumns` drops the rules that go first.
-- For the next step: a bulk action sends one request for each record, so its lines had their `text` already; `data --server` prints the program's lines only.
-- Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
-- Decision: D-385.
-- Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.
 
 ## Tried and dropped
 - (none)
