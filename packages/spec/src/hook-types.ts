@@ -56,9 +56,11 @@ export function hookTypes(model: SpecModel): string {
     path: string,
     fields: readonly Field[],
     also: string[] = [],
+    steps: readonly string[] = [],
   ): void => {
     imports.add(base);
-    const lines = [`export interface ${name} extends ${base} {`, ...also];
+    const known = steps.length ? `<${steps.map((s) => JSON.stringify(s)).join(' | ')}>` : '';
+    const lines = [`export interface ${name} extends ${base}${known} {`, ...also];
     const tables: [string, string, readonly Field[]][] = [];
     for (const f of fields) {
       const table = f.type === 'table' ? nameOf(`${path}_${f.name}`) : undefined;
@@ -75,7 +77,8 @@ export function hookTypes(model: SpecModel): string {
     const also = o.workflow?.amend
       ? AMEND_FIELDS.map((f) => `  readonly ${f}: string | null;`)
       : [];
-    declare(objects.get(o.name)!, 'HookRecord', o.name, o.fields, also);
+    const steps = o.workflow?.transitions.map((t) => t.name);
+    declare(objects.get(o.name)!, 'HookRecord', o.name, o.fields, also, steps);
   }
   return [
     `import type { ${[...imports].sort().join(', ')} } from '@specdesk/core';\n`,

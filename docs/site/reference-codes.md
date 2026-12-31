@@ -168,7 +168,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV011 | table needs rows | add at least one row |
 | DV012 | invalid date | a date is 2026-01-31, a time 2026-01-31T09:30Z or with an offset; specdesk data takes 2026-01-31T09:30 on the clock of the app too |
 | DV013 | linked record not allowed | pick a record that matches the link field's filter |
-| DV014 | changes only through transitions | run a workflow transition: POST /\<object\>/\<id\>/_transition/\<name\> |
+| DV014 | changes only through transitions | run a workflow transition: POST /\<object\>/\<id\>/_transition/\<name\>, in a hook or job ctx.records.transition('\<object\>', id, '\<name\>') |
 | DV015 | transition not from this state | list allowed ones with GET /\<object\>/\<id\>/_transitions |
 | DV016 | transition condition not met | change the record so the transition's if holds |
 | DV017 | field required for transition | fill the field, then run the transition again |

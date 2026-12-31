@@ -33,7 +33,7 @@ export interface Item extends HookRecord {
   active: boolean | null;
 }
 
-export interface PurchaseOrder extends HookRecord {
+export interface PurchaseOrder extends HookRecord<"submit" | "approve" | "send_back" | "send" | "receive" | "cancel"> {
   readonly amends: string | null;
   readonly replaced_by: string | null;
   supplier: string;
@@ -58,7 +58,7 @@ export interface PurchaseOrderLines extends HookRow {
   readonly amount: string | null;
 }
 
-export interface PurchaseRequest extends HookRecord {
+export interface PurchaseRequest extends HookRecord<"submit" | "approve" | "reject" | "order"> {
   subject: string;
   request_date: string;
   needed_by: string | null;

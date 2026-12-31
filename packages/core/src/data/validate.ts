@@ -42,7 +42,7 @@ export const VALIDATION_CODES = {
   },
   DV014: {
     title: 'changes only through transitions',
-    hint: 'run a workflow transition: POST /<object>/<id>/_transition/<name>',
+    hint: "run a workflow transition: POST /<object>/<id>/_transition/<name>, in a hook or job ctx.records.transition('<object>', id, '<name>')",
   },
   DV015: {
     title: 'transition not from this state',
@@ -428,10 +428,14 @@ export function validateRecord(
   const out: Validated = { values: {}, issues: [], links: [] };
   const wf = object.workflow?.field;
   if (wf !== undefined && Object.hasOwn(input, wf) && !opts.transition) {
+    const steps = object.workflow!.transitions;
+    const step = steps.find((t) => t.to === input[wf]) ?? steps[0];
     out.issues.push({
       target: `${object.name}.${wf}`,
       code: 'DV014',
-      message: `'${wf}' changes only through transitions (${object.workflow!.transitions.map((t) => t.name).join(', ')})`,
+      message: `'${wf}' changes only through transitions (${steps.map((t) => t.name).join(', ')})${
+        opts.system && step ? `: ctx.records.transition('${object.name}', id, '${step.name}')` : ''
+      }`,
     });
     input = Object.fromEntries(Object.entries(input).filter(([k]) => k !== wf));
   }

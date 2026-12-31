@@ -258,7 +258,7 @@ function hooksPage(): string {
     '`before_save` gets a `HookDoc`: a new record has no id yet, and what was not given is missing. ' +
       "The other hooks and `prev` get the record, `Objects['loan']`. `before_save` and the hook of a transition run " +
       'before the record is written: they change the fields of `doc`; `after_save` runs after it and writes the ' +
-      'record with `ctx.records.update`. Decimals and money are strings, so ' +
+      'record with `ctx.records.update`; `ctx.records.transition` runs a step of a workflow. Decimals and money are strings, so ' +
       '`Number()` comes before a sum. A job takes `JobContext<Objects>`. Without the file, or in a hook ' +
       'for several apps, `HookContext` and `HookDoc` alone take any name.',
     '## HookFn',

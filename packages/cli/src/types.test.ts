@@ -49,6 +49,7 @@ describe('a typed hook', () => {
         "const s = await ctx.records.get('supplier', prev.supplier); void s?.supplier_name;",
         "const l = await ctx.records.list('item', { filter: { active: true, unit: 'kg' }, where: [{ field: 'last_price', op: 'gt', value: 1 }], sort: { field: 'item_code', dir: 'desc' }, limit: 5 }); void l.rows[0]?.unit;",
         "const o = await ctx.records.insert('purchase_order', { supplier: prev.supplier, lines: [{ item: 'x', qty: '1', price: '2' }] }); await ctx.records.update('purchase_order', o.id, { notes: 'n', version: o.version });",
+        "const p = await ctx.records.transition('purchase_order', prev.id, 'submit', { notes: 'n' }); void p.supplier;",
         "if (ctx.attachPdf) await ctx.attachPdf('notes');",
         'for (const l of doc.lines ?? []) l.qty = String(Number(l.qty) + 1);',
         'const n: number = Number(prev.lines[0]!.price) * 2; void n;',
@@ -69,6 +70,11 @@ describe('a typed hook', () => {
       "await ctx.records.insert('item', { colour: 'red' });",
       "await ctx.records.update('item', 'x', { last_price: 12.5 });",
       "await ctx.records.insert('purchase_order', { lines: [{ itm: 'x' }] });",
+      "await ctx.records.transition('purchase_order', 'x', 'submitt');",
+      // Of another object, and one without a workflow.
+      "await ctx.records.transition('purchase_order', 'x', 'reject');",
+      "await ctx.records.transition('item', 'x', 'submit');",
+      "await ctx.records.transition('purchase_order', 'x', 'submit', { colour: 'red' });",
       // Money is text: two of them do not add up with `+`.
       'const sum: number = prev.lines[0]!.price + prev.lines[1]!.price; void sum;',
       "prev.grand_total = '1';",

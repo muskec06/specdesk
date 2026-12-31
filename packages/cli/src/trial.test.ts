@@ -50,6 +50,7 @@ languages: [en, tr]
 timezone: Europe/Istanbul
 jobs:
   sweep: { cron: "0 5 * * *", hook: sweep }
+  home: { cron: "0 6 * * *", hook: home }
 `,
   );
   put(
@@ -94,6 +95,10 @@ export async function weekend(ctx: HookContext, doc: HookDoc) {
 export async function sweep(ctx: JobContext) {
   await ctx.notify({ role: 'desk' }, { en: 'Swept ' + ctx.today, tr: 'Süpürüldü ' + ctx.today });
 }
+export async function home(ctx: JobContext) {
+  const { rows } = await ctx.records.list('hire', { filter: { status: 'out' } });
+  for (const r of rows) if (String(r.back) < ctx.today) await ctx.records.transition('hire', r.id, 'return');
+}
 `,
   );
   const applied = await run(['db', 'apply', APP, ...db]);
@@ -124,6 +129,7 @@ describe('jobs run on a trial', () => {
     const r = await jobsCommand(['list', APP], {}, () => new Date('2026-10-01T00:00:00Z'));
     expect(r.stdout.split('\n')).toEqual([
       'sweep  0 5 * * *  sweep  next 2026-10-01T05:00:00+03:00',
+      'home  0 6 * * *  home  next 2026-10-01T06:00:00+03:00',
       'reminders  10 6 * * *  next 2026-10-01T06:10:00+03:00',
       '  hire.tomorrow  1 day before back where status=out  to desk',
       '  hire.due  1 day before back  email to mail',
@@ -157,6 +163,15 @@ describe('jobs run on a trial', () => {
     expect(r.stdout).toMatch(/sweep: 1\/1 tenant\(s\) ok$/);
     expect(await count('job_runs')).toBe(0);
   }, 60_000);
+
+  it('shows the steps a job runs', async () => {
+    const r = await jobs('run', APP, 'home', '--at', '2026-10-13T12:00');
+    expect(r.stderr).toBe('');
+    expect(r.stdout.split('\n')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^hire \S+ return$/), '  status: out -> back']),
+    );
+    expect((await jobs('run', APP, 'home', '--at', '2026-10-09')).stdout).not.toContain('return');
+  });
 
   it('tells people with --apply, once', async () => {
     const at = ['--at', '2026-10-09T07:00', '--apply'];

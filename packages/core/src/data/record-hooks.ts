@@ -18,6 +18,9 @@ import type { RecordValues } from './record-values.js';
 import { storeWithNames } from './renames.js';
 import { validateRecord, ValidationError } from './validate.js';
 
+/** A hook writes a record, whose hook writes the next one: past this it is a circle. */
+export const HOOKS_DEEP = 50;
+
 export function createHookRuns(base: RecordBase, links: RecordLinks, derived: RecordValues) {
   const { model, opts, createRecordService, clock, notifier, app } = base;
   const { checkLinks, fillFetched } = links;
@@ -35,7 +38,17 @@ export function createHookRuns(base: RecordBase, links: RecordLinks, derived: Re
     const list = hooksFor(object, event);
     if (!list.length) return;
     const transition = event.startsWith('transition:') ? event.slice(11) : undefined;
-    const inner = createRecordService(tx, model, opts);
+    const deep = (opts.deep ?? 0) + 1;
+    if (deep > HOOKS_DEEP)
+      throw new HookError(
+        list[0]!.name,
+        object,
+        transition === undefined ? (event as HookEvent) : 'transition',
+        new Error(
+          `hooks run one another ${HOOKS_DEEP} deep; one of them has to stop when there is nothing left to do, as in if (prev?.status === doc.status) return`,
+        ),
+      );
+    const inner = createRecordService(tx, model, { ...opts, deep });
     const sys: Ctx = {
       tenantId: ctx.tenantId,
       ...(ctx.userId === undefined ? {} : { userId: ctx.userId }),

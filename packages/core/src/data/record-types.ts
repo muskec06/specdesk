@@ -136,7 +136,8 @@ export interface RecordService {
     /** The version read; undefined runs on the latest version (no conflict check). */
     version: number | undefined,
     /** `for`: on behalf of somebody the caller stands in for today (D-255). */
-    opts?: { now?: Date; values?: Input; for?: string },
+    /** `system`: by code of the app: over the latest state, with any `values`. */
+    opts?: { now?: Date; values?: Input; for?: string; system?: boolean },
   ): Promise<Doc>;
   /**
    * Replaces a record that went on with a corrected one (D-250): a copy in the initial state,
@@ -183,6 +184,8 @@ export interface ServiceOptions {
   files?: FileStore;
   /** What time it is for rules and hooks, to try another day (faz-39/04). */
   clock?: () => Date;
+  /** How many hooks are running already, each of which wrote the next record. */
+  deep?: number;
 }
 
 /** Opens the service again, on the transaction of a write. */

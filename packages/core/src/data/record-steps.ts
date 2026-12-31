@@ -15,6 +15,7 @@ import {
   type Transition,
 } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
 import type { HookDoc } from '../hooks/types.js';
 import { queueEmails } from '../notify/emails.js';
 import { noticeUsers } from '../notify/notify.js';
@@ -102,9 +103,14 @@ export function createSteps(
       checkId(object, id);
       const now = topts.now ?? clock();
       const { values: input } = topts;
+      const lock = (tx: Db) =>
+        tx.query(sql`SELECT id FROM ${ref(o.table)}
+          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
       if (input && Object.keys(input).length)
         return db.transaction(async (tx) => {
           const inner = createRecordService(tx, model, opts);
+          // Code of the app does not come back with a newer version: it waits its turn.
+          if (topts.system) await lock(tx);
           const before = await read(tx, ctx, object, id, scope);
           if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
           // Out of a locked state only with what this transition asks for.
@@ -125,18 +131,17 @@ export function createSteps(
             object,
             id,
             { ...input, version: version ?? before.version },
-            { now, unlock: true },
+            { now, unlock: true, ...(topts.system ? { system: true } : {}) },
           );
           return inner.transition(ctx, object, id, name, saved.version, {
             now,
+            ...(topts.system ? { system: true } : {}),
             ...(topts.for === undefined ? {} : { for: topts.for }),
           });
         });
       return db.transaction(async (tx) => {
         // Two people who approve at once: the second one sees the first one's.
-        if (((t.approvals || t.notBy) && ctx.roles) || moved(o.def))
-          await tx.query(sql`SELECT id FROM ${ref(o.table)}
-            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
+        if (((t.approvals || t.notBy) && ctx.roles) || topts.system || moved(o.def)) await lock(tx);
         const before = await read(tx, ctx, object, id, scope);
         if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
         if (topts.for !== undefined) {

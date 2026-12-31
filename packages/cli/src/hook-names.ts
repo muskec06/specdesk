@@ -237,6 +237,9 @@ function say(text: string, model: SpecModel): { message: string; hint?: string; 
     first,
   );
   if (by) {
+    // Only the name of a step has no value left, where the object has no workflow.
+    if (by[2] === 'never')
+      return { message: `'${by[1]!}' is not a step: the object has no workflow`, named: true };
     const o = fieldsOf(by[2]!);
     if (/^FieldPath</.test(by[2]!) && o) return wrong(by[1]!, o.fields, `a field of ${o.of}`);
     if (/^(?:Name<|keyof )/.test(by[2]!))

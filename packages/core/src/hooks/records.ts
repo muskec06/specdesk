@@ -9,6 +9,10 @@ const LIST_KEYS = ['filter', 'where', 'sort', 'limit', 'offset'];
 export const OWN_RECORD =
   'this record is written after the hook; change the fields of doc instead, as in doc.note = "x"';
 
+/** The same for a transition of it. */
+export const OWN_STEP =
+  'this record is written after the hook; run its transition in the after_save hook';
+
 /** `list(object, { status: 'open' })` used to return every record (faz-17/04c1). */
 function checkList(object: string, query: unknown): void {
   if (query === undefined) return;
@@ -65,6 +69,15 @@ export function hookRecords(
       calls.call(at('remove', o), async () => {
         notItself('remove', o, id);
         return svc.remove(ctx, o, id, version);
+      }),
+    transition: (o, id, name, values) =>
+      calls.call(at('transition', o), async () => {
+        if (pending && pending.object === o && pending.id === id)
+          throw new Error(`${at('transition', o)}: ${OWN_STEP}`);
+        return svc.transition(ctx, o, id, name, undefined, {
+          system: true,
+          ...(values === undefined ? {} : { values }),
+        });
       }),
   };
 }

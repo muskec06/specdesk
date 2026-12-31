@@ -843,7 +843,7 @@ transitions:
   the last approval, `POST .../_transition/<name>` leaves the record as it is and answers with
   `_approvals: { need, have, missing, given, mine }`; approving twice is `422 DV027`.
 - An agent never approves: what it proposes counts as the approval of the person who accepts it. Code of the
-  app (a hook, a job) runs the transition without waiting.
+  app ([a hook, a job](#steps-by-code)) runs the transition without waiting.
 
 ### Two pairs of eyes
 
@@ -999,6 +999,25 @@ behind the spec (HK004), as after an edit by hand.
 `specdesk check` compiles the hooks itself, with nothing to install, and names each field, object and option the app does not have,
 with its line (HK005): `'custmer' is not a field of loan`. It does so for a hook without types too. One that uses `Objects` is read as
 typed code, so it is told of empty values and wrong kinds as well. These are warnings: the app runs.
+
+### Steps by code
+
+A job that starts a lease on its day runs the same step as the button:
+
+```ts
+export async function daily(ctx: JobContext<Objects>): Promise<void> {
+  const { rows } = await ctx.records.list('lease', { filter: { status: 'draft' } });
+  for (const l of rows) if (l.first_day && l.first_day <= ctx.today) await ctx.records.transition('lease', l.id, 'start');
+}
+```
+
+- The step starts from the same states and asks the same `if` and `require`; `set`, `hook`, `notify` and emails come along,
+  and the history names it. Values it requires go with it: `transition('lease', id, 'end', { why: 'time' })`.
+- `roles`, `approvals` and `not_by` are for people: code is not asked. In a hook the history names the person whose
+  save started it, in a job nobody.
+- One step that is refused takes the whole job back for that organisation. `jobs run <dir> <job> --dry-run` shows the steps first.
+- A hook of `before_save` or of a transition runs before its record is written, so the next step of the same record
+  belongs in `after_save`. Hooks that run one another without end are stopped 50 deep, and nothing is saved.
 
 A hook asks the platform, not the machine: the time is `ctx.now` (a `Date`) and `ctx.today`, records come from `ctx.records`. So
 the same input gives the same result in a test and on every server. `specdesk check` refuses `Date.now()`, `new Date()` without an

@@ -200,6 +200,7 @@ export function hooksSummary(): string {
     '  insert(object, {field: value}) -> record',
     '  update(object, id, {field: value}) -> record; add version: rec.version when the value depends on what you read',
     '  remove(object, id)',
+    '  transition(object, id, name, {field: value}) -> record: a workflow step; roles and approvals are not asked (of this record: in after_save)',
     'record: id, record_name, version, created_at, created_by and its fields; links are ids, dates ISO strings, decimal and money strings ("12.50"), tables arrays',
     'jobs: export async function <name>(ctx) in hooks/_jobs.ts; ctx: tenantId, now, today, addDays, job, records, notify(to, title, {object, id})',
   ].join('\n');

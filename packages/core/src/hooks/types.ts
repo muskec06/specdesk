@@ -7,8 +7,15 @@ import type { Db } from '../db/types.js';
 
 export type { FileRef };
 
-/** What every record has; the interfaces of hooks/_types.d.ts add the fields of the object. */
-export interface HookRecord {
+declare const steps: unique symbol;
+
+/**
+ * What every record has; the interfaces of hooks/_types.d.ts add the fields of the object.
+ * `Steps`: the names of its transitions.
+ */
+export interface HookRecord<Steps extends string = never> {
+  /** For the compiler only: no record has it. */
+  readonly [steps]?: Steps;
   readonly id: string;
   /** Its number or name. */
   readonly record_name: string;
@@ -37,6 +44,7 @@ type Tables<T> = {
   [K in keyof T]-?: T[K] extends HookRow[] ? K : never;
 }[keyof T];
 type FieldPath<T> = (keyof T & string) | `${Tables<T> & string}[${number}].${string}`;
+type StepOf<T> = T extends { readonly [steps]?: infer S } ? Extract<S, string> : never;
 type FilterValue<V> = V extends readonly (infer I)[] ? I & Scalar : V extends Scalar ? V : null;
 
 /**
@@ -90,6 +98,17 @@ export interface HookRecords<M = Untyped> {
     patch: Open<M, Input, HookInput<M[O]>> & { version?: number },
   ): Promise<M[O]>;
   remove(object: Name<M>, id: string, version?: number): Promise<void>;
+  /**
+   * `transition('lease', id, 'start')` runs a step of the workflow as its button does: from the
+   * same states, with its `if`, `require`, `set`, hook, notices and emails. Roles, approvals and
+   * `not_by` are for people and not asked. `values` are saved with it, as those it requires.
+   */
+  transition<O extends Name<M>>(
+    object: O,
+    id: string,
+    name: Open<M, string, StepOf<M[O]>>,
+    values?: Open<M, Input, HookInput<M[O]>>,
+  ): Promise<M[O]>;
 }
 
 /** The calendar of hooks and jobs: days are `YYYY-MM-DD`, as date fields have them. */

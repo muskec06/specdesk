@@ -59,7 +59,9 @@ describe('names in hooks', () => {
   });
   await ctx.records.update('loan', rows[0].id, { statu: 'x' });
   await ctx.records.insert('customer', { name: 'x', nam: 2 });
-  switch (doc.status) { case 'gone': break; }`),
+  switch (doc.status) { case 'gone': break; }
+  await ctx.records.transition('loan', rows[0].id, 'lendd');
+  await ctx.records.transition('customer', rows[0].id, 'lend');`),
       ),
     ).toEqual([
       "3 'custmer' is not a field of loan (did you mean 'customer'?)",
@@ -73,6 +75,8 @@ describe('names in hooks', () => {
       "13 'statu' is not a field of loan (did you mean 'status'?)",
       "14 'nam' is not a field of customer (did you mean 'name'?)",
       "15 'gone' is not one of reserved, lent, returned",
+      expect.stringMatching(/^16 'lendd' is not one of .* \(did you mean 'lend'\?\)$/),
+      "17 'lend' is not a step: the object has no workflow",
     ]);
   });
 

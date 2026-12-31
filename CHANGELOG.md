@@ -31,6 +31,12 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 43 (moving in and moving on):
+
+- Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.
+  `specdesk types` knows the names of the steps (run it again: HK004 says so), and `check` tells a wrong one. Whoever writes the state itself is told the call.
+- Hooks that run one another without end are stopped with a message, 50 deep.
+
 Phase 42 (what the clinic missed):
 
 - Formulas: `ceil(x)`, `floor(x)`, `add_minutes(starts_at, minutes)` and `add_months(given_on, 12)`, where a shorter month ends with its last day.

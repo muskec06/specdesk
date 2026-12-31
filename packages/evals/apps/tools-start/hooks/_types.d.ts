@@ -14,7 +14,7 @@ export interface Customer extends HookRecord {
   name: string;
 }
 
-export interface Loan extends HookRecord {
+export interface Loan extends HookRecord<"lend" | "take_back"> {
   customer: string;
   tool: string;
   lent_on: string;

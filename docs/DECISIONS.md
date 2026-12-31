@@ -83,3 +83,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-399 | 2026-12-31 | faz-43/01 | Code runs a step with `ctx.records.transition`: states, `if` and `require` hold; roles, approvals and `not_by` are not asked; hooks stop 50 deep | `ctx.transition` is the name of the step in a hook already; code is nobody (D-318), a state that is refused is a mistake in it |

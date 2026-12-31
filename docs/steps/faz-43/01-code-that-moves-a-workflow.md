@@ -4,7 +4,7 @@
 
 **Tasks**
 
-- `ctx.transition(object, id, name)` in jobs and hooks: the transition as people run it, with its hook, rules, history and emails, in the transaction of the write; no waiting for approvals. `concepts.md` promises it already.
+- `ctx.records.transition(object, id, name, values)` in jobs and hooks: the transition as people run it, with its hook, rules, history and emails, in the transaction of the write; no waiting for approvals. `concepts.md` promises it already.
 - DV014 in code of the app says that name in place of the address of the API.
 - `hooks/_types.d.ts` knows the names of transitions; `jobs run --dry-run` shows the step.
 - What keeps a transition from calling itself for ever.
