@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-worked-out-unless-typed
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-worked-out-in-rows
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-39-faz-sonu.md](reports/2026-12-31-faz-39-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
 
@@ -60,13 +60,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-rules-that-know-the-week](steps/faz-40/01a-rules-that-know-the-week.md) | done | 02f57d8 |
 | [01b-not-while-another-is-open](steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
-| [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | pending | |
+| [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
 | [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | pending | |
 | [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | pending | |
 | [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | pending | |
 | [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-40/02a — done (7e52af4, cf433a1)
+
+- What there is: `default: "= lent_on + 14"` → `Field.worked` (`workedText` in spec/src/expr.ts, `computeTop(def, doc, now, earlier)` and `workedOut` in spec/src/compute.ts, SD062); `withComputed` in core/src/data/records.ts keeps what was typed over hooks and checks what was worked out; `FormField.worked` and its line under the input in form.tsx; `valid_until` of the quotes example.
+- For the next step: `Step.open` in `computePlan`; `computeRows` has no rows from before yet; the start package has 0.9 KB left.
+- Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
+- Decision: D-382.
+- Open: rows of tables are refused (02b); a renamed field in a formula is told by `check`, not rewritten, as for `computed`.
 
 ### faz-40/01b — done (a77a072)
 
@@ -83,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/expr.test.ts packages/core/src/data/week.test.ts`
 - Decision: D-380.
 - Open: step 01 was split, 01b has the rule about other records.
-
-### faz-39/06 — done (862f257)
-
-- What there is: `tool-loans` with less code and the evals of `packages/evals/results` (2026-12-31), an acceptance run with a music school, a review of the phase (two high, two medium, four low, all mended), the plan of phase 40.
-- Mended: SD048 looks at `{link.field}`; `checkExpr` looks at each side once; a dotted title goes by the view of the reader (`records.ts`, `readableWords`); `trial` tries again and gives way (`lock_timeout`); `writeDueEmails({ after })`; `platformFits` before a trial.
-- For the next step: 40/01 adds functions in spec/src/expr.ts (`FUNCTIONS`, `checkCall`) and needs them in the browser too; the start package has 1.4 KB left.
-- Run: `npx vitest run packages/cli/src/notice-far.test.ts packages/cli/src/trial.test.ts packages/spec/src/expr.test.ts`
-- Open: weekday and `$today` in counts need a hook; emails are turned on from a screen only; phase 40 has both.
 
 ## Tried and dropped
 - (none)

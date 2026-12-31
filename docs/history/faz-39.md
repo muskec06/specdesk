@@ -67,3 +67,11 @@
 - For the next step: 40/01 adds functions in spec/src/expr.ts (`FUNCTIONS`, `checkCall`) and needs them in the browser too; the start package has 1.4 KB left.
 - Run: `npx vitest run packages/cli/src/notice-far.test.ts packages/cli/src/trial.test.ts packages/spec/src/expr.test.ts`
 - Open: weekday and `$today` in counts need a hook; emails are turned on from a screen only; phase 40 has both.
+
+### faz-39/06 — done (862f257)
+
+- What there is: `tool-loans` with less code and the evals of `packages/evals/results` (2026-12-31), an acceptance run with a music school, a review of the phase (two high, two medium, four low, all mended), the plan of phase 40.
+- Mended: SD048 looks at `{link.field}`; `checkExpr` looks at each side once; a dotted title goes by the view of the reader (`records.ts`, `readableWords`); `trial` tries again and gives way (`lock_timeout`); `writeDueEmails({ after })`; `platformFits` before a trial.
+- For the next step: 40/01 adds functions in spec/src/expr.ts (`FUNCTIONS`, `checkCall`) and needs them in the browser too; the start package has 1.4 KB left.
+- Run: `npx vitest run packages/cli/src/notice-far.test.ts packages/cli/src/trial.test.ts packages/spec/src/expr.test.ts`
+- Open: weekday and `$today` in counts need a hook; emails are turned on from a screen only; phase 40 has both.
