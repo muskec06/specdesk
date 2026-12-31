@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { hasPattern, loadPatterns } from '../model/patterns.js';
-import { access, allows, currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import {
+  access,
+  allows,
+  bareRows,
+  currencyOf,
+  type Field,
+  type ObjectDef,
+} from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -422,6 +429,17 @@ export function FormPage({
   }, [me.user.id, object, id, recentTitle]);
   const defOf = (name: string) =>
     def.fields.find((x) => x.name === name) ?? fieldAt(model, def, name, lang);
+  /** The value; of rows only what was typed, the rest is worked out where they are saved. */
+  const typedOnly = (f: FormField) =>
+    f.type === 'table' && Array.isArray(f.value)
+      ? bareRows(
+          def,
+          f.name,
+          f.value as Record<string, unknown>[],
+          new Date(),
+          data.data?.doc?.['created_at'],
+        )
+      : f.value;
   const apiValue = (name: string, v: unknown) => {
     const fd = defOf(name);
     return fd.type === 'table' ? rowsToApi(fd, v) : toApi(fd.type, v);
@@ -444,7 +462,7 @@ export function FormPage({
         const input: Record<string, unknown> = {};
         for (const f of editable) {
           if (f.worked && !f.worked.typed) continue;
-          const v = apiValue(f.name, f.value);
+          const v = apiValue(f.name, typedOnly(f));
           if (v !== null && !(Array.isArray(v) && v.length === 0)) input[f.name] = v;
         }
         const json = JSON.stringify(input);
@@ -453,7 +471,7 @@ export function FormPage({
         const { drafts } = source;
         const keep = async (tried: boolean) => {
           const shown = editable.flatMap((f) => {
-            const v = f.name in values ? values[f.name] : f.value;
+            const v = f.name in values ? values[f.name] : typedOnly(f);
             if (f.worked && !f.worked.typed) return [];
             return v === undefined || v === null ? [] : [[f.name, v] as const];
           });
@@ -824,6 +842,8 @@ export function FormPage({
             field={f}
             def={fdef}
             rows={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
+            raw={values[f.name] as Record<string, unknown>[] | undefined}
+            bare={(typedOnly(f) ?? []) as Record<string, unknown>[]}
             onChange={change(f.name)}
             onTitle={onTitle}
             valueOf={current}

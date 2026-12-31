@@ -990,8 +990,6 @@ function checkComputed(o: ParsedObject): ExprScope {
     if (worked !== undefined) {
       if ((f.def as { computed?: string }).computed !== undefined)
         return bad(`'${f.name}' is computed; nobody types it`, 'remove default, or computed');
-      if (prefix)
-        return bad(`'${f.name}' is in a table`, 'use computed there, or put it on the record');
       if (f.name === o.def.workflow?.field)
         return bad(`'${f.name}' is a workflow field`, 'its first state is workflow.initial');
     }

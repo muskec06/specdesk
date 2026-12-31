@@ -22,6 +22,19 @@ fields:
 permissions: { desk: all }
 `,
   },
+  {
+    path: 'objects/order.yaml',
+    text: `object: order
+fields:
+  lines:
+    type: table
+    fields:
+      qty: { type: int }
+      off: { type: int, default: "= qty * 2" }
+      left: { type: int, computed: 100 - off }
+permissions: { desk: all }
+`,
+  },
 ]);
 const open = (path: string) => {
   const source = fakeSource({
@@ -29,6 +42,17 @@ const open = (path: string) => {
     roles: ['desk'],
     signedIn: true,
     records: {
+      order: [
+        {
+          id: 'o1',
+          record_name: 'o1',
+          version: 1,
+          lines: [
+            { id: 'a', qty: 1, off: 2, left: 98 },
+            { id: 'b', qty: 2, off: 9, left: 91 },
+          ],
+        },
+      ],
       loan: [
         {
           id: 'l1',
@@ -88,7 +112,61 @@ it('keeps a typed one, tells the other, and gives it back', async () => {
   });
 });
 
+const cell = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+
+it('works out the rows of a new record, and sends what was typed', async () => {
+  const source = open('/order/new');
+  await screen.findByRole('heading', { name: 'New Order' });
+  const add = screen.getByRole('button', { name: /Add row/ });
+  await userEvent.click(add);
+  type('Qty 1', '5');
+  expect([cell('Off 1').value, cell('Left 1').textContent]).toEqual(['10', '90']);
+  type('Qty 1', '6');
+  expect(cell('Off 1').value).toBe('12');
+  await userEvent.click(add);
+  type('Off 2', '7');
+  type('Qty 2', '1');
+  expect([cell('Off 1').value, cell('Off 2').value]).toEqual(['12', '7']);
+  await save();
+  await waitFor(() => {
+    expect(source.writes).toEqual(['insert order {"lines":[{"qty":6},{"qty":1,"off":7}]}']);
+  });
+});
+
+it('keeps a typed cell of a row, and gives it back', async () => {
+  const source = open('/order/o1');
+  await screen.findByLabelText('Off 1');
+  type('Qty 1', '3');
+  type('Qty 2', '3');
+  expect([cell('Off 1').value, cell('Off 2').value]).toEqual(['6', '9']);
+  type('Off 1', '');
+  expect(cell('Off 1').value).toBe(''); // on the way to another value
+  expect(cell('Left 1').textContent).toBe('94');
+  await userEvent.click(screen.getByRole('button', { name: 'Use it: Off 2, 6' }));
+  expect([cell('Off 1').value, cell('Off 2').value]).toEqual(['6', '6']);
+  type('Off 1', '8');
+  await userEvent.click(screen.getByRole('button', { name: 'Move row 2 up' }));
+  await save();
+  await waitFor(() => {
+    expect(source.writes).toEqual([
+      'update order o1 {"version":1,"lines":[{"id":"b","qty":3},{"id":"a","qty":3,"off":8}]}',
+    ]);
+  });
+});
+
 it('says which it is in text', () => {
+  const rows = [{ qty: 1 }, { qty: 2, off: 9 }];
+  expect(
+    renderForm(
+      formView(
+        model!,
+        'order',
+        undefined,
+        { lang: 'en', roles: ['desk'] },
+        { values: { lines: rows } },
+      ),
+    ),
+  ).toContain('  row 2 Off: typed; worked out: 4');
   const text = (values: Record<string, unknown>, lang: 'en' | 'tr' = 'en') =>
     renderForm(formView(model!, 'loan', undefined, { lang, roles: ['desk'] }, { values })).match(
       /Due.*/,

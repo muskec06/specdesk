@@ -46,8 +46,17 @@ one back with one click. The rules:
 - `today()` in it is the day the record was made, so a value of last week does not move.
 - A copy or a correction of the record takes a typed value along and works out the others again.
 - `db apply` leaves the records there are as they stand; an empty one is filled when it is saved next.
-- It stands on the record's own fields of the types `int`, `decimal`, `money`, `date`, `datetime`, `text`, `longtext` and
-  `select`. Rows of a table take `computed`. `check` finds a wrong place (SD062), type or name.
+- It goes with the types `int`, `decimal`, `money`, `date`, `datetime`, `text`, `longtext` and `select`. `check` finds a wrong
+  place (SD062), type or name.
+
+Lines of a table take it too, and read the fields of their own line:
+
+```yaml
+discount: { type: money, default: "= if(qty >= 10, qty * price / 10, 0)" }
+```
+
+Lines are sent whole, with every value. So one that comes back as it was, and was worked out then, follows; send another value to
+type one, or leave it out to have it worked out again.
 
 To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
 search or a formula it takes a field. With `live: true` that copy follows its source:

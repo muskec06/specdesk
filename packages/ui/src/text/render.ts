@@ -289,6 +289,12 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
         );
       }
       for (const [i, r] of f.table.rows.entries())
+        for (const c of f.table.columns) {
+          const w = r.worked?.[c.field];
+          if (w?.typed && w.text)
+            lines.push(`  row ${i + 1} ${c.label}: typed; worked out: ${w.text}`);
+        }
+      for (const [i, r] of f.table.rows.entries())
         for (const e of r.errors) lines.push(`  ! row ${i + 1} ${e}`);
     } else if (f.computed) {
       // Computed (D-066): `Label = value`, never editable.

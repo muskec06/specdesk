@@ -154,7 +154,7 @@ export const CODES = {
     title: 'default cannot be worked out here',
     hint: 'due: { type: date, default: = lent_on + 14 }',
     explain:
-      'A default that starts with = is an expression: the platform works the value out while nobody typed another. It stands on a field of the record itself. A computed field has no default, a row of a table takes `computed`, and a workflow starts in its `initial` state.\nExample: due: { type: date, computed: lent_on + 14, default: today } -> due: { type: date, default: = lent_on + 14 }',
+      'A default that starts with = is an expression: the platform works the value out while nobody typed another. A computed field has no default, and a workflow starts in its `initial` state.\nExample: due: { type: date, computed: lent_on + 14, default: today } -> due: { type: date, default: = lent_on + 14 }',
   },
   SD061: {
     title: 'code cannot be used',

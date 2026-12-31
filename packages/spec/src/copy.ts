@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Copies of a record: by a person (D-223) and on a rhythm (D-249). */
-import { workedOut } from './compute.js';
+import { bareDoc } from './compute.js';
 import type { Field, ObjectDef } from './model.js';
 import { fromWallClock, wallClock } from './zone.js';
 
@@ -20,7 +20,7 @@ export interface CopyMove {
 /**
  * The values a copy of `doc` starts with (D-223): what a person could have typed here. Left out
  * are readonly and computed fields, the workflow state, files and unique values; a date that
- * defaults to today or now starts again. `def` is the object as the caller's roles see it, so
+ * defaults to today or now starts again, and what is worked out is worked out again. `def` is the object as the caller's roles see it, so
  * fields they may not read or write are not copied either. `left`: the unique and file fields
  * that had a value.
  */
@@ -45,7 +45,6 @@ export function copyValues(
       const v = from[f.name];
       if (f.hidden || f.readonly || f.computed !== undefined) continue;
       if (f.name === def.workflow?.field || (top && move?.skip.includes(f.name))) continue;
-      if (top && ownWay(def, f, doc)) continue;
       if (f.type === 'date' && f.default === 'today') {
         if (move) values[f.name] = move.day;
         continue;
@@ -62,12 +61,8 @@ export function copyValues(
     }
     return values;
   };
-  return { values: take(def.fields, doc, true), left };
+  return { values: take(def.fields, bareDoc(def, doc), true), left };
 }
-
-/** Worked out in the record it comes from: it is worked out again in the new one. */
-const ownWay = (def: ObjectDef, f: Field, doc: Record<string, unknown>): boolean =>
-  f.worked !== undefined && workedOut(def, f.name, doc, new Date())!.same;
 
 /**
  * What a corrected record takes over (D-250): everything people or hooks wrote, unique values and
@@ -80,7 +75,7 @@ export function amendValues(def: ObjectDef, doc: Record<string, unknown>): Recor
     for (const f of fields) {
       const v = from[f.name];
       if (f.readonly || f.computed !== undefined || f.name === def.workflow?.field) continue;
-      if (f.type === 'attachment' || (from === doc && ownWay(def, f, doc))) continue;
+      if (f.type === 'attachment') continue;
       if (f.type === 'table')
         values[f.name] = ((v as Record<string, unknown>[] | undefined) ?? []).map((r) =>
           take(f.fields ?? [], r),
@@ -91,7 +86,7 @@ export function amendValues(def: ObjectDef, doc: Record<string, unknown>): Recor
     }
     return values;
   };
-  return take(def.fields, doc);
+  return take(def.fields, bareDoc(def, doc));
 }
 
 export const REPEAT_EVERY = ['day', 'week', 'month', 'year'] as const;

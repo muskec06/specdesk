@@ -20,6 +20,10 @@ export interface TableEditorProps {
   field: FormField;
   def: Field;
   rows: Row[];
+  /** The rows as typed so far: a cell emptied to type another value stays empty. */
+  raw?: Row[] | undefined;
+  /** The rows without the values that are worked out: a change starts from these (D-383). */
+  bare: Row[];
   onChange: (rows: Row[]) => void;
   onTitle: (key: string, title: string) => void;
   /** The parent record's values, for link filters of the rows. */
@@ -44,6 +48,8 @@ export function TableEditor({
   field,
   def,
   rows,
+  raw,
+  bare,
   onChange,
   onTitle,
   valueOf,
@@ -57,12 +63,12 @@ export function TableEditor({
   const vmRows = field.table?.rows ?? [];
   const set = (i: number, name: string, v: unknown) =>
     onChange(
-      rows.map((r, j) =>
+      bare.map((r, j) =>
         j === i ? { ...r, ...clearedLinks(def.fields ?? [], name, v, r), [name]: v } : r,
       ),
     );
   const move = (i: number, by: number) => {
-    const next = [...rows];
+    const next = [...bare];
     const [r] = next.splice(i, 1);
     next.splice(i + by, 0, r!);
     onChange(next);
@@ -76,6 +82,8 @@ export function TableEditor({
     const id = `f-${field.name}-${i}-${c.name}`;
     const cell = vmRows[i]?.cells[j];
     const error = vmRows[i]?.issues[c.name];
+    const worked = vmRows[i]?.worked?.[c.name];
+    const emptied = worked && raw?.[i]?.[c.name] === '';
     return (
       <>
         {editableField(c) && !field.readonly ? (
@@ -84,7 +92,7 @@ export function TableEditor({
             field={c}
             label={labelOf(j)}
             ariaLabel={`${labelOf(j)} ${n}`}
-            value={r[c.name]}
+            value={emptied ? '' : r[c.name]}
             text={cell?.text ?? ''}
             error={error}
             options={c.options?.map((o) => ({
@@ -111,6 +119,20 @@ export function TableEditor({
             {cell?.text || '—'}
           </p>
         )}
+        {worked?.text && (worked.typed || emptied) ? (
+          <button
+            type="button"
+            className={cn(
+              'block w-full px-1 text-xs text-accent hover:underline',
+              isNumber(j) ? 'text-right tabular-nums' : 'text-left',
+            )}
+            aria-label={`${t('form.workedUse', lang)}: ${labelOf(j)} ${n}, ${worked.text}`}
+            title={t('form.workedUse', lang)}
+            onClick={() => set(i, c.name, null)}
+          >
+            {t('form.workedIs', lang, { value: worked.text })}
+          </button>
+        ) : null}
         {error ? (
           <p id={`${id}-error`} className="px-1 text-xs text-danger">
             {sayError(error, lang, objects)}
@@ -149,7 +171,7 @@ export function TableEditor({
           variant="ghost"
           className="px-1.5"
           aria-label={t('table.remove', lang, { n })}
-          onClick={() => onChange(rows.filter((_, j) => j !== i))}
+          onClick={() => onChange(bare.filter((_, j) => j !== i))}
         >
           <Icon name="close" />
         </Button>
@@ -161,7 +183,7 @@ export function TableEditor({
       size="sm"
       icon="plus"
       className="self-start"
-      onClick={() => onChange([...rows, newRow(def, zone)])}
+      onClick={() => onChange([...bare, newRow(def, zone)])}
     >
       {t('table.add', lang)}
     </Button>

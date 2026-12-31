@@ -14,6 +14,7 @@ import {
   can,
   computeRows,
   computeTop,
+  rowWorkedOut,
   workedOut,
   defaultValue,
   hasComputed,
@@ -337,7 +338,13 @@ export interface FormField {
   table?: {
     columns: Column[];
     /** `errors`: `field: CODE message` lines; `issues`: the same by child field. */
-    rows: { cells: Cell[]; errors: string[]; issues: Record<string, string> }[];
+    rows: {
+      cells: Cell[];
+      errors: string[];
+      issues: Record<string, string>;
+      /** As `worked` of a field, by child field. */
+      worked?: Record<string, NonNullable<FormField['worked']>>;
+    }[];
   };
 }
 
@@ -1262,6 +1269,7 @@ export function formView(
               f.name,
               (v as Record<string, unknown>[]).map((r) => ({ ...r })),
               now,
+              { rows: doc?.[f.name] as Record<string, unknown>[], made: doc?.['created_at'] },
             )
           : v;
     }
@@ -1365,7 +1373,19 @@ export function formView(
               const e = issueAt(`${object}.${f.name}[${i}].${c.name}`);
               if (e) issues[c.name] = e;
             }
+            const worked = ff.readonly
+              ? []
+              : [...rowWorkedOut(def, f.name, r, now, doc?.['created_at'])].map(([k, w]) => {
+                  const text = formatValue(
+                    f.fields!.find((c) => c.name === k)!,
+                    w.value,
+                    fmt,
+                    priced,
+                  );
+                  return [k, { text, typed: !w.same }] as const;
+                });
             return {
+              ...(worked.length ? { worked: Object.fromEntries(worked) } : {}),
               cells: cols.map((c) => cell(c, r[c.name], fmt, priced)),
               errors: Object.entries(issues).map(([k, e]) => `${k}: ${e}`),
               issues,

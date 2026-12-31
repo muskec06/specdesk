@@ -106,7 +106,7 @@ import { ruleTitle } from './notices.js';
 import { oldNames } from './old-names.js';
 import { representedBy, withStandIns, type Named, type Represented } from './stand-ins.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { computeRows, computeTop, hasComputed } from './compute.js';
+import { computeRows, computeTop, hasComputed, rowWorkedOut } from './compute.js';
 import {
   fitsPattern,
   patternText,
@@ -1001,10 +1001,11 @@ export function createRecordService(
   }
 
   /** What the last pass over the values of a write worked out (D-382). */
-  const worked = new WeakMap<
-    Record<string, unknown>,
-    Map<string, { typed: boolean; value: unknown; start: unknown }>
-  >();
+  interface Pass {
+    fields: Map<string, { typed: boolean; value: unknown; start: unknown }>;
+    tables: Map<string, Record<string, unknown>[]>;
+  }
+  const worked = new WeakMap<Record<string, unknown>, Pass>();
 
   /**
    * Adds computed values to a write (D-066): rows being written get their row fields; parent
@@ -1016,17 +1017,50 @@ export function createRecordService(
     before: Doc | undefined,
     now: Date,
   ): void {
-    for (const f of def.fields)
-      if (f.type === 'table' && Array.isArray(values[f.name]))
-        computeRows(def, f.name, values[f.name] as Record<string, unknown>[], now);
+    const was = worked.get(values);
+    const issues: FieldIssue[] = [];
+    /** What was worked out is checked like a typed value. */
+    const check = (f: Field, v: unknown, target: string): void => {
+      if (v !== null && v !== undefined) {
+        const [, issue] = checkValue(f, v, target);
+        if (issue) issues.push(issue);
+      } else if (f.required)
+        issues.push({
+          target,
+          code: 'DV001',
+          message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
+        });
+    };
+    const made = before?.['created_at'];
+    const tables = new Map<string, Record<string, unknown>[]>();
+    for (const f of def.fields) {
+      const rows = values[f.name] as Record<string, unknown>[];
+      if (f.type !== 'table' || !Array.isArray(rows)) continue;
+      // The second time (a hook ran) the rows of the first are those from before.
+      const old = was?.tables.get(f.name) ?? (before?.[f.name] as Record<string, unknown>[]);
+      computeRows(def, f.name, rows, now, { rows: old, made });
+      const open = f.fields?.filter((c) => c.worked !== undefined) ?? [];
+      if (!open.length) continue;
+      tables.set(
+        f.name,
+        rows.map((r) => ({ ...r })),
+      );
+      for (const [i, row] of rows.entries())
+        for (const [name, { same }] of rowWorkedOut(def, f.name, row, now, made))
+          if (same)
+            check(
+              open.find((c) => c.name === name)!,
+              row[name],
+              `${def.name}.${f.name}[${i}].${name}`,
+            );
+    }
     const doc = { ...before, ...values };
     const open = def.fields.filter((f) => f.worked !== undefined);
     const typed = new Set<string>();
-    const was = worked.get(values);
-    const pass = new Map<string, { typed: boolean; value: unknown; start: unknown }>();
+    const pass: Pass['fields'] = new Map();
     for (const { name } of open) {
       // The second time (a hook ran) the value of the first is not one somebody gave.
-      const last = was?.get(name);
+      const last = was?.fields.get(name);
       const own = Object.hasOwn(values, name);
       const v = values[name];
       const again = last !== undefined && last.value === v;
@@ -1035,25 +1069,11 @@ export function createRecordService(
       pass.set(name, { typed: typed.has(name), value: undefined, start: doc[name] });
     }
     Object.assign(values, computeTop(def, doc, now, before && { doc: before, typed }));
-    const issues: FieldIssue[] = [];
     for (const f of open) {
-      const v = values[f.name];
-      pass.get(f.name)!.value = v;
-      if (typed.has(f.name)) continue;
-      const target = `${def.name}.${f.name}`;
-      if (v === null || v === undefined) {
-        if (f.required)
-          issues.push({
-            target,
-            code: 'DV001',
-            message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
-          });
-        continue;
-      }
-      const [, issue] = checkValue(f, v, target);
-      if (issue) issues.push(issue);
+      pass.get(f.name)!.value = values[f.name];
+      if (!typed.has(f.name)) check(f, values[f.name], `${def.name}.${f.name}`);
     }
-    worked.set(values, pass);
+    worked.set(values, { fields: pass, tables });
     if (issues.length) throw new ValidationError(issues);
   }
 

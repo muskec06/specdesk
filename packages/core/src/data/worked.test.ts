@@ -182,6 +182,99 @@ describe('a default that is worked out', () => {
   });
 });
 
+describe('rows', () => {
+  const text = `object: order
+fields:
+  day: { type: date }
+  lines:
+    type: table
+    fields:
+      what: { type: text }
+      qty: { type: int, required: true }
+      price: { type: money, default: 10 }
+      off: { type: money, min: 0, required: true, default: "= if(qty >= 10, qty * price / 10, 0)" }
+      amount: { type: money, computed: qty * price - off }
+  total: { type: money, computed: sum(lines.amount) }
+permissions: { desk: all }
+`;
+  let shop: SpecModel;
+  let sales: RecordService;
+  type Row = Record<string, unknown>;
+  const rowsOf = (r: Row) =>
+    (r['lines'] as Row[]).map((x) => [x['qty'], Number(x['off']), Number(x['amount'])]);
+  const change = (id: string, lines: Row[], who = sales) =>
+    who.update(ctx, 'order', id, { lines } as never, { latest: true });
+  const hooked = (fn: (doc: Row) => void) =>
+    createRecordService(db, shop, {
+      hooks: new Map([
+        ['order', { before_save: [{ name: 'h', fn: (_c: unknown, doc: never) => fn(doc) }] }],
+      ]) as never,
+    });
+
+  beforeAll(async () => {
+    const spec = loadSpec([
+      { path: 'app.yaml', text: 'app: shop\ncurrency: EUR\nroles: [desk]\n' },
+      { path: 'objects/order.yaml', text },
+    ]);
+    expect(spec.diagnostics).toEqual([]);
+    shop = spec.model!;
+    await applyMigration(db, toPhysical(shop));
+    sales = createRecordService(db, shop);
+  }, 60_000);
+
+  it('gives a line its value, follows, and keeps a typed one', async () => {
+    const r = await sales.insert(ctx, 'order', { lines: [{ qty: 10 }, { qty: 20, off: 5 }] });
+    expect(rowsOf(r)).toEqual([
+      [10, 10, 90],
+      [20, 5, 195],
+    ]);
+    expect(Number(r['total'])).toBe(285);
+    // Whole rows come back with every value: the first follows, the second was typed.
+    const [a, b] = r['lines'] as [Row, Row];
+    const back = ({ id, qty, price, off }: Row) => ({ id, qty, price, off });
+    const c = await change(r.id, [{ ...back(b), qty: 30 }, { ...back(a), qty: 40 }, { qty: 50 }]);
+    expect(rowsOf(c)).toEqual([
+      [30, 5, 295],
+      [40, 40, 360],
+      [50, 50, 450],
+    ]);
+    // Left out or emptied: worked out again.
+    const [, , last] = c['lines'] as Row[];
+    expect(rowsOf(await change(r.id, [{ id: last!['id'], qty: 50, price: 2 }]))).toEqual([
+      [50, 10, 90],
+    ]);
+  });
+
+  it('checks it, and names the row', async () => {
+    const made = sales.insert(ctx, 'order', { lines: [{ qty: 1 }, { qty: 10, price: -1 }] });
+    await expect(made).rejects.toMatchObject({
+      issues: [{ target: 'order.lines[1].off', code: 'DV004' }],
+    });
+  });
+
+  it('follows what a hook changes in a row, and keeps what it sets', async () => {
+    const twice = hooked((d) => {
+      for (const l of d['lines'] as Row[]) l['qty'] = Number(l['qty']) * 2;
+    });
+    const r = await twice.insert(ctx, 'order', { lines: [{ qty: 10 }, { qty: 10, off: 1 }] });
+    expect(rowsOf(r)).toEqual([
+      [20, 20, 180],
+      [20, 1, 199],
+    ]);
+    const set = hooked((d) => ((d['lines'] as Row[])[0]!['off'] = 7));
+    expect(rowsOf(await set.insert(ctx, 'order', { lines: [{ qty: 10 }] }))).toEqual([[10, 7, 93]]);
+  });
+
+  it('starts again in a copy, and stays when formulas are written again', async () => {
+    const def = shop.objects[0]!;
+    const r = await sales.insert(ctx, 'order', { lines: [{ qty: 10 }, { qty: 20, off: 5 }] });
+    const lines = copyValues(def, r).values['lines'] as Row[];
+    expect(lines.map((l) => 'off' in l)).toEqual([false, true]);
+    await recomputeObject(db, shop, toPhysical(shop), 'order');
+    expect(rowsOf((await sales.get(ctx, 'order', r.id))!)).toEqual(rowsOf(r));
+  });
+});
+
 describe('check', () => {
   it('says what a formula cannot be', () => {
     expect(told(loan('lent_on + days'))).toEqual([
@@ -196,10 +289,6 @@ describe('check', () => {
   });
 
   it('knows where it cannot stand, and who would see too much', () => {
-    const lines = `  lines: { type: table, fields: { n: { type: int }, m: { type: int, default: "= n" } } }\n`;
-    expect(told(loan(undefined, lines))).toEqual([
-      "SD062 'm' is in a table (use computed there, or put it on the record)",
-    ]);
     const both = '  x: { type: int, computed: days, default: "= days" }\n';
     expect(told(loan(undefined, both))).toEqual([
       "SD062 'x' is computed; nobody types it (remove default, or computed)",
