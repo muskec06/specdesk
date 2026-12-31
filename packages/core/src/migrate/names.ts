@@ -11,6 +11,7 @@ import { ident, sql, unsafeRaw } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { EMAILS_AUDIT, emailRuleKey } from '../notify/emails.js';
 import { appSchema, type PhysicalSchema } from '../schema/physical.js';
+import { readSnapshot } from './store.js';
 import { match } from './diff.js';
 
 /** An object of today: what it was called, and its fields that were called something else. */
@@ -149,11 +150,9 @@ export const NAMED_COLUMNS: ReadonlySet<string> = new Set([
   'sd_meta.series.key',
 ]);
 
-/** Moves what the platform keeps under the old names; the records themselves have moved. */
-export async function moveNames(tx: Db, model: SpecModel, all: readonly Renamed[]): Promise<void> {
-  if (!all.length) return;
+function merged(all: readonly Renamed[]): Renamed[] {
   // One object may be renamed long ago and have a field renamed now.
-  const list = [...new Set(all.map((r) => r.now))].map((now): Renamed => {
+  return [...new Set(all.map((r) => r.now))].map((now): Renamed => {
     const of = all.filter((r) => r.now === now);
     return {
       was: of.find((r) => r.was !== now)?.was ?? now,
@@ -162,6 +161,12 @@ export async function moveNames(tx: Db, model: SpecModel, all: readonly Renamed[
       rows: Object.assign({}, ...of.map((r) => r.rows)) as Renamed['rows'],
     };
   });
+}
+
+/** Moves what the platform keeps under the old names; the records themselves have moved. */
+export async function moveNames(tx: Db, model: SpecModel, all: readonly Renamed[]): Promise<void> {
+  if (!all.length) return;
+  const list = merged(all);
   const app = model.app.name;
   const T = (name: string) => ident('sd_core', name);
   for (const r of list) {
@@ -395,6 +400,22 @@ const renameKeys = (row: unknown, names: Record<string, string>): unknown =>
     ? Object.fromEntries(Object.entries(row).map(([k, v]) => [own(names, k) ?? k, v]))
     : row;
 
+/** A text of today with the names of before, in the two ways a label may have followed its name. */
+function asBefore(list: readonly Renamed[]): ((text: string) => string)[] {
+  const back = new Map<string, string>();
+  for (const r of list) {
+    if (r.was !== r.now) back.set(r.now, r.was);
+    for (const [was, now] of Object.entries(r.fields)) back.set(now, was);
+  }
+  if (!back.size) return [];
+  const names = [...back.keys()].sort((a, b) => b.length - a.length).join('|');
+  const swap = (text: string) =>
+    text.replace(new RegExp(`(?<![a-z0-9_])(?:${names})(?![a-z0-9_])`, 'g'), (n) => back.get(n)!);
+  const labels = (text: string) =>
+    [...back].reduce((t, [n, o]) => t.replaceAll(`"${humanize(n)}"`, `"${humanize(o)}"`), text);
+  return [swap, (text: string) => labels(swap(text))];
+}
+
 /**
  * An admin turned on a rule as it read then (keeping times, emails), and a rule that changes stops.
  * One that is the same but for the names stays on: with the old names in place of the new ones it
@@ -402,18 +423,8 @@ const renameKeys = (row: unknown, names: Record<string, string>): unknown =>
  */
 async function moveRules(tx: Db, model: SpecModel, list: readonly Renamed[]): Promise<void> {
   const app = model.app.name;
-  const back = new Map<string, string>();
-  for (const r of list) {
-    if (r.was !== r.now) back.set(r.now, r.was);
-    for (const [was, now] of Object.entries(r.fields)) back.set(now, was);
-  }
-  const names = [...back.keys()].sort((a, b) => b.length - a.length).join('|');
-  const swap = (text: string) =>
-    text.replace(new RegExp(`(?<![a-z0-9_])(?:${names})(?![a-z0-9_])`, 'g'), (n) => back.get(n)!);
-  /** Labels the platform makes of a name follow it. */
-  const labels = (text: string) =>
-    [...back].reduce((t, [n, o]) => t.replaceAll(`"${humanize(n)}"`, `"${humanize(o)}"`), text);
-  const before = [swap, (text: string) => labels(swap(text))];
+  const before = asBefore(list);
+  if (!before.length) return;
   for (const def of model.objects) {
     if (def.keep) {
       const rule = ruleText(def.keep);
@@ -427,4 +438,68 @@ async function moveRules(tx: Db, model: SpecModel, list: readonly Renamed[]): Pr
           AND rule = ANY(${olds}::text[])`);
     }
   }
+}
+
+/** A rule an admin turned on that this spec stops: it reads another way now, or has gone. */
+export interface StoppedRule {
+  kind: 'email' | 'keeping';
+  object: string;
+  /** Of an email. */
+  name?: string;
+  /** Organisations it was on in. */
+  tenants: number;
+  gone: boolean;
+}
+
+/** The rules that are off with `model`; asked before its migration or after it. */
+export async function stoppedRules(
+  db: Db,
+  model: SpecModel,
+  next: PhysicalSchema,
+  tenantId?: string,
+): Promise<StoppedRule[]> {
+  const old = await readSnapshot(db, next.schema);
+  const [there] = await db.query<{ ok: boolean }>(
+    sql`SELECT to_regclass('sd_core.email_rules') IS NOT NULL
+      AND to_regclass('sd_core.renames') IS NOT NULL AS ok`,
+  );
+  if (!there!.ok) return [];
+  const list = merged([...(await renamedBefore(db, old, model)), ...renamedIn(old, next)]);
+  const before = asBefore(list);
+  const now = (object: string) =>
+    model.objects.find((o) => o.name === (list.find((r) => r.was === object)?.now ?? object));
+  const own = tenantId ? sql` AND tenant_id = ${tenantId}` : sql``;
+  const rows = await db.query<{
+    kind: StoppedRule['kind'];
+    object: string;
+    name: string | null;
+    rule: string;
+    n: number;
+  }>(sql`
+    SELECT 'email' AS kind, object, name, rule, count(*)::int AS n FROM sd_core.email_rules
+      WHERE app = ${model.app.name}${own} GROUP BY object, name, rule
+    UNION ALL
+    SELECT 'keeping', object, NULL, rule, count(*)::int FROM sd_core.keeping
+      WHERE app = ${model.app.name}${own} GROUP BY object, rule
+    ORDER BY 1, 2, 3, 4`);
+  const out = new Map<string, StoppedRule>();
+  for (const r of rows) {
+    const def = now(r.object);
+    const object = def?.name ?? r.object;
+    let fits: string[] | undefined;
+    if (r.kind === 'email') {
+      const e = def?.emails?.find((x) => x.name === r.name);
+      if (e) fits = [undefined, ...before].map((f) => emailRuleKey(model, object, e, f));
+    } else if (def?.keep) {
+      const rule = ruleText(def.keep);
+      fits = [rule, ...before.map((f) => f(rule))];
+    }
+    if (fits?.includes(r.rule)) continue;
+    const key = `${r.kind}/${object}/${r.name ?? ''}`;
+    const name = r.name === null ? {} : { name: r.name };
+    const one = out.get(key) ?? { kind: r.kind, object, ...name, tenants: 0, gone: !fits };
+    one.tenants += r.n;
+    out.set(key, one);
+  }
+  return [...out.values()];
 }

@@ -38,6 +38,12 @@ Phase 41 (to be relied on):
   the records came along. Files are found as before, and old addresses lead to the new name. Platform schema 42.
 - A database renamed by an earlier version gets back what stayed behind with the next `db apply`, as long as the spec still says
   `renamed_from`; else `specdesk db names <dir>` says what stands under names nobody has, and `--give hall=venue` gives it back.
+- `db plan` says what a change does to an app in use: records a new `min`, `max`, `gt`, `lt` or `max_length` refuses, with their number
+  and names (MG017; before, MG010 with the words of the database), records that a new `require_if` asks for a value, and automatic
+  emails and keeping times that stop because their text changed. The studio says the last as well.
+- `--move dish.allergens:nuts=peanut,milk=dairy` is refused with the `--move` that was meant. Several moves of one field are one line
+  in the history of a record, not one each.
+- `specdesk data export … --lines <table>` and `_lines=<table>` in the API: the rows of a table field in CSV, Excel and JSON.
 
 Phase 40 (less code for the usual):
 

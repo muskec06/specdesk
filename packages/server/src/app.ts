@@ -1224,7 +1224,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const lang = qs.get('lang') ?? 'en';
         const columns = qs.get('columns')?.split(',').filter(Boolean);
         const view = qs.get('_view');
-        for (const k of ['format', 'headers', 'lang', 'columns', '_view', 'limit', 'offset'])
+        const lines = qs.get('_lines');
+        for (const k of 'format headers lang columns _view _lines limit offset'.split(' '))
           qs.delete(k);
         const q = parseQuery(def, qs, req.ctx, modelFor(model, req.ctx.roles).objects);
         if (Array.isArray(q)) throw new QueryError(q);
@@ -1233,6 +1234,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           lang,
           ...(columns?.length ? { columns } : {}),
           ...(view ? { view } : {}),
+          ...(lines ? { lines } : {}),
         } as const;
         const rows: AsyncGenerator<string | Buffer> =
           format === 'xlsx'

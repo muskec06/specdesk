@@ -156,7 +156,7 @@ it('refuses what cannot be, and changes nothing', async () => {
   expect(await no('--fill', 'shop')).toMatch(/^cli --fill takes/);
   expect(await no('--fill', 'repair.status=lost')).toMatch(/^repair\.status MG015 'lost'/);
   expect(await no('--move', 'repair.status:gone=fresh,nope=1')).toBe(
-    "repair.status MG015 no other field 'nope' in repair to set beside it",
+    "repair.status MG015 no other field 'nope' in repair to set beside it; if it is an option, give it a move of its own: repair.status:nope=1",
   );
   expect(
     (await run(['db', 'move', dir, 'repair.status', 'a=fresh', '--fill', 'x.y=1', ...at])).stderr,

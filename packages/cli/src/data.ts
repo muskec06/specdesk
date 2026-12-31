@@ -41,10 +41,11 @@ import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
   'usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]',
-  '         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
+  '         [--columns a,b] [--lines <table>] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
   '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
+  '  --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record',
   '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
   '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
@@ -83,6 +84,7 @@ export async function dataCommand(
         filter: { type: 'string' },
         format: { type: 'string' },
         columns: { type: 'string' },
+        lines: { type: 'string' },
         names: { type: 'boolean' },
         lang: { type: 'string' },
         out: { type: 'string' },
@@ -160,6 +162,7 @@ export async function dataCommand(
       names: v.names === true,
       lang: v.lang ?? 'en',
       ...(v.columns ? { columns: v.columns } : {}),
+      ...(v.lines ? { lines: v.lines } : {}),
       ...(v.out ? { out: v.out } : {}),
     });
   }
@@ -273,6 +276,7 @@ export async function dataCommand(
       headers: v.names ? 'names' : 'labels',
       lang: v.lang ?? 'en',
       ...(v.columns ? { columns: v.columns.split(',').filter(Boolean) } : {}),
+      ...(v.lines ? { lines: v.lines } : {}),
     } as const;
     const records = createRecordService(db, model);
     if (format === 'xlsx') {

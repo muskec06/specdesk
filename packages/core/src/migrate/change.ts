@@ -8,7 +8,7 @@ import { copiesOver, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
 import { admitValues, type Column, type PhysicalSchema } from '../schema/physical.js';
 import type { DiffOptions, MigrationPlan } from './diff.js';
-import { moveValues, type MovedValues, type ValueMove } from './move-values.js';
+import { moveValues, readMoves, type MovedValues, type ValueMove } from './move-values.js';
 import type { SearchIndexChange } from './search-index.js';
 import { applyMigration } from './store.js';
 
@@ -60,6 +60,8 @@ export async function applyChange(
 }> {
   const { userId, dryRun, ...rest } = opts;
   const of = { ...rest, model };
+  // Before the counts: they would say of a move with a mistake that nobody asked for it.
+  for (const { path, moves } of todo) readMoves(model, path, moves);
   let out: Awaited<ReturnType<typeof applyChange>> | undefined;
   try {
     await db.transaction(async (tx) => {

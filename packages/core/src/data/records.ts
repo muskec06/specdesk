@@ -211,6 +211,13 @@ export interface RecordService {
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
   /** Of these ids, those of records the caller may read. */
   readable(ctx: Ctx, object: string, ids: readonly string[]): Promise<Set<string>>;
+  /** The rows of one table field of these records, by record and in their order; as `list` reads. */
+  lines(
+    ctx: Ctx,
+    object: string,
+    field: string,
+    ids: readonly string[],
+  ): Promise<Map<string, Row[]>>;
   /** One number field of these records, for the server itself: no rights are asked. */
   numbers(
     tenantId: string,
@@ -2373,6 +2380,26 @@ export function createRecordService(
           AND id = ANY(${real}::uuid[])${rowScope(ctx, o, a)}`,
       );
       return new Set(rows.map((r) => r.id));
+    },
+
+    async lines(ctx, object, field, ids) {
+      const o = info(object);
+      const table = o.children.get(field);
+      if (!table || hiddenFields(o.def, ctx.roles).includes(field))
+        throw new DataError(`${object}.${field}`, 'DA005', `'${field}' is not a table field`);
+      const out = new Map<string, Row[]>();
+      const own = await service.readable(ctx, object, ids);
+      if (!own.size) return out;
+      for (const r of await db.query(
+        sql`SELECT * FROM ${ref(table)} WHERE parent_id = ANY(${[...own]}::uuid[])
+          ORDER BY parent_id, idx`,
+      )) {
+        const of = r['parent_id'] as string;
+        const rows = out.get(of);
+        if (rows) rows.push(visible(r));
+        else out.set(of, [visible(r)]);
+      }
+      return out;
     },
 
     async changeable(ctx, object, id, field) {

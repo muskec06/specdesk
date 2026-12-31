@@ -9,6 +9,7 @@ import { keepNames } from '../data/old-names.js';
 import { moveNames, renamedBefore, renamedIn } from './names.js';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
+import { countOutside } from './limits.js';
 import { countLeft, countMissing } from './left.js';
 import { countTaken, takenLine } from './taken.js';
 import {
@@ -85,6 +86,7 @@ export async function planMigration(
       ...plan.refused,
       ...(await countLeft(db, old, next, opts.tenantId)),
       ...(await countMissing(db, old, next, opts.tenantId)),
+      ...(await countOutside(db, old, next, opts.tenantId)),
     ],
   };
 }
@@ -154,6 +156,7 @@ async function apply(
     plan.refused.push(
       ...(await countLeft(tx, old, next, opts.tenantId)),
       ...(await countMissing(tx, old, next, opts.tenantId)),
+      ...(await countOutside(tx, old, next, opts.tenantId)),
     );
     if (plan.refused.length) throw new MigrationError(plan.refused);
     if (old) await renameOldKeys(tx, old);

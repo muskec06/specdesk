@@ -31,6 +31,11 @@ export interface ExportOptions {
   headers?: 'labels' | 'names';
   /** Label language (falls back to English). */
   lang?: string;
+  /**
+   * A table field whose rows go out too: a row of the file for each of them, with the values of its
+   * record in front, and one for a record without any. JSON has them as a list in the record.
+   */
+  lines?: string;
   /** List view whose marks and totals an Excel file shows (D-299, D-305). */
   view?: string;
   /** Rows per database read (default and max: the list limit). */
@@ -65,12 +70,35 @@ function chosen(
   model: SpecModel,
   ctx: Ctx,
   object: string,
-  columns: string[] | undefined,
-): { def: ObjectDef; fields: Field[]; far: string[] } {
+  asked: string[] | undefined,
+  table?: string,
+): { def: ObjectDef; fields: Field[]; far: string[]; lines: Field[] } {
   const { objects } = modelFor(model, ctx.roles);
   const def = objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
   const all = exportFields(def);
+  const tables = def.fields.filter((f) => f.type === 'table' && !f.hidden);
+  const of = tables.find((f) => f.name === table);
+  if (table !== undefined && !of)
+    throw new DataError(`${object}.${table}`, 'DA002', `'${table}' is no table of '${object}'`, {
+      hint: `tables: ${tables.map((f) => f.name).join(', ') || 'none'}`,
+    });
+  // Under the name `items.qty`, as a report has it: `qty` may be a field of the record too.
+  const every = (of?.fields ?? [])
+    .filter((f) => !f.hidden)
+    .map((f): Field => ({ ...f, name: `${table!}.${f.name}`, label: under(of!, f) }));
+  const mine = (c: string) => of !== undefined && c.startsWith(`${table!}.`);
+  const lines = asked?.some(mine)
+    ? asked.filter(mine).map((c) => {
+        const f = every.find((x) => x.name === c);
+        if (!f)
+          throw new DataError(`${object}.${c}`, 'DA002', `'${c}' cannot be exported`, {
+            hint: `fields: ${every.map((x) => x.name).join(', ')}`,
+          });
+        return f;
+      })
+    : every;
+  const columns = asked?.filter((c) => !mine(c));
   const fields = columns
     ? columns.map((c) => {
         // What a list shows over links (`session.course.name`) goes out with it.
@@ -86,7 +114,44 @@ function chosen(
         return f;
       })
     : all;
-  return { def, fields, far: fields.flatMap((f) => (f.name.includes('.') ? [f.name] : [])) };
+  return {
+    def,
+    fields,
+    far: fields.flatMap((f) => (f.name.includes('.') ? [f.name] : [])),
+    lines,
+  };
+}
+
+/** `Lines: Quantity`, in each language that has both. */
+const under = (table: Field, f: Field): Field['label'] =>
+  Object.fromEntries(
+    Object.keys({ ...table.label, ...f.label }).map((lang) => {
+      const of = (x: Field) => x.label[lang] ?? x.label['en'] ?? x.name;
+      return [lang, `${of(table)}: ${of(f)}`];
+    }),
+  );
+
+/** Each record as often as it has rows in `table`, with one of them; one without rows once. */
+async function unrolled(
+  records: RecordService,
+  ctx: Ctx,
+  object: string,
+  table: string | undefined,
+  rows: Doc[],
+): Promise<Doc[]> {
+  if (table === undefined) return rows;
+  const lines = await records.lines(
+    ctx,
+    object,
+    table,
+    rows.map((r) => r.id),
+  );
+  return rows.flatMap((r) =>
+    (lines.get(r.id) ?? [{}]).map((line) => ({
+      ...r,
+      ...Object.fromEntries(Object.entries(line).map(([k, v]) => [`${table}.${k}`, v])),
+    })),
+  );
 }
 
 const heading = (f: Field, o: Pick<ExportOptions, 'headers' | 'lang'>): string =>
@@ -117,7 +182,8 @@ export async function* exportRows(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: ExportOptions,
 ): AsyncGenerator<string> {
-  const { def, fields, far } = chosen(model, ctx, object, opts.columns);
+  const { def, fields: own, far, lines } = chosen(model, ctx, object, opts.columns, opts.lines);
+  const fields = [...own, ...lines];
   const most = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
   let batch = most;
   const csv = opts.format !== 'json';
@@ -133,9 +199,10 @@ export async function* exportRows(
   for (let offset = 0; ;) {
     const page = await records.list(ctx, object, { ...query, limit: batch, offset });
     if (!page.rows.length) break;
-    const rows = await readFar(records, model, ctx, def, page.rows, far);
+    const read = await readFar(records, model, ctx, def, page.rows, far);
     let size: number;
     if (csv) {
+      const rows = await unrolled(records, ctx, object, opts.lines, read);
       const titles = await linkTitles(records, model, ctx, fields, rows);
       let out = '';
       for (const r of rows) {
@@ -153,10 +220,27 @@ export async function* exportRows(
       yield lead + out;
       lead = '';
     } else {
+      const under = opts.lines
+        ? await records.lines(
+            ctx,
+            object,
+            opts.lines,
+            read.map((r) => r.id),
+          )
+        : undefined;
       let out = '';
-      for (const r of rows) {
+      for (const r of read) {
         const o: Record<string, unknown> = { id: r.id, record_name: r.record_name };
-        for (const f of fields) o[f.name] = r[f.name] ?? null;
+        for (const f of own) o[f.name] = r[f.name] ?? null;
+        if (under)
+          o[opts.lines!] = (under.get(r.id) ?? []).map((x) =>
+            Object.fromEntries(
+              lines.map((f) => {
+                const name = f.name.slice(opts.lines!.length + 1);
+                return [name, x[name] ?? null];
+              }),
+            ),
+          );
         out += (first ? '\n' : ',\n') + JSON.stringify(o);
         first = false;
       }
@@ -164,10 +248,10 @@ export async function* exportRows(
       yield lead + out;
       lead = '';
     }
-    if (rows.length < batch) break;
+    if (read.length < batch) break;
     offset += batch;
     // Long texts: fewer rows at a time, so that a part of the file stays small.
-    batch = Math.min(most, Math.max(1, Math.floor((rows.length * PART) / size)));
+    batch = Math.min(most, Math.max(1, Math.floor((read.length * PART) / size)));
   }
   const end = csv ? '' : first ? ']\n' : '\n]\n';
   if (lead || end) yield lead + end;
@@ -272,14 +356,18 @@ export async function linkTitles(
         }
   for (const [to, ids] of byTarget) {
     const target = model.objects.find((o) => o.name === to);
-    let found: Doc[];
+    const found: Doc[] = [];
     try {
-      found = (
-        await records.list(ctx, to, {
-          where: [{ field: 'id', op: 'in', value: [...ids] }],
-          limit: LIST_LIMIT.max,
-        })
-      ).rows;
+      // The rows of a table can name more than one list holds.
+      for (let i = 0; i < ids.size; i += LIST_LIMIT.max)
+        found.push(
+          ...(
+            await records.list(ctx, to, {
+              where: [{ field: 'id', op: 'in', value: [...ids].slice(i, i + LIST_LIMIT.max) }],
+              limit: LIST_LIMIT.max,
+            })
+          ).rows,
+        );
     } catch {
       continue; // no read permission on the target: ids stay
     }
@@ -325,12 +413,14 @@ export async function exportXlsx(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: Omit<ExportOptions, 'format'> = {},
 ): Promise<AsyncGenerator<Buffer>> {
-  const { def, fields, far } = chosen(model, ctx, object, opts.columns);
+  const { def, fields: own, far, lines } = chosen(model, ctx, object, opts.columns, opts.lines);
+  const fields = [...own, ...lines];
   const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
   const view = modelFor(model, ctx.roles).views?.find(
     (v) => v.type === 'list' && v.object === object && v.name === opts.view,
   );
-  const totals = (view?.type === 'list' ? (view.totals ?? []) : []).filter((n) =>
+  // Not over rows that say the amounts of their record again.
+  const totals = (view?.type === 'list' && !opts.lines ? (view.totals ?? []) : []).filter((n) =>
     fields.some((f) => f.name === n),
   );
   // Read before the file begins, so that a refusal is an answer and not half a file.
@@ -355,10 +445,24 @@ export async function exportXlsx(
   const marks = fields.map((f) => (view?.type === 'list' ? view.marks?.[f.name] : undefined));
   const rows = async function* (): AsyncGenerator<SheetCell[]> {
     let page = first.rows;
+    let written = 0;
     for (let offset = batch; page.length; offset += batch) {
-      page = await readFar(records, model, ctx, def, page, far);
-      const titles = await linkTitles(records, model, ctx, fields, page);
-      for (const r of page)
+      const rows = await unrolled(
+        records,
+        ctx,
+        object,
+        opts.lines,
+        await readFar(records, model, ctx, def, page, far),
+      );
+      const titles = await linkTitles(records, model, ctx, fields, rows);
+      written += rows.length;
+      if (written >= SHEET_ROWS_MAX)
+        throw new DataError(
+          object,
+          'DA022',
+          `${written} rows and more are more than Excel can hold`,
+        );
+      for (const r of rows)
         yield [
           r.record_name,
           ...fields.map((f, i): SheetCell => {

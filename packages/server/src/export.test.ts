@@ -107,6 +107,30 @@ describe('export', () => {
     expect(JSON.parse((await get('buyer', '/item?format=json&unit=h')).body)).toEqual([]);
   });
 
+  it('brings the rows of a table, of records the caller may read only', async () => {
+    const csv = await get(
+      'requester',
+      '/purchase_request?format=csv&_lines=lines&headers=names&columns=subject,lines.item,lines.qty',
+    );
+    const [head, ...rows] = csv.body.trim().split('\r\n');
+    expect(head).toBe('record_name,subject,lines.item,lines.qty');
+    expect(rows).toEqual([expect.stringMatching(/^[^,]+,Need of requester,X,1\.?0*$/)]);
+    const json = await get('requester', '/purchase_request?format=json&_lines=lines');
+    expect((JSON.parse(json.body) as { lines: unknown }[])[0]!.lines).toEqual([
+      expect.objectContaining({ qty: expect.stringMatching(/^1/) as string }),
+    ]);
+    const bad = await get('requester', '/purchase_request?format=csv&_lines=subject');
+    expect([bad.statusCode, bad.body]).toEqual([422, expect.stringContaining('tables: lines')]);
+    // Asked for by id, too.
+    const all = (await get('buyer', '/purchase_request')).json() as { data: { id: string }[] };
+    const records = createRecordService(db, model);
+    const ids = all.data.map((r) => r.id);
+    expect((await records.lines(ctxs['buyer']!, 'purchase_request', 'lines', ids)).size).toBe(2);
+    expect((await records.lines(ctxs['requester']!, 'purchase_request', 'lines', ids)).size).toBe(
+      1,
+    );
+  });
+
   it('applies permissions and own-row rules and reports bad requests', async () => {
     const mine = JSON.parse((await get('requester', '/purchase_request?format=json')).body) as {
       subject: string;

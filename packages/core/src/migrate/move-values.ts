@@ -7,7 +7,7 @@
 import { copiesOver, type Field, type SpecModel } from '@specdesk/spec';
 import { writeAudit } from '../data/audit.js';
 import { validateRecord } from '../data/validate.js';
-import { ident, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
+import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import {
   admitValues,
@@ -106,18 +106,8 @@ const movedSql = (C: Identifier, field: Field, from: string, value: unknown): Sq
     : sql`(SELECT jsonb_agg(x ORDER BY array_position(${(field.options ?? []).map((o) => o.value)}::text[], x), x)
         FROM (SELECT DISTINCT jsonb_array_elements_text((${C} - ${from}::text) || ${valueSql(value)}) AS x) o)`;
 
-/**
- * `path` is `<object>.<field>`, or `<object>.<table>.<field>` for a row of a table. Throws
- * MigrationError and changes nothing when a move cannot be.
- */
-export async function moveValues(
-  db: Db,
-  model: SpecModel,
-  next: PhysicalSchema,
-  path: string,
-  moves: readonly ValueMove[],
-  opts: { userId?: string; dryRun?: boolean } = {},
-): Promise<MovedValues[]> {
+/** What `moves` ask, held against the spec alone; throws MigrationError. */
+export function readMoves(model: SpecModel, path: string, moves: readonly ValueMove[]) {
   const [object = '', first = '', second, ...rest] = path.split('.');
   const def = model.objects.find((o) => o.name === object);
   const top = def?.fields.find((f) => f.name === first);
@@ -130,10 +120,32 @@ export async function moveValues(
     also: Object.entries(m.set ?? {}).map(([name, to]) => {
       const f = child ? undefined : def.fields.find((x) => x.name === name);
       if (!f || f === field)
-        return refuse(path, `no other field '${name}' in ${object} to set beside it`);
+        return refuse(
+          path,
+          `no other field '${name}' in ${object} to set beside it` +
+            (field.options && m.from
+              ? `; if it is an option, give it a move of its own: ${path}:${name}=${to}`
+              : ''),
+        );
       return { field: f, value: checked(`${object}.${name}`, f, [{ from: '', to }])[0]!.value };
     }),
   }));
+  return { object, first, field, child, values };
+}
+
+/**
+ * `path` is `<object>.<field>`, or `<object>.<table>.<field>` for a row of a table. Throws
+ * MigrationError and changes nothing when a move cannot be.
+ */
+export async function moveValues(
+  db: Db,
+  model: SpecModel,
+  next: PhysicalSchema,
+  path: string,
+  moves: readonly ValueMove[],
+  opts: { userId?: string; dryRun?: boolean } = {},
+): Promise<MovedValues[]> {
+  const { object, first, field, child, values } = readMoves(model, path, moves);
   const tableName = child ? `${object}__${first}` : object;
   const out: MovedValues[] = [];
   const run = async (tx: Db) => {
@@ -171,20 +183,21 @@ export async function moveValues(
         const c = beside(a.field);
         if (a.field.options) await admit(tx, next.schema, c, textsOf(a.value));
       }
-    for (const m of values)
-      out.push(
-        await one(
-          tx,
-          model,
-          next.schema,
-          { object, table: first, child },
-          field,
-          at,
-          m,
-          m.also.map((a) => ({ ...a, column: beside(a.field).column.name })),
-          opts.userId,
-        ),
-      );
+    out.push(
+      ...(await moveAll(
+        tx,
+        model,
+        next.schema,
+        { object, table: first, child },
+        field,
+        at,
+        values.map((m) => ({
+          ...m,
+          beside: m.also.map((a) => ({ ...a, column: beside(a.field).column.name })),
+        })),
+        opts.userId,
+      )),
+    );
     // What follows the field in other records says the same as it, without a line of its own.
     if (field.options && !child)
       for (const g of copiesOver(model, object))
@@ -271,56 +284,79 @@ function checked(path: string, field: Field, moves: readonly ValueMove[]): Check
   });
 }
 
-async function one(
+type Move = Checked & { beside: { field: Field; value: unknown; column: string }[] };
+
+/** Every move of one field: a record that several of them change gets one line of history. */
+async function moveAll(
   tx: Db,
   model: SpecModel,
   schema: string,
   of: { object: string; table: string; child: boolean },
   field: Field,
   at: { table: Table; column: Column },
-  { from, to, value, set }: Checked,
-  also: { field: Field; value: unknown; column: string }[],
+  moves: readonly Move[],
   userId: string | undefined,
-): Promise<MovedValues> {
+): Promise<MovedValues[]> {
   const T = ident(schema, at.table.name);
   const C = ident(at.column.name);
   const main = of.child ? ident(schema, at.table.parent!.table) : T;
-  const has = hasSql(C, field, from);
   const id = unsafeRaw(of.child ? 'parent_id' : 'id');
-  const out: MovedValues = { from, to, ...(set ? { set } : {}), count: 0, deleted: 0 };
+  const out = moves.map(({ from, to, set }): MovedValues => ({
+    ...{ from, to, ...(set ? { set } : {}) },
+    ...{ count: 0, deleted: 0 },
+  }));
+  const any = sql`(${join(
+    moves.map((m) => hasSql(C, field, m.from)),
+    ' OR ',
+  )})`;
   let last: string | undefined;
   for (;;) {
     const rows = await tx.query<{ id: string }>(sql`SELECT DISTINCT ${id} AS id FROM ${T}
-      WHERE ${has}${last ? sql` AND ${id} > ${last}::uuid` : sql``} ORDER BY 1 LIMIT ${BATCH}`);
+      WHERE ${any}${last ? sql` AND ${id} > ${last}::uuid` : sql``} ORDER BY 1 LIMIT ${BATCH}`);
     if (!rows.length) return out;
     last = rows.at(-1)!.id;
     const ids = rows.map((r) => r.id);
-    const was = new Map<string, Record<string, unknown>>();
-    for (const a of also) {
-      const A = ident(a.column);
-      const old = await tx.query<{ id: string; v: unknown }>(
-        sql`SELECT id, ${A} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[]) AND ${A} IS DISTINCT FROM ${valueSql(a.value)}`,
-      );
-      for (const r of old) was.set(r.id, { ...was.get(r.id), [a.field.name]: r.v });
-      await tx.query(
-        sql`UPDATE ${T} SET ${A} = ${valueSql(a.value)} WHERE id = ANY(${ids}::uuid[])`,
-      );
-    }
-    // The history of a multiselect says all that was chosen, before and after.
-    const lists = async () =>
-      field.type === 'multiselect' && !of.child
-        ? new Map(
-            (
+    const values = async () =>
+      new Map(
+        of.child
+          ? []
+          : (
               await tx.query<{ id: string; v: unknown }>(
                 sql`SELECT id, ${C} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[])`,
               )
-            ).map((r) => [r.id, r.v]),
-          )
-        : undefined;
-    const before = await lists();
-    await tx.query(sql`UPDATE ${T} SET ${C} = ${movedSql(C, field, from, value)}
-      WHERE ${id} = ANY(${ids}::uuid[]) AND ${has}`);
-    const after = await lists();
+            ).map((r) => [r.id, r.v] as const),
+      );
+    const before = await values();
+    // Read before any of them runs: what one move writes is no old value of another.
+    const hit: string[][] = [];
+    for (const m of moves)
+      hit.push(
+        (
+          await tx.query<{ id: string }>(sql`SELECT DISTINCT ${id} AS id FROM ${T}
+            WHERE ${id} = ANY(${ids}::uuid[]) AND ${hasSql(C, field, m.from)}`)
+        ).map((r) => r.id),
+      );
+    const also = new Map<string, Record<string, [unknown, unknown]>>();
+    for (const [i, m] of moves.entries()) {
+      if (!hit[i]!.length) continue;
+      for (const a of m.beside) {
+        const A = ident(a.column);
+        const old = await tx.query<{ id: string; v: unknown }>(
+          sql`SELECT id, ${A} AS v FROM ${T} WHERE id = ANY(${hit[i]!}::uuid[]) AND ${A} IS DISTINCT FROM ${valueSql(a.value)}`,
+        );
+        for (const r of old) {
+          const has = also.get(r.id) ?? {};
+          const first = own(has, a.field.name)?.[0] ?? r.v;
+          also.set(r.id, { ...has, [a.field.name]: [first, a.value] });
+        }
+        await tx.query(
+          sql`UPDATE ${T} SET ${A} = ${valueSql(a.value)} WHERE id = ANY(${hit[i]!}::uuid[])`,
+        );
+      }
+      await tx.query(sql`UPDATE ${T} SET ${C} = ${movedSql(C, field, m.from, m.value)}
+        WHERE ${id} = ANY(${hit[i]!}::uuid[]) AND ${hasSql(C, field, m.from)}`);
+    }
+    const after = await values();
     const docs = await tx.query<{ id: string; tenant_id: string; gone: boolean }>(
       sql`UPDATE ${main} SET version = version + 1, updated_at = now(), updated_by = ${userId ?? null}
         WHERE id = ANY(${ids}::uuid[]) RETURNING id, tenant_id, deleted_at IS NOT NULL AS gone`,
@@ -345,17 +381,16 @@ async function one(
         // A table says how many rows it has, as after any other change of a row (D-035).
         changes: lines
           ? { [of.table]: [n, n] }
-          : {
-              [field.name]: before ? [before.get(d.id), after!.get(d.id)] : [from || null, value],
-              ...Object.fromEntries(
-                also
-                  .filter((a) => was.get(d.id) && Object.hasOwn(was.get(d.id)!, a.field.name))
-                  .map((a) => [a.field.name, [was.get(d.id)![a.field.name], a.value]]),
-              ),
-            },
+          : { [field.name]: [before.get(d.id) ?? null, after.get(d.id)], ...also.get(d.id) },
       });
-      out.count++;
-      if (d.gone) out.deleted++;
+    }
+    const gone = new Set(docs.filter((d) => d.gone).map((d) => d.id));
+    for (const [i, h] of hit.entries()) {
+      out[i]!.count += h.length;
+      out[i]!.deleted += h.filter((x) => gone.has(x)).length;
     }
   }
 }
+
+const own = <T>(of: Record<string, T>, name: string): T | undefined =>
+  Object.hasOwn(of, name) ? of[name] : undefined;

@@ -12,6 +12,7 @@ import {
   applyMigration,
   countBrokenChecks,
   countTaken,
+  stoppedRules,
   formatMigrationIssue,
   planMigration,
   planText,
@@ -28,7 +29,7 @@ import {
 } from '@specdesk/server';
 import { FIELD_TYPES, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { z } from 'zod';
-import { countLine, planLines } from './db.js';
+import { countLine, planLines, stoppedLines } from './db.js';
 import { refreshTypes } from './types.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
@@ -146,7 +147,10 @@ export function createStudioBackend(
         ok: plan.refused.length === 0,
         pending: plan.ops.length > 0 || plan.refused.length > 0,
         applied: false,
-        lines: planLines(plan, false),
+        lines: [
+          ...planLines(plan, false),
+          ...stoppedLines(await stoppedRules(db, model, toPhysical(model), tenantId)),
+        ],
         summary: countLine(plan, 'planned'),
       };
     },
@@ -154,6 +158,8 @@ export function createStudioBackend(
       const model = await loadModel();
       if ('ok' in model) return model;
       try {
+        // Told once more after it: the page shows either.
+        const stopped = await stoppedRules(db, model, toPhysical(model), tenantId);
         const plan = await applyMigration(db, toPhysical(model), {
           allowDestructive,
           model,
@@ -163,7 +169,7 @@ export function createStudioBackend(
           ok: true,
           pending: false,
           applied: planText(plan).length > 0,
-          lines: planText(plan),
+          lines: [...planText(plan), ...stoppedLines(stopped)],
           summary: countLine(plan, 'applied'),
         };
       } catch (e) {

@@ -1,4 +1,4 @@
-# Phase 41 / 02 — Said while changing
+# Phase 41 / 02a — Said while changing
 
 **Goal:** `db plan` says everything a change will do to an app in use, in words that lead on.
 
@@ -10,7 +10,7 @@
   the name of a constraint); no records of other organisations are told of.
 - An email or keeping time that a change turns off (its text changed) is told by `db plan` and `db apply`.
 - `--move dish.allergens:nuts=peanut,milk=dairy`: the hint names the second `--move`; two moves of one field are one line of history.
-- `--dry-run` and the history say what changed in the lines of a table, not `2 -> 2`.
+- (moved to 02b: what changed in the lines of a table)
 - `data export` of an object with a table can bring its lines.
 
 **Done when:** the change of the acceptance run (rename, split option, a new `min` that one record breaks) takes no look into the

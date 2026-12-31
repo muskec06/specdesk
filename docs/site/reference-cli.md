@@ -147,10 +147,11 @@ usage: specdesk print <dir> <object> <id|@n> --out <file> [--view <name>] [--for
 
 ```text
 usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]
-         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]
+         [--columns a,b] [--lines <table>] [--names] [--lang tr] [--out <file>] [--pglite <path>]
          or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
+  --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record
        specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]
          or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   import: columns by field name or label; all rows or none (problems as file:line field CODE)

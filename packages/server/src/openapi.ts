@@ -265,6 +265,13 @@ const EXPORT_PARAMS: Json[] = [
     schema: { enum: ['en', 'tr'] },
   },
   {
+    name: '_lines',
+    in: 'query',
+    description:
+      'With format: a table field; a row of the file for each of its rows, or a list in each record of the JSON',
+    schema: { type: 'string' },
+  },
+  {
     name: '_view',
     in: 'query',
     description: 'With format=xlsx: the list view whose marks the file shows',

@@ -220,7 +220,18 @@ describe('migrations of an existing schema', () => {
     const short = ITEM.replace('required: true }', 'required: true, max_length: 1 }');
     const next = schema({ item: short + '  extra: { type: text }\n' });
     const err = await applyMigration(db, next).catch((e: unknown) => e);
-    expect((err as MigrationError).issues[0]).toMatchObject({ code: 'MG010' });
+    expect((err as MigrationError).issues[0]).toMatchObject({
+      target: 'item.code',
+      code: 'MG017',
+    });
+    // Nobody counts what is no number: the database says it.
+    const number = schema({
+      item: ITEM.replace(/code: .*/, 'code: { type: int, required: true }') + '  extra: text\n',
+    });
+    const raw = await applyMigration(db, number, { allowDestructive: true }).catch(
+      (e: unknown) => e,
+    );
+    expect((raw as MigrationError).issues[0]).toMatchObject({ code: 'MG010' });
     expect((await planMigration(db, next)).ops.map((o) => o.summary)).toContain(
       '+ column item.extra text',
     );

@@ -59,6 +59,7 @@ export async function exportFromServer(
     filter: string;
     format: string;
     columns?: string;
+    lines?: string;
     names: boolean;
     lang: string;
     out?: string;
@@ -69,6 +70,7 @@ export async function exportFromServer(
   q.set('lang', v.lang);
   if (v.names) q.set('headers', 'names');
   if (v.columns) q.set('columns', v.columns);
+  if (v.lines) q.set('_lines', v.lines);
   try {
     const res = await ask(`${base(server)}/${encodeURIComponent(object)}?${q.toString()}`, token);
     if (!res.ok || !res.body)

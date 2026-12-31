@@ -13,6 +13,9 @@ import {
   type AuditFault,
   countBrokenChecks,
   countTaken,
+  countUnasked,
+  stoppedRules,
+  type StoppedRule,
   countEmpty,
   countUnnumbered,
   createPlatform,
@@ -230,6 +233,7 @@ export async function dbCommand(
       if (user !== undefined && !by)
         return { code: 1, stdout: '', stderr: `user PL004 no active user '${user}'` };
       const empty = await countEmpty(db, model, physical);
+      const stopped = await stoppedRules(db, model, physical);
       const { plan, moved } = await applyChange(db, model, physical, changes, {
         ...opts,
         ...(by ? { userId: by } : {}),
@@ -243,6 +247,7 @@ export async function dbCommand(
           ...moved.flatMap((m) => movedLines(m.path, m.done)),
           ...(sub === 'plan' ? [] : await brokenLines(db, model, physical)),
           ...emptyLines(stillEmpty(empty, moved), dir),
+          ...stoppedLines(stopped, dir),
           countLine(plan, sub === 'plan' ? 'planned' : 'applied'),
         ].join('\n'),
         stderr: '',
@@ -256,12 +261,14 @@ export async function dbCommand(
         ...searchIndexText({ created: search.create.map((w) => w.object), dropped: search.drop }),
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(await countEmpty(db, model, physical), dir),
+        ...stoppedLines(await stoppedRules(db, model, physical), dir),
         countLine(plan, 'planned'),
       ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
     }
     // Asked before: afterwards nothing tells that a default is new.
     const empty = await countEmpty(db, model, physical);
+    const stopped = await stoppedRules(db, model, physical);
     const plan = await applyMigration(db, physical, { ...opts, model });
     return {
       code: 0,
@@ -270,6 +277,7 @@ export async function dbCommand(
         ...(plan.search ? searchIndexText(plan.search) : []),
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(empty, dir),
+        ...stoppedLines(stopped, dir),
         ...strayLines(
           (await findStrays(db, model, { fields: false })).filter((s) => s.now),
           dir,
@@ -353,7 +361,7 @@ function changesOf(move: readonly string[], fill: readonly string[]): FieldMoves
     const m = /^(\w+(?:\.\w+)+):([^=]+=[^=,]+)(?:,((?:\w+=[^,]+,?)+))?$/.exec(s);
     const set = m?.[3] === undefined ? undefined : setOf(m[3].split(','));
     if (!m || typeof set === 'string')
-      return `--move takes <object>.<field>:<old>=<new>[,<field>=<value>], not '${s}'`;
+      return `--move takes <object>.<field>:<old>=<new>[,<field>=<value>], not '${s}'; each old value has a --move of its own`;
     add(m[1]!, { ...pairOf(m[2]!), ...(set ? { set } : {}) });
   }
   for (const s of fill) {
@@ -443,7 +451,27 @@ async function brokenLines(db: Db, model: SpecModel, schema: PhysicalSchema): Pr
       (b) =>
         `! ${b.object}: ${b.count} record${b.count === 1 ? ' breaks' : 's break'} the rule '${b.check}', e.g. ${b.example}; kept until one of its values changes`,
     ),
+    ...(await countUnasked(db, model, schema)).map(
+      (u) =>
+        `! ${u.object}.${u.field}: ${u.count} record${u.count === 1 ? ' is' : 's are'} empty and the form requires it there (require_if), e.g. ${u.example}; kept, and asked for at the next save in the form`,
+    ),
   ];
+}
+
+/** Rules an admin turned on that go by another text now: they stop until somebody reads it. */
+export function stoppedLines(found: readonly StoppedRule[], dir?: string): string[] {
+  return found.map((r) => {
+    const mail = r.kind === 'email';
+    const at = mail ? `${r.object}.${r.name!}` : r.object;
+    const where = `it was on in ${r.tenants} organisation${r.tenants === 1 ? '' : 's'}`;
+    const what = `! ${mail ? 'email' : 'keeping time of'} ${at}: ${where} and stops`;
+    return r.gone
+      ? `${what}: the spec does not have it any more`
+      : `${what}: its text changed; read it and turn it on again: ` +
+          (dir === undefined
+            ? `/admin/${mail ? 'emails' : 'personal'}`
+            : `specdesk admin ${mail ? 'emails' : 'keeping'} ${dir} on ${at} --user <admin>`);
+  });
 }
 
 export const UPGRADE_USAGE = [

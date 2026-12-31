@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-said-while-changing
+**Next step:** 02a-said-while-changing
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
@@ -60,7 +60,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | done | b99a3da |
-| [02-said-while-changing](steps/faz-41/02-said-while-changing.md) | pending | |
+| [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | pending | |
+| [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | pending | |
 | [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
 | [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
 | [05-release-0-3](steps/faz-41/05-release-0-3.md) | waits for the user | |

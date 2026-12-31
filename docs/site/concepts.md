@@ -735,8 +735,17 @@ $ specdesk db apply . --move repair.status:waiting=in_work,parts_due=true --fill
 `db plan` with them does the change and takes it back, so it finds what `apply` would find; on a large database at a quiet hour.
 `db move` sets other fields of the same records with `--set <field>=<value>`, where the database has them already.
 
+`db plan` says as well what else the change does to an app in use:
+
+| Said | Means |
+| --- | --- |
+| `dish.price MG017 2 records have a value that is below min 5: D-001, D-002` | A new `min`, `max`, `gt`, `lt` or `max_length` holds for every record. `db apply` changes nothing until those are corrected in the running app. |
+| `! dish: 1 record breaks the rule 'pattern of code'` | A `pattern` and a rule of `checks` leave what is there; they are asked when the value changes. |
+| `! dish.code: 3 records are empty and the form requires it there` | The same for `require_if` of a form view: asked for at the next save. |
+| `! email dish.made: it was on in 1 organisation and stops: its text changed` | An admin read the email, or the keeping time, as it was. It is off until one reads the new one and turns it on. |
+
 - The same holds for an option taken out of any other choice, also in a row of a table (`order.lines.unit`). `--dry-run` counts and
-  writes nothing. Several go at once: `a=b c=b`.
+  writes nothing. Several go at once: `a=b c=b`, or a `--move` for each; a record has one line of history for all of them.
 - In a `multiselect` the other options of the record stay; two that become one stand there once.
 - It is for all organisations of the database, all or nothing. Steps, hooks, notices and emails do not run. Formulas,
   counts and copies are right after `db apply`.
@@ -892,6 +901,10 @@ A local database is open in one program at a time. While its server runs, all of
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
 it prints the screen that the user of the key sees, with live values. And so do
 `specdesk data export` and `specdesk data import`, so that a program with a key needs no HTTP of its own.
+
+`data export … --lines <table>` (`&_lines=<table>` in the API) brings the rows of a table field: one row of the file for each, with
+its record in front, and one for a record without any. So an amount of the record stands there as often as it has lines.
+`--columns name,items.qty` picks from both. As JSON each record has its lines as a list.
 
 ### Trying another day
 
