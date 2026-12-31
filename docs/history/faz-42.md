@@ -5,3 +5,10 @@
 - For the next step: a new function goes into `FUNCTIONS`, `checkCall`, `call`, the schema text (summary.ts, its budget is in cli/src/index.test.ts) and the hint of EX006.
 - Run: `npx vitest run --project node packages/core/src/data/times-in-rules.test.ts`
 - Decision: D-393. Tried: `tool-loans` with Haiku, 17/17 checks (13/17 before).
+
+### 02-saved-lists-that-fit — done (19cf5e4)
+- What exists: `fitQuery` (core/src/data/fit-query.ts) gives `{ query, gone }`; saved lists have `fits` and `gone`, report emails a line at the top, calendar addresses a word in their name; `strandedSaved` (migrate/names.ts) for `db plan`, `db apply` and the studio.
+- Mended on the way (30a87d2): `import { type A }` still loads the file, and two lazy parts of the studio waited for each other for ever in the tests; ESLint refuses it now (`no-import-type-side-effects`).
+- For the next step: `effectiveQuery` (ui/model/list-view.ts) is the query a list really asks.
+- Run: `npx vitest run --project node packages/core/src/data/fit-query.test.ts packages/core/src/migrate/saved-queries.test.ts`
+- Decision: D-394 (what people saved keeps its text).

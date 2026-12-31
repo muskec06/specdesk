@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04b-a-week-with-hours
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04c-a-column-for-each-person
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-42-ara.md](reports/2026-12-31-faz-42-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
 
@@ -64,11 +64,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-saved-lists-that-fit](steps/faz-42/02-saved-lists-that-fit.md) | done | 19cf5e4 |
 | [03-by-hand-in-a-terminal](steps/faz-42/03-by-hand-in-a-terminal.md) | done | ff69e95 |
 | [04a-what-a-copy-leaves-out](steps/faz-42/04a-what-a-copy-leaves-out.md) | done | db2b7c7 |
-| [04b-a-week-with-hours](steps/faz-42/04b-a-week-with-hours.md) | pending | |
+| [04b-a-week-with-hours](steps/faz-42/04b-a-week-with-hours.md) | done | 49f4bb8 |
+| [04c-a-column-for-each-person](steps/faz-42/04c-a-column-for-each-person.md) | pending | |
 | [05-release-0-3](steps/faz-42/05-release-0-3.md) | waits for the user | |
 | [06-phase-42-close](steps/faz-42/06-phase-42-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 04b-a-week-with-hours — done (49f4bb8)
+- What exists: `clock`, `hourDay` (parts by day, lanes), `hourSpan`, `eventTime` in ui/src/model/calendar.ts; `hours()` in app/calendar.tsx; `hours 8-18` and `side by side 1/2` in the text form. A month, and a week of dates without times, are as before.
+- For the next step: `hourDay(events, date)` lays out any list, so a column for a person is one more call; moving is still by days.
+- Run: `npx vitest run --project ui packages/ui/src/app/calendar`
+- Decision: none; an entry without an end takes half an hour.
 
 ### 04a-what-a-copy-leaves-out — done (db2b7c7)
 - What exists: `copy: false` in the spec, the studio and `copyValues` (spec/src/copy.ts); the names left out come back in `left` and are said.
@@ -81,13 +88,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - An import for a person with a language has one line for each mistake; without a language the lines for programs as before.
 - Run: `npx vitest run --project node packages/cli/src/by-hand.test.ts`
 - Decision: D-395.
-
-### 02-saved-lists-that-fit — done (19cf5e4)
-- What exists: `fitQuery` (core/src/data/fit-query.ts) gives `{ query, gone }`; saved lists have `fits` and `gone`, report emails a line at the top, calendar addresses a word in their name; `strandedSaved` (migrate/names.ts) for `db plan`, `db apply` and the studio.
-- Mended on the way (30a87d2): `import { type A }` still loads the file, and two lazy parts of the studio waited for each other for ever in the tests; ESLint refuses it now (`no-import-type-side-effects`).
-- For the next step: `effectiveQuery` (ui/model/list-view.ts) is the query a list really asks.
-- Run: `npx vitest run --project node packages/core/src/data/fit-query.test.ts packages/core/src/migrate/saved-queries.test.ts`
-- Decision: D-394 (what people saved keeps its text).
 
 ## Tried and dropped
 - (none)
