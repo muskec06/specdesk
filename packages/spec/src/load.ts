@@ -864,11 +864,11 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     };
     visit(o.fields);
     const scope = checkComputed(o);
-    checkWorkflow(o, scope);
+    checkWorkflow(o, scope, fieldMap);
     checkChecks(o, scope);
     checkUnique(o);
     checkFieldCodes(o);
-    checkReminders(o, fieldMap.get(o.def.object)!);
+    checkReminders(o, fieldMap.get(o.def.object)!, fieldMap);
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
     checkRollups(o, byName, fieldMap);
@@ -1381,6 +1381,7 @@ function checkKeep(
 function checkReminders(
   o: ParsedObject,
   fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
+  objects: ReturnType<typeof objectFields>,
 ): void {
   for (const [name, r] of Object.entries(o.def.reminders ?? {})) {
     const path = ['reminders', name];
@@ -1401,7 +1402,7 @@ function checkReminders(
         });
       checkRowRule(o.src, [...path, 'where'], r.where, fields);
     }
-    checkNotify(o, r.notify, [...path, 'notify']);
+    checkNotify(o, r.notify, [...path, 'notify'], objects);
   }
 }
 

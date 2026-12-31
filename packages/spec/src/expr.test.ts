@@ -4,6 +4,7 @@ import {
   checkExpr,
   decText,
   evaluate,
+  holds,
   exprRefs,
   ExprError,
   parseExpr,
@@ -172,5 +173,80 @@ describe('hours_between (faz-18/01)', () => {
     const bad = (src: string) => () => checkExpr(parseExpr(src), s);
     expect(bad('hours_between(a, n)')).toThrow('hours_between() needs dates, got number');
     expect(bad('hours_between(a)')).toThrow('hours_between() takes 2 arguments, got 1');
+  });
+});
+
+describe('dates and days (faz-39/05)', () => {
+  const s = {
+    fields: new Map<string, ExprType>([
+      ['due', 'date'],
+      ['out', 'date'],
+      ['at', 'datetime'],
+      ['n', 'number'],
+      ['t', 'string'],
+    ]),
+    tables: new Map([['lines', new Map<string, ExprType>([['due', 'date']])]]),
+  };
+  const doc = { due: '2027-03-10', out: '2027-02-26', n: '5' };
+  const value = (src: string, type: ExprType, over: Record<string, unknown> = {}) => {
+    const e = parseExpr(src);
+    expect(checkExpr(e, s)).toBe(type);
+    const all: Record<string, unknown> = { ...doc, ...over };
+    return plainValue(
+      evaluate(e, {
+        get: (n) => all[n],
+        rows: () => [{ due: '2027-03-01' }, { due: '2027-03-09' }],
+        now: new Date('2027-03-04T22:30:00Z'),
+        timezone: 'Europe/Istanbul',
+      }),
+    );
+  };
+
+  it('adds and takes away days, over months and leap years', () => {
+    expect(value('out + n', 'date')).toBe('2027-03-03');
+    expect(value('n + out', 'date')).toBe('2027-03-03');
+    expect(value('out - 26', 'date')).toBe('2027-01-31');
+    expect(value('out + 3', 'date', { out: '2028-02-26' })).toBe('2028-02-29');
+    // The day on the clock of the app, which is the fifth already.
+    expect(value('today() + 1', 'date')).toBe('2027-03-06');
+    expect(value('out + n * 2 - 1', 'date')).toBe('2027-03-07');
+    // Part of a day is none.
+    expect(value('out + n', 'date', { n: '1.9' })).toBe('2027-02-27');
+    expect(value('out + n', 'date', { n: '-1.9' })).toBe('2027-02-25');
+  });
+
+  it('counts the days between two dates', () => {
+    expect(value('due - out', 'number')).toBe('12');
+    expect(value('out - due', 'number')).toBe('-12');
+    expect(value('(due - out + 1) * 2', 'number')).toBe('26');
+    expect(value('max(lines.due) - today()', 'number')).toBe('4');
+    // The night the clocks change is a day like others.
+    expect(value('due - out', 'number', { out: '2027-03-27', due: '2027-03-29' })).toBe('2');
+  });
+
+  it('is empty without a date or days, or past the calendar', () => {
+    expect(value('out + n', 'date', { n: null })).toBeNull();
+    expect(value('due - out', 'number', { out: null })).toBeNull();
+    expect(value('out + n', 'date', { n: '99999999999999999999' })).toBeNull();
+    expect(value('out - 800000', 'date')).toBeNull();
+  });
+
+  it('holds as a rule, and leaves an empty date open', () => {
+    const rule = parseExpr('due <= today() + 60');
+    expect(checkExpr(rule, s)).toBe('bool');
+    const at = (due: unknown) =>
+      holds(rule, { get: () => due, rows: () => [], now: new Date('2027-01-01T00:00:00Z') });
+    expect([at('2027-03-02'), at('2027-03-03'), at(null)]).toEqual([true, false, undefined]);
+  });
+
+  it('refuses what is no calculation', () => {
+    const bad = (src: string) => () => checkExpr(parseExpr(src), s);
+    expect(bad('due + out')).toThrow('date + date is not a calculation');
+    expect(bad('5 - due')).toThrow('number - date is not a calculation');
+    expect(bad('due * 2')).toThrow('date * number is not a calculation');
+    expect(bad('due + t')).toThrow('date + string is not a calculation');
+    expect(bad('due + 1.5')).toThrow('days are whole numbers');
+    expect(bad('at + 1')).toThrow("'+' takes dates and numbers, got datetime");
+    expect(bad('t + 1')).toThrow("'+' needs number, got string");
   });
 });

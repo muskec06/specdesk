@@ -82,6 +82,7 @@ export { access, allows, can, readRuleFields, type Access, type RowRule } from '
 export { defaultValue } from './defaults.js';
 export { fits, parsePattern, patternSample, PatternError, PATTERN_TEXT_MAX } from './pattern.js';
 export * from './zone.js';
+export * from './named-field.js';
 export * from './over-time.js';
 export * from './marks.js';
 export * from './watch.js';

@@ -24,6 +24,11 @@ Fields can be `required`, have a `default`, be `computed` from an expression
 (`fetch: course.price`), also over a second link (`fetch: session.course.price`). A fetched value is copied
 when the field is empty on save and stays as it is, as a price must when the course gets dearer.
 
+Expressions count in days: `due - lent_on` is the days between two dates, `lent_on + tool_days` and `today() + 60` are dates. So
+no code is needed for `set: { due: lent_on + tool_days }` on a transition, or for the rule under `checks`
+`promised <= today() + 60`. Days are whole numbers: part of a day is left out. With an empty date the result is empty. Between
+two times (`datetime`) `hours_between(a, b)` counts.
+
 To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
 search or a formula it takes a field. With `live: true` that copy follows its source:
 
@@ -800,7 +805,7 @@ specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --
 ```
 
 A link in `--values` is the number, the title or a unique value of its record. An update to what is there already says so and
-makes no version; programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
+makes no version. An option goes by its value or its label. Programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
 
 A local database is open in one program at a time. While its server runs, all of them take `--server http://localhost:3000` in
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:
@@ -902,6 +907,7 @@ specdesk i18n import my-app tr.csv --lang tr
 - Titles of notices are among them: `title: { en: '{name} is {status}', tr: '{name}: {status}' }`. Everybody reads a notice in the
   language they have chosen, old ones too, and so does its email. A field in braces reads as on the screen: the label of an
   option, an amount with its currency, a date, the title of a linked record. What the reader may not open stays empty.
+  `{customer}` is the title of the linked record and `{customer.city}` one of its fields, over one link.
 - `subject` and `text` of the [emails an object sends](email.md#emails-that-go-by-themselves) are among them too.
 - The history of a record says a step or an option that has gone from the app by the last label it had, in the language of who
   reads. What went before version 0.3.0 is said by its name.

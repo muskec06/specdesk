@@ -68,6 +68,29 @@ describe('specdesk data transition and attach', () => {
     expect((await step('begin', ...chief)).stderr).toMatch(/transitions: /);
   }, 60_000);
 
+  it('takes an option by its label, in any language', async () => {
+    const add = (hall: string) =>
+      dataCommand(
+        [
+          'insert',
+          APP,
+          'machine',
+          '--values',
+          JSON.stringify({ name: `Saw ${hall}`, hall }),
+          ...chief,
+          '--dry-run',
+        ],
+        {},
+      );
+    const o = model.objects
+      .find((x) => x.name === 'machine')!
+      .fields.find((f) => f.name === 'hall')!;
+    const { value, label } = o.options![1]!;
+    for (const text of [value, ...Object.values(label), label['tr']!.toLowerCase()])
+      expect((await add(text)).stdout).toContain(`  hall: ${value}\n`);
+    expect((await add('attic')).stderr).toMatch(/DV006 'attic' is not an option/);
+  }, 60_000);
+
   it('adds and changes a record', async () => {
     const write = (sub: string, ...more: string[]) =>
       dataCommand([sub, APP, 'machine', ...more, ...chief], {});

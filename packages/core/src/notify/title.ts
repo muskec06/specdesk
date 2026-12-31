@@ -4,7 +4,14 @@
  * it, in each language, with the values it names: the screen and the email put it in words for who
  * reads it. `title` is the same in the first language of the app, for who asks without a screen.
  */
-import { decText, placesOf, toDec, type I18nText, type ObjectDef } from '@specdesk/spec';
+import {
+  decText,
+  namedField,
+  placesOf,
+  toDec,
+  type I18nText,
+  type ObjectDef,
+} from '@specdesk/spec';
 
 /** What a title is made of; kept with the notice. */
 export interface TitleWords {
@@ -36,9 +43,23 @@ export function titleWords(
   doc: Record<string, unknown>,
   def: ObjectDef,
   linked: Record<string, string> = {},
+  /** The linked records a name leads to, as the reader may see them, by the link. */
+  far: Record<string, Record<string, unknown>> = {},
+  objects: readonly ObjectDef[] = [],
 ): TitleWords {
   const values: Record<string, unknown> = {};
   for (const name of titleRefs(text)) {
+    const there = namedField(objects, def, name);
+    if (there?.link) {
+      const { link, field } = there;
+      const doc2 = far[link.name] ?? {};
+      // The id stays beside it: who may not open that record any more reads nothing of it.
+      values[link.name] = doc[link.name] ?? null;
+      values[name] = short(doc2[field.name] ?? null);
+      if (field.currency_field !== undefined)
+        values[`${link.name}.${field.currency_field}`] = doc2[field.currency_field] ?? null;
+      continue;
+    }
     values[name] = short(doc[name] ?? null);
     const currency = def.fields.find((f) => f.name === name)?.currency_field;
     if (currency !== undefined) values[currency] = doc[currency] ?? null;
@@ -48,12 +69,17 @@ export function titleWords(
 }
 
 /** A title in one language without a screen: labels and titles, numbers at their places. */
-export function plainTitle(w: TitleWords, def: ObjectDef | undefined, lang = 'en'): string {
+export function plainTitle(
+  w: TitleWords,
+  def: ObjectDef | undefined,
+  lang = 'en',
+  objects: readonly ObjectDef[] = [],
+): string {
   return inLang(w.text, lang).replace(PLACE, (whole, name: string) => {
     if (!Object.hasOwn(w.values, name)) return whole;
     const v = w.values[name];
     if (v === null || v === undefined) return '';
-    const f = def?.fields.find((x) => x.name === name);
+    const f = namedField(objects, def, name)?.field;
     if (f?.type === 'link') return w.linked?.[name] ?? '';
     if (f?.options)
       return [v]

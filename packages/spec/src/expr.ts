@@ -4,7 +4,7 @@
  * tokenizer → parser (AST) → static checker → evaluator. Browser-safe, never `eval`.
  * Numbers are exact decimals (scaled BigInt); dates are ISO text.
  */
-import { dayStart, localDate } from './zone.js';
+import { dayStart, localDate, shiftDate } from './zone.js';
 
 // ---- AST ----
 
@@ -313,6 +313,8 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
         return 'bool';
       }
       if (['+', '-', '*', '/'].includes(e.op)) {
+        const days = checkDays(e, scope, inTable);
+        if (days) return days;
         want(e.l, 'number', `'${e.op}'`);
         want(e.r, 'number', `'${e.op}'`);
         return 'number';
@@ -327,6 +329,38 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
     case 'call':
       return checkCall(e, scope, inTable);
   }
+}
+
+/** `due + 14`, `due - 1` and `due - lent_on`: a date and days (faz-39/05); undefined when it is none. */
+function checkDays(
+  e: Extract<Expr, { k: 'bin' }>,
+  scope: ExprScope,
+  inTable?: string,
+): ExprType | undefined {
+  const l = checkExpr(e.l, scope, inTable);
+  const r = checkExpr(e.r, scope, inTable);
+  const time = l === 'datetime' ? e.l : r === 'datetime' ? e.r : undefined;
+  if (time)
+    throw new ExprError(
+      'EX004',
+      time.pos + 1,
+      `'${e.op}' takes dates and numbers, got datetime`,
+      'hours_between(a, b) counts between two times',
+    );
+  if (l !== 'date' && r !== 'date') return undefined;
+  if (e.op === '-' && l === 'date' && r === 'date') return 'number';
+  const other = l === 'date' ? r : l;
+  if (!fits(other, 'number') || !(e.op === '+' || (e.op === '-' && l === 'date')))
+    throw new ExprError(
+      'EX004',
+      e.pos + 1,
+      `${l} ${e.op} ${r} is not a calculation`,
+      'date + days, date - days, or date - date for the days between',
+    );
+  const days = l === 'date' ? e.r : e.l;
+  if (days.k === 'num' && days.v.includes('.'))
+    throw new ExprError('EX004', days.pos + 1, 'days are whole numbers');
+  return 'date';
 }
 
 const isDate = (t: ExprType) => t === 'date' || t === 'datetime';
@@ -606,6 +640,8 @@ export function evaluate(e: Expr, env: ExprEnv): Value {
       const l = evaluate(e.l, env);
       const r = evaluate(e.r, env);
       if (['+', '-', '*', '/'].includes(e.op)) {
+        const days = dayMath(e.op, l, r);
+        if (days !== undefined) return days;
         const a = num(l);
         const b = num(r);
         return a && b ? arith(e.op, a, b) : null;
@@ -660,6 +696,26 @@ export function holds(e: Expr, env: ExprEnv): boolean | undefined {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:/;
+const isDay = (v: Value): v is string => typeof v === 'string' && DAY.test(v);
+/** A date and a number of days, or the days between two dates; undefined when no date is there. */
+function dayMath(op: string, l: Value, r: Value): Value | undefined {
+  if (!isDay(l) && !isDay(r)) return undefined;
+  if (isDay(l) && isDay(r))
+    return op === '-'
+      ? { n: BigInt(Math.round((Date.parse(l) - Date.parse(r)) / 86_400_000)), s: 0 }
+      : null;
+  const day = isDay(l) ? l : (r as string);
+  const n = num(isDay(l) ? r : l);
+  if (!n) return null;
+  // Part of a day is none.
+  const whole = Number(n.n / pow10(n.s)) * (op === '-' ? -1 : 1);
+  const at = Date.parse(day) + whole * 86_400_000;
+  // Years of four digits: what a date field takes.
+  return at >= FIRST_DAY && at <= LAST_DAY ? shiftDate(day, whole) : null;
+}
+const FIRST_DAY = Date.parse('0001-01-01');
+const LAST_DAY = Date.parse('9999-12-31');
+
 /** Two texts to compare: a day and a time by the day in the app, two times by the moment. */
 function alike(l: string, r: string, zone?: string): [string | number, string | number] {
   if (TIME.test(l) && TIME.test(r)) {

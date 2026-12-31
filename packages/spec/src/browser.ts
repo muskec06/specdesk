@@ -73,6 +73,7 @@ export { access, allows, can, readRuleFields, type Access, type RowRule } from '
 export { COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';
+export * from './named-field.js';
 export * from './over-time.js';
 export * from './marks.js';
 export * from './watch.js';

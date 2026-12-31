@@ -338,9 +338,9 @@ export const CODES = {
   },
   WF009: {
     title: 'unknown placeholder in notification title',
-    hint: 'use {field} with a field of this object or {record_name}',
+    hint: 'use {field} of this object, {customer} for the title of a linked record, {customer.city} for a field of it',
     explain:
-      "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name. A table or an attachment cannot be said in a title: count its rows in a computed field.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
+      "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name, {customer} with the title of the linked record and {customer.city} with a field of it, over one link. A table or an attachment cannot be said in a title: count its rows in a computed field.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
   },
   WF010: {
     title: 'amend cannot work',
@@ -508,7 +508,7 @@ export const CODES = {
     title: 'unknown function or wrong arguments',
     hint: 'functions: sum min max avg count round coalesce if today now',
     explain:
-      "sum/min/max/avg(table.field expr), count(table), round(x, places), coalesce(a, b, ...), if(condition, a, b), today(), now().\nExample: 'total(lines.amount)' -> 'sum(lines.amount)'",
+      "sum/min/max/avg(table.field expr), count(table), round(x, places), coalesce(a, b, ...), if(condition, a, b), today(), now(). A date takes days: due + 14, today() - due.\nExample: 'total(lines.amount)' -> 'sum(lines.amount)'",
   },
   VW001: {
     title: 'unknown object in a view',

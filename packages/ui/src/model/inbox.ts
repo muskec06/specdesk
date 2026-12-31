@@ -36,6 +36,7 @@ export function noticeTitle(
     n.words,
     model.objects.find((o) => o.name === n.object),
     { lang, ...(currency ? { currency } : {}), ...(timezone ? { timeZone: timezone } : {}) },
+    model.objects,
   );
 }
 

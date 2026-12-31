@@ -6,6 +6,7 @@ import type { ParsedField, ParsedObject } from './load.js';
 import type { I18nText, Transition, Workflow } from './model.js';
 import { isRollup } from './rollup.js';
 import type { PathSeg } from './source.js';
+import type { ObjectFields } from './views.js';
 import { didYouMean, humanize, isPlainObject } from './util.js';
 
 const WF = ['workflow'];
@@ -84,6 +85,7 @@ export function checkNotify(
   o: ParsedObject,
   rules: readonly { to: string; title: string | Record<string, string> }[] | undefined,
   path: PathSeg[],
+  objects: ObjectFields,
 ): void {
   const roles = new Set(Object.keys(o.permissions));
   const people = peopleOf(o);
@@ -100,18 +102,41 @@ export function checkNotify(
     for (const [lang, text] of texts)
       for (const m of text.matchAll(/\{([^}]*)\}/g)) {
         const name = m[1]!;
+        const at = [...path, i, 'title', ...(lang ? [lang] : [])];
+        const [first, ...rest] = name.split('.');
+        if (rest.length) {
+          const link = o.fields.find((f) => f.name === first && f.def.type === 'link')?.def;
+          const far = link?.type === 'link' ? objects.get(link.to) : undefined;
+          const field = rest.length === 1 ? far?.get(rest[0]!) : undefined;
+          const system = far && rest[0] === 'record_name';
+          if (!field || ['system', 'table', 'attachment', 'link'].includes(field.type))
+            o.src.diag('WF009', at, `'{${name}}' is not a field a title can say`, {
+              hint:
+                !link || system
+                  ? `{${first}} says the title of the linked record`
+                  : !far
+                    ? `{${first}} says who it is`
+                    : rest.length > 1
+                      ? 'a title reads over one link'
+                      : (didYouMean(
+                          rest[0]!,
+                          [...far].flatMap(([k, f]) =>
+                            ['system', 'table', 'attachment', 'link'].includes(f.type) ? [] : [k],
+                          ),
+                        ) ??
+                        `a single value of ${link.type === 'link' ? link.to : first}; {${first}} says its title`),
+            });
+          continue;
+        }
         if (!names.includes(name))
-          o.src.diag(
-            'WF009',
-            [...path, i, 'title', ...(lang ? [lang] : [])],
-            `'{${name}}' is not a field of ${o.def.object}`,
-            { hint: didYouMean(name, names) },
-          );
+          o.src.diag('WF009', at, `'{${name}}' is not a field of ${o.def.object}`, {
+            hint: didYouMean(name, names),
+          });
         const type = o.fields.find((f) => f.name === name)?.def.type;
         if (type === 'table' || type === 'attachment')
           o.src.diag(
             'WF009',
-            [...path, i, 'title', ...(lang ? [lang] : [])],
+            at,
             `'{${name}}' is ${type === 'table' ? 'a table' : 'an attachment'}, which a title cannot say`,
             { hint: 'name another field, or one that is computed from it' },
           );
@@ -120,7 +145,7 @@ export function checkNotify(
 }
 
 /** WF001..WF007 and expression checks of `if` and `set` (EX codes). */
-export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
+export function checkWorkflow(o: ParsedObject, scope: ExprScope, objects: ObjectFields): void {
   const wf = o.def.workflow;
   if (!wf) return;
   const states = statesOf(o);
@@ -209,7 +234,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         hint: 'list roles: [..] on the transition',
       });
     if (t.if !== undefined) expr(t.if, [...tp, 'if'], 'bool', "'if'");
-    checkNotify(o, t.notify, [...tp, 'notify']);
+    checkNotify(o, t.notify, [...tp, 'notify'], objects);
     if (t.approvals !== undefined) {
       const a = typeof t.approvals === 'object' ? t.approvals : { need: t.approvals };
       if (a.if !== undefined) expr(a.if, [...tp, 'approvals', 'if'], 'bool', "'if'");

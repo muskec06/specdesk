@@ -31,12 +31,13 @@ import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { issueWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
+import { byLabels } from './option-labels.js';
 import { parseAt, saidAt, trial } from './trial.js';
 
 export const RECORD_USAGE = [
   '       specdesk data insert <dir> <object> --values <json> --user <email>',
   '       specdesk data update <dir> <object> <record> --values <json> --user <email>',
-  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}',
+  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
@@ -285,6 +286,7 @@ export async function recordCommand(
     return fail(
       `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
     );
+  values = byLabels(def, values);
   const act = async (at: Where): Promise<CliResult> => {
     if (sub === 'insert')
       return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };

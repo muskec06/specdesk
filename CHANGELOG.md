@@ -56,6 +56,9 @@ Phase 39 (told in time, being built):
 - `SMTP_URL=file:<folder>` writes emails as `.eml` files; `specdesk admin outbox --show <id>` prints one.
 - `specdesk admin invite <dir> <email> --roles a,b [--lang tr]`: a person with a link to choose a password.
 - The email about a new sign-in says the time in the time zone of the app.
+- Expressions count in days: `lent_on + 14`, `today() + 60`, `due - lent_on`, in formulas, checks, `if` and `set`, in the browser too.
+- Titles of notices take a field of a linked record (`{customer.city}`), with the rights of who reads them.
+- `--values` of `specdesk data` takes an option by its label in any language of the app.
 
 Phase 38 (sure by itself):
 

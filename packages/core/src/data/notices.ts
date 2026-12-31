@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, type I18nText, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, namedField, type I18nText, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
 import type { Notification } from '../notify/inbox.js';
 import { HISTORY_NOTICE } from './history-check.js';
@@ -20,7 +20,16 @@ export async function ruleTitle(
   userId = '',
 ): Promise<{ title: string; words: TitleWords }> {
   const linked: Record<string, string> = {};
+  const far: Record<string, Record<string, unknown>> = {};
   for (const name of titleRefs(text)) {
+    const there = namedField(model.objects, def, name);
+    if (there?.link) {
+      const { link, target } = there;
+      const id = doc[link.name];
+      if (!far[link.name] && typeof id === 'string')
+        far[link.name] = (await memberView(tx, model, ctx, target!, id, { id: userId }))?.doc ?? {};
+      continue;
+    }
     const f = def.fields.find((x) => x.name === name);
     const id = doc[name];
     if (f?.type !== 'link' || typeof id !== 'string') continue;
@@ -31,8 +40,8 @@ export async function ruleTitle(
       if (seen) linked[name] = recordTitle(target, seen.doc, id);
     }
   }
-  const words = titleWords(text, doc, def, linked);
-  return { title: plainTitle(words, def, model.app.languages?.[0]), words };
+  const words = titleWords(text, doc, def, linked, far, model.objects);
+  return { title: plainTitle(words, def, model.app.languages?.[0], model.objects), words };
 }
 
 /** The linked records these notices name that the caller may still open: `<object> <id>`. */
@@ -44,7 +53,7 @@ async function openLinks(
 ): Promise<Set<string>> {
   const ids = new Map<string, Set<string>>();
   for (const n of rows)
-    for (const name of Object.keys(n.words?.linked ?? {})) {
+    for (const name of linksNamed(n)) {
       const to = linkOf(model, n, name);
       const id = n.words!.values[name];
       if (to && to !== 'user' && isUuid(id)) ids.set(to, (ids.get(to) ?? new Set()).add(id));
@@ -63,6 +72,16 @@ async function openLinks(
   return open;
 }
 
+/** The links whose records the title says something of: `customer`, also by `customer.name`. */
+const linksNamed = (n: Notification): string[] => [
+  ...new Set([
+    ...Object.keys(n.words?.linked ?? {}),
+    ...Object.keys(n.words?.values ?? {}).flatMap((k) =>
+      k.includes('.') ? [k.slice(0, k.indexOf('.'))] : [],
+    ),
+  ]),
+];
+
 const linkOf = (model: SpecModel, n: Notification, field: string): string | undefined =>
   model.objects.find((o) => o.name === n.object)?.fields.find((f) => f.name === field)?.to;
 
@@ -78,25 +97,28 @@ function readableWords(
 ): Notification {
   const def = model.objects.find((o) => o.name === n.object);
   if (!n.words || !def) return n;
-  const closed = def.fields.filter(
-    (f) =>
-      f.read &&
-      ctx.roles &&
-      Object.hasOwn(n.words!.values, f.name) &&
-      !f.read.some((r) => ctx.roles!.includes(r)),
-  );
+  const shut = (f: { read?: string[] } | undefined) =>
+    f?.read !== undefined && ctx.roles !== undefined && !f.read.some((r) => ctx.roles!.includes(r));
+  const closed = Object.keys(n.words.values).filter((name) => {
+    const there = namedField(model.objects, def, name);
+    if (!there?.link) return shut(there?.field);
+    const id = n.words!.values[there.link.name];
+    return (
+      shut(there.link) || shut(there.field) || !links.has(`${there.target!.name} ${String(id)}`)
+    );
+  });
   const linked = Object.entries(n.words.linked ?? {});
   const seen = linked.filter(([name]) => {
-    if (closed.some((f) => f.name === name)) return false;
+    if (closed.includes(name)) return false;
     const to = linkOf(model, n, name);
     return to === 'user' || links.has(`${to} ${String(n.words!.values[name])}`);
   });
   if (!closed.length && seen.length === linked.length) return n;
   const values = { ...n.words.values };
-  for (const f of closed) values[f.name] = null;
+  for (const name of closed) values[name] = null;
   const words: TitleWords = { text: n.words.text, values };
   if (seen.length) words.linked = Object.fromEntries(seen);
-  return { ...n, words, title: plainTitle(words, def, model.app.languages?.[0]) };
+  return { ...n, words, title: plainTitle(words, def, model.app.languages?.[0], model.objects) };
 }
 
 /**

@@ -7,10 +7,8 @@
 
       type Loan = Objects['loan'];
       type Ctx = HookContext<Objects, 'loan'>;
-      const DAY = 86_400_000;
-      const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
-      export async function set_due(ctx: Ctx, doc: Loan): Promise<void> {
+      export async function one_at_a_time(ctx: Ctx, doc: Loan): Promise<void> {
         const late = await ctx.records.list('loan', {
           filter: { customer: doc.customer, status: 'lent' },
           where: [
@@ -19,17 +17,14 @@
           ],
           limit: 1,
         });
-        if (late.total) ctx.fail('customer', 'LN01', 'this customer has an overdue tool');
-        const tool = await ctx.records.get('tool', doc.tool);
-        doc.due = new Date(time(doc.lent_on) + tool!.max_days * DAY).toISOString().slice(0, 10);
+        if (late.total)
+          ctx.fail('customer', 'LN01', {
+            en: 'this customer has an overdue tool',
+            tr: 'bu müşteride gecikmiş bir alet var',
+          });
       }
 
-      export async function work_out_fee(ctx: Ctx, doc: Loan): Promise<void> {
-        const tool = await ctx.records.get('tool', doc.tool);
-        const days = Math.round((time(doc.back_on!) - time(doc.lent_on)) / DAY) + 1;
-        const full = Math.min(days, 7);
-        const fee = Number(tool!.day_price) * (full + (days - full) / 2);
-        doc.fee = fee.toFixed(4);
+      export async function tell_late(ctx: Ctx, doc: Loan): Promise<void> {
         if (doc.due && doc.back_on! > doc.due)
           await ctx.notify({ role: 'chief' }, { en: 'Came back late', tr: 'Geç döndü' });
       }
@@ -37,6 +32,18 @@
   args:
     path: objects/loan.yaml
     ops:
-      - { at: workflow.transitions.lend.hook, set: set_due }
-      - { at: workflow.transitions.take_back.hook, set: work_out_fee }
+      - at: fields.tool_days
+        set: { type: int, fetch: tool.max_days, label: { en: Days at most, tr: En çok gün } }
+      - at: fields.day_price
+        set: { type: money, fetch: tool.day_price, label: { en: Price a day, tr: Günlük ücret } }
+      - at: fields.days
+        set: { type: int, computed: back_on - lent_on + 1, label: { en: Days, tr: Gün } }
+      - at: workflow.transitions.lend.set
+        set: { due: lent_on + tool_days }
+      - at: workflow.transitions.lend.hook
+        set: one_at_a_time
+      - at: workflow.transitions.take_back.set
+        set: { fee: 'day_price * if(days <= 7, days, 7 + (days - 7) / 2)' }
+      - at: workflow.transitions.take_back.hook
+        set: tell_late
 - tool: db_apply

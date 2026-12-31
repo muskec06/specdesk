@@ -1957,7 +1957,7 @@ export function createRecordService(
           );
           // A linked record says its title only to who may read it: each by themselves then.
           const links = titleRefs(rule.title).some((n) =>
-            o.def.fields.some((f) => f.name === n && f.type === 'link'),
+            o.def.fields.some((f) => f.name === n.split('.')[0] && f.type === 'link'),
           );
           // Who may not open the record hears nothing of it, as with reminders.
           const told: string[] = [];
