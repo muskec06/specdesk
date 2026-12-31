@@ -3,7 +3,7 @@
 import { humanize, type EmailText, type SpecModel } from '@specdesk/spec/browser';
 import { t } from '../i18n-account.js';
 import { label, type Lang } from '../i18n.js';
-import type { EmailRuleRow } from './source.js';
+import type { EmailRuleRow } from './source-people.js';
 
 const defOf = (model: SpecModel, r: EmailRuleRow) => model.objects.find((o) => o.name === r.object);
 

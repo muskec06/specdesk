@@ -6,7 +6,8 @@
 import { t } from '../i18n-more.js';
 import { type Lang, type MessageKey } from '../i18n.js';
 import { roleLabel, type RoleNames } from './role-label.js';
-import { SourceError, type AuditEntry, type PeopleData, type PersonItem } from './source.js';
+import { SourceError, type AuditEntry } from './source.js';
+import type { PeopleData, PersonItem } from './source-people.js';
 import { sayProblem } from './say-error.js';
 
 export interface PersonRow {

@@ -8,7 +8,8 @@ import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { recentRecords } from '../model/recent.js';
 import { searchGroups } from '../model/search.js';
-import { copyHref, navigation } from '../model/views.js';
+import { copyHref } from '../model/form-view.js';
+import { navigation } from '../model/views.js';
 import { useApp } from './context.js';
 
 export interface Command {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n.js';
-import type { ApprovalModel } from '../model/views.js';
+import type { ApprovalModel } from '../model/form-view.js';
 import { useApp } from './context.js';
 
 /** Who approved a step that needs several people, and who is still needed (D-254). */

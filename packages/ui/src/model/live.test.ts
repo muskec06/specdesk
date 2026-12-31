@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { batcher, createLiveBus, liveKeys } from './live.js';
-import { liveStream, type LiveChange } from './source.js';
+import { liveStream } from './http-source.js';
+import type { LiveChange } from './source.js';
 
 const change = (over: Partial<LiveChange> = {}): LiveChange => ({
   object: 'purchase_order',

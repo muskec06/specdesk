@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { SourceError, createHttpSource } from './source.js';
+import { SourceError } from './source.js';
+import { createHttpSource } from './http-source.js';
 
 type Seen = { url: string; method: string; headers: Record<string, string>; body?: string };
 

@@ -19,12 +19,16 @@ import type {
   StudioPlan,
   StudioWriteResult,
 } from '../model/studio.js';
+import type {
+  AccountData,
+  EmailRulesSource,
+  PersonalSource,
+  TakeOutSource,
+  SignInRules,
+  ObjectAccess,
+  PersonItem,
+} from '../model/source-people.js';
 import {
-  type AccountData,
-  type EmailRulesSource,
-  type PersonalSource,
-  type TakeOutSource,
-  type SignInRules,
   type Organisation,
   SourceError,
   type AppSource,
@@ -49,8 +53,6 @@ import {
   type Me,
   type IntegrationItem,
   type NotificationItem,
-  type ObjectAccess,
-  type PersonItem,
   type SavedFilter,
   type DemoInfo,
   type Session,

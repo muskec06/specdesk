@@ -8,7 +8,7 @@ import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import { SourceError, type ApiIssue, type AppSource, type DocLike, type Me } from './source.js';
-import { inZone } from './views.js';
+import { inZone } from './form-view.js';
 import { sayIssueAt } from './say-error.js';
 
 export interface Draft {

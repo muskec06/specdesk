@@ -6,7 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { cardOps, listSettings } from '../model/view-editor.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { renderList } from '../text/render.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';

@@ -3,12 +3,8 @@
 import { t } from '../i18n-account.js';
 import type { Lang } from '../i18n.js';
 import { clockText } from './clock.js';
-import {
-  SourceError,
-  type AccountData,
-  type AccountEvent,
-  type SecondStepState,
-} from './source.js';
+import { SourceError } from './source.js';
+import type { AccountData, AccountEvent, SecondStepState } from './source-people.js';
 import { sayProblem } from './say-error.js';
 
 export interface StepViewModel {

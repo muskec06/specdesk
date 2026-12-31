@@ -28,11 +28,11 @@ import {
   groupText,
   fieldAt,
   fieldOf,
-  inZone,
   loadTitles,
   objectDef,
   type ViewOptions,
 } from './views.js';
+import { inZone } from './form-view.js';
 import { groupFilter } from './periods.js';
 import type { DataSource } from './source.js';
 

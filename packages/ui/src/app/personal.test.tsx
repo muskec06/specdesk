@@ -4,7 +4,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { KeepingRule, PersonalSource } from '../model/source.js';
+import type { KeepingRule, PersonalSource } from '../model/source-people.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 

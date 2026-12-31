@@ -6,7 +6,8 @@ import { formatValue } from './format.js';
 import type { SignalModel } from './signal-values.js';
 import { AT } from './proposals.js';
 import type { DataSource, KeySilenceItem, SilenceItem } from './source.js';
-import { inZone, type ViewOptions } from './views.js';
+import { inZone } from './form-view.js';
+import type { ViewOptions } from './views.js';
 
 /** "Silenced by Ann until May 20, 2027, 1:00 PM"; undefined: people are told. */
 export function silencedText(

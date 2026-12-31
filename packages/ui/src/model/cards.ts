@@ -5,15 +5,8 @@ import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DocLike } from './source.js';
-import {
-  cellOf,
-  fieldAt,
-  fmtOf,
-  objectDef,
-  type Cell,
-  type ListViewModel,
-  type ViewOptions,
-} from './views.js';
+import { cellOf, fieldAt, fmtOf, objectDef, type Cell, type ViewOptions } from './views.js';
+import type { ListViewModel } from './list-view.js';
 
 export interface CardValue extends Cell {
   field: string;

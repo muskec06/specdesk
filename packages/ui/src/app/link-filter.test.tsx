@@ -7,7 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DocLike } from '../model/source.js';
 import { fakeSource, fakeUser } from '../testing/fake-source.js';
-import { formView } from '../model/views.js';
+import { formView } from '../model/form-view.js';
 import { App } from './app.js';
 
 let model: SpecModel;

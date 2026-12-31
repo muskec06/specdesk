@@ -20,8 +20,9 @@ import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Lang } from '../i18n.js';
 import { sayIssue, sayNotice, sayProblem, saidCodes, sayStored } from '../model/say-error.js';
-import { createHttpSource, SourceError, type AppSource } from '../model/source.js';
-import { formView } from '../model/views.js';
+import { createHttpSource } from '../model/http-source.js';
+import { SourceError, type AppSource } from '../model/source.js';
+import { formView } from '../model/form-view.js';
 
 const model = loadSpec([
   { path: 'app.yaml', text: 'app: x\nroles: [clerk, head_clerk]\n' },

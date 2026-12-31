@@ -8,7 +8,7 @@ import { Badge, ErrorState, Spinner } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
 import { t } from '../i18n-account.js';
 import { accountView, stepError, type AccountViewModel } from '../model/account.js';
-import type { AccountSource } from '../model/source.js';
+import type { AccountSource } from '../model/source-people.js';
 import { EventList } from './account-events.js';
 import { useApp } from './context.js';
 import { useZone } from './zone.js';

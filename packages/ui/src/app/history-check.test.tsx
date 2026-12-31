@@ -2,7 +2,7 @@
 import { loadSpec } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { historyCheckView, historyNotice } from '../model/history-check.js';
-import type { HistoryCheckState } from '../model/source.js';
+import type { HistoryCheckState } from '../model/source-people.js';
 
 const model = loadSpec([
   { path: 'app.yaml', text: 'app: x\ntimezone: Europe/Istanbul\n' },

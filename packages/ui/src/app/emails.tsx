@@ -10,7 +10,7 @@ import { t } from '../i18n-account.js';
 import { LANG_NAMES, label, t as uiText, type Lang } from '../i18n.js';
 import { stepError } from '../model/account.js';
 import { emailTitle, emailVersions, emailWhen } from '../model/email-rules.js';
-import type { EmailRuleRow } from '../model/source.js';
+import type { EmailRuleRow } from '../model/source-people.js';
 import { useApp } from './context.js';
 
 const KEY = ['email-rules'];

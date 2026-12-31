@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { loadPatterns } from './patterns.js';
 import { sayError } from './say-error.js';
 import type { ApiIssue } from './source.js';
-import { formView } from './views.js';
+import { formView } from './form-view.js';
 
 const model = loadSpec([
   { path: 'app.yaml', text: 'app: x\nroles: [r]\nlanguages: [en, tr]\n' },

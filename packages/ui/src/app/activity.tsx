@@ -7,7 +7,7 @@ import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { activityModels, tamperedText, type ActivityModel } from '../model/activity.js';
-import { ACTIVITY_PAGE } from '../model/views.js';
+import { ACTIVITY_PAGE } from '../model/form-view.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 

@@ -7,7 +7,7 @@ import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
 import { t } from '../i18n-account.js';
 import { stepError, when } from '../model/account.js';
-import type { TakeOutSource } from '../model/source.js';
+import type { TakeOutSource } from '../model/source-people.js';
 import { useApp } from './context.js';
 
 const KEY = ['take-out'];

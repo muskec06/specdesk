@@ -7,7 +7,7 @@ import { configure, render, screen, waitFor, within } from '@testing-library/rea
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 import { App } from '../app/app.js';
-import { createHttpSource } from '../model/source.js';
+import { createHttpSource } from '../model/http-source.js';
 import { PASSWORD } from './users.js';
 
 // A save loads the spec, the migration plan and every open query again; on a busy CI machine that

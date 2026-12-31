@@ -11,7 +11,8 @@ import { Checkbox, NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import type { ViewColumn } from '../model/source.js';
-import { columnChoices, type ListDraft } from '../model/views.js';
+import { columnChoices } from '../model/views.js';
+import type { ListDraft } from '../model/list-view.js';
 import { useApp } from './context.js';
 
 export const WIDTH = { min: 40, max: 800, step: 16 } as const;

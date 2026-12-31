@@ -21,7 +21,8 @@ import type { Period } from './page-filters.js';
 import { dayRange } from './periods.js';
 import { pickBase, pickable, showsPick, type ChartBlock, type ChartPart } from './picks.js';
 import type { AggregateRow, DataSource } from './source.js';
-import { fieldOf, fmtOf, groupText, inZone, objectDef, type ViewOptions } from './views.js';
+import { fieldOf, fmtOf, groupText, objectDef, type ViewOptions } from './views.js';
+import { inZone } from './form-view.js';
 
 /** A year on a line (D-296): what each month adds up to, and the year before it. */
 export async function yearChart(

@@ -7,13 +7,8 @@ import { proposalModels, type ProposalModel } from './proposals.js';
 import type { DataSource, StandInItem, WorkItems } from './source.js';
 import { formatValue } from './format.js';
 import { watchModels, type WatchModel } from './watch-texts.js';
-import {
-  assignmentModels,
-  inZone,
-  objectDef,
-  type AssignmentModel,
-  type ViewOptions,
-} from './views.js';
+import { assignmentModels, inZone, type AssignmentModel } from './form-view.js';
+import { objectDef, type ViewOptions } from './views.js';
 
 export interface WorkItem extends AssignmentModel {
   object: string;

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { loadSpec } from '@specdesk/spec';
 import { expect, it } from 'vitest';
-import { formView } from '../model/views.js';
+import { formView } from '../model/form-view.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { renderForm } from '../text/render.js';
 import { App } from './app.js';

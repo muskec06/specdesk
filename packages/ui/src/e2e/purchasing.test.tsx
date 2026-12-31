@@ -4,7 +4,7 @@ import { cleanup, configure, render, screen, waitFor, within } from '@testing-li
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 import { App } from '../app/app.js';
-import { createHttpSource } from '../model/source.js';
+import { createHttpSource } from '../model/http-source.js';
 import { PASSWORD } from './users.js';
 
 // Real HTTP round trips: CI runners can be slow, so wait longer than the 1 s default.

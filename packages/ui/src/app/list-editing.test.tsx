@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { OwnVersions, sameValue } from '../model/cells.js';
 import { SourceError, type DocLike } from '../model/source.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { fakeSource, fakeUser, type FakeSource } from '../testing/fake-source.js';
 import { renderList } from '../text/render.js';
 import { App } from './app.js';

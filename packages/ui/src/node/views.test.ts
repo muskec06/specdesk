@@ -13,13 +13,9 @@ import {
 import { copyValues, loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SourceError } from '../model/source.js';
-import {
-  defaultColumns,
-  formView,
-  loadFormView,
-  loadListView,
-  navigation,
-} from '../model/views.js';
+import { defaultColumns, navigation } from '../model/views.js';
+import { formView, loadFormView } from '../model/form-view.js';
+import { loadListView } from '../model/list-view.js';
 import { loadDeleted } from '../model/trash.js';
 import { renderDeleted } from '../text/render.js';
 import { createRecordSource } from './record-source.js';

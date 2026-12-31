@@ -85,16 +85,13 @@ import {
   groupText,
   fieldOf,
   fmtOf,
-  formView,
-  type FormViewModel,
   linkTargets,
-  loadListView,
   loadTitles,
   objectDef,
-  type ListViewModel,
   type ViewOptions,
-  inZone,
 } from './views.js';
+import { formView, type FormViewModel, inZone } from './form-view.js';
+import { loadListView, type ListViewModel } from './list-view.js';
 
 export { addPeriods, periodStart };
 export type { PageFilterModel };

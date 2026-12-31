@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Node-only entry (`@specdesk/ui/node`): never imported by the browser bundle. */
 export { createRecordSource } from './record-source.js';
-export { createHttpSource } from '../model/source.js';
+export { createHttpSource } from '../model/http-source.js';
 export { loadRepeats } from '../model/repeats.js';
 export { sayIssue, sayIssueAt } from '../model/say-error.js';
 export { sayImport } from '../model/import-words.js';
@@ -99,25 +99,24 @@ export {
 } from '../model/board.js';
 export {
   formView,
-  listView,
   loadFormView,
-  loadListView,
-  findView,
-  navGroups,
   loadRelated,
   formStart,
   prefillOf,
   RELATED_LIMIT,
   type RelatedListModel,
+  type FormViewModel,
+} from '../model/form-view.js';
+export {
+  listView,
+  loadListView,
   runBulk,
   savedKey,
   type BulkAction,
   type BulkResult,
-  navigation,
-  type FormViewModel,
   type ListViewModel,
-  type ViewOptions,
-} from '../model/views.js';
+} from '../model/list-view.js';
+export { findView, navGroups, navigation, type ViewOptions } from '../model/views.js';
 export { sampleSignals } from '../model/signal-values.js';
 export {
   SourceError,

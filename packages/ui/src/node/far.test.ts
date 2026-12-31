@@ -20,7 +20,7 @@ import { loadDashboard } from '../model/dashboard.js';
 import { loadPrintView } from '../model/print.js';
 import { loadReportView } from '../model/report.js';
 import { fillMessage } from '../model/send.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { renderReport } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

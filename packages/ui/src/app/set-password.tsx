@@ -11,7 +11,8 @@ import { Checkbox, Input } from '../components/fields.js';
 import { t } from '../i18n-more.js';
 import { type Lang } from '../i18n.js';
 import { peopleError } from '../model/people.js';
-import type { AppSource, LinkInfo } from '../model/source.js';
+import type { AppSource } from '../model/source.js';
+import type { LinkInfo } from '../model/source-people.js';
 import { AuthPage } from './auth-page.js';
 
 /** Shortest password the server takes (core `PASSWORD_LENGTH`). */

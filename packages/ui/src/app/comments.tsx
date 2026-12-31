@@ -14,7 +14,7 @@ import { Avatar, ErrorState, Spinner } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { type Member } from '../model/source.js';
-import { commentModels, inZone } from '../model/views.js';
+import { commentModels, inZone } from '../model/form-view.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 

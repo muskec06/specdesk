@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DocLike } from '../model/source.js';
-import { loadFormView } from '../model/views.js';
+import { loadFormView } from '../model/form-view.js';
 import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
 import { renderForm } from '../text/render.js';
 import { App } from './app.js';

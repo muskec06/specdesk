@@ -3,7 +3,8 @@
 import { loadSpec } from '@specdesk/spec';
 import { expect, it } from 'vitest';
 import { renderForm } from '../text/render.js';
-import { formView, type ViewOptions } from './views.js';
+import { formView } from './form-view.js';
+import type { ViewOptions } from './views.js';
 
 const { model } = loadSpec([
   { path: 'app.yaml', text: 'app: feast\nlanguages: [en, tr]\nroles: [cook]\n' },

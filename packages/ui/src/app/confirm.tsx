@@ -8,7 +8,7 @@ import { Input } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-account.js';
 import { stepError } from '../model/account.js';
-import type { ConfirmSource } from '../model/source.js';
+import type { ConfirmSource } from '../model/source-people.js';
 import { useApp } from './context.js';
 
 export function ConfirmDialog({

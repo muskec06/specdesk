@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** What every part of the record service stands on: the tables of the spec, rights, reading one record, rows of tables, the audit entry. */
+import {
+  hiddenFields,
+  mayReadField,
+  mayWriteField,
+  modelFor,
+  type ObjectDef,
+  type Operation,
+  type SpecModel,
+} from '@specdesk/spec';
+import { ident, join, sql, type Sql } from '../db/sql.js';
+import type { Db, Row } from '../db/types.js';
+import { publishLive, rowOf } from '../live/live.js';
+import { createNotifier } from '../notify/notify.js';
+import { queueWebhooks } from '../notify/webhook.js';
+import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
+import { diffRecords, writeAudit, type AuditAction } from './audit.js';
+import { rowCondition } from './conditions.js';
+import { DataError } from './errors.js';
+import { access, checkLimits, demand, withinLimits, type Access } from './permissions.js';
+import type { Ctx, Doc, Input, OpenRecords, ServiceOptions } from './record-types.js';
+import { isUuid, uuidv7 } from './uuid.js';
+import { type FieldIssue } from './validate.js';
+
+export const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
+
+export const physicals = new WeakMap<SpecModel, PhysicalSchema>();
+
+/** The physical schema of a model, built once (hooks create services per write). */
+export function physicalOf(model: SpecModel): PhysicalSchema {
+  let p = physicals.get(model);
+  if (!p) physicals.set(model, (p = toPhysical(model)));
+  return p;
+}
+
+export interface ObjectInfo {
+  def: ObjectDef;
+  table: Table;
+  /** Writable scalar fields of the parent table. */
+  fields: Set<string>;
+  /** Table field name → child table. */
+  children: Map<string, Table>;
+}
+
+/** A list (files, options) goes to its JSON column as JSON: the driver would write `{a,b}`. */
+export const stored = (v: unknown): unknown => (Array.isArray(v) ? JSON.stringify(v) : v);
+
+export function visible(row: Row, extra: readonly string[] = []): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(row)) if (!HIDDEN.has(k) && !extra.includes(k)) out[k] = v;
+  return out;
+}
+
+export const unseen =
+  (ctx: Ctx, def: ObjectDef) =>
+  (field: string): boolean =>
+    def.fields.some((f) => f.name === field && !mayReadField(f, ctx.roles));
+
+/** Explains why an update/remove matched no row: stale version or missing record. */
+export async function missingOrConflict(
+  db: Db,
+  ctx: Ctx,
+  table: Sql,
+  object: string,
+  id: string,
+  version: number | undefined,
+  scope: Sql,
+): Promise<never> {
+  const [cur] = await db.query<{ version: number }>(
+    sql`SELECT version FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`,
+  );
+  if (cur && version !== undefined && cur.version !== version) {
+    throw new DataError(
+      object,
+      'DA004',
+      `record ${id} is at version ${cur.version}, not ${version}`,
+    );
+  }
+  throw new DataError(object, 'DA003', `record ${id} not found`);
+}
+
+/** Runs a statement and turns PostgreSQL constraint errors into DataErrors. */
+export async function guard<T>(
+  t: Table,
+  target: string,
+  fn: () => Promise<T>,
+  /** A field the caller cannot read: what its values are is not said by its name. */
+  hidden: (field: string) => boolean = () => false,
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const err = e as { code?: string; column?: string; constraint?: string; message?: string };
+    const byConstraint = (suffix: string): string | undefined =>
+      t.columns.find((c) =>
+        suffix === 'fk' ? c.references?.name === err.constraint : c.check?.name === err.constraint,
+      )?.name ??
+      t.indexes
+        .find((i) => i.name === err.constraint)
+        ?.columns.filter((c) => c !== 'tenant_id')
+        .join(',');
+    const at = (field: string | undefined): string => (field ? `${target}.${field}` : target);
+    switch (err.code) {
+      case '23502':
+        throw new DataError(at(err.column), 'DA011', `'${err.column ?? '?'}' is required`);
+      case '23503': {
+        const f = byConstraint('fk');
+        throw new DataError(at(f), 'DA012', `linked record for '${f ?? '?'}' not found`);
+      }
+      case '23514': {
+        const f = byConstraint('chk');
+        throw new DataError(
+          at(f),
+          'DA013',
+          `value of '${f ?? '?'}' breaks rule ${err.constraint ?? ''}`.trim(),
+        );
+      }
+      case '23505': {
+        const f = byConstraint('uq');
+        const group = f?.split(',') ?? [];
+        if (group.some(hidden))
+          throw new DataError(target, 'DA014', 'a value or values together are already used');
+        // It stands at the first field; the words name them all.
+        if (group.length > 1)
+          throw new DataError(
+            at(group[0]),
+            'DA014',
+            `values of '${group.join(', ')}' are already used together`,
+          );
+        throw new DataError(at(f), 'DA014', `value of '${f ?? '?'}' is already used`);
+      }
+      case '22P02':
+      case '22003':
+      case '22007':
+      case '22008':
+        throw new DataError(target, 'DA015', (err.message ?? '').split('\n')[0]!);
+      case '40P01': // two saves that wait for each other; PostgreSQL ended this one
+        throw new DataError(target, 'DA004', 'saved by someone else at the same moment; try again');
+      case '54000': // a text longer than an index entry can be
+        throw new DataError(target, 'DA013', 'a text is too long for an indexed field');
+      default:
+        throw e;
+    }
+  }
+}
+
+export function createRecordBase(
+  db: Db,
+  model: SpecModel,
+  opts: ServiceOptions,
+  createRecordService: OpenRecords,
+) {
+  const setup = opts;
+
+  const clock = opts.clock ?? (() => new Date());
+
+  const notifier = opts.notifier ?? createNotifier();
+
+  const may = (ctx: Ctx, def: ObjectDef, op: Operation) => {
+    checkLimits(ctx, def.name, op);
+    return demand(def, ctx.roles, op);
+  };
+
+  /** What the caller may read of an object they reach through a link; a key's limits hold too. */
+  const readOf = (ctx: Ctx, def: ObjectDef): Access =>
+    withinLimits(ctx, def.name, 'read') ? access(def, ctx.roles, 'read') : 'none';
+
+  const physical: PhysicalSchema = physicalOf(model);
+
+  const S = physical.schema;
+
+  const app = model.app.name;
+
+  const audit = async (
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    recordId: string,
+    action: AuditAction,
+    before: Row | undefined,
+    after: Row | undefined,
+    transition?: string,
+    /** The row of a delete, which the audit entry does not carry. */
+    gone?: Row,
+  ): Promise<void> => {
+    await writeAudit(tx, {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      app,
+      object,
+      recordId,
+      action,
+      ...(transition === undefined ? {} : { transition }),
+      ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
+      ...(ctx.behalf ? { behalfOf: ctx.behalf } : {}),
+      ...(ctx.import ? { importId: ctx.import } : {}),
+      changes: diffRecords(info(object).def, before, after),
+    });
+    // An approval is not the transition it is for.
+    const event = action === 'approval' ? action : (transition ?? action);
+    await publishLive(tx, {
+      tenant: ctx.tenantId,
+      app,
+      object,
+      id: recordId,
+      kind: 'record',
+      action: event,
+      by: ctx.userId ?? null,
+      ...(await rowOf(tx, info(object).def, [after, before, gone])),
+    });
+    // Webhooks (faz-11/02) are queued with the change: sent only if it commits.
+    if (model.app.webhooks?.length)
+      await queueWebhooks(tx, model, {
+        tenantId: ctx.tenantId,
+        object,
+        event,
+        id: recordId,
+        ...(after ? { record: after } : {}),
+      });
+  };
+
+  const objects = new Map<string, ObjectInfo>();
+
+  for (const t of physical.tables) {
+    if (t.parent) continue;
+    objects.set(t.name, {
+      def: model.objects.find((o) => o.name === t.name)!,
+      table: t,
+      fields: new Set(t.columns.filter((c) => !c.system).map((c) => c.name)),
+      children: new Map(
+        physical.tables.filter((c) => c.parent?.table === t.name).map((c) => [c.parent!.field, c]),
+      ),
+    });
+  }
+
+  const info = (object: string): ObjectInfo => {
+    const o = objects.get(object);
+    if (!o) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+    return o;
+  };
+
+  const ref = (t: Table): Sql => sql`${ident(S, t.name)}`;
+
+  /** Row condition for an access level (D-195), appended to a WHERE. */
+  const rowScope = (ctx: Ctx, o: ObjectInfo, a: Access): Sql => {
+    const c = rowCondition(o.def, o.table, a, { userId: ctx.userId });
+    return c ? sql` AND ${c}` : sql``;
+  };
+
+  /**
+   * A record just written must meet the `where` rule that let the caller write it (PE004), so
+   * nobody creates a record in, or moves one to, rows outside their rule.
+   */
+  async function checkRowRule(tx: Db, ctx: Ctx, o: ObjectInfo, id: string, op: Operation) {
+    const a = access(o.def, ctx.roles, op);
+    if (typeof a === 'string' || a.every((x) => x.where === undefined)) return;
+    const [row] = await tx.query(
+      sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id}${rowScope(ctx, o, a)}`,
+    );
+    if (!row)
+      throw new DataError(
+        o.def.name,
+        'PE004',
+        `the record would be outside the rows you may ${op}`,
+        { hint: `your rule: ${a.flatMap((x) => x.where ?? []).join(' or ')}` },
+      );
+  }
+
+  /** The object as the caller sees it: without the fields they cannot read (D-196). */
+  const seenBy = (ctx: Ctx, def: ObjectDef): ObjectDef =>
+    modelFor(model, ctx.roles).objects.find((x) => x.name === def.name)!;
+
+  /** Drops the fields the caller cannot read from records on their way out. */
+  const shownTo = (ctx: Ctx, def: ObjectDef): (<T extends Row>(doc: T) => T) => {
+    const hidden = new Set(hiddenFields(def, ctx.roles));
+    if (!hidden.size) return (doc) => doc;
+    return (doc) =>
+      Object.fromEntries(Object.entries(doc).filter(([k]) => !hidden.has(k))) as typeof doc;
+  };
+
+  /** Fields the caller may not set: unknown when they cannot read them, else DV009. */
+  const fieldIssues = (ctx: Ctx, def: ObjectDef, input: Input): FieldIssue[] =>
+    def.fields.flatMap((f): FieldIssue[] => {
+      if (!Object.hasOwn(input, f.name) || mayWriteField(f, ctx.roles)) return [];
+      const target = `${def.name}.${f.name}`;
+      if (!mayReadField(f, ctx.roles))
+        throw new DataError(target, 'DA002', `unknown field '${f.name}'`);
+      if (f.readonly || f.computed !== undefined) return []; // reported by the validation
+      const message = `'${f.name}' can be set by ${(f.write ?? f.read)!.join(', ')} only`;
+      return [{ target, code: 'DV009', message }];
+    });
+
+  const checkId = (object: string, id: string): void => {
+    if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
+  };
+
+  /** Splits input into parent columns and child row arrays; rejects unknown keys. */
+  function split(
+    object: string,
+    o: ObjectInfo,
+    input: Input,
+  ): { cols: [string, unknown][]; children: [Table, Input[]][] } {
+    const cols: [string, unknown][] = [];
+    const children: [Table, Input[]][] = [];
+    for (const [k, v] of Object.entries(input)) {
+      if (o.fields.has(k)) cols.push([k, v]);
+      else if (o.children.has(k)) {
+        if (!Array.isArray(v))
+          throw new DataError(`${object}.${k}`, 'DA015', `'${k}' must be a list of rows`);
+        children.push([o.children.get(k)!, v as Input[]]);
+      } else throw new DataError(`${object}.${k}`, 'DA002', `unknown field '${k}'`);
+    }
+    return { cols, children };
+  }
+
+  async function writeChildren(
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    parentId: string,
+    t: Table,
+    rows: Input[],
+  ): Promise<void> {
+    const field = t.parent!.field;
+    const allowed = new Set(t.columns.filter((c) => !c.system).map((c) => c.name));
+    await tx.query(
+      sql`DELETE FROM ${ref(t)} WHERE parent_id = ${parentId} AND tenant_id = ${ctx.tenantId}`,
+    );
+    for (const [i, row] of rows.entries()) {
+      const names = ['id', 'tenant_id', 'parent_id', 'idx'];
+      const values: unknown[] = [
+        isUuid(row['id']) ? row['id'] : uuidv7(),
+        ctx.tenantId,
+        parentId,
+        i,
+      ];
+      for (const [k, v] of Object.entries(row)) {
+        if (k === 'id' || k === 'idx') continue;
+        if (!allowed.has(k))
+          throw new DataError(`${object}.${field}[${i}].${k}`, 'DA002', `unknown field '${k}'`);
+        names.push(k);
+        values.push(stored(v));
+      }
+      await guard(t, `${object}.${field}[${i}]`, () =>
+        tx.query(
+          sql`INSERT INTO ${ref(t)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
+        ),
+      );
+    }
+  }
+
+  /** Records of the object may be replaced by corrected ones: it has the columns of D-250. */
+  const amends = (o: ObjectInfo): boolean => o.def.workflow?.amend !== undefined;
+
+  async function read(
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    id: string,
+    scope: Sql = sql``,
+  ): Promise<Doc | undefined> {
+    const o = info(object);
+    const [row] = await tx.query(
+      sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`,
+    );
+    if (!row) return undefined;
+    const doc = visible(row) as Doc;
+    for (const [field, t] of o.children) {
+      const rows = await tx.query(
+        sql`SELECT * FROM ${ref(t)} WHERE parent_id = ${id} ORDER BY idx`,
+      );
+      doc[field] = rows.map((r) => visible(r));
+    }
+    return doc;
+  }
+
+  return {
+    db,
+    model,
+    opts,
+    createRecordService,
+    setup,
+    clock,
+    notifier,
+    may,
+    readOf,
+    physical,
+    S,
+    app,
+    audit,
+    objects,
+    info,
+    ref,
+    rowScope,
+    checkRowRule,
+    seenBy,
+    shownTo,
+    fieldIssues,
+    checkId,
+    split,
+    writeChildren,
+    amends,
+    read,
+  };
+}
+
+export type RecordBase = ReturnType<typeof createRecordBase>;

@@ -32,7 +32,6 @@ import { SourceError, type ApiIssue, type DocLike, type OldNames } from '../mode
 import {
   formView,
   farOfForm,
-  fieldAt,
   loadFormData,
   loadFormFar,
   loadRelated,
@@ -41,8 +40,8 @@ import {
   type FormSectionModel,
   type FormViewModel,
   type TransitionModel,
-  fmtOf,
-} from '../model/views.js';
+} from '../model/form-view.js';
+import { fieldAt, fmtOf } from '../model/views.js';
 import { Activity } from './activity.js';
 import { Approvals } from './approvals.js';
 import { lazyPage } from './lazy-page.js';

@@ -40,7 +40,9 @@ import { signed } from '../model/marks.js';
 import { readings, signalChart, type Reading } from '../model/signal-values.js';
 import { signedCells, type ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
-import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
+import type { Column, NavGroup } from '../model/views.js';
+import type { FormField, FormViewModel } from '../model/form-view.js';
+import type { ListViewModel } from '../model/list-view.js';
 
 /** Visible width of text (code points; enough for Latin and Turkish text). */
 const width = (s: string): number => [...s].length;

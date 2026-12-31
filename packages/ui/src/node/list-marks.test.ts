@@ -13,7 +13,7 @@ import {
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { loadDashboard } from '../model/dashboard.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { renderList } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

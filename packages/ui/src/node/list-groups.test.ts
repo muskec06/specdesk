@@ -14,7 +14,8 @@ import {
 import { loadSpec, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadDashboard } from '../model/dashboard.js';
-import { loadFormFar, loadFormView, loadListView } from '../model/views.js';
+import { loadFormFar, loadFormView } from '../model/form-view.js';
+import { loadListView } from '../model/list-view.js';
 import { renderList } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

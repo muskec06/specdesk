@@ -4,7 +4,8 @@ import { loadSpec, type Field } from '@specdesk/spec';
 import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createHttpSource, SourceError, type PublicForm } from '../model/source.js';
+import { createHttpSource } from '../model/http-source.js';
+import { SourceError, type PublicForm } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 

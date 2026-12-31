@@ -4,12 +4,8 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  SourceError,
-  type Organisation,
-  type TakeOutFile,
-  type TakeOutSource,
-} from '../model/source.js';
+import { SourceError, type Organisation } from '../model/source.js';
+import type { TakeOutFile, TakeOutSource } from '../model/source-people.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 

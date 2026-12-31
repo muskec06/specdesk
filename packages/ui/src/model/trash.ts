@@ -4,7 +4,8 @@ import type { Field, ObjectDef, SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, recordTitle } from './format.js';
 import { SourceError, type DataSource, type DocLike } from './source.js';
-import { fmtOf, loadListView, objectDef, type ViewOptions } from './views.js';
+import { fmtOf, objectDef, type ViewOptions } from './views.js';
+import { loadListView } from './list-view.js';
 import { sayIssueAt, sayProblems } from './say-error.js';
 
 const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;

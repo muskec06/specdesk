@@ -39,19 +39,21 @@ import { filterTargets, filterText } from '../model/filter-text.js';
 import { type ViewColumn } from '../model/source.js';
 import {
   AS,
-  copyHref,
   findView,
   listQuery,
   listViews,
-  loadListView,
   loadTitles,
-  type ListGroupModel,
   type Cell,
   type Column,
-  type ListDraft,
-  type ListViewModel,
   type ViewTab,
 } from '../model/views.js';
+import { copyHref } from '../model/form-view.js';
+import {
+  loadListView,
+  type ListGroupModel,
+  type ListDraft,
+  type ListViewModel,
+} from '../model/list-view.js';
 import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { lazyPage } from './lazy-page.js';

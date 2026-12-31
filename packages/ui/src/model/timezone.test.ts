@@ -6,7 +6,7 @@ import { loadCalendarView, reschedule } from './calendar.js';
 import { clockText, clockValue, zoneCity } from './clock.js';
 import { loadDashboard } from './dashboard.js';
 import type { DataSource, DocLike } from './source.js';
-import { assignmentModels, formStart, formView, inZone } from './views.js';
+import { assignmentModels, formStart, formView, inZone } from './form-view.js';
 
 const spec = (zone: string): SpecModel =>
   loadSpec([

@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { emailVersions, emailWhen } from '../model/email-rules.js';
-import type { EmailRulesSource } from '../model/source.js';
+import type { EmailRulesSource } from '../model/source-people.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 

@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadDashboard } from '../model/dashboard.js';
 import type { DataSource, SavedFilter } from '../model/source.js';
 import type { StripModel } from '../model/status.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { renderDashboard, renderList } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 

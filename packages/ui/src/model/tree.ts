@@ -7,12 +7,11 @@ import {
   findView,
   listColumns,
   listQuery,
-  listView,
   loadShown,
   objectDef,
-  type ListViewModel,
   type ViewOptions,
 } from './views.js';
+import { listView, type ListViewModel } from './list-view.js';
 
 /** Rows asked for at once of one level. */
 export const TREE_PAGE = 100;

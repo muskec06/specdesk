@@ -9,7 +9,7 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-account.js';
 import { label, t as uiText } from '../i18n.js';
 import { stepError } from '../model/account.js';
-import type { KeepingRule, PersonalSource } from '../model/source.js';
+import type { KeepingRule, PersonalSource } from '../model/source-people.js';
 import { useApp } from './context.js';
 
 const KEY = ['keeping'];

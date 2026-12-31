@@ -19,7 +19,7 @@ import { OwnVersions, putRow, rowOf, sameValue } from '../model/cells.js';
 import { formatValue } from '../model/format.js';
 import { sayProblems } from '../model/say-error.js';
 import { SourceError, type DocLike } from '../model/source.js';
-import type { ListViewModel } from '../model/views.js';
+import type { ListViewModel } from '../model/list-view.js';
 import { useApp } from './context.js';
 import { useUndo } from './undo.js';
 import { Widget, toApi } from './widgets.js';

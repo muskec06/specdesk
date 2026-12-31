@@ -3,7 +3,8 @@
 import { type Field, type SpecModel } from '@specdesk/spec/browser';
 import { marksFor } from './marks.js';
 import type { DataSource, DocLike } from './source.js';
-import { findView, listView, loadShown, type ListViewModel, type ViewOptions } from './views.js';
+import { findView, loadShown, type ViewOptions } from './views.js';
+import { listView, type ListViewModel } from './list-view.js';
 
 type Row = ListViewModel['rows'][number];
 

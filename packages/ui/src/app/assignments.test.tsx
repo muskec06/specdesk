@@ -6,10 +6,10 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assignedToMe, toggleAssigned } from '../model/filters.js';
 import type { AssignmentItem, DocLike } from '../model/source.js';
-import { assignmentModels, loadFormView } from '../model/views.js';
+import { assignmentModels, loadFormView } from '../model/form-view.js';
 import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
 import { renderForm, renderList } from '../text/render.js';
-import { loadListView } from '../model/views.js';
+import { loadListView } from '../model/list-view.js';
 import { App } from './app.js';
 
 let model: SpecModel;

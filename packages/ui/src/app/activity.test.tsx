@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { activityModels } from '../model/activity.js';
 import { loadDashboard } from '../model/dashboard.js';
 import type { AuditEntry, DocLike, LiveChange, TimelineEvent } from '../model/source.js';
-import { loadFormView } from '../model/views.js';
+import { loadFormView } from '../model/form-view.js';
 import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
 import { renderDashboard, renderForm } from '../text/render.js';
 import { App } from './app.js';

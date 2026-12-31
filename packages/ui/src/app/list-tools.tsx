@@ -5,7 +5,7 @@ import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
-import { savedKey, type ListDraft, type ListViewModel } from '../model/views.js';
+import { savedKey, type ListDraft, type ListViewModel } from '../model/list-view.js';
 import { useApp } from './context.js';
 import { sayProblem } from '../model/say-error.js';
 

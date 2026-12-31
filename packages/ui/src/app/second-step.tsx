@@ -13,7 +13,8 @@ import { t } from '../i18n-account.js';
 import type { Lang } from '../i18n.js';
 import { stepError, stepView } from '../model/account.js';
 import { qrPath } from '../model/qr.js';
-import type { AppSource, Me, SecondStepSource } from '../model/source.js';
+import type { AppSource, Me } from '../model/source.js';
+import type { SecondStepSource } from '../model/source-people.js';
 import { AuthPage } from './auth-page.js';
 import { useApp } from './context.js';
 

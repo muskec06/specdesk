@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { Icon } from '../components/icon.js';
-import type { ListViewModel } from '../model/views.js';
+import type { ListViewModel } from '../model/list-view.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
 import { SmallPicture } from './small-picture.js';

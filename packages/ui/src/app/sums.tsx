@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ReactNode } from 'react';
 import { cn } from '../cn.js';
-import type { Column, ListViewModel } from '../model/views.js';
+import type { Column } from '../model/views.js';
+import type { ListViewModel } from '../model/list-view.js';
 
 type Cells = Record<string, string>;
 type Totals = NonNullable<ListViewModel['totals']>;

@@ -15,7 +15,7 @@ import { indexedDbKeepStore } from './model/keep-store.js';
 import { createDrafts, indexedDbDraftStore } from './model/drafts.js';
 import { keepingSource } from './model/keeping.js';
 import { forgetRecords } from './model/recent.js';
-import { createHttpSource } from './model/source.js';
+import { createHttpSource } from './model/http-source.js';
 
 // App component views (components/<name>.tsx) run on this React (D-153).
 shareModules(

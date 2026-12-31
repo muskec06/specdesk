@@ -40,7 +40,8 @@ import {
 import { addPeriods, periodStart } from '@specdesk/spec/browser';
 import { dayRange, periodRange } from './periods.js';
 import type { DataSource } from './source.js';
-import { fieldAt, inZone, objectDef, type ViewOptions } from './views.js';
+import { fieldAt, objectDef, type ViewOptions } from './views.js';
+import { inZone } from './form-view.js';
 
 export interface PageFilterModel {
   name: string;

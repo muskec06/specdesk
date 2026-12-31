@@ -8,7 +8,8 @@ import { formatValue, percentText } from './format.js';
 import { SHARE_FIELD, measureName, reportField } from './report.js';
 import { limitWords } from './peers.js';
 import type { DataSource, WatchItem } from './source.js';
-import { findView, fmtOf, inZone, loadTitles, type ViewOptions } from './views.js';
+import { findView, fmtOf, loadTitles, type ViewOptions } from './views.js';
+import { inZone } from './form-view.js';
 import { AT } from './proposals.js';
 import { silencedText } from './silence.js';
 

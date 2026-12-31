@@ -15,7 +15,7 @@ import { t } from '../i18n-more.js';
 import { LANG_NAMES, appLangs, type Lang } from '../i18n.js';
 import { peopleError, peopleView, personHistory, type PersonRow } from '../model/people.js';
 import { roleLabel } from '../model/role-label.js';
-import type { LinkResult, PersonItem } from '../model/source.js';
+import type { LinkResult, PersonItem } from '../model/source-people.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
 import { SignInRulesButton, SignInsDialog } from './sign-in-rules.js';

@@ -9,7 +9,7 @@ import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { t } from '../i18n-more.js';
 import type { Lang } from '../i18n.js';
-import type { FormField } from '../model/views.js';
+import type { FormField } from '../model/form-view.js';
 import { usePhone } from './phone.js';
 import { Widget, editableField } from './widgets.js';
 import { sayError } from '../model/say-error.js';

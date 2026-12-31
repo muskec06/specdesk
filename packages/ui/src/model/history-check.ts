@@ -5,7 +5,8 @@ import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { faultText } from './activity.js';
 import { when } from './account.js';
-import type { DataSource, HistoryCheckState } from './source.js';
+import type { DataSource } from './source.js';
+import type { HistoryCheckState } from './source-people.js';
 
 export interface HistoryCheckModel {
   title: string;

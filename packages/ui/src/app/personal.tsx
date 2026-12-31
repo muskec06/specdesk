@@ -10,7 +10,7 @@ import { Checkbox, Input } from '../components/fields.js';
 import { t } from '../i18n-account.js';
 import { label, t as uiText } from '../i18n.js';
 import { stepError } from '../model/account.js';
-import type { Erased, PersonalFound, PersonalHit, PersonalRef } from '../model/source.js';
+import type { Erased, PersonalFound, PersonalHit, PersonalRef } from '../model/source-people.js';
 import { useApp } from './context.js';
 import { save } from './save.js';
 import { KeepingTimes } from './keeping.js';
