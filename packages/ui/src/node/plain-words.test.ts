@@ -253,8 +253,8 @@ it('says the usual mistakes in plain words, in both languages', async () => {
     [
       'full course',
       () => book({ course_ref: open.id }),
-      'Course: Pottery does not allow it. Seats left: At least 0.',
-      'Kurs: Pottery buna izin vermiyor. Boş yer: En az 0 olmalı.',
+      'Course: Pottery does not allow it. Seats left: At least 0. Now 0, it would be -1.',
+      'Kurs: Pottery buna izin vermiyor. Boş yer: En az 0 olmalı. Şu an 0, -1 olurdu.',
     ],
     [
       'used name',

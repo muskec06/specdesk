@@ -36,6 +36,11 @@ Phase 43 (moving in and moving on):
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.
   `specdesk types` knows the names of the steps (run it again: HK004 says so), and `check` tells a wrong one. Whoever writes the state itself is told the call.
 - Hooks that run one another without end are stopped with a message, 50 deep.
+- Words where people stumbled: a filter on a link shows how to ask by name (`landlord.name=Ahmet Yılmaz`), and `render` prints hints. A sum of a sum (SD055)
+  shows the fields to write, a formula cut at its comma in `{ }` says it needs quotes, and `schema` names the objects of the platform.
+- A limit that is passed (DV028) says what there is now and what it would be. A field that is not for somebody says so, in place of "Reload the page".
+- `data` takes a day as an import does (`05.01.2027 15:00`), and `--columns record_name`. A dry run names records by their title and links by what they lead to;
+  records without a number are called by their title, with the id beside it.
 
 Phase 42 (what the clinic missed):
 

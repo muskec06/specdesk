@@ -12,6 +12,7 @@ import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
   OPERATIONS,
+  BUILTIN_OBJECTS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
   TEXT_FORMATS,
@@ -103,7 +104,7 @@ export function schemaSummary(): string {
     'hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks',
     QUERY_SYNTAX,
     'names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data',
-    `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
+    `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; objects: ${BUILTIN_OBJECTS.join(', ')}, prefix ${RESERVED_OBJECT_PREFIX}`,
   ].join('\n');
 }
 

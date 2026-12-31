@@ -98,7 +98,8 @@ function chosen(
         return f;
       })
     : every;
-  const columns = asked?.filter((c) => !mine(c));
+  // The name of the record goes in front of every row anyway.
+  const columns = asked?.filter((c) => !mine(c) && c !== 'record_name');
   const fields = columns
     ? columns.map((c) => {
         // What a list shows over links (`session.course.name`) goes out with it.

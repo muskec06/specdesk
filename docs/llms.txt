@@ -1,15 +1,15 @@
 # specdesk — agent guide
 
-Business apps from YAML spec files plus small TypeScript hooks for logic. The platform derives
-the database, REST API and UI: never hand-write tables, routes or screens.
+Business apps from YAML spec files plus TypeScript hooks for logic. The platform derives
+the database, API and UI: never hand-write tables, routes or screens.
 
 ## App layout
 - app.yaml: `app`, `roles: [..]`, `currency`, optional `jobs:`; change it with spec_patch
-- objects/<object>.yaml: `object`, `fields`, `permissions` (role: all | [read, create, ...]),
+- objects/<object>.yaml (not user, tenant): `object`, `fields`, `permissions` (role: all | [read, create, ...]),
   optional `hooks`, `workflow`, `naming`, `title_field`
 - views/<object>.yaml: `object`, `views: {list: {type: list, columns: [..]}, ..}` (also form, kanban,
   calendar, master_detail, report, print); optional: defaults exist
-- views/_app.yaml: `menu: [{items: [<object>]}]`, pages; others are listed anyway
+- views/_app.yaml: `menu: [{items: [<object>]}]`, pages; others are listed
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop

@@ -84,6 +84,9 @@ function tokenize(src: string): Tok[] {
 
 // ---- parser (precedence: or < and < not < comparison < + - < * / < unary -) ----
 
+/** YAML ends an unquoted text in `{ ... }` at its first comma. */
+export const CUT_FORMULA = "in { ... } a formula with a comma goes in quotes: 'add_months(day, 1)'";
+
 export function parseExpr(src: string): Expr {
   const toks = tokenize(src);
   let p = 0;
@@ -92,15 +95,20 @@ export function parseExpr(src: string): Expr {
   const isOp = (v: string) => peek().t === 'op' && peek().v === v;
   const isWord = (v: string) => peek().t === 'id' && peek().v === v;
   const expect = (v: string) => {
-    if (!isOp(v)) fail(`expected '${v}'`);
+    if (!isOp(v))
+      fail(
+        `expected '${v}'`,
+        v === ')' && peek().t === 'end' ? `close it; ${CUT_FORMULA}` : undefined,
+      );
     next();
   };
-  function fail(msg: string): never {
+  function fail(msg: string, hint?: string): never {
     const t = peek();
     throw new ExprError(
       'EX001',
       t.pos + 1,
       t.t === 'end' ? `${msg} at the end` : `${msg}, got '${t.v}'`,
+      hint,
     );
   }
 

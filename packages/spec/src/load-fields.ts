@@ -362,7 +362,9 @@ export function checkObjects(objects: ParsedObject[], app: AppInput | undefined)
         `object name '${name}' uses reserved prefix '${RESERVED_OBJECT_PREFIX}'`,
       );
     } else if ((BUILTIN_OBJECTS as readonly string[]).includes(name)) {
-      o.src.diag('SD032', ['object'], `object name '${name}' is a platform object`);
+      o.src.diag('SD032', ['object'], `object name '${name}' is a platform object`, {
+        hint: `rename it: ${BUILTIN_OBJECTS.join(' and ')} are the platform's own`,
+      });
     }
     const first = byName.get(name);
     if (first) {
@@ -607,6 +609,34 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
   scan(o.fields);
 }
 
+/** How a sum of a field that is worked out from sums is written: its parts, joined on this side. */
+function partsHint(
+  f: ParsedField,
+  object: string,
+  fields: readonly ParsedField[],
+  name: string,
+): string {
+  const plain = 'count or sum a field the record has by itself';
+  const text = fields.find((x) => x.name === name)?.def as { computed?: string } | undefined;
+  if (text?.computed === undefined || rollupInput(f).sum === undefined) return plain;
+  let refs: string[];
+  try {
+    refs = [...new Set(exprRefs(parseExpr(text.computed)))];
+  } catch {
+    return plain; // told at the formula
+  }
+  const parts = refs.flatMap((r) => {
+    const from = fields.find((x) => x.name === r);
+    const { sum } = from ? rollupInput(from) : {};
+    return from && (sum !== undefined || countBehind(fields, r) === undefined)
+      ? [`${r}: { type: ${f.def.type}, sum: ${sum ?? `${object}.${r}`} }`]
+      : [];
+  });
+  return parts.length < refs.length
+    ? plain
+    : `sum its parts here, each by a link to this object: ${parts.join(', ')}; then ${f.name}: { type: ${f.def.type}, computed: '${text.computed}' }`;
+}
+
 /** SD055: `count: <object>` and `sum: <object>.<field>` (D-279). */
 function checkRollups(
   o: ParsedObject,
@@ -668,7 +698,7 @@ function checkRollups(
       if (count === undefined) return;
       const what =
         count === name ? `counts records itself` : `is computed from the count '${count}'`;
-      bad(at, `${object}.${name} ${what}`, 'count or sum a field the record has by itself');
+      bad(at, `${object}.${name} ${what}`, partsHint(f, object, fields, name));
     };
     if (field !== undefined) {
       const from = fields.find((x) => x.name === field);

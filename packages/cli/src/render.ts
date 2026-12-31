@@ -146,6 +146,12 @@ import type { CliResult } from './index.js';
 export const RENDER_USAGE =
   'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>] | --server <url>] [--as <role>] [--lang en|tr]';
 
+/** What the server refuses, with its hint: whoever typed the address reads both. */
+const refused = (e: SourceError): CliResult => {
+  const hints = [...new Set(e.issues.flatMap((i) => (i.hint ? [`  hint: ${i.hint}`] : [])))];
+  return { code: 1, stdout: [...e.lines(), ...hints].join('\n'), stderr: '' };
+};
+
 const usage = (message: string, hint = RENDER_USAGE.replace('usage: ', '')): CliResult => ({
   code: 2,
   stdout: '',
@@ -405,7 +411,7 @@ export async function renderCommand(
     try {
       ctx = await server.who();
     } catch (e) {
-      if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };
+      if (e instanceof SourceError) return refused(e);
       throw e;
     }
   } else if (real) {
@@ -765,7 +771,7 @@ export async function renderCommand(
     if ('stdout' in form) return form;
     return { code: 0, stdout: renderForm(form, lang), stderr: '' };
   } catch (e) {
-    if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };
+    if (e instanceof SourceError) return refused(e);
     throw e;
   } finally {
     await db.close();

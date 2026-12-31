@@ -136,7 +136,24 @@ describe('platform objects', () => {
       { path: 'objects/user.yaml', text: 'object: user\nfields:\n  name: text\n' },
     ]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "objects/user.yaml:1 SD032 object name 'user' is a platform object\n  hint: rename it; the platform defines this name itself",
+      "objects/user.yaml:1 SD032 object name 'user' is a platform object\n  hint: rename it: user and tenant are the platform's own",
+    ]);
+  });
+});
+
+describe('a formula without quotes in { }', () => {
+  it('says why it is cut at its comma', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/lease.yaml',
+        text: 'object: lease\nfields:\n  first: date\n  last: { type: date, computed: add_months(first, 12) - 1 }\n',
+      },
+    ]);
+    const quotes = "in { ... } a formula with a comma goes in quotes: 'add_months(day, 1)'";
+    expect(r.diagnostics.map((d) => [d.code, d.hint])).toEqual([
+      ['EX001', `close it; ${quotes}`],
+      ['SD010', quotes],
     ]);
   });
 });
@@ -295,7 +312,7 @@ describe('computed expressions', () => {
           '  g: { type: money, computed: "total(lines.amount)" }\n',
       ),
     ).toEqual([
-      "objects/doc.yaml:9 EX001 expected ')' at the end (col 17)\n  hint: fix the expression at the given column",
+      "objects/doc.yaml:9 EX001 expected ')' at the end (col 17)\n  hint: close it; in { ... } a formula with a comma goes in quotes: 'add_months(day, 1)'",
       "objects/doc.yaml:10 EX002 unknown field 'totl' (col 1)\n  hint: a text needs quotes: 'totl'; fields: lines, a, b, c, d, big, e, f, g",
       "objects/doc.yaml:11 EX003 'lines.amount' must be inside sum/min/max/avg of lines (col 1)\n  hint: wrap table values in sum/min/max/avg, count the rows with count(table)",
       "objects/doc.yaml:12 EX004 gives bool, but 'd' is money (col 1)\n  hint: use values of the type the operator or field needs",

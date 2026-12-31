@@ -91,6 +91,30 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     ]);
   });
 
+  it('shows how a sum of what is worked out from sums is written', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\ncurrency: EUR\n' },
+      {
+        path: 'objects/lease.yaml',
+        text: 'object: lease\nfields: { open: { type: money, sum: rent.open } }\n',
+      },
+      {
+        path: 'objects/rent.yaml',
+        text: 'object: rent\nfields:\n  lease: { type: link, to: lease }\n  amount: money\n  paid: { type: money, sum: payment.amount }\n  open: { type: money, computed: "amount - coalesce(paid, 0)" }\n',
+      },
+      {
+        path: 'objects/payment.yaml',
+        text: 'object: payment\nfields: { rent: { type: link, to: rent }, amount: money }\n',
+      },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.message} | ${d.hint}`)).toEqual([
+      expect.stringMatching(/^rent\.open is computed from the count 'paid' \| sum its parts here/),
+    ]);
+    expect(r.diagnostics[0]!.hint).toContain(
+      "amount: { type: money, sum: rent.amount }, paid: { type: money, sum: payment.amount }; then open: { type: money, computed: 'amount - coalesce(paid, 0)' }",
+    );
+  });
+
   it('keeps what a role may not read, and personal data, to itself', () => {
     expect(told('  sum_of: { type: money, sum: booking.price }\n')).toEqual([
       "SD048 tells about booking.price to trainer, who cannot read it | give 'sum_of' the same read roles",

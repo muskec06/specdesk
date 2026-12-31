@@ -164,6 +164,15 @@ export function parseQuery(
   const issue = (target: string, code: QueryCode, message: string, hint?: string): void => {
     issues.push({ target, code, message, hint: hint ?? QUERY_CODES[code].hint });
   };
+  /** A link takes the id; by name it is a question to the record behind it. */
+  const byName = (name: string, op: string, raw: string, to?: string): string | undefined => {
+    const target = to === undefined ? undefined : objects.find((o) => o.name === to);
+    if (!target) return undefined;
+    const title = target.fields.find((f) => f.name === target.title_field)?.name;
+    if (!title || name.split('.').length > 2) return `a link takes the id of the ${target.name}`;
+    const value = /[&#%+]/.test(raw) ? encodeURIComponent(raw) : raw;
+    return `a link takes an id; by name: ${name}.${title}${op === 'eq' ? '' : `[${op}]`}=${value}`;
+  };
   const unknownField = (target: string, name: string): void => {
     const way = rule ? [] : name.split('.').slice(0, -1);
     const other = way.reduce<ObjectDef | undefined>((at, link) => {
@@ -285,7 +294,8 @@ export function parseQuery(
     const field = linked[name] ?? filterField(object, name)!;
     const problem = filterProblem(name, field, op as FilterOp, raw);
     if (problem) {
-      issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);
+      const hint = problem.kind === 'op' || !raw ? problem.hint : byName(name, op, raw, field.to);
+      issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, hint ?? problem.hint);
       continue;
     }
     const value = (text: string): Scalar => filterValue(field, text, at)!;

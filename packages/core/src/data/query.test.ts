@@ -287,6 +287,35 @@ fields:
 });
 
 describe('dynamic values', () => {
+  it('says how a link is asked for by name', () => {
+    const { objects } = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/firm.yaml',
+        text: 'object: firm\ntitle_field: name\nfields:\n  name: text\n',
+      },
+      {
+        path: 'objects/lease.yaml',
+        text: 'object: lease\nfields: { firm: { type: link, to: firm } }\n',
+      },
+      {
+        path: 'objects/rent.yaml',
+        text: 'object: rent\nfields: { lease: { type: link, to: lease }, firm: { type: link, to: firm } }\n',
+      },
+    ]).model!;
+    const rent = objects.find((o) => o.name === 'rent')!;
+    const hint = (qs: string) => {
+      const q = parseQuery(rent, new URLSearchParams(qs), {}, objects);
+      return Array.isArray(q) ? q[0]!.hint : 'fine';
+    };
+    const by = 'a link takes an id; by name: ';
+    expect(hint('firm=Ann Lee')).toBe(`${by}firm.name=Ann Lee`);
+    expect(hint('firm[ne]=B%26B')).toBe(`${by}firm.name[ne]=B%26B`);
+    expect(hint('lease.firm=Ann')).toBe(`${by}lease.firm.name=Ann`);
+    expect(hint('lease=L-1')).toBe('a link takes the id of the lease');
+    expect(hint('firm.name=Ann Lee')).toBe('fine');
+  });
+
   it('resolve in queries and aggregates', () => {
     const now = new Date('2027-01-15T09:30:00Z');
     const p = () => new URLSearchParams('created_by=$user&due[lte]=$today+7d');

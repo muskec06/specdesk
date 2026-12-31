@@ -185,7 +185,8 @@ describe('specdesk render --text', () => {
       /^cli unknown language 'de'/,
     );
     const q = await r('--text', EXAMPLE, '/item?colour=red');
-    expect(q).toMatchObject({ code: 1, stdout: "colour QL001 unknown field 'colour'" });
+    expect(q.code).toBe(1);
+    expect(q.stdout).toMatch(/^colour QL001 unknown field 'colour'\n {2}hint: \S/);
     expect((await r('--text', EXAMPLE, '/item/@99')).stdout).toBe('item DA003 no record @99');
   }, 60_000);
 });

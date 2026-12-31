@@ -2,6 +2,7 @@
 import { COMPANY_KEYS } from './company-text.js';
 import type { z } from 'zod';
 import type { PathSeg, SourceFile } from './source.js';
+import { CUT_FORMULA } from './expr.js';
 import { UNION_HINTS } from './schema.js';
 import { describeValue, didYouMean, isPlainObject } from './util.js';
 
@@ -189,6 +190,8 @@ function report(
               (k === 'marks' && keysAt(rel).includes('measures')
                 ? "it stands on a number: measures: [{ measure: 'sum:total', marks: {..} }]"
                 : undefined) ??
+              // `computed: add_months(day, months) - 1` cut at its comma.
+              (/^[^(]*\)/.test(k) ? CUT_FORMULA : undefined) ??
               synonym(k, keysAt(rel)) ??
               didYouMean(k, keysAt(rel)) ??
               `allowed: ${keysAt(rel).join(', ')}`,

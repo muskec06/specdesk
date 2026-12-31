@@ -54,7 +54,7 @@ views (views/*.yaml) and workflow (state machine on a select): schema views|work
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month, $month+1 (first day, of the next; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset
 names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
-reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
+reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; objects: user, tenant, prefix sd_
 ```
 
 ## Views

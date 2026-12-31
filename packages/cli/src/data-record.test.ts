@@ -97,7 +97,7 @@ describe('specdesk data transition and attach', () => {
     const values = JSON.stringify({ name: 'Lathe 2' });
     const made = await copy('Lathe', '--values', values, '--dry-run');
     expect(made.stderr).toBe('');
-    expect(made.stdout).toMatch(/^added machine \S+, a copy of \S+/);
+    expect(made.stdout).toMatch(/^added machine Lathe 2 \(\S+\), a copy of Lathe \(\S+\)/);
     expect(made.stdout).toContain('  name: Lathe 2');
     expect(made.stdout).toContain('  hall: ');
     expect((await copy('Nothing')).stderr).toMatch(/DA003|no machine/);

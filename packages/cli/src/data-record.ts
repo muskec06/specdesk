@@ -19,6 +19,7 @@ import {
   HookError,
   HookFailure,
   loadHooks,
+  nameOf,
   parseQuery,
   ValidationError,
   type Db,
@@ -49,7 +50,7 @@ export const RECORD_USAGE = [
   '       specdesk data update <dir> <object> <record> --values <json> --user <email>',
   '       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)',
   '       specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)',
-  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app',
+  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
@@ -220,10 +221,16 @@ export function atServer(server: string, token: string, object: string): Where {
   };
 }
 
+/** Its number; without one its title, and the id beside it. */
+const called = (def: ObjectDef, doc: Doc): string => {
+  const name = nameOf(def, doc);
+  return name === doc.record_name ? name : `${name} (${doc.id})`;
+};
+
 /** What the record says after it: its number, and the state it is in. */
 const said = (def: ObjectDef, doc: Doc): string => {
   const state = def.workflow && doc[def.workflow.field];
-  return clean(`${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`);
+  return clean(`${def.name} ${called(def, doc)}${typeof state === 'string' ? ` is ${state}` : ''}`);
 };
 
 export const RECORD_COMMANDS = [
@@ -335,7 +342,7 @@ export async function recordCommand(
       const not = [...new Set(left.map((f) => f.name))].filter((n) => !(n in values));
       return {
         code: 0,
-        stdout: `added ${said(def, made)}, a copy of ${clean(doc.record_name)}${not.length ? `; not copied: ${not.join(', ')}` : ''}`,
+        stdout: `added ${said(def, made)}, a copy of ${clean(called(def, doc))}${not.length ? `; not copied: ${not.join(', ')}` : ''}`,
         stderr: '',
       };
     }
@@ -343,7 +350,7 @@ export async function recordCommand(
       const made = await at.amend(doc, values);
       return {
         code: 0,
-        stdout: `added ${said(def, made)}, a correction of ${clean(doc.record_name)}`,
+        stdout: `added ${said(def, made)}, a correction of ${clean(called(def, doc))}`,
         stderr: '',
       };
     }

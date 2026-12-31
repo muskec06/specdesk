@@ -134,7 +134,7 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     const [a, b] = [await book(s), await book(s)];
     await go(a, 'confirm');
     expect(await issue(go(b, 'confirm'))).toBe(
-      `booking.session DV028 S does not allow it: 'left' must be at least 0`,
+      `booking.session DV028 S does not allow it: 'left' must be at least 0, not -1 (now 0)`,
     );
     expect((await svc.get(ctx, 'booking', b.id))!['status']).toBe('asked');
     expect(await at(s)).toEqual([1, 0, 2, 10]);

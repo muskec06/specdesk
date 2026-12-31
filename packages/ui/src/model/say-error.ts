@@ -55,6 +55,14 @@ const fieldName = (name: string, def: ObjectDef | undefined, at: At): string => 
   const f = def?.fields.find((x) => x.name === name);
   return f ? label(f.label, at.lang) : roleLabel(name);
 };
+/** `-500.00` as people of that language write it. */
+const numberName = (v: string, lang: Lang): string =>
+  Number.isFinite(Number(v))
+    ? Number(v).toLocaleString(LOCALES[lang], {
+        minimumFractionDigits: Math.min(v.split('.')[1]?.length ?? 0, 10),
+        maximumFractionDigits: 10,
+      })
+    : v;
 const optionName = (field: Field | undefined, value: string, at: At): string => {
   const o = field?.options?.find((x) => x.value === value);
   return o ? label(o.label, at.lang) : value;
@@ -294,18 +302,21 @@ const RULES: Record<string, Rule[]> = {
   ],
   DV028: [
     [
-      /^([^]+) does not allow it: '(\w+)' must be (at least|above|at most|below) (.+)$/,
-      ([name = '', f = '', rule = '', n = ''], at) => {
+      /^([^]+) does not allow it: '(\w+)' must be (at least|above|at most|below) (\S+?)(?:, not (\S+)(?: \(now (.+)\))?)?$/,
+      ([name = '', f = '', rule = '', n = '', is, was], at) => {
         const to = placeOf(at).fields.at(-1)?.to;
         const def =
           at.objects.find((o) => o.name === to) ??
           at.objects.find((o) => o.fields.some((x) => x.name === f && (x.rollup ?? x.computed)));
         const key = { 'at least': 'min', above: 'above', 'at most': 'max', below: 'below' }[rule];
-        return t('say.limit', at.lang, {
+        const said = t('say.limit', at.lang, {
           name,
           field: fieldName(f, def, at),
           rule: t(`error.${key as 'min'}`, at.lang, { n }),
         });
+        if (!is || !was) return said;
+        const num = (v: string) => numberName(v, at.lang);
+        return `${said} ${t('say.limitNow', at.lang, { was: num(was), is: num(is) })}`;
       },
     ],
     [
@@ -323,7 +334,12 @@ const RULES: Record<string, Rule[]> = {
     [/^/, say('say.limitSome')],
   ],
   DA001: words.again,
-  DA002: [[/^no permission/, say('say.refused')], ...words.again],
+  DA002: [
+    [/^no permission/, say('say.refused')],
+    // Hidden from the person or not there at all: the same words.
+    [/^unknown field '/, say('say.noField')],
+    ...words.again,
+  ],
   DA003: words.gone,
   DA004: always('say.changed'),
   DA005: words.again,

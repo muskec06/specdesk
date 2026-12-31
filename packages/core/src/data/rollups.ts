@@ -70,8 +70,15 @@ export async function countsOf(
   return out;
 }
 
+export interface BrokenLimit {
+  field: Field;
+  rule: string;
+  /** What the field would hold. */
+  value: unknown;
+}
+
 /** A limit (`min`, `max`, …) the new value of a stored field breaks, as words. */
-export function brokenLimit(def: ObjectDef, row: Row): { field: Field; rule: string } | undefined {
+export function brokenLimit(def: ObjectDef, row: Row): BrokenLimit | undefined {
   for (const field of def.fields) {
     const v = row[field.name];
     if (v === null || v === undefined || !(field.rollup ?? field.computed ?? field.worked))
@@ -88,7 +95,7 @@ export function brokenLimit(def: ObjectDef, row: Row): { field: Field; rule: str
             : lt !== undefined && n >= lt
               ? `below ${lt}`
               : undefined;
-    if (rule) return { field, rule };
+    if (rule) return { field, rule, value: v };
   }
   return undefined;
 }
@@ -122,11 +129,17 @@ export async function refuseLimit(
   tx: Db,
   def: ObjectDef,
   row: Row,
-  { field, rule }: { field: Field; rule: string },
+  { field, rule, value }: BrokenLimit,
   target: string,
   who: Ctx | undefined,
 ): Promise<never> {
-  return refuse(tx, def, row, field, `'${field.name}' must be ${rule}`, target, who);
+  // What there is now says how much is left.
+  const now = row[field.name];
+  // An amount is stored with four decimals.
+  const say = (v: unknown) => String(v).replace(/(\.\d\d+?)0+$/, '$1');
+  const found = now === null || now === undefined ? '' : ` (now ${say(now)})`;
+  const why = `'${field.name}' must be ${rule}, not ${say(value)}${found}`;
+  return refuse(tx, def, row, field, why, target, who);
 }
 
 async function refuse(

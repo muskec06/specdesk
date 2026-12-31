@@ -165,7 +165,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
        specdesk data update <dir> <object> <record> --values <json> --user <email>
        specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
        specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)
-  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app
+  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]

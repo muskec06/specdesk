@@ -202,7 +202,7 @@ describe('data --dry-run and --at', () => {
     const saturday = await back('--dry-run', '--at', '2026-10-10');
     expect(saturday.stderr).toBe('');
     expect(saturday.stdout).toMatch(
-      /^hire \S+ is back as of 2026-10-10T12:00 \(Europe\/Istanbul\)/,
+      /^hire Drill \(\S+\) is back as of 2026-10-10T12:00 \(Europe\/Istanbul\)/,
     );
     expect(saturday.stdout).toContain('  surcharge: 0 -> 25');
     expect(saturday.stdout).toContain('notice to ada@x.test: Hafta sonu');
@@ -210,7 +210,7 @@ describe('data --dry-run and --at', () => {
     expect(monday.stdout).not.toContain('25.00');
     // Still out: nothing of it was kept.
     const kept = await back('--at', '2026-10-10');
-    expect(kept.stdout).toMatch(/^hire \S+ is back$/);
+    expect(kept.stdout).toMatch(/^hire Drill \(\S+\) is back$/);
   }, 60_000);
 });
 

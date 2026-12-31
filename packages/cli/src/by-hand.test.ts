@@ -74,6 +74,14 @@ it('reads a time on the clock of the app and a user by name', async () => {
   const r = await add(one, '--dry-run');
   expect(r.stderr).toBe('');
   expect(r.stdout).toContain('starts_at: 2026-10-05T06:30:00.000Z');
+  // As an import reads a day.
+  const dots = await add(
+    { animal: 'Rex', starts_at: '05.10.2026 09:30', vet: 'ann@x.test' },
+    '--dry-run',
+  );
+  expect(dots.stdout).toContain('starts_at: 2026-10-05T06:30:00.000Z');
+  // A link by the name of what it leads to.
+  expect(dots.stdout).toContain('  vet: ann@x.test');
   expect((await add({ animal: 'Rex', starts_at: '2026-10-05 9' })).stderr).toMatch(/starts_at DV/);
   // No other day in place of one there is not.
   for (const starts_at of ['2026-02-30T09:30', '2026-04-31'])

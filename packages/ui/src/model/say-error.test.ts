@@ -40,6 +40,19 @@ it('is not kept busy by a long text of somebody else', () => {
   );
 });
 
+it('says how much is left, and what nobody here can fill in', () => {
+  const over = "DV028 R-1 does not allow it: 'open' must be at least 0, not -500.50 (now 12000.00)";
+  expect(sayError(over, 'en')).toBe(
+    'R-1 does not allow it. Open: At least 0. Now 12,000.00, it would be -500.50.',
+  );
+  expect(sayError(over, 'tr')).toContain('En az 0 olmalı. Şu an 12.000,00, -500,50 olurdu.');
+  // An older server says less.
+  expect(sayError("DV028 S does not allow it: 'left' must be at least 0", 'en')).toBe(
+    'S does not allow it. Left: At least 0.',
+  );
+  expect(sayError("DA002 unknown field 'iban'", 'en')).toBe('You cannot fill this in.');
+});
+
 it('names the field and the row in the box above a form', () => {
   expect(sayErrorLine("order.lines[0].qty DV001 'qty' is required", [def], 'en')).toBe(
     'Items, row 1, Quantity: Please fill this in.',

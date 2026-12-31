@@ -7,6 +7,7 @@ import {
   createNotifier,
   createRecordService,
   emailRuleKey,
+  nameOf,
   PLATFORM_SCHEMA_VERSION,
   platformSchemaVersion,
   sendReminders,
@@ -54,8 +55,9 @@ function rowLines(
   field: string,
   rows: NonNullable<Changes[string][2]>,
   table: Field | undefined,
+  short: Short,
 ): string[] {
-  const typeOf = (k: string) => table?.fields?.find((f) => f.name === k)?.type;
+  const typeOf = (k: string) => table?.fields?.find((f) => f.name === k);
   const values = (r: Record<string, unknown>) =>
     Object.entries(r)
       .map(([k, v]) => `${k} ${short(v, typeOf(k))}`)
@@ -77,14 +79,69 @@ function rowLines(
       .join(', ')}`;
   });
 }
-const short = (v: unknown, type: string | undefined): string => {
-  if (v === null || v === undefined || v === '') return '-';
-  let s = oneLine(typeof v === 'string' ? v : JSON.stringify(v));
-  // An amount is kept with four decimals: `9.0000` reads as `9.00`, a quantity `41.000` as `41`.
-  if (type === 'money') s = s.replace(/^(-?\d+\.\d\d)00$/, '$1');
-  if (type === 'decimal') s = s.replace(/^(-?\d+)(?:\.0+|(\.\d*?[1-9])0+)$/, '$1$2');
-  return s.length > 80 ? `${s.slice(0, 77)}...` : s;
-};
+type Short = (v: unknown, f: Field | undefined) => string;
+/** Values of changes as people know them; `names`: the records and users links lead to, by id. */
+const shortWith =
+  (names: ReadonlyMap<string, string>): Short =>
+  (v, f) => {
+    if (v === null || v === undefined || v === '') return '-';
+    const type = f?.type;
+    if (type === 'link' && typeof v === 'string') return names.get(v) ?? v;
+    let s = oneLine(typeof v === 'string' ? v : JSON.stringify(v));
+    // An amount is kept with four decimals: `9.0000` reads as `9.00`, a quantity `41.000` as `41`.
+    if (type === 'money') s = s.replace(/^(-?\d+\.\d\d)00$/, '$1');
+    if (type === 'decimal') s = s.replace(/^(-?\d+)(?:\.0+|(\.\d*?[1-9])0+)$/, '$1$2');
+    return s.length > 80 ? `${s.slice(0, 77)}...` : s;
+  };
+
+/** What the links in these changes lead to: a number or title for a record, the email of a user. */
+async function linkNames(
+  tx: Db,
+  model: SpecModel,
+  changed: readonly { tenant_id: string; object: string; changes: Changes }[],
+): Promise<Map<string, string>> {
+  const ids = new Map<string, Set<string>>();
+  const add = (tenant: string, f: Field | undefined, v: unknown) => {
+    if (f?.type !== 'link' || typeof v !== 'string') return;
+    const key = `${tenant} ${f.to!}`;
+    ids.set(key, (ids.get(key) ?? new Set()).add(v));
+  };
+  for (const c of changed)
+    for (const [name, [was, is, rows]] of Object.entries(c.changes)) {
+      const f = model.objects.find((o) => o.name === c.object)?.fields.find((x) => x.name === name);
+      add(c.tenant_id, f, was);
+      add(c.tenant_id, f, is);
+      for (const l of rows ?? [])
+        if (!('more' in l))
+          for (const row of [l.was, l.is])
+            for (const [k, v] of Object.entries(row ?? {}))
+              add(
+                c.tenant_id,
+                f?.fields?.find((x) => x.name === k),
+                v,
+              );
+    }
+  const out = new Map<string, string>();
+  const records = createRecordService(tx, model);
+  for (const [key, some] of ids) {
+    const [tenantId, to] = key.split(' ') as [string, string];
+    const def = model.objects.find((o) => o.name === to);
+    const all = [...some];
+    if (!def) {
+      const users = await tx.query<{ id: string; email: string }>(
+        sql`SELECT id, email FROM sd_core.users WHERE id = ANY(${all}::uuid[])`,
+      );
+      for (const u of users) out.set(u.id, oneLine(u.email));
+      continue;
+    }
+    for (let i = 0; i < all.length; i += 500) {
+      const where = [{ field: 'id', op: 'in' as const, value: all.slice(i, i + 500) }];
+      const { rows } = await records.list({ tenantId }, to, { where, limit: 500 });
+      for (const d of rows) out.set(d.id, oneLine(nameOf(def, d)));
+    }
+  }
+  return out;
+}
 
 /** Runs `work` in a transaction that is taken back, and tells what it did. */
 export async function trial<T>(
@@ -211,19 +268,19 @@ async function happened(
   }>(sql`SELECT tenant_id, object, record_id, action, transition, changes FROM sd_core.audit
     WHERE id > ${mark} AND app = ${model.app.name} ORDER BY id`);
   const records = createRecordService(tx, model);
+  const short = shortWith(await linkNames(tx, model, changed));
   for (const c of changed) {
     if (!model.objects.some((o) => o.name === c.object)) continue;
     const doc = await records.get({ tenantId: c.tenant_id }, c.object, c.record_id);
-    const name = oneLine(String(doc?.['record_name'] ?? c.record_id));
+    // Without a number of its own a record is known by its title, not by its id.
+    const def = model.objects.find((o) => o.name === c.object)!;
+    const name = oneLine(doc ? nameOf(def, doc) : c.record_id);
     lines.push(`${of(c.tenant_id)}${c.object} ${name} ${c.transition ?? c.action}`);
-    const fields = model.objects.find((o) => o.name === c.object)!.fields;
+    const { fields } = def;
     for (const [field, [was, is, rows]] of Object.entries(c.changes)) {
       const f = fields.find((x) => x.name === field);
-      if (rows) lines.push(...rowLines(field, rows, f).map((l) => `  ${l}`));
-      else
-        lines.push(
-          `  ${field}: ${was === null ? '' : `${short(was, f?.type)} -> `}${short(is, f?.type)}`,
-        );
+      if (rows) lines.push(...rowLines(field, rows, f, short).map((l) => `  ${l}`));
+      else lines.push(`  ${field}: ${was === null ? '' : `${short(was, f)} -> `}${short(is, f)}`);
     }
   }
 

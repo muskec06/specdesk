@@ -55,6 +55,9 @@ describe('specdesk data export and import', () => {
     const file = await run([...base, '--names', '--columns', 'item_code', '--out', out]);
     expect(file.stdout).toBe(`wrote ${out} (2 row(s))`);
     expect(readFileSync(out, 'utf8').split('\r\n')[0]).toBe('\ufeffrecord_name,item_code');
+    // The name goes in front anyway: asking for it is no mistake.
+    const named = await run([...base, '--names', '--columns', 'record_name,item_code']);
+    expect(named.stdout.split('\r\n')[0]).toBe('record_name,item_code');
 
     // By its code, though that is not its title (faz-37/03).
     const nut = ['data', 'update', APP, 'item', 'N-8', '--user', 'ann@acme.test', ...db];
