@@ -5,7 +5,8 @@ import { fillFilter, type Field } from '@specdesk/spec/browser';
 import { useState } from 'react';
 import { cn } from '../cn.js';
 import { Checkbox, Input, NativeSelect, Textarea, type InputProps } from '../components/fields.js';
-import { t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import type { Lang } from '../i18n.js';
 import { Picks } from '../components/picks.js';
 import { LinkPicker } from './link-picker.js';
 

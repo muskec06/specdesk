@@ -33,7 +33,7 @@ usage: specdesk <command>
   jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now
   data export|import <dir> <object> [<file.csv>] --user <email>
                                  rows to CSV/JSON, or CSV into the app (run for options)
-  data insert|update|transition|attach <dir> <object> ...   one record, also at a server
+  data insert|update|copy|transition|attach <dir> <object> ...   one record, also at a server
   i18n export|import <dir> --lang <l>
                                  texts as CSV for translators, or the CSV back into the spec
   openapi <dir>                  print the OpenAPI 3.1 document of the REST API
@@ -163,6 +163,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
        specdesk data insert <dir> <object> --values <json> --user <email>
        specdesk data update <dir> <object> <record> --values <json> --user <email>
+       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
   values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)

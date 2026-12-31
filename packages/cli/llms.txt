@@ -39,10 +39,10 @@ specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang
 `name:type` then `>object` (link; YAML `to: object`), `=a|b|c` (select), `!` (required), comma separated.
 Types: text longtext int decimal money bool date datetime select link attachment; tables in YAML.
 
-## Expressions and logic
+## Logic
 - computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total"
-- default: "= day+14"
-- fetch: item.last_price copies when empty (price); live: true follows (name)
+- default: "= day+14"; in a row "= order.guests"
+- fetch: item.last_price copies when empty; live: true follows
 - checks: {<name>: {must: a >= b, message}}, no hook
 - hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops it;
   schema hooks

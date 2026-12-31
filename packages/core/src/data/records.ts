@@ -107,7 +107,7 @@ import { ruleTitle } from './notices.js';
 import { oldNames } from './old-names.js';
 import { representedBy, withStandIns, type Named, type Represented } from './stand-ins.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { computeRows, computeTop, hasComputed, rowWorkedOut } from './compute.js';
+import { computePlan, computeRows, computeTop, hasComputed, rowWorkedOut } from './compute.js';
 import {
   fitsPattern,
   patternText,
@@ -1012,6 +1012,8 @@ export function createRecordService(
   interface Pass {
     fields: Map<string, { typed: boolean; value: unknown; start: unknown }>;
     tables: Map<string, Record<string, unknown>[]>;
+    /** The record as it was then: lines read it. */
+    record: Record<string, unknown>;
   }
   const worked = new WeakMap<Record<string, unknown>, Pass>();
 
@@ -1051,14 +1053,28 @@ export function createRecordService(
       code: 'DV001',
       message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
     });
-    const made = before?.['created_at'];
+    const record = { ...before, ...values };
+    const { reads } = computePlan(def);
     const tables = new Map<string, Record<string, unknown>[]>();
     for (const f of def.fields) {
-      const rows = values[f.name] as Record<string, unknown>[];
-      if (f.type !== 'table' || !Array.isArray(rows)) continue;
+      if (f.type !== 'table') continue;
+      let rows = values[f.name] as Record<string, unknown>[];
+      if (!Array.isArray(rows)) {
+        // Lines that read a field of the record follow it, sent or not.
+        const kept = before?.[f.name];
+        if (!Array.isArray(kept) || !reads.get(f.name)?.some((n) => Object.hasOwn(values, n)))
+          continue;
+        rows = structuredClone(kept) as Record<string, unknown>[];
+        computeRows(def, f.name, rows, now, record, { rows: kept as typeof rows, was: before });
+        if (JSON.stringify(rows) === JSON.stringify(kept)) continue;
+        values[f.name] = rows;
+      }
       // The second time (a hook ran) the rows of the first are those from before.
       const old = was?.tables.get(f.name) ?? (before?.[f.name] as Record<string, unknown>[]);
-      computeRows(def, f.name, rows, now, { rows: old, made });
+      computeRows(def, f.name, rows, now, record, {
+        rows: old,
+        was: was?.tables.has(f.name) ? was.record : before,
+      });
       const open = f.fields?.filter((c) => c.worked !== undefined) ?? [];
       if (!open.length) continue;
       tables.set(
@@ -1066,7 +1082,7 @@ export function createRecordService(
         rows.map((r) => ({ ...r })),
       );
       for (const [i, row] of rows.entries())
-        for (const [name, { same }] of rowWorkedOut(def, f.name, row, now, made))
+        for (const [name, { same }] of rowWorkedOut(def, f.name, row, now, record))
           if (same)
             check(
               open.find((c) => c.name === name)!,
@@ -1094,7 +1110,7 @@ export function createRecordService(
       pass.get(f.name)!.value = values[f.name];
       if (!typed.has(f.name)) check(f, values[f.name], `${def.name}.${f.name}`);
     }
-    worked.set(values, { fields: pass, tables });
+    worked.set(values, { fields: pass, tables, record });
     if (issues.length) throw new ValidationError(issues);
   }
 

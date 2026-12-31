@@ -78,7 +78,7 @@ export const USAGE = [
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
   '  data export|import <dir> <object> [<file.csv>] --user <email>',
   '                                 rows to CSV/JSON, or CSV into the app (run for options)',
-  '  data insert|update|transition|attach <dir> <object> ...   one record, also at a server',
+  '  data insert|update|copy|transition|attach <dir> <object> ...   one record, also at a server',
   '  i18n export|import <dir> --lang <l>',
   '                                 texts as CSV for translators, or the CSV back into the spec',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',

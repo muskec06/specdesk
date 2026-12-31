@@ -99,7 +99,15 @@ const roles: Rule = [
   /needs role (.+)$/,
   ([r = ''], at) => t('say.onlyRoles', at.lang, { roles: roleNames(r, at) }),
 ];
-const noOption: Rule = [/^'([^]*)' is not an option\b/, say('say.choice', 'v')];
+/** Which options there are, the first of many. */
+const noOption: Rule = [
+  /^'([^]*)' is not an option\b/,
+  ([v = ''], at) => {
+    const all = (placeOf(at).fields.at(-1)?.options ?? []).map((o) => label(o.label, at.lang));
+    const some = all.length > 12 ? [...all.slice(0, 11), '…'] : all;
+    return t('say.choice', at.lang, { v, all: some.length ? `: ${some.join(', ')}` : '' });
+  },
+];
 const words = {
   again: always('say.again'),
   refused: always('say.refused'),
@@ -381,6 +389,8 @@ const RULES: Record<string, Rule[]> = {
     noOption,
     [/^the text was cut/, say('say.cut')],
     [/^'([^]*)' may be (\S+) or (\S+)$/, say('say.either', 'v', 'a', 'b')],
+    [/^'([^]*)' is not a whole/, say('say.whole', 'v')],
+    [/^'([^]*)' is not a number/, say('say.number', 'v')],
     [/^'([^]*)' is not /, say('say.unread', 'v')],
     ...words.format,
   ],

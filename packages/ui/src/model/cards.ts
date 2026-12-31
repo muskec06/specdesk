@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Records as cards (faz-32/02, D-316): what the `cards` of a list say of each record. */
 import type { CardsDef, Field, FileRef, ObjectDef, SpecModel } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DocLike } from './source.js';
 import {

@@ -12,7 +12,8 @@ import {
   yearBefore,
   yearStart,
 } from '@specdesk/spec/browser';
-import { label, t } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label } from '../i18n.js';
 import { COUNT_FIELD, cell, measureOf, type ChartModel, type ChartPoint } from './dashboard.js';
 import { formatValue, measured } from './format.js';
 import { measureText } from './measure-label.js';

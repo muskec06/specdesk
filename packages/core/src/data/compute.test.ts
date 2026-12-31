@@ -55,6 +55,7 @@ describe('compute plan', () => {
         { qty: '1', price: null },
       ],
       now,
+      {},
     );
     expect(rows.map((r) => r['amount'])).toEqual(['1.00', null]);
     expect(computeTop(def, { lines: rows }, now)).toEqual({

@@ -99,7 +99,8 @@ export async function seedBulk(
         return doc;
       };
       const doc = filled(def, make, at, taken);
-      for (const t of tables) computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at);
+      for (const t of tables)
+        computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at, doc);
       Object.assign(doc, computeTop(def, doc, at));
       const id = uuidv7(at.getTime() + (i % 1000));
       for (const t of tables) {

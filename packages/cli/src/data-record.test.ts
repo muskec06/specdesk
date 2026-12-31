@@ -91,6 +91,19 @@ describe('specdesk data transition and attach', () => {
     expect((await add('attic')).stderr).toMatch(/DV006 'attic' is not an option/);
   }, 60_000);
 
+  it('copies a record as the button does', async () => {
+    const copy = (...more: string[]) =>
+      dataCommand(['copy', APP, 'machine', ...more, ...chief], {});
+    const values = JSON.stringify({ name: 'Lathe 2' });
+    const made = await copy('Lathe', '--values', values, '--dry-run');
+    expect(made.stderr).toBe('');
+    expect(made.stdout).toMatch(/^added machine \S+, a copy of \S+/);
+    expect(made.stdout).toContain('  name: Lathe 2');
+    expect(made.stdout).toContain('  hall: ');
+    expect((await copy('Nothing')).stderr).toMatch(/DA003|no machine/);
+    expect((await copy()).stderr).toMatch(/data copy needs <dir> <object> <record>/);
+  }, 60_000);
+
   it('adds and changes a record', async () => {
     const write = (sub: string, ...more: string[]) =>
       dataCommand([sub, APP, 'machine', ...more, ...chief], {});
@@ -204,6 +217,13 @@ it('does the same at a running server, and shows its screens', async () => {
     expect(
       (await dataCommand(['attach', APP, 'machine', machine, 'photo', png, ...at], env)).stdout,
     ).toMatch(/^attached lathe.png/);
+
+    const copied = await dataCommand(
+      ['copy', APP, 'fault', '@1', ...at, '--values', '{"nope":1}'],
+      env,
+    );
+    // It got as far as the server with the fields of the record; nothing was made.
+    expect(copied.stderr).toMatch(/nope/);
 
     // Rows out of the server, and a live value to it (faz-36/03a).
     const rows = (...more: string[]) =>

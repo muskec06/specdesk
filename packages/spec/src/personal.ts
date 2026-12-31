@@ -62,7 +62,7 @@ export function checkPersonalCopies(
       const text = f.computed ?? f.worked;
       if (text !== undefined) {
         const from = exprRefs(parseExpr(text)).find((r) =>
-          own.has(table && !r.includes('.') ? `${table.name}.${r}` : r),
+          own.has(!table ? r : r.includes('.') ? r.split('.')[1]! : `${table.name}.${r}`),
         );
         if (from) copied(f, path, `'${f.name}' is computed from personal data ('${from}')`, hint);
       }

@@ -490,13 +490,13 @@ export const CODES = {
     title: 'unknown field in expression',
     hint: 'use a field of this object (or of the table inside an aggregate)',
     explain:
-      "An expression can read fields of its own object; a child-table field reads its own row. 'table.field' names a child-table field.\nExample: 'qty * prise' -> 'qty * price'",
+      "An expression can read fields of its own object; a child-table field reads its own row, and of the record '<object>.<field>'. 'table.field' names a child-table field.\nExample: 'qty * prise' -> 'qty * price'",
   },
   EX003: {
     title: 'table field outside an aggregate',
     hint: 'wrap table values in sum/min/max/avg, count the rows with count(table)',
     explain:
-      "A child table has many rows, so its values are only read through an aggregate.\nExample: 'lines.amount' -> 'sum(lines.amount)'; rows: 'count(lines)'",
+      "A child table has many rows, so its values are only read through an aggregate.\nExample: 'lines.amount' -> 'sum(lines.amount)'; rows: 'count(lines)'. A line reads its record as 'order.guests', but not what the record works out itself.",
   },
   EX004: {
     title: 'type mismatch in expression',

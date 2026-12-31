@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import {
   chooseFilter,
   pageFilters,

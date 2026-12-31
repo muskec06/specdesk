@@ -90,8 +90,9 @@ export async function recomputeObject(
       kids.set(field, byParent);
       const steps = plan.rows.get(field)?.filter((s) => !s.open);
       if (!steps?.length) continue;
-      for (const list of byParent.values()) {
-        computeRows(def, field, list, now, { stored: true });
+      const byId = new Map(rows.map((r) => [r['id'], r]));
+      for (const [parent, list] of byParent) {
+        computeRows(def, field, list, now, byId.get(parent)!, { stored: true });
         for (const r of list)
           await tx.query(
             sql`UPDATE ${ident(S, c.name)} SET ${join(steps.map((s) => sql`${ident(s.field.name)} = ${r[s.field.name] ?? null}`))} WHERE id = ${r['id'] as string}`,

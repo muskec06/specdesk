@@ -76,6 +76,7 @@ import {
 } from './filter.js';
 import { linkedFields, walkFields, walkPath } from './linked.js';
 import { checkLiveCopies } from './copies.js';
+import { recordScope } from './compute.js';
 import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
 import { watchBlocked } from './watch-access.js';
 import { objectFields, parseViews } from './views.js';
@@ -1001,17 +1002,24 @@ function checkComputed(o: ParsedObject): ExprScope {
         throw new ExprError('EX004', 1, `gives ${got}, but '${f.name}' is ${f.def.type}`);
       deps.set(prefix + f.name, {
         f,
-        refs: exprRefs(e).map((r) => (prefix && !r.includes('.') ? prefix + r : r)),
+        refs: exprRefs(e).map((r) =>
+          !prefix ? r : r.includes('.') ? r.split('.')[1]! : prefix + r,
+        ),
       });
     } catch (err) {
       if (!(err instanceof ExprError)) throw err;
       (f.src ?? o.src).diag(err.code, path, `${err.message} (col ${err.col})`, { hint: err.hint });
     }
   };
+  const later = o.fields.filter((f) => {
+    const d = f.def as { computed?: string; live?: boolean };
+    return d.computed !== undefined || workedText(f) !== undefined || d.live || isRollup(f);
+  });
+  const record = recordScope(o.def.object, top.fields, new Set(later.map((f) => f.name)));
   for (const f of o.fields) {
     one(f, top, '');
     if (f.def.type === 'table') {
-      const row: ExprScope = { fields: typed(f.children), tables: new Map() };
+      const row: ExprScope = { fields: typed(f.children), tables: new Map(), record };
       for (const c of f.children) one(c, row, `${f.name}.`);
     }
   }

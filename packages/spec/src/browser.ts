@@ -103,7 +103,6 @@ export {
   computeTop,
   hasComputed,
   placesOf,
-  bareRows,
   rowWorkedOut,
   workedOut,
 } from './compute.js';

@@ -222,8 +222,8 @@ it('says the usual mistakes in plain words, in both languages', async () => {
     [
       'choice',
       () => book({ how_paid: 'gold' }),
-      'Payment: “gold” is not one of the choices.',
-      'Ödeme: “gold” seçeneklerden biri değil.',
+      'Payment: “gold” is not one of the choices: Cash Money, Card Money.',
+      'Ödeme: “gold” seçeneklerden biri değil: Cash Money, Card Money.',
     ],
     [
       'child row',
@@ -366,7 +366,7 @@ it('says the usual mistakes in plain words, in both languages', async () => {
     'The column “colour” does not belong here.',
     'Please fill this in.',
     '“abc” cannot be read here.',
-    '“gold” is not one of the choices.',
+    '“gold” is not one of the choices: Cash Money, Card Money.',
     'There is no Course called “Nowhere”.',
   ]);
   for (const line of [...all('en'), ...all('tr')]) expect(line).not.toMatch(LEAK);

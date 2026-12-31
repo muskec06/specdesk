@@ -562,7 +562,9 @@ async function convert(
       return TRUE.has(b) ? true : FALSE.has(b) ? false : bad('true or false');
     }
     case 'int':
-      return /^-?\d+$/.test(v.trim()) ? Number(v.trim()) : bad('a whole number');
+      return /^-?\d+$/.test(v.trim())
+        ? Number(v.trim())
+        : bad(/\d/.test(v) ? 'a whole number' : 'a number');
     case 'decimal':
     case 'money': {
       const s = v.trim().replace(/\s/g, '');
@@ -576,7 +578,9 @@ async function convert(
           'IM003',
           `'${v}' may be ${n.replace('.', '')} or ${Number(n)}`,
         );
-      return /^-?\d+(\.\d+)?$/.test(n) ? n : bad('a number with a dot for decimals');
+      return /^-?\d+(\.\d+)?$/.test(n)
+        ? n
+        : bad(/\d/.test(v) ? 'a number with a dot for decimals' : 'a number');
     }
     case 'select':
     case 'multiselect': {
@@ -593,7 +597,7 @@ async function convert(
       };
       if (f.type === 'select') return one(v);
       const all = v
-        .split(',')
+        .split(/[,;\n]/)
         .filter((x) => x.trim())
         .map(one);
       return all.find((x) => x instanceof DataError) ?? all;

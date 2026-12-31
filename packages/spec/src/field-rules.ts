@@ -30,11 +30,13 @@ const placesIn = (text: string | Record<string, string> = ''): string[] => [
   ),
 ];
 
-/** Fields an expression reads (its syntax is checked elsewhere). */
-function refsOf(text: string | undefined): string[] {
+/** Fields an expression reads (its syntax is checked elsewhere); with `of` those of that object. */
+function refsOf(text: string | undefined, of?: string): string[] {
   if (text === undefined) return [];
   try {
-    return [...new Set(exprRefs(parseExpr(text)).map((r) => r.split('.')[0]!))];
+    const refs = exprRefs(parseExpr(text)).map((r) => r.split('.'));
+    const own = of === undefined ? refs : refs.filter((r) => r[0] === of && r[1] !== undefined);
+    return [...new Set(own.map((r) => r[of === undefined ? 0 : 1]!))];
   } catch {
     return [];
   }
@@ -107,6 +109,20 @@ export function checkFieldRules(
             `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
             `give '${f.name}' the same read roles`,
           );
+      }
+      // A line that reads the record shows it to whoever sees the table.
+      for (const c of f.children) {
+        const { computed } = c.def as { computed?: string };
+        for (const ref of refsOf(computed ?? workedText(c), o.def.object)) {
+          const who = leaks(f, field.get(ref));
+          if (who.length)
+            bad(
+              c,
+              [computed === undefined ? 'default' : 'computed'],
+              `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
+              `give the table '${f.name}' the same read roles`,
+            );
+        }
       }
       if (isRollup(f)) {
         const {

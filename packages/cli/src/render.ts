@@ -746,7 +746,7 @@ export async function renderCommand(
       const n = /^@(\d+)$/.exec(detail);
       const form = await formOf(n ? (vm.rows[Number(n[1]) - 1]?.id ?? detail) : detail);
       if ('stdout' in form) return form;
-      return { code: 0, stdout: `${renderList(vm)}\n\n${renderForm(form)}`, stderr: '' };
+      return { code: 0, stdout: `${renderList(vm)}\n\n${renderForm(form, lang)}`, stderr: '' };
     }
     if (id === undefined) {
       return {
@@ -757,7 +757,7 @@ export async function renderCommand(
     }
     const form = await formOf(id);
     if ('stdout' in form) return form;
-    return { code: 0, stdout: renderForm(form), stderr: '' };
+    return { code: 0, stdout: renderForm(form, lang), stderr: '' };
   } catch (e) {
     if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };
     throw e;

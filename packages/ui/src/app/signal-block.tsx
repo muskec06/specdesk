@@ -8,8 +8,8 @@ import { MARK_SIGNS } from '@specdesk/spec/browser';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
-import { LOCALES, t } from '../i18n.js';
-import { t as more } from '../i18n-more.js';
+import { LOCALES } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import {
   oldLine,
   readings,
@@ -103,7 +103,7 @@ function SignalBars({ b, card }: { b: SignalModel; card: string }) {
       </p>
       {c.note ? <p className="text-xs text-muted">{c.note}</p> : null}
       {b.left ? (
-        <p className="text-xs text-muted">{more('signal.left', lang, { n: b.left })}</p>
+        <p className="text-xs text-muted">{t('signal.left', lang, { n: b.left })}</p>
       ) : null}
       {silence.words}
     </section>
@@ -168,8 +168,8 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
           role="img"
           aria-label={
             end
-              ? more('signal.points', lang, { n: points.length, low: say(low), high: say(high) })
-              : more('signal.none', lang)
+              ? t('signal.points', lang, { n: points.length, low: say(low), high: say(high) })
+              : t('signal.none', lang)
           }
         >
           <line x1={PAD.left} x2={w - PAD.right} y1={base} y2={base} className="stroke-border" />
@@ -214,7 +214,7 @@ function SignalLine({ b, card }: { b: SignalModel; card: string }) {
           ) : null}
         </svg>
       </div>
-      <p className="text-xs text-muted">{more('signal.since', lang)}</p>
+      <p className="text-xs text-muted">{t('signal.since', lang)}</p>
       {silence.words}
     </section>
   );

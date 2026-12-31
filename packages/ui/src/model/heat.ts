@@ -8,8 +8,8 @@ import {
   type DateUnit,
   type SpecModel,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
-import { t as more } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { crossColumns, groupName, partLabel } from './cross.js';
 import { COUNT_FIELD, cell, measureOf, type ChartModel } from './dashboard.js';
 import { formatValue, measured } from './format.js';
@@ -38,7 +38,7 @@ export interface HeatCell {
 
 /** "Hour (Created at)": two sides can read one date. */
 export const sideLabel = (field: string, by: string | undefined, lang: Lang): string =>
-  isDatePart(by) ? `${more(`part.${by}`, lang)} (${field})` : field;
+  isDatePart(by) ? `${t(`part.${by}`, lang)} (${field})` : field;
 
 /** Rows, columns and the range of the shades. */
 export function heatOf(
@@ -105,7 +105,7 @@ export function heatOf(
       to,
       ...(values.length ? { low: o.text(from), high: o.text(to) } : { low: '', high: '' }),
       ...(left.length
-        ? { left: left.map((x) => more('heat.left', o.lang, { ...x })).join(' · ') }
+        ? { left: left.map((x) => t('heat.left', o.lang, { ...x })).join(' · ') }
         : {}),
     },
   };

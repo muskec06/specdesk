@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { hasPattern, loadPatterns } from '../model/patterns.js';
-import {
-  access,
-  allows,
-  bareRows,
-  currencyOf,
-  type Field,
-  type ObjectDef,
-} from '@specdesk/spec/browser';
+import { access, allows, currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,7 +18,8 @@ import { Button } from '../components/button.js';
 import { Avatar, Badge, ErrorState, LoadingRows } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
-import { label, t } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label } from '../i18n.js';
 import { sayError, sayErrorLine, sayProblems } from '../model/say-error.js';
 import { currencyTrail } from '../model/activity.js';
 import { formatValue } from '../model/format.js';
@@ -440,13 +434,12 @@ export function FormPage({
   /** The value; of rows only what was typed, the rest is worked out where they are saved. */
   const typedOnly = (f: FormField) =>
     f.type === 'table' && Array.isArray(f.value)
-      ? bareRows(
-          def,
-          f.name,
-          f.value as Record<string, unknown>[],
-          new Date(),
-          data.data?.doc?.['created_at'],
-        )
+      ? (f.value as Record<string, unknown>[]).map((r, i) => {
+          const bare = { ...r };
+          for (const [k, w] of Object.entries(f.table?.rows[i]?.worked ?? {}))
+            if (!w.typed) bare[k] = null;
+          return bare;
+        })
       : f.value;
   const apiValue = (name: string, v: unknown) => {
     const fd = defOf(name);

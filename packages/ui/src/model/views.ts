@@ -1259,19 +1259,19 @@ export function formView(
     !!def.workflow?.final.includes(String(doc[def.workflow.field]));
   let live: Record<string, unknown> | undefined;
   if (editing && hasComputed(def)) {
-    live = {};
-    for (const f of def.fields) {
-      const v = valueOf(f);
-      live[f.name] =
-        f.type === 'table' && Array.isArray(v)
-          ? computeRows(
-              def,
-              f.name,
-              (v as Record<string, unknown>[]).map((r) => ({ ...r })),
-              now,
-              { rows: doc?.[f.name] as Record<string, unknown>[], made: doc?.['created_at'] },
-            )
-          : v;
+    live = Object.fromEntries(def.fields.map((f) => [f.name, valueOf(f)]));
+    const record = { ...doc, ...live };
+    for (const { name, type } of def.fields) {
+      const v = live[name];
+      if (type === 'table' && Array.isArray(v))
+        live[name] = computeRows(
+          def,
+          name,
+          (v as Record<string, unknown>[]).map((r) => ({ ...r })),
+          now,
+          record,
+          { rows: doc?.[name] as Record<string, unknown>[], was: doc },
+        );
     }
     const typed = new Set(
       Object.entries(extra.values ?? {}).flatMap(([k, v]) => (v === null || v === '' ? [] : [k])),
@@ -1375,7 +1375,7 @@ export function formView(
             }
             const worked = ff.readonly
               ? []
-              : [...rowWorkedOut(def, f.name, r, now, doc?.['created_at'])].map(([k, w]) => {
+              : [...rowWorkedOut(def, f.name, r, now, { ...doc, ...live })].map(([k, w]) => {
                   const text = formatValue(
                     f.fields!.find((c) => c.name === k)!,
                     w.value,

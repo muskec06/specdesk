@@ -26,7 +26,14 @@ import {
   type ListQuery,
   type Notifier,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  copyValues,
+  formatDiagnostic,
+  loadSpecDir,
+  modelFor,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { SourceError } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
@@ -39,6 +46,7 @@ import { parseAt, platformFits, saidAt, trial } from './trial.js';
 export const RECORD_USAGE = [
   '       specdesk data insert <dir> <object> --values <json> --user <email>',
   '       specdesk data update <dir> <object> <record> --values <json> --user <email>',
+  '       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)',
   '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
@@ -119,6 +127,8 @@ const fail = (line: string): CliResult => ({ code: 1, stdout: '', stderr: line }
 /** What a command does, on a database or at a server. */
 export interface Where {
   get(id: string): Promise<Doc | undefined>;
+  /** What the person or the key may do. */
+  roles(): Promise<readonly string[] | undefined>;
   /** By a list query as in the address of a list. */
   list(query: string): Promise<Doc[]>;
   transition(doc: Doc, name: string, values: Record<string, unknown>): Promise<Doc>;
@@ -141,14 +151,16 @@ export const originOf = (server: string) => {
 };
 
 export function atServer(server: string, token: string, object: string): Where {
-  const base = `${server.replace(/\/+$/, '')}/api/v1/${encodeURIComponent(object)}`;
+  const root = `${server.replace(/\/+$/, '')}/api/v1`;
+  const base = `${root}/${encodeURIComponent(object)}`;
   const call = async <T>(
     method: string,
     path: string,
     body?: string | Uint8Array<ArrayBuffer>,
     type = '',
+    at = base,
   ) => {
-    const res = await fetch(`${base}${path}`, {
+    const res = await fetch(`${at}${path}`, {
       method,
       headers: { authorization: `Bearer ${token}`, ...(type ? { 'content-type': type } : {}) },
       ...(body === undefined ? {} : { body }),
@@ -167,6 +179,8 @@ export function atServer(server: string, token: string, object: string): Where {
   };
   return {
     get: (id) => call<Doc>('GET', `/${id}`),
+    roles: async () =>
+      (await call<{ roles?: string[] }>('GET', '', undefined, '', `${root}/_auth/me`)).roles,
     list: (query) => call<Doc[]>('GET', `?${query}`),
     transition: (doc, name, values) =>
       call(
@@ -202,11 +216,12 @@ const said = (def: ObjectDef, doc: Doc): string => {
   return clean(`${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`);
 };
 
-export const RECORD_COMMANDS = ['insert', 'update', 'transition', 'attach'] as const;
+export const RECORD_COMMANDS = ['insert', 'update', 'copy', 'transition', 'attach'] as const;
 type RecordCommand = (typeof RECORD_COMMANDS)[number];
 const NEEDS: Record<RecordCommand, string> = {
   insert: "<dir> <object> --values '<json>'",
   update: "<dir> <object> <record> --values '<json>'",
+  copy: '<dir> <object> <record>',
   transition: '<dir> <object> <record> <transition>',
   attach: '<dir> <object> <record> <field> <file>',
 };
@@ -237,12 +252,12 @@ export async function recordCommand(
   }
   const { values: v, positionals } = parsed;
   const [dir = '', object = '', ref = '', what = '', file] = positionals;
-  const many = { insert: 2, update: 3, transition: 4, attach: 5 }[sub];
+  const many = { insert: 2, update: 3, copy: 3, transition: 4, attach: 5 }[sub];
   const writes = sub === 'insert' || sub === 'update';
   if (positionals.length !== many || positionals.includes('') || (writes && v.values === undefined))
     return usage(`data ${sub} needs ${NEEDS[sub]}`);
   if (sub === 'attach' && v.values !== undefined)
-    return usage('--values goes with data insert, update and transition');
+    return usage('--values goes with data insert, update, copy and transition');
   if (sub !== 'attach' && v.files !== undefined) return usage('--files goes with data attach');
   let values: Record<string, unknown> = {};
   if (v.values !== undefined) {
@@ -258,7 +273,7 @@ export async function recordCommand(
   if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
   const { 'dry-run': dryRun, at: atText } = v;
   if (sub === 'attach' && (dryRun || atText !== undefined))
-    return usage('--dry-run and --at go with data insert, update and transition');
+    return usage('--dry-run and --at go with data insert, update, copy and transition');
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
   if (v.server !== undefined) {
@@ -294,6 +309,18 @@ export async function recordCommand(
       return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };
     const doc = await find(at, def, ref);
     if (typeof doc === 'string') return fail(doc);
+    if (sub === 'copy') {
+      // A record found in a list comes without the rows of its tables.
+      const seen = modelFor(model, await at.roles()).objects.find((o) => o.name === object);
+      const { values: same, left } = copyValues(seen ?? def, (await at.get(doc.id)) ?? doc);
+      const made = await at.insert({ ...same, ...values });
+      const not = [...new Set(left.map((f) => f.name))].filter((n) => !(n in values));
+      return {
+        code: 0,
+        stdout: `added ${said(def, made)}, a copy of ${clean(doc.record_name)}${not.length ? `; not copied: ${not.join(', ')}` : ''}`,
+        stderr: '',
+      };
+    }
     if (sub === 'update') {
       const now = await at.update(doc, values);
       const line = said(def, now);
@@ -393,6 +420,7 @@ async function onDatabase(
     function where(records: ReturnType<typeof createRecordService>): Where {
       return {
         get: (id) => records.get(ctx, object, id),
+        roles: () => Promise.resolve(ctx.roles),
         list: async (query) => (await records.list(ctx, object, parsed(query))).rows,
         transition: (doc, name, values) =>
           records.transition(ctx, object, doc.id, name, doc.version, {

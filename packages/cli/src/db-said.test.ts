@@ -212,6 +212,14 @@ it('says in a dry run what would change in the rows of a table', async () => {
   );
 }, 60_000);
 
+it('copies the rows of a table too', async () => {
+  const as = ['--user', 'ann@x.test', '--tenant', ctx.tenantId];
+  const r = await cli('data', 'copy', dir, 'dish', 'D-001', ...as, '--dry-run');
+  expect(r.stderr).toBe('');
+  expect(r.stdout).toMatch(/^added dish \S+, a copy of D-001/);
+  expect(r.stdout).toContain('  parts: 0 -> 2');
+}, 60_000);
+
 it('counts the records in the way, and says what stops', async () => {
   write(AFTER);
   const plan = await cli('db', 'plan', dir);

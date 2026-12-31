@@ -43,6 +43,11 @@ Phase 41 (to be relied on):
   emails and keeping times that stop because their text changed. The studio says the last as well.
 - `--move dish.allergens:nuts=peanut,milk=dairy` is refused with the `--move` that was meant. Several moves of one field are one line
   in the history of a record, not one each.
+- A line of a table reads the record it is in: `portions: { type: int, default: "= order.guests" }`, in `computed` too. What nobody typed
+  follows when the record changes.
+- `specdesk data copy <dir> <object> <record>`: a new record from another one, as the button does.
+- An import names the options there are in the words of the reader, takes `;` and new lines in a cell of several options, and asks for a
+  number where there is none. `render --text` says "read-only" and "worked out" in the language asked for.
 - The history, activity, `data … --dry-run` and a proposal say what changed in the rows of a table, not `2 rows → 2 rows`: which came,
   which went, and each value before and after. In the API a change of a table has a third part with them. Searching and erasing
   personal data read it too.

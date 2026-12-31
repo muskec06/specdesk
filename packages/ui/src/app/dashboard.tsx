@@ -14,7 +14,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, LoadingRows } from '../components/feedback.js';
 import { Button } from '../components/button.js';
-import { t, type MessageKey } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import type { MessageKey } from '../i18n.js';
 import { parseMarkdown } from '../model/markdown.js';
 import {
   loadDashboard,

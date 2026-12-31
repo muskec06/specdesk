@@ -186,7 +186,7 @@ export function renderTree(top: TreeLevel, nodes: TreeNode[]): string {
 }
 
 /** Text form of a form screen (D-044). */
-export function renderForm(vm: FormViewModel): string {
+export function renderForm(vm: FormViewModel, lang: Lang = 'en'): string {
   const head =
     vm.mode === 'create'
       ? `[form ${vm.object} new] ${vm.title}`
@@ -221,7 +221,7 @@ export function renderForm(vm: FormViewModel): string {
   if (vm.summary) lines.push(`summary: ${vm.summary.join(', ')}`);
   for (const sec of vm.sections) {
     if (sec.label) lines.push(sec.kind === 'tab' ? `== ${sec.label} ==` : `-- ${sec.label} --`);
-    for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave && !vm.reading);
+    for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave && !vm.reading, lang);
   }
   if (vm.drawn) lines.push(`code ${vm.drawn.kind}: ${vm.drawn.text}`);
   for (const e of vm.errors) lines.push(`! ${e}`);
@@ -273,10 +273,10 @@ export function renderForm(vm: FormViewModel): string {
   return lines.join('\n');
 }
 
-function formField(lines: string[], f: FormField, canSave: boolean): void {
+function formField(lines: string[], f: FormField, canSave: boolean, lang: Lang): void {
   {
     const name = `${f.label}${f.required ? '*' : ''}`;
-    const ro = f.readonly && canSave ? ' (read-only)' : '';
+    const ro = f.readonly && canSave ? ` (${t('text.readonly', lang)})` : '';
     if (f.table) {
       lines.push(`${name}: ${f.table.rows.length} row(s)${ro}`);
       if (f.table.rows.length) {
@@ -292,7 +292,7 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
         for (const c of f.table.columns) {
           const w = r.worked?.[c.field];
           if (w?.typed && w.text)
-            lines.push(`  row ${i + 1} ${c.label}: typed; worked out: ${w.text}`);
+            lines.push(`  row ${i + 1} ${c.label}: ${t('text.typed', lang, { value: w.text })}`);
         }
       for (const [i, r] of f.table.rows.entries())
         for (const e of r.errors) lines.push(`  ! row ${i + 1} ${e}`);
@@ -301,7 +301,9 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
       lines.push(`${name} = ${f.text || '—'}`);
     } else {
       const w = f.worked;
-      const how = !w?.text ? '' : w.typed ? ` (typed; worked out: ${w.text})` : ' (worked out)';
+      const how = !w?.text
+        ? ''
+        : ` (${t(w.typed ? 'text.typed' : 'text.worked', lang, { value: w.text })})`;
       lines.push(`${name}: ${f.text || '—'}${ro}${how}`);
     }
     if (f.drawn) lines.push(`  code ${f.drawn.kind}: ${f.drawn.text}`);

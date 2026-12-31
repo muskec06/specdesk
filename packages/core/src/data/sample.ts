@@ -424,7 +424,7 @@ function meeting(
     const whole = { ...d };
     for (const f of def.fields)
       if (f.type === 'table')
-        computeRows(def, f.name, (whole[f.name] as Record<string, unknown>[]) ?? [], now);
+        computeRows(def, f.name, (whole[f.name] as Record<string, unknown>[]) ?? [], now, whole);
     return brokenChecks(def, { ...whole, ...computeTop(def, whole, now) }, undefined, now);
   };
   for (let tries = 0; tries < 20; tries++) {

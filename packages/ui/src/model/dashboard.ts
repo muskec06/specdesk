@@ -26,8 +26,8 @@ import {
   yearBefore,
   yearStart,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang, type MessageKey } from '../i18n.js';
-import { t as more } from '../i18n-more.js';
+import { label, type Lang, type MessageKey } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import type { AskSignals, SignalModel } from './signal-values.js';
 import type { KeptValue } from './signals.js';
 import {
@@ -499,7 +499,7 @@ const errorLines = (e: unknown): string[] =>
   e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
 
 const periodName = (unit: DateUnit, n: number, lang: Lang): string =>
-  more(n > 1 ? 'dash.period.days' : (`dash.period.${unit}` as MessageKey), lang);
+  t(n > 1 ? 'dash.period.days' : (`dash.period.${unit}` as MessageKey), lang);
 
 async function kpi(
   source: DataSource,
@@ -547,7 +547,7 @@ async function kpi(
     out.value = text(c);
     const day = formatValue({ ...COUNT_FIELD, type: 'date' }, from.toISOString().slice(0, 10), fmt);
     const about = b.running
-      ? [more('dash.since', o.lang, { day })]
+      ? [t('dash.since', o.lang, { day })]
       : [
           chosen?.label ??
             t(
@@ -558,7 +558,7 @@ async function kpi(
     if (p !== undefined) {
       out.previous = text(p);
       about.push(
-        more(s.until < s.to ? 'dash.beforeSameDays' : 'dash.before', o.lang, {
+        t(s.until < s.to ? 'dash.beforeSameDays' : 'dash.before', o.lang, {
           value: out.previous,
         }),
       );
@@ -1287,7 +1287,7 @@ export async function loadDashboard(
       }
     }
     if (b.kind === 'attention') {
-      const title = b.label ? label(b.label, o.lang) : more('attention.title', o.lang);
+      const title = b.label ? label(b.label, o.lang) : t('attention.title', o.lang);
       try {
         const list = await loadAttention(source, model, b.from, b.limit, o);
         return list && { kind: 'attention', ...cell(b), label: title, ...list };

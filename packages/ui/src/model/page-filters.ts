@@ -23,7 +23,8 @@ import {
   type PageFilter,
   type SpecModel,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang, type MessageKey } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang, type MessageKey } from '../i18n.js';
 import { dynamicText } from './filters.js';
 import { formatValue } from './format.js';
 import {

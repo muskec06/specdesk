@@ -10,7 +10,8 @@ import {
 import { cn } from '../cn.js';
 import { partColors, SERIES } from './colors.js';
 import { lazyPage } from './lazy-page.js';
-import { t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import type { Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 
 const LyingBars = lazyPage(() => import('./lying-bars.js').then((m) => m.LyingBars));

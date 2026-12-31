@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { sayError, sayErrorLine } from '../model/say-error.js';
 import { quickEntry, type RecordBlockModel } from '../model/dashboard.js';
 import { recordTitle } from '../model/format.js';

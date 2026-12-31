@@ -29,6 +29,8 @@ interface Plan {
   top: Step[];
   /** The same of child rows, per table field. */
   rows: Map<string, Step[]>;
+  /** Fields of the record the rows of a table read (`<object>.<field>`). */
+  reads: Map<string, string[]>;
 }
 
 export const SYSTEM_EXPR: [string, ExprType][] = [
@@ -81,6 +83,17 @@ export function exprScope(def: ObjectDef): ExprScope {
   };
 }
 
+/** The record as its lines read it: what is typed or fetched, not what is worked out after them. */
+export function recordScope(
+  name: string,
+  all: Map<string, ExprType | 'table'>,
+  worked: ReadonlySet<string>,
+): NonNullable<ExprScope['record']> {
+  const fields = new Map<string, ExprType>();
+  for (const [k, t] of all) if (t !== 'table' && !worked.has(k)) fields.set(k, t);
+  return { name, fields, worked };
+}
+
 const worksOut = (f: Field) => f.computed !== undefined || f.worked !== undefined;
 
 function stepOf(f: Field, scope: ExprScope): Step {
@@ -94,20 +107,25 @@ export function computePlan(def: ObjectDef): Plan {
   const cached = plans.get(def);
   if (cached) return cached;
   const rows = new Map<string, Step[]>();
+  const reads = new Map<string, string[]>();
+  const later = def.fields.filter((f) => worksOut(f) || f.rollup || f.live).map((f) => f.name);
+  const record = recordScope(def.name, typed(def.fields), new Set(later));
   for (const f of def.fields) {
     if (f.type !== 'table') continue;
     const children = f.fields ?? [];
-    const scope: ExprScope = { fields: typed(children), tables: new Map() };
+    const scope: ExprScope = { fields: typed(children), tables: new Map(), record };
     const steps = children.filter(worksOut).map((c) => stepOf(c, scope));
     if (steps.length)
       rows.set(
         f.name,
         ordered(steps, (r) => r),
       );
+    const own = steps.flatMap((s) => exprRefs(s.expr)).filter((r) => r.includes('.'));
+    if (own.length) reads.set(f.name, [...new Set(own.map((r) => r.split('.')[1]!))]);
   }
   const scope = exprScope(def);
   const top = def.fields.filter(worksOut).map((f) => stepOf(f, scope));
-  const plan = { top: ordered(top, (r) => r), rows };
+  const plan = { top: ordered(top, (r) => r), rows, reads };
   plans.set(def, plan);
   return plan;
 }
@@ -143,6 +161,7 @@ function valueOf(
   now: Date,
   get = (n: string): unknown => doc[n],
   start: unknown = doc['created_at'],
+  record?: Record<string, unknown>,
 ): unknown {
   const made = s.open ? start : undefined;
   return store(
@@ -150,6 +169,7 @@ function valueOf(
     evaluate(s.expr, {
       get,
       rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
+      record,
       // A start value is one of the day the record was made, also when it is asked for later.
       now: nothing(made) ? now : new Date(made as string),
       timezone: def.timezone,
@@ -161,8 +181,8 @@ function valueOf(
 export interface EarlierRows {
   /** The rows as they were; without an id they are those at the same place. */
   rows?: readonly Record<string, unknown>[] | undefined;
-  /** When their record was made. */
-  made?: unknown;
+  /** Their record as it was. */
+  was?: Record<string, unknown> | undefined;
   /** Leave alone what is worked out unless typed. */
   stored?: true;
 }
@@ -170,18 +190,21 @@ export interface EarlierRows {
 /**
  * Fills the computed fields of rows being written, and the defaults that are worked out (mutates
  * and returns them). Rows are written whole, so a value alone does not tell that somebody typed
- * it: one as it was in `earlier`, where it was worked out, follows (D-383).
+ * it: one as it was in `earlier`, where it was worked out, follows (D-383). `record` is the one
+ * they are in, as it will be.
  */
 export function computeRows(
   def: ObjectDef,
   table: string,
   rows: Record<string, unknown>[],
   now: Date,
+  record: Record<string, unknown>,
   earlier: EarlierRows = {},
 ): Record<string, unknown>[] {
   const steps = computePlan(def).rows.get(table);
   if (!steps) return rows;
-  const { rows: old = [], made, stored } = earlier;
+  const { rows: old = [], was: before = record, stored } = earlier;
+  const made = record['created_at'] ?? before['created_at'];
   const byId = new Map(old.flatMap((r) => (nothing(r['id']) ? [] : [[r['id'], r] as const])));
   for (const [i, row] of rows.entries()) {
     const at = nothing(row['id']) ? old[i] : byId.get(row['id']);
@@ -189,10 +212,12 @@ export function computeRows(
     for (const s of steps) {
       if (s.open && stored) continue;
       const { name, required } = s.field;
-      const value = (doc: Record<string, unknown>) => valueOf(def, s, doc, now, undefined, made);
+      const value = (doc: Record<string, unknown>, of = record) =>
+        valueOf(def, s, doc, now, undefined, made, of);
       const has = row[name];
       if (s.open && !nothing(has)) {
-        if (!was || !alike(s.field, has, was[name]) || !alike(s.field, has, value(was))) continue;
+        if (!was || !alike(s.field, has, was[name]) || !alike(s.field, has, value(was, before)))
+          continue;
         const next = value(row);
         if (!nothing(next) || !required) row[name] = next;
       } else row[name] = value(row);
@@ -258,35 +283,35 @@ export function workedOut(
   return { value, same: alike(s.field, doc[name], value) };
 }
 
-/** `workedOut` for each such field of one row; `made` is when its record was. */
+/** `workedOut` for each such field of one row of `record`. */
 export function rowWorkedOut(
   def: ObjectDef,
   table: string,
   row: Record<string, unknown>,
   now: Date,
-  made?: unknown,
+  record: Record<string, unknown>,
 ): Map<string, { value: unknown; same: boolean }> {
   const out = new Map<string, { value: unknown; same: boolean }>();
   for (const s of computePlan(def).rows.get(table) ?? []) {
     if (!s.open) continue;
-    const value = valueOf(def, s, row, now, undefined, made);
+    const value = valueOf(def, s, row, now, undefined, record['created_at'], record);
     out.set(s.field.name, { value, same: alike(s.field, row[s.field.name], value) });
   }
   return out;
 }
 
 /** The rows without the values that are worked out: what is left was typed. */
-export const bareRows = (
+const bareRows = (
   def: ObjectDef,
   table: string,
   rows: readonly Record<string, unknown>[],
   now: Date,
-  made?: unknown,
+  record: Record<string, unknown>,
 ): Record<string, unknown>[] =>
   rows.map((row) => ({
     ...row,
     ...Object.fromEntries(
-      [...rowWorkedOut(def, table, row, now, made)].flatMap(([k, w]) =>
+      [...rowWorkedOut(def, table, row, now, record)].flatMap(([k, w]) =>
         w.same ? [[k, null]] : [],
       ),
     ),
@@ -299,7 +324,7 @@ export function bareDoc(def: ObjectDef, doc: Record<string, unknown>): Record<st
   for (const f of def.fields) {
     const v = doc[f.name];
     if (f.type === 'table' && Array.isArray(v))
-      out[f.name] = bareRows(def, f.name, v as Record<string, unknown>[], now, doc['created_at']);
+      out[f.name] = bareRows(def, f.name, v as Record<string, unknown>[], now, doc);
     else if (workedOut(def, f.name, doc, now)?.same) out[f.name] = null;
   }
   return out;

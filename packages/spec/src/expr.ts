@@ -15,7 +15,14 @@ export type Expr =
   | { k: 'str'; v: string; pos: number }
   | { k: 'bool'; v: boolean; pos: number }
   | { k: 'null'; pos: number }
-  | { k: 'ref'; name: string; table?: string; pos: number; /** set by checkExpr */ t?: ExprType }
+  | {
+      k: 'ref';
+      name: string;
+      table?: string;
+      pos: number;
+      /** set by checkExpr */ t?: ExprType;
+      /** of the record a line is in; set by checkExpr */ up?: true;
+    }
   | { k: 'neg' | 'not'; e: Expr; pos: number }
   | { k: 'bin'; op: BinOp; l: Expr; r: Expr; pos: number }
   | { k: 'call'; fn: string; args: Expr[]; pos: number };
@@ -202,6 +209,8 @@ export type ExprType = 'number' | 'string' | 'bool' | 'date' | 'datetime' | 'nul
 export interface ExprScope {
   fields: Map<string, ExprType | 'table'>;
   tables: Map<string, Map<string, ExprType>>;
+  /** For a line: the record it is in, read as `<object>.<field>`; only fields that are not worked out. */
+  record?: { name: string; fields: Map<string, ExprType>; worked: ReadonlySet<string> };
 }
 
 /** Expression type of a spec field type; undefined = cannot be used in expressions. */
@@ -271,6 +280,27 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
     case 'null':
       return 'null';
     case 'ref': {
+      if (e.table !== undefined && e.table === scope.record?.name) {
+        const { fields, worked, name } = scope.record;
+        const ft = fields.get(e.name);
+        if (!ft)
+          throw worked.has(e.name)
+            ? new ExprError(
+                'EX003',
+                col,
+                `'${name}.${e.name}' is worked out itself; a line reads what is typed or fetched`,
+                `write what '${e.name}' is worked out from`,
+              )
+            : new ExprError(
+                'EX002',
+                col,
+                `'${e.name}' is not a field of ${name}`,
+                hintOf(e.name, [...fields.keys()]),
+              );
+        e.up = true;
+        e.t = ft;
+        return ft;
+      }
       if (e.table !== undefined) {
         const t = scope.tables.get(e.table);
         if (!t)
@@ -303,7 +333,10 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
           'EX002',
           col,
           `unknown field '${e.name}'`,
-          hintOf(e.name, [...scope.fields.keys()], false) ??
+          (scope.record?.fields.has(e.name)
+            ? `of the record it is ${scope.record.name}.${e.name}`
+            : undefined) ??
+            hintOf(e.name, [...scope.fields.keys()], false) ??
             `a text needs quotes: '${e.name}'; fields: ${[...scope.fields.keys()]
               .filter((n) => !/^(id|record_name|(cre|upd)ated_(at|by))$/.test(n))
               .slice(0, 12)
@@ -410,7 +443,7 @@ function checkCall(e: Extract<Expr, { k: 'call' }>, scope: ExprScope, inTable?: 
       return 'number';
     }
     const table = tableOf(arg);
-    if (!table)
+    if (!table || table === scope.record?.name)
       throw new ExprError(
         'EX003',
         arg.pos + 1,
@@ -636,6 +669,8 @@ export interface ExprEnv {
   timezone?: string | undefined;
   /** The child row an aggregate is reading (`table.field` refs). */
   row?: Record<string, unknown>;
+  /** The record of the line the expression is in (`<object>.<field>` refs). */
+  record?: Record<string, unknown> | undefined;
 }
 
 const isDec = (v: unknown): v is Dec => typeof v === 'object' && v !== null && 'n' in v;
@@ -652,7 +687,9 @@ export function evaluate(e: Expr, env: ExprEnv): Value {
     case 'null':
       return null;
     case 'ref': {
-      const v = fromRaw(e.table !== undefined ? env.row?.[e.name] : env.get(e.name));
+      const v = fromRaw(
+        e.up ? env.record?.[e.name] : e.table !== undefined ? env.row?.[e.name] : env.get(e.name),
+      );
       return e.t === 'number' && typeof v === 'string' ? (toDec(v) ?? null) : v;
     }
     case 'neg': {

@@ -55,6 +55,21 @@ Lines of a table take it too, and read the fields of their own line:
 discount: { type: money, default: "= if(qty >= 10, qty * price / 10, 0)" }
 ```
 
+A line reads the record it is in as `<object>.<field>`, in a `default` and in `computed`:
+
+```yaml
+# objects/order.yaml
+guests: { type: int, required: true }
+lines:
+  type: table
+  fields:
+    dish: { type: link, to: dish }
+    portions: { type: int, default: "= order.guests" }
+```
+
+Change the guests, and the portions nobody typed follow, whether the lines are sent along or not. It takes the fields that are typed or
+fetched, not those the record works out itself (`computed`, `= …`, counts, `live`): those come after the lines.
+
 Lines are sent whole, with every value. So one that comes back as it was, and was worked out then, follows; send another value to
 type one, or leave it out to have it worked out again.
 
@@ -890,11 +905,13 @@ What a person does on a record, a script or an agent does with the same rights a
 ```bash
 specdesk data insert shop item --values '{"item_code":"BOLT-10","item_name":"Bolt","unit":"pcs"}' --user ann@example.com --pglite .data/shop
 specdesk data update shop item BOLT-10 --values '{"item_name":"Bolt M10"}' --user ann@example.com --pglite .data/shop
+specdesk data copy shop item BOLT-10 --values '{"item_code":"BOLT-12"}' --user ann@example.com --pglite .data/shop
 specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@example.com --pglite .data/shop
 specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
 ```
 
-A link in `--values` is the number, the title or a unique value of its record. An update to what is there already says so and
+`copy` makes a new record from another one as the button does: without files, unique values and what the app works out; it says what is
+missing. A link in `--values` is the number, the title or a unique value of its record. An update to what is there already says so and
 makes no version. An option goes by its value or its label. Programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
 
 A local database is open in one program at a time. While its server runs, all of them take `--server http://localhost:3000` in
