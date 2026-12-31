@@ -15,7 +15,7 @@ app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days; default never>
 object repeat: true: people set a rhythm (days to years) on a record and copies come by themselves
-object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook
+object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook; or {none: loan, where: "customer={customer}&status=lent&due[lt]=$today", on: [<transition>], message}: no other record may meet it
 text pattern: '[A-Z]{2}-\d{4}' (the whole text), pattern_message*: 'Like AB-1234'; no hook
 object unique: [[room, starts_at]]: together only once; one field alone: unique: true at the field
 object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed

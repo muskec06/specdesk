@@ -14,7 +14,7 @@ import {
 import { basename, extname, join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { checkEmails } from './email-check.js';
-import { canonicalChecks } from './checks.js';
+import { canonicalChecks, canonicalGuards } from './checks.js';
 import { canonicalEmails } from './emails.js';
 import { checkPattern, checkUnique } from './pattern-check.js';
 import { checkChecks } from './rule-check.js';
@@ -620,10 +620,32 @@ function checkLinkFilter(
   siblings: ParsedField[],
   objects: ReturnType<typeof objectFields>,
 ): void {
-  const def = link.def as FieldInput & { to: string; filter: string };
+  const { to, filter } = link.def as FieldInput & { to: string; filter: string };
+  const [src, path] = [link.src ?? o.src, [...link.path, 'filter']];
+  if (to === 'user')
+    src.diag('SD044', path, 'a link to user takes no filter', { hint: 'remove the filter' });
+  else checkFilled(o, { src, path, to, filter, code: 'SD044', link }, siblings, objects);
+}
+
+/** A filter whose values may be `{field}` of the record it stands on. */
+function checkFilled(
+  o: ParsedObject,
+  def: {
+    src: SourceFile;
+    path: PathSeg[];
+    /** The object it looks at. */
+    to: string;
+    filter: string;
+    code: 'SD044' | 'SD056';
+    /** Of this link: what is only known after the save cannot narrow its choices. */
+    link?: ParsedField;
+  },
+  siblings: ParsedField[],
+  objects: ReturnType<typeof objectFields>,
+): void {
+  const { link } = def;
   const bad = (message: string, hint: string | undefined) =>
-    (link.src ?? o.src).diag('SD044', [...link.path, 'filter'], message, { hint });
-  if (def.to === 'user') return bad('a link to user takes no filter', 'remove the filter');
+    def.src.diag(def.code, def.path, message, { hint });
   const target = objects.get(def.to);
   if (!target) return; // SD030
   for (const term of filterTerms(def.filter)) {
@@ -674,7 +696,7 @@ function checkLinkFilter(
     const d = from.def as FieldInput & { to?: string; fetch?: string; computed?: string };
     const to = name === 'id' ? def.to : f.to;
     if (from === link) bad(`'${refName}' is the link itself`, 'refer to another field');
-    else if (d.computed !== undefined || d.fetch !== undefined || isRollup(from))
+    else if (link && (d.computed !== undefined || d.fetch !== undefined || isRollup(from)))
       bad(
         `'${refName}' is ${d.fetch === undefined ? 'computed' : 'fetched'} on save`,
         'refer to a field the user fills',
@@ -865,7 +887,16 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     visit(o.fields);
     const scope = checkComputed(o);
     checkWorkflow(o, scope, fieldMap);
-    checkChecks(o, scope);
+    checkChecks(o, scope, (at, none, where) => {
+      if (!byName.has(none)) return didYouMean(none, [...byName.keys()]) ?? '';
+      checkFilled(
+        o,
+        { src: o.src, path: at, to: none, filter: where, code: 'SD056' },
+        o.fields,
+        fieldMap,
+      );
+      return undefined;
+    });
     checkUnique(o);
     checkFieldCodes(o);
     checkReminders(o, fieldMap.get(o.def.object)!, fieldMap);
@@ -1844,11 +1875,13 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
       if (o.def.repeat) def.repeat = true;
-      if (Object.keys(o.def.checks ?? {}).length)
+      if (Object.values(o.def.checks ?? {}).some((c) => c.must !== undefined))
         def.checks = canonicalChecks(
           o.def.checks!,
           def.fields.map((f) => f.name),
         );
+      const guards = canonicalGuards(o.def.checks ?? {});
+      if (guards.length) def.guards = guards;
       if (o.def.unique) def.unique = o.def.unique.map((x) => [...x]);
       const reminders = Object.entries(o.def.reminders ?? {});
       if (reminders.length)

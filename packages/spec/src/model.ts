@@ -2,7 +2,7 @@
 import type { PaperSize, SheetDef } from './labels.js';
 import type { Rollup } from './rollup.js';
 import type { LinkedField } from './linked.js';
-import type { CheckRule } from './checks.js';
+import type { CheckRule, GuardRule } from './checks.js';
 import type { EmailRule } from './emails.js';
 import type { Keep } from './keep.js';
 import type { CodeKind, FieldType, HookEvent, Operation } from './schema.js';
@@ -110,6 +110,8 @@ export interface ObjectDef {
   repeat?: true;
   /** Rules between its fields (D-283). */
   checks?: CheckRule[];
+  /** Rules that no other record may be there (faz-40/01b). */
+  guards?: GuardRule[];
   /** Fields no two records have the same values in, together (D-306). */
   unique?: string[][];
   /** Notices from its dates (D-252). */

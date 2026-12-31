@@ -248,6 +248,10 @@ const YAML_ONLY: Record<string, string> = {
   'app.jobs': 'runs a hook, which is code',
   'app.webhooks': 'needs a secret in the server environment',
   'object.hooks': 'names code',
+  'object.checks.none':
+    'a rule about other records: a filter with places; the studio shows and keeps it',
+  'object.checks.where': 'goes with none',
+  'object.checks.on': 'goes with none',
   'object.renamed_from': 'renaming an object also moves its files and every link to it',
   'object.workflow.transitions.hook': 'names code',
   'field.attachment.index': 'files are not filtered',

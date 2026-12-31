@@ -278,7 +278,7 @@ const RULES: Record<string, Rule[]> = {
       /^([^]*)$/,
       ([message = ''], at) =>
         ruleText(
-          (objectOf(at)?.checks ?? []).map((c) => c.message),
+          [...(objectOf(at)?.checks ?? []), ...(objectOf(at)?.guards ?? [])].map((c) => c.message),
           message,
           at.lang,
         ),

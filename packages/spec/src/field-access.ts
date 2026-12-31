@@ -2,7 +2,7 @@
 /** Which fields a caller may read and write (`read`/`write` roles of a field, D-196). */
 import { readsOf } from './checks.js';
 import { parseGroupBy } from './far.js';
-import { filterTerms } from './filter.js';
+import { filterRefs, filterTerms } from './filter.js';
 import { limitField } from './marks.js';
 import { can } from './permissions.js';
 import { parseMeasure, parseSides } from './measure.js';
@@ -319,6 +319,10 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       if (seen.checks)
         seen.checks = seen.checks.filter(
           (c) => ![c.field, ...readsOf(c.must)].some((f) => n.no(f)),
+        );
+      if (seen.guards)
+        seen.guards = seen.guards.filter(
+          (g) => ![g.field, ...filterRefs(g.where)].some((f) => n.no(f)),
         );
       // Fields unique together would name one hidden from them.
       if (seen.unique) seen.unique = seen.unique.filter((g) => !g.some((f) => n.no(f)));

@@ -184,7 +184,7 @@ describe('specdesk schema', () => {
     // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a) → 3920 for repeat, rates and hidden rows (23/06) → 4130 for reminders (24/02).
     // → 4430 for keep (26/04) → 4660 for emails (28/01) → 4740 for its dates and route (28/01b) → 4790 for links (28/02a) → 5075 for counts (28/02b) → 5180 for lists on forms (28/03) → 5420 for checks (29/01a) → 5540 for copies that follow (29/02) → 5760 for patterns and fields unique together (31/05).
     // The 5865 before held: +20 this month by name (37/07), +45 first days of periods in a filter (37/04), +35 paper of the app (37/02).
-    expect(r.stdout.length).toBeLessThan(6035); // +45 weekday, month, year (40/01a)
+    expect(r.stdout.length).toBeLessThan(6165); // +45 weekday, month, year (40/01a), +123 rules about other records (40/01b)
     // +78 names of roles (39/02b), +37 days in expressions (39/05)
   });
 
@@ -215,7 +215,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2825); // +15 names told by check (39/01), +11 texts by language (39/02a), +15 titles by language (38/05a), +160 typed hooks (38/03), +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
+    expect(r.stdout.length).toBeLessThan(2915); // +15 names told by check (39/01), +11 texts by language (39/02a), +15 titles by language (38/05a), +160 typed hooks (38/03), +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
   });
 
   it('describes the workflow language on request', async () => {

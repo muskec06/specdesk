@@ -5,12 +5,26 @@
  * record is made and when a value it reads changes; one with an empty value is not broken.
  */
 import { exprScope } from './compute.js';
+import type { z } from 'zod';
 import { checkExpr, exprRefs, holds, parseExpr, type Expr } from './expr.js';
+import { filterRefs } from './filter.js';
 import type { I18nText, ObjectDef } from './model.js';
+import type { checkSchema } from './schema.js';
 
 export interface CheckRule {
   name: string;
   must: string;
+  message: I18nText;
+  field: string;
+}
+
+/** No other record may be there that meets a filter (faz-40/01b); the server asks it. */
+export interface GuardRule {
+  name: string;
+  none: string;
+  /** `{customer}` stands for a value of the record that is saved. */
+  where: string;
+  on?: string[];
   message: I18nText;
   field: string;
 }
@@ -41,17 +55,47 @@ export const timed = (must: string): boolean => {
   return at(parseExpr(must));
 };
 
+type CheckInput = z.infer<typeof checkSchema>;
+const words = (m: string | I18nText): I18nText => (typeof m === 'string' ? { en: m } : { ...m });
+
 export function canonicalChecks(
-  checks: Record<string, { must: string; message: string | I18nText; field?: string | undefined }>,
+  checks: Record<string, CheckInput>,
   fields: readonly string[],
 ): CheckRule[] {
-  return Object.entries(checks).map(([name, c]) => ({
-    name,
-    must: c.must,
-    message: typeof c.message === 'string' ? { en: c.message } : { ...c.message },
-    field: c.field ?? readsOf(c.must).find((n) => fields.includes(n))!,
-  }));
+  return Object.entries(checks).flatMap(([name, c]) =>
+    c.must === undefined
+      ? []
+      : [
+          {
+            name,
+            must: c.must,
+            message: words(c.message),
+            field: c.field ?? readsOf(c.must).find((n) => fields.includes(n))!,
+          },
+        ],
+  );
 }
+
+export function canonicalGuards(checks: Record<string, CheckInput>): GuardRule[] {
+  return Object.entries(checks).flatMap(([name, c]) =>
+    c.none === undefined || c.where === undefined
+      ? []
+      : [
+          {
+            name,
+            none: c.none,
+            where: c.where,
+            ...(c.on ? { on: [...c.on] } : {}),
+            message: words(c.message),
+            field: c.field ?? filterRefs(c.where)[0]!,
+          },
+        ],
+  );
+}
+
+/** As a line: `none loan where customer={customer}&status=lent on lend`. */
+export const guardText = (g: Pick<GuardRule, 'none' | 'where' | 'on'>): string =>
+  `none ${g.none} where ${g.where}${g.on ? ` on ${g.on.join(', ')}` : ''}`;
 
 function rulesOf(def: ObjectDef): Parsed[] {
   let all = parsed.get(def);

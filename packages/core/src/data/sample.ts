@@ -507,6 +507,8 @@ export async function sampleData(
           // Fewer records when there are no more values to be unique together.
           if (o.unique && docs.length && e instanceof DataError && e.code === 'DA014')
             return undefined;
+          // Or when a rule about other records has no room for more.
+          if (o.guards && docs.length && e instanceof ValidationError) return undefined;
           throw e;
         });
       if (!doc) break;

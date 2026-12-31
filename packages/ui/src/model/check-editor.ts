@@ -14,6 +14,8 @@ export interface RuleRow {
   field: string;
   /** What the check says about it. */
   problems: StudioDiagnostic[];
+  /** About other records (faz-40/01b): its keys, which the studio keeps as they are. */
+  others?: { none: string; where: string; on?: string[] };
 }
 export const RULE_SETTINGS = ['must', 'message', 'field'] as const;
 
@@ -39,6 +41,15 @@ export function rulesOf(text: string, diagnostics: StudioDiagnostic[] = []): Rul
       message: textMap(c?.['message'] as string | Record<string, string> | undefined),
       field: str(c?.['field']),
       problems: problems.get(name) ?? [],
+      ...(c?.['none'] === undefined
+        ? {}
+        : {
+            others: {
+              none: str(c['none']),
+              where: str(c['where']),
+              ...(Array.isArray(c['on']) ? { on: c['on'].map(String) } : {}),
+            },
+          }),
     }),
   );
 }
@@ -47,7 +58,7 @@ export function rulesOf(text: string, diagnostics: StudioDiagnostic[] = []): Rul
 export function ruleOps(all: RuleRow[], name: string, next?: RuleRow): PatchOp[] {
   if (!next) return [{ at: all.length > 1 ? `checks.${name}` : 'checks', remove: true }];
   const set = {
-    must: next.must.trim(),
+    ...(next.others ?? { must: next.must.trim() }),
     message: plainText(next.message) ?? '',
     ...(next.field ? { field: next.field } : {}),
   };
@@ -150,6 +161,13 @@ export const refsOf = (must: string): string[] => [
 ];
 const reads = (ref: string, field: string) => ref === field || ref.startsWith(`${field}.`);
 
+const namesIt = (c: RuleRow, field: string) => c.others?.where.includes(`{${field}}`) === true;
+/** What it asks, as a line. */
+export const ruleAsks = (c: RuleRow): string =>
+  c.others
+    ? `none ${c.others.none} where ${c.others.where}${c.others.on ? ` on ${c.others.on.join(', ')}` : ''}`
+    : c.must;
+
 /**
  * The rules follow a field (or a column of a table) that is renamed; one that reads a field that
  * goes, goes as well. `lost` names those.
@@ -164,7 +182,7 @@ export function followRules(all: RuleRow[], ops: PatchOp[]): { ops: PatchOp[]; l
     const field = m[2] ? `${m[1]}.${m[2]}` : m[1]!;
     const to = m[2] ? `${m[1]}.${op.rename}` : (op.rename ?? '');
     for (const c of rows) {
-      const hit = refsOf(c.must).some((r) => reads(r, field));
+      const hit = refsOf(c.must).some((r) => reads(r, field)) || namesIt(c, field);
       if (!hit && c.field !== field) continue;
       const next = op.rename
         ? {
@@ -173,6 +191,14 @@ export function followRules(all: RuleRow[], ops: PatchOp[]): { ops: PatchOp[]; l
               isRef(x) && reads(x, field) ? to + x.slice(field.length) : x,
             ),
             field: c.field === field ? to : c.field,
+            ...(c.others
+              ? {
+                  others: {
+                    ...c.others,
+                    where: c.others.where.replaceAll(`{${field}}`, `{${to}}`),
+                  },
+                }
+              : {}),
           }
         : hit
           ? undefined
@@ -192,7 +218,7 @@ export function renderRules(rows: RuleRow[], lang: string): string {
         'rules:',
         ...rows.map(
           (c) =>
-            `  ${c.name}: ${c.must}${c.field ? ` at ${c.field}` : ''} — ${c.message[lang] ?? Object.values(c.message)[0] ?? ''}`,
+            `  ${c.name}: ${ruleAsks(c)}${c.field ? ` at ${c.field}` : ''} — ${c.message[lang] ?? Object.values(c.message)[0] ?? ''}`,
         ),
       ].join('\n')
     : '';

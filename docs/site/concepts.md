@@ -99,7 +99,32 @@ The form says it while somebody types; the API, imports, transitions, hooks and 
 - The studio has them under "Rules between fields" of an object: two fields and a comparison to pick, or a formula.
   It tells how many records of your organisation break a rule before you save it (it looks at the newest 20,000).
   A rule follows a renamed field and goes with a deleted one.
-- For limits over other records use a count with `min`, for a value on its own `min`, `max`, `required` or a `pattern`.
+- For limits over other records use a rule with `none` (below) or a count with `min`, for a value on its own `min`, `max`, `required` or a `pattern`.
+
+A rule can also ask that no other record is there. `{customer}` is a value of the record that is saved:
+
+```yaml
+# objects/loan.yaml
+checks:
+  nothing_overdue:
+    none: loan
+    where: customer={customer}&status=lent&due[lt]=$today
+    on: [lend]
+    message: { en: This customer has an overdue tool, tr: Bu müşteride gecikmiş bir alet var }
+# objects/booking.yaml
+checks:
+  room_free:
+    none: booking
+    where: room={room}&starts_at[lt]={ends_at}&ends_at[gt]={starts_at}
+    message: { en: The room is taken then, tr: Salon o saatte dolu }
+```
+
+- With `on` these transitions ask it; without, a new record does, one that comes back from the deleted ones, and a change of a value `where`
+  names. The record itself does not
+  count, nor do deleted ones. An empty value breaks no rule.
+- It counts records that the person may not see, and the refusal says the `message` only. The server asks it at the save, not the form.
+- Of two people who save at the same moment the second one is refused when both name the same values with `=` (`room={room}`). A record
+  that begins to meet the filter by a change of its own, such as a date moved into the past, is not looked for.
 
 A text can have to look a certain way, and fields can be unique together:
 

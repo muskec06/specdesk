@@ -14,6 +14,7 @@ import {
   firstSides,
   leftsFor,
   mustOf,
+  ruleAsks,
   newRuleName,
   opsFor,
   refsOf,
@@ -82,7 +83,7 @@ export function ChecksEditor({
   const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
   const tag = d.file.data?.tag;
-  const rules = JSON.stringify(all.map((c) => [c.name, c.must]));
+  const rules = JSON.stringify(all.filter((c) => !c.others).map((c) => [c.name, c.must]));
   const broken = useQuery({
     queryKey: ['studio', 'broken', path, tag, rules],
     queryFn: () => source.studioBroken!(path, d.ops),
@@ -132,7 +133,9 @@ export function ChecksEditor({
                     className="w-44"
                   />
                 </label>
-                {sides ? (
+                {c.others ? (
+                  <code className="min-w-64 flex-1 text-xs break-words">{ruleAsks(c)}</code>
+                ) : sides ? (
                   <>
                     <label className={STACK}>
                       {t('studio.checks.left', lang)}

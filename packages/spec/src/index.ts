@@ -31,6 +31,7 @@ export {
   listOpProblem,
   filterField,
   filterProblem,
+  filterRef,
   filterRefs,
   filterTerms,
   filterValue,
@@ -97,7 +98,15 @@ export {
 export { watchBlocked } from './watch-access.js';
 export * from './expr.js';
 export * from './compute.js';
-export { brokenChecks, checkText, readsOf, timed, type CheckRule } from './checks.js';
+export {
+  brokenChecks,
+  checkText,
+  guardText,
+  readsOf,
+  timed,
+  type CheckRule,
+  type GuardRule,
+} from './checks.js';
 export {
   appViewsSchema,
   BLOCK_KINDS,

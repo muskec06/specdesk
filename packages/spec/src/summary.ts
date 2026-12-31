@@ -69,7 +69,7 @@ export function schemaSummary(): string {
     'app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)',
     'app.yaml keep_deleted: <days; default never>',
     'object repeat: true: people set a rhythm (days to years) on a record and copies come by themselves',
-    'object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook',
+    'object checks: {<name>: {must: ends_at >= starts_at, message: "It ends before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook; or {none: loan, where: "customer={customer}&status=lent&due[lt]=$today", on: [<transition>], message}: no other record may meet it',
     "text pattern: '[A-Z]{2}-\\d{4}' (the whole text), pattern_message*: 'Like AB-1234'; no hook",
     'object unique: [[room, starts_at]]: together only once; one field alone: unique: true at the field',
     'object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed',
@@ -173,7 +173,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook for a rule between fields of one record: object key checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: ends_at}}, also status != \'open\' or room != null',
+    'no hook for a rule between fields of one record: object key checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: ends_at}}, also status != \'open\' or room != null; or {none: <object>, where: "customer={customer}&status=open"}: no other record like that',
     'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch (live: true follows), totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",

@@ -3,7 +3,7 @@
  * `specdesk mcp <dir>`: the app as MCP tools over stdio (D-081). Tools return the same short
  * text as the CLI, so agents and people read one format; errors are tool results, not traces.
  */
-import { rollupText } from '@specdesk/spec';
+import { guardText, rollupText } from '@specdesk/spec';
 import { sheetIn } from './scaffold-sheet.js';
 import { parseArgs } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -90,6 +90,7 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   for (const t of o.workflow?.transitions ?? []) lines.push(transitionText(t));
   if (o.workflow?.final.length) lines.push(`final ${o.workflow.final.join('|')}`);
   for (const c of o.checks ?? []) lines.push(`check ${c.name}: ${c.must} at ${c.field}`);
+  for (const g of o.guards ?? []) lines.push(`check ${g.name}: ${guardText(g)} at ${g.field}`);
   for (const r of o.reminders ?? [])
     lines.push(
       `reminder ${r.name}: ${r.before ?? r.after} day${(r.before ?? r.after) === 1 ? '' : 's'} ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,

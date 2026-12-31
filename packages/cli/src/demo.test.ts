@@ -16,6 +16,8 @@ type Json = any;
 function client(base: string) {
   return async (method: string, path: string, opts: { token?: string; body?: unknown } = {}) => {
     const headers: Record<string, string> = {};
+    // A reset can take longer than an idle connection lives: none is used again.
+    headers['connection'] = 'close';
     if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
     const r = await fetch(`${base}/api/v1${path}`, {

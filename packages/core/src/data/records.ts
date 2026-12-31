@@ -23,7 +23,9 @@ import {
   type SpecModel,
   type Transition,
   fillFilter,
+  filterRef,
   filterRefs,
+  filterTerms,
   hiddenFields,
   brokenChecks,
   checkText,
@@ -1027,6 +1029,49 @@ export function createRecordService(
     if (issues.length) throw new ValidationError(issues);
   }
 
+  /** DV029 too: no other record may be there that meets a filter (faz-40/01b). */
+  async function askOthers(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    doc: Doc,
+    before: Doc | undefined,
+    now: Date,
+    transition?: string,
+  ): Promise<void> {
+    for (const g of def.guards ?? []) {
+      const refs = filterRefs(g.where);
+      const asked = g.on
+        ? transition !== undefined && g.on.includes(transition)
+        : !before || refs.some((n) => String(doc[n] ?? '') !== String(before[n] ?? ''));
+      // An empty value breaks no rule.
+      if (!asked || refs.some((n) => doc[n] === null || doc[n] === undefined)) continue;
+      const t = info(g.none);
+      // Of two people at the same moment the second one looks after the first one is done.
+      const same = filterTerms(g.where).flatMap((x) => {
+        const ref = x.key !== undefined && x.op === 'eq' ? filterRef(x.value) : undefined;
+        return ref ? [String(doc[ref])] : [];
+      });
+      const key = `none ${JSON.stringify([ctx.tenantId, app, def.name, g.name, ...same])}`;
+      await tx.query(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+      const met = rowCondition(t.def, t.table, [{ where: fillFilter(g.where, (n) => doc[n]) }], {
+        now,
+      });
+      const [r] = await tx.query(sql`SELECT 1 FROM ${ref(t.table)}
+        WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND id <> ${doc.id}
+          AND ${met ?? sql`true`} LIMIT 1`);
+      if (!r) continue;
+      const f = def.fields.find((x) => x.name === g.field);
+      throw new ValidationError([
+        {
+          target: f && mayReadField(f, ctx.roles) ? `${def.name}.${g.field}` : def.name,
+          code: 'DV029',
+          message: checkText(g, model.app.languages?.[0]),
+        },
+      ]);
+    }
+  }
+
   /** Runs an object's hooks for one event (D-064) inside the write transaction. */
   async function runHooks(
     tx: Db,
@@ -1537,6 +1582,7 @@ export function createRecordService(
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, undefined, now);
+    await askOthers(tx, ctx, o.def, doc, undefined, now);
     await recounts(tx, ctx, object, undefined, doc);
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
@@ -1606,6 +1652,7 @@ export function createRecordService(
       await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object, ctx);
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, before, now);
+    await askOthers(tx, ctx, o.def, doc, before, now, transition);
     await recounts(tx, ctx, object, before, doc);
     await guard(o.table, object, () =>
       follow(tx, model, physical, ctx.tenantId, object, [{ before, after: doc }], ctx),
@@ -2159,6 +2206,8 @@ export function createRecordService(
               updated_at = now(), updated_by = ${ctx.userId ?? null} WHERE id = ${id}`),
         );
         const doc = (await read(tx, ctx, object, id))!;
+        // It comes back like a new one: the room may be taken by now.
+        await askOthers(tx, ctx, o.def, doc, undefined, clock());
         await recounts(tx, ctx, object, undefined, doc);
         await audit(tx, ctx, object, id, 'restore', doc, doc);
         await runHooks(tx, ctx, object, 'after_restore', structuredClone(doc));

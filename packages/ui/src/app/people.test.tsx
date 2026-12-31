@@ -179,7 +179,7 @@ describe('people screen (faz-20/02b)', () => {
     const roles = (lang: 'en' | 'tr') => peopleView(data, lang, app).rows.map((r) => r.roles);
     expect(roles('en')).toEqual(['Owner, Stock keeper']);
     expect(roles('tr')).toEqual(['Sahip, Stock keeper']);
-    expect(peopleView(data, 'tr').rows[0]!.roles).toBe('Admin, Stock keeper');
+    expect(peopleView(data, 'tr').rows[0]!.roles).toBe('Yönetici, Stock keeper');
   });
 
   it('dumps to text in both languages', () => {
@@ -195,7 +195,7 @@ describe('people screen (faz-20/02b)', () => {
     expect(renderPeople(peopleView({ ...data, links: false }, 'tr'))).toMatchInlineSnapshot(`
       "[people] Kişiler · 3
       | Ad             | E-posta        | Roller           | Durum        | Son kullanım         |
-      | Rita Requester | rita@acme.test | Admin            | etkin        | 2026-12-23 09:30 UTC |
+      | Rita Requester | rita@acme.test | Yönetici         | etkin        | 2026-12-23 09:30 UTC |
       | dan@acme.test  | dan@acme.test  | Buyer, Requester | davet edildi | hiç                  |
       | Eve Ex         | eve@acme.test  | Approver         | devre dışı   | 2026-11-01 12:00 UTC |
       actions: add person, roles, history, deactivate, activate"

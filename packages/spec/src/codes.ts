@@ -178,7 +178,7 @@ export const CODES = {
     title: 'rule cannot work',
     hint: 'checks: {<name>: {must: ends_at >= starts_at, message: {en: .., tr: ..}, field: <where it stands>}}',
     explain:
-      "A rule between the fields of a record: `must` is a formula as in computed fields that gives yes or no, `message` is what the person reads when it does not hold, `field` is where that stands (the first field of the formula when left out). It is asked for a new record and when a value it reads changes. An empty value breaks no rule; ask for it with required or `x != null`.\nExample: 'end_after_start: { must: ends_at >= starts_at, message: { en: A session cannot end before it starts, tr: Oturum başlamadan bitemez } }'",
+      "A rule between the fields of a record: `must` is a formula as in computed fields that gives yes or no, `message` is what the person reads when it does not hold, `field` is where that stands (the first field of the formula when left out). It is asked for a new record and when a value it reads changes. An empty value breaks no rule; ask for it with required or `x != null`.\nExample: 'end_after_start: { must: ends_at >= starts_at, message: { en: A session cannot end before it starts, tr: Oturum başlamadan bitemez } }'\nWith `none` instead of `must` no other record of that object may meet `where`, in which {field} is a value of the record that is saved; it is asked for a new record, when such a value changes, or with `on` by the named transitions.\nExample: 'one_at_a_time: { none: loan, where: \"customer={customer}&status=lent&due[lt]=$today\", on: [lend], message: { en: Something is overdue, tr: Gecikmiş bir şey var } }'",
   },
   SD055: {
     title: 'count or sum cannot work',

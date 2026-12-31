@@ -34,6 +34,8 @@
 Phase 40 (less code for the usual, being built):
 
 - Expressions know the week: `weekday(d)` (1 is Monday), `month(d)`, `year(d)`, of a day or of a time on the clock of the app.
+- Rules about other records: `checks: { free: { none: booking, where: "room={room}&starts[lt]={ends}&ends[gt]={starts}", message } }`
+  refuses while such a record is there, for a new record, a changed one or the transitions named with `on`. No hook is needed.
 
 Phase 39 (told in time, being built):
 

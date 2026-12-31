@@ -345,10 +345,16 @@ export const workflowSchema = z.strictObject({
 });
 export type WorkflowInput = z.infer<typeof workflowSchema>;
 
-/** A rule between the fields of a record (D-283). */
+/** A rule between the fields of a record (D-283), or about other records (faz-40/01b). */
 export const checkSchema = z.strictObject({
   /** Expression that must be true: `ends_at >= starts_at`. */
-  must: z.string().min(1),
+  must: z.string().min(1).optional(),
+  /** Or: there must be no other record of this object that meets `where`. */
+  none: name.optional(),
+  /** Its filter; `{customer}` is a value of the record that is saved. */
+  where: z.string().min(1).optional(),
+  /** Asked by these transitions only; else for a new record and when a value in `where` changes. */
+  on: z.array(name).min(1).optional(),
   /** What the person reads when it is not. */
   message: label,
   /** Where the message stands; the first field of the formula when left out. */

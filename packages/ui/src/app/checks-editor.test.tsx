@@ -21,6 +21,7 @@ import {
   withLeft,
   type RuleRow,
 } from '../model/check-editor.js';
+import { sayIssue } from '../model/say-error.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -116,6 +117,35 @@ describe('rules between fields as rows', () => {
     expect(none.lost).toEqual(['order', 'text', 'rows']);
     expect(none.ops.at(-1)).toEqual({ at: 'checks', remove: true });
     expect(followRules(all, [{ at: 'fields.owner', remove: true }]).ops).toEqual([]);
+  });
+
+  it('keeps a rule about other records, and it follows its fields', () => {
+    const text =
+      'checks:\n  free:\n    none: booking\n    where: room={room}&day={day}\n    on: [book]\n    message: { en: Taken, tr: Dolu }\n';
+    const rows = rulesOf(text);
+    expect(renderRules(rows, 'tr')).toBe(
+      'rules:\n  free: none booking where room={room}&day={day} on book — Dolu',
+    );
+    const set = {
+      none: 'booking',
+      where: 'room={hall}&day={day}',
+      on: ['book'],
+      message: { en: 'Taken', tr: 'Dolu' },
+    };
+    expect(followRules(rows, [{ at: 'fields.room', rename: 'hall' }])).toEqual({
+      ops: [{ at: 'checks.free', set }],
+      lost: [],
+    });
+    expect(followRules(rows, [{ at: 'fields.day', remove: true }]).lost).toEqual(['free']);
+    const { model: m } = loadSpec([
+      { path: 'app.yaml', text: 'app: a\nlanguages: [en, tr]\nroles: [r]\n' },
+      {
+        path: 'objects/booking.yaml',
+        text: `object: booking\nfields: { room: text, day: date }\npermissions: { r: all }\n${text.replace('    on: [book]\n', '')}`,
+      },
+    ]);
+    const issue = { target: 'booking.room', code: 'DV029', message: 'Taken' };
+    expect(sayIssue(issue, 'tr', m!.objects)).toBe('Dolu');
   });
 
   it('writes what the spec takes, and shows it as text', () => {
