@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Pieces every part of the API description uses: references, answers, errors, parameters. */
-import { type Field } from '@specdesk/spec';
+import type { Field } from '@specdesk/spec';
 
 export type Json = Record<string, unknown>;
 

@@ -9,7 +9,7 @@ import {
   searchApp,
   type QueryIssue,
 } from '@specdesk/core';
-import { type FastifyInstance, type FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { signedIn } from './auth.js';
 import { ApiError, QueryError } from './errors.js';
 import type { AppParts } from './route-parts.js';

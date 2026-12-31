@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** One record: made, read, changed, taken away, brought back, and its steps. */
-import { type FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { signedIn } from './auth.js';
 import { ApiError } from './errors.js';
 import type { AppParts } from './route-parts.js';

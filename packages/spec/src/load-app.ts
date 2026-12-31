@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What app.yaml says, and the files of code it names, checked against the objects. */
 import { CODES } from './codes.js';
-import { type ComponentInfo } from './components.js';
+import type { ComponentInfo } from './components.js';
 import { CronError, parseCron } from './cron.js';
 import { RATE_FIELDS } from './currency.js';
 import { hiddenFields } from './field-access.js';
 import { filterTerms } from './filter.js';
 import { walkFields } from './linked.js';
-import { type ParsedField, type ParsedObject } from './load-fields.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import type { Block, SpecModel } from './model.js';
 import { can } from './permissions.js';
 import { rollupInput } from './rollup.js';

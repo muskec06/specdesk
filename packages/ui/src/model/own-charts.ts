@@ -3,8 +3,13 @@
 import { optionTones, type Block, type Field, type SpecModel } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import { COUNT_FIELD } from './dashboard.js';
-import { cell, type Axis, type ChartModel, type ChartPoint } from './dashboard-models.js';
+import {
+  COUNT_FIELD,
+  cell,
+  type Axis,
+  type ChartModel,
+  type ChartPoint,
+} from './dashboard-models.js';
 import { formatValue, measured, percentText } from './format.js';
 import type { DataSource } from './source.js';
 import { fieldOf, fmtOf, objectDef, type ViewOptions } from './views.js';

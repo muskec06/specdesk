@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What the account, people, privacy and email screens read and write. */
 import type { EmailRule } from '@specdesk/spec/browser';
-import { type AuditEntry } from './source.js';
+import type { AuditEntry } from './source.js';
 
 /** An open session of the signed-in person. */
 export interface OwnSession {

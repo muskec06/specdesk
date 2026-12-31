@@ -5,7 +5,7 @@ import { canonicalEmails } from './emails.js';
 import { workedText } from './expr.js';
 import { parseSize } from './files.js';
 import { linkedFields } from './linked.js';
-import { type ParsedField, type ParsedObject } from './load-fields.js';
+import type { ParsedField, ParsedObject } from './load-fields.js';
 import type {
   AppDef,
   Field,
@@ -24,7 +24,7 @@ import {
   type SignalInput,
 } from './schema.js';
 import { signalAlerts, signalReaders, signalTimes } from './signals.js';
-import { type ThemeDef } from './theme.js';
+import type { ThemeDef } from './theme.js';
 import { humanize } from './util.js';
 import { canonicalWorkflow } from './workflow.js';
 

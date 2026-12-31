@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What each block of a page shows, and how blocks lie in rows. */
-import {
-  type Block,
-  type DateUnit,
-  type ImageFit,
-  type ImageHeight,
-  type MarkTone,
+import type {
+  Block,
+  DateUnit,
+  Field,
+  ImageFit,
+  ImageHeight,
+  MarkTone,
 } from '@specdesk/spec/browser';
-import { type ActivityModel } from './activity.js';
-import { type AttentionList } from './attention.js';
-import { type ComponentData } from './components.js';
-import { type News } from './dashboard.js';
-import { type FormViewModel } from './form-view.js';
-import { type ListViewModel } from './list-view.js';
-import { type PageFilterModel } from './page-filters.js';
-import { type PickModel } from './picks.js';
+import type { ActivityModel } from './activity.js';
+import type { AttentionList } from './attention.js';
+import type { ComponentData } from './components.js';
+import type { News } from './dashboard.js';
+import type { FormViewModel } from './form-view.js';
+import type { ListViewModel } from './list-view.js';
+import type { PageFilterModel } from './page-filters.js';
+import type { PickModel } from './picks.js';
 import type { SignalModel } from './signal-values.js';
 import type { KeptValue } from './signals.js';
-import { type AuditEntry } from './source.js';
-import { type StripModel } from './status.js';
-import { type StateTone } from './workflow.js';
+import type { AuditEntry } from './source.js';
+import type { StripModel } from './status.js';
+import type { StateTone } from './workflow.js';
 
 export interface KpiModel {
   kind: 'kpi';
@@ -378,3 +379,22 @@ export function shareRows(blocks: BlockModel[], columns: number): BlockModel[] {
       : row;
   });
 }
+
+/** `count` or `sum:field` → the aggregate parameter and the field measured. */
+export function measureOf(measure: string): { param: string; fn: string; field?: string } {
+  const [fn = 'count', field] = measure.split(':');
+  return fn === 'count' || !field
+    ? { param: 'count', fn: 'count' }
+    : { param: `${fn}=${field}`, fn, field };
+}
+
+export const COUNT_FIELD: Field = {
+  name: 'count',
+  type: 'int',
+  label: { en: 'Count', tr: 'Adet' },
+  required: false,
+  readonly: true,
+  hidden: false,
+  unique: false,
+  index: false,
+};

@@ -20,12 +20,12 @@ export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';
 export { loadSearch, type SearchViewModel } from '../model/search.js';
 export { addPeriods, periodStart } from '../model/dashboard.js';
 export { loadDashboard } from '../model/dashboard.js';
-export {
-  type BlockModel,
-  type ChartModel,
-  type ChartPoint,
-  type DashboardModel,
-  type KpiModel,
+export type {
+  BlockModel,
+  ChartModel,
+  ChartPoint,
+  DashboardModel,
+  KpiModel,
 } from '../model/dashboard-models.js';
 export { pageFilters } from '../model/page-filters.js';
 export { OPEN, PICK, openOf, openedPage, pickOf } from '../model/picks.js';

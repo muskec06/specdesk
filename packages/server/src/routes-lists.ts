@@ -20,7 +20,7 @@ import {
   type ListQuery,
 } from '@specdesk/core';
 import { localDate, modelFor, type ObjectDef } from '@specdesk/spec';
-import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Readable } from 'node:stream';
 import { PARTS, holding } from './answers.js';
 import {

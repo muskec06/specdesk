@@ -8,7 +8,7 @@ import { Button } from '../components/button.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { type ImportEntry } from '../model/source.js';
+import type { ImportEntry } from '../model/source.js';
 import { inZone } from '../model/form-view.js';
 import { useApp } from './context.js';
 import { sayIssue, sayProblem } from '../model/say-error.js';

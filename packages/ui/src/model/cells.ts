@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Editing in the cells of a list (faz-31/03): what the page needs beside `views.ts`. */
-import { type Field, type SpecModel } from '@specdesk/spec/browser';
+import type { Field, SpecModel } from '@specdesk/spec/browser';
 import { marksFor } from './marks.js';
 import type { DataSource, DocLike } from './source.js';
 import { findView, loadShown, type ViewOptions } from './views.js';

@@ -3,7 +3,7 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
-import { type ComponentInfo } from './components.js';
+import type { ComponentInfo } from './components.js';
 import type { Diagnostic } from './diagnostics.js';
 import { parseWith } from './issues.js';
 import type { MenuGroup, PageDef, ViewDef, ViewType } from './model.js';

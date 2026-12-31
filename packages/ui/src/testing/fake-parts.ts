@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Parts of the source of the tests: filters, people, integrations, imports, the studio. */
 import { periodStart, type DateUnit } from '@specdesk/spec';
-import { type SpecModel } from '@specdesk/spec/browser';
+import type { SpecModel } from '@specdesk/spec/browser';
 import { isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {

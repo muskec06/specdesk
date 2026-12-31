@@ -14,7 +14,7 @@ import {
 import { limitClash, type Marks } from './marks.js';
 import { parseMeasure, type MeasureParts } from './measure.js';
 import type { Block, I18nText } from './model.js';
-import { type FieldType } from './schema.js';
+import type { FieldType } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
 import { didYouMean, humanize } from './util.js';
 import { watch } from './view-schemas.js';

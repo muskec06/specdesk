@@ -15,7 +15,7 @@ import {
   parsePagePeriod,
   unlikeFilter,
 } from './page-filter.js';
-import { type FieldType } from './schema.js';
+import type { FieldType } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
 import { isName, isPlainObject } from './util.js';
 import {

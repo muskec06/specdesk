@@ -31,7 +31,7 @@ import type { RecordLinks } from './record-links.js';
 import type { Ctx, Doc } from './record-types.js';
 import type { RecordValues } from './record-values.js';
 import { recount, recountRecords } from './rollups.js';
-import { type Represented } from './stand-ins.js';
+import type { Represented } from './stand-ins.js';
 import { validateRecord, type FieldIssue } from './validate.js';
 
 export function createSaves(

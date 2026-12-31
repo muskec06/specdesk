@@ -20,12 +20,12 @@ import {
   type SavedFilterInput,
   type ViewColumn,
 } from '@specdesk/core';
-import { type ObjectDef, type SpecModel } from '@specdesk/spec';
-import { type FastifyReply, type FastifyRequest } from 'fastify';
+import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerOptions } from './app.js';
 import { XLSX_TYPE } from './constants.js';
 import { ApiError } from './errors.js';
-import { type Shell } from './pwa.js';
+import type { Shell } from './pwa.js';
 
 /** Version from the body or an `If-Match: "<n>"` header. */
 export function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {

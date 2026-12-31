@@ -8,7 +8,7 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { type CalendarAddress } from '../model/source.js';
+import type { CalendarAddress } from '../model/source.js';
 import { inZone } from '../model/form-view.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';

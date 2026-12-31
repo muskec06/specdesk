@@ -17,13 +17,7 @@ import { withDefaults } from './filters.js';
 import { alignOf, formatValue, measured, type FormatOptions } from './format.js';
 import { marksFor } from './marks.js';
 import { sayIssue } from './say-error.js';
-import {
-  type DataSource,
-  type DocLike,
-  type ListPage,
-  type SavedFilter,
-  type ViewColumn,
-} from './source.js';
+import type { DataSource, DocLike, ListPage, SavedFilter, ViewColumn } from './source.js';
 import type { StripModel } from './status.js';
 import {
   AS,

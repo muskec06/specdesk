@@ -9,7 +9,7 @@ import { NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
-import { type ImportResult } from '../model/source.js';
+import type { ImportResult } from '../model/source.js';
 import { useApp } from './context.js';
 import { ImportList } from './import-list.js';
 import { readImport, type ImportedFile } from './read-import.js';

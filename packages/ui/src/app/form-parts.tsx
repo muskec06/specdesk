@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The parts of a form page: sections, fields to read, linked records, history, printing. */
-import { type Field, type ObjectDef } from '@specdesk/spec/browser';
+import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -22,7 +22,7 @@ import { formatValue } from '../model/format.js';
 import { lineTexts } from '../model/lines.js';
 import { stepName, withOld } from '../model/old-names.js';
 import { printViews } from '../model/print.js';
-import { type DocLike, type OldNames } from '../model/source.js';
+import type { DocLike, OldNames } from '../model/source.js';
 import { fmtOf } from '../model/views.js';
 import { CellText } from './cell-text.js';
 import { WidgetView } from './component-view.js';

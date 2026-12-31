@@ -5,7 +5,7 @@ import { COMPANY_TEXT, SEND_REF } from './company-text.js';
 import { parseGroupBy } from './far.js';
 import { filterTerms } from './filter.js';
 import { LABEL_MM, sheetPlaces, type PaperSize } from './labels.js';
-import { type Marks } from './marks.js';
+import type { Marks } from './marks.js';
 import { parseMeasure, parseSides } from './measure.js';
 import type {
   CardsDef,
@@ -20,7 +20,7 @@ import type {
   ViewType,
 } from './model.js';
 import { isDatePart, yearGroup } from './over-time.js';
-import { type CodeKind } from './schema.js';
+import type { CodeKind } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
 import {
   checkMeasure,

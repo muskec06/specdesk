@@ -2,7 +2,7 @@
 /** Two groups as rows and columns, more of the accent where there is more (faz-32/06a, D-320). */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { type Lang } from '../i18n.js';
+import type { Lang } from '../i18n.js';
 import { t as more } from '../i18n-more.js';
 import type { ChartModel } from '../model/dashboard-models.js';
 import { SHADES, stepOf } from '../model/heat.js';

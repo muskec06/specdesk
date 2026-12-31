@@ -49,6 +49,8 @@ import {
   type ProgressModel,
   type RecordBlockModel,
   type TimelineModel,
+  COUNT_FIELD,
+  measureOf,
 } from './dashboard-models.js';
 import { formView, inZone, type FormViewModel } from './form-view.js';
 import { formatValue, measured, periodLabel, recordTitle } from './format.js';
@@ -126,25 +128,6 @@ const dayLabel = (key: string, lang: Lang): string =>
     month: 'short',
     day: 'numeric',
   }).format(new Date(`${key}T00:00:00Z`));
-
-/** `count` or `sum:field` → the aggregate parameter and the field measured. */
-export function measureOf(measure: string): { param: string; fn: string; field?: string } {
-  const [fn = 'count', field] = measure.split(':');
-  return fn === 'count' || !field
-    ? { param: 'count', fn: 'count' }
-    : { param: `${fn}=${field}`, fn, field };
-}
-
-export const COUNT_FIELD: Field = {
-  name: 'count',
-  type: 'int',
-  label: { en: 'Count', tr: 'Adet' },
-  required: false,
-  readonly: true,
-  hidden: false,
-  unique: false,
-  index: false,
-};
 
 const errorLines = (e: unknown): string[] =>
   e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];

@@ -92,7 +92,7 @@ import {
 import { repeatRoutes } from './repeats.js';
 import { databaseRoom } from './room.js';
 import type { AppParts } from './route-parts.js';
-import { type ReportFile } from './route-parts.js';
+import type { ReportFile } from './route-parts.js';
 import { everydayRoutes } from './routes-everyday.js';
 import { importRoutes } from './routes-imports.js';
 import { listRoutes } from './routes-lists.js';

@@ -11,7 +11,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
-import { type DocLike } from '../model/source.js';
+import type { DocLike } from '../model/source.js';
 import { useApp } from './context.js';
 import { offerSmall, SmallPicture } from './small-picture.js';
 import { sayProblem } from '../model/say-error.js';

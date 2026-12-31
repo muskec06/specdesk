@@ -2,7 +2,7 @@
 /** Records as PDF: one, many, reports. */
 import { createSendings, type Ctx } from '@specdesk/core';
 import { PRINT_MAX, modelFor } from '@specdesk/spec';
-import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError } from './errors.js';
 import type { AppParts } from './route-parts.js';
 import { notFound } from './route-parts.js';

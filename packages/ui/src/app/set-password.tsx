@@ -9,7 +9,7 @@ import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { Checkbox, Input } from '../components/fields.js';
 import { t } from '../i18n-more.js';
-import { type Lang } from '../i18n.js';
+import type { Lang } from '../i18n.js';
 import { peopleError } from '../model/people.js';
 import type { AppSource } from '../model/source.js';
 import type { LinkInfo } from '../model/source-people.js';

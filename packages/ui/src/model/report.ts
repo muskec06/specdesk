@@ -26,8 +26,7 @@ import { formatValue, measured, percentText } from './format.js';
 import { crossColumns, partLabel } from './cross.js';
 import { heatOf, sideLabel } from './heat.js';
 import { dayRange, groupFilter } from './periods.js';
-import { COUNT_FIELD } from './dashboard.js';
-import type { ChartModel } from './dashboard-models.js';
+import { COUNT_FIELD, type ChartModel } from './dashboard-models.js';
 import { periodLabel } from './format.js';
 import type { DataSource } from './source.js';
 import {

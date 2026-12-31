@@ -63,12 +63,7 @@ export {
   type Session,
 } from './model/source.js';
 export { createHttpSource, type HttpSourceOptions } from './model/http-source.js';
-export {
-  type LinkInfo,
-  type LinkResult,
-  type PeopleData,
-  type PersonItem,
-} from './model/source-people.js';
+export type { LinkInfo, LinkResult, PeopleData, PersonItem } from './model/source-people.js';
 export {
   MAX_DEFAULT_COLUMNS,
   defaultColumns,
@@ -111,12 +106,12 @@ export {
 } from './model/list-view.js';
 export { addPeriods, periodStart } from './model/dashboard.js';
 export { loadDashboard } from './model/dashboard.js';
-export {
-  type BlockModel,
-  type ChartModel,
-  type ChartPoint,
-  type DashboardModel,
-  type KpiModel,
+export type {
+  BlockModel,
+  ChartModel,
+  ChartPoint,
+  DashboardModel,
+  KpiModel,
 } from './model/dashboard-models.js';
 export type {
   CalendarDay,

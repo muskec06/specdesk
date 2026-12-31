@@ -23,7 +23,7 @@ import {
   recordTitle,
   type FormatOptions,
 } from './format.js';
-import { type Mark } from './marks.js';
+import type { Mark } from './marks.js';
 import { SourceError, type DataSource, type DocLike, type SavedFilter } from './source.js';
 import { tonesOf, type StateBadge, type StateTone } from './workflow.js';
 

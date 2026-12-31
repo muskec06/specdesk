@@ -15,7 +15,7 @@ import {
   type Transition,
 } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
-import { type HookDoc } from '../hooks/types.js';
+import type { HookDoc } from '../hooks/types.js';
 import { queueEmails } from '../notify/emails.js';
 import { noticeUsers } from '../notify/notify.js';
 import { titleRefs } from '../notify/title.js';

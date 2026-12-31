@@ -2,22 +2,22 @@
 /** The source of the app: the API of the server it was loaded from. */
 import type { SpecModel } from '@specdesk/spec/browser';
 import type { SheetObject } from './sheet-objects.js';
-import {
-  type AccountData,
-  type AccountEvent,
-  type ConfirmSource,
-  type EmailRules,
-  type Erased,
-  type HistoryCheckState,
-  type KeepingRule,
-  type LinkInfo,
-  type LinkResult,
-  type PersonalFound,
-  type PersonalSource,
-  type PersonItem,
-  type SecondStepState,
-  type SignInRules,
-  type TakeOutSource,
+import type {
+  AccountData,
+  AccountEvent,
+  ConfirmSource,
+  EmailRules,
+  Erased,
+  HistoryCheckState,
+  KeepingRule,
+  LinkInfo,
+  LinkResult,
+  PersonalFound,
+  PersonalSource,
+  PersonItem,
+  SecondStepState,
+  SignInRules,
+  TakeOutSource,
 } from './source-people.js';
 import {
   SourceError,

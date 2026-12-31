@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { type SpecModel } from '@specdesk/spec';
+import type { SpecModel } from '@specdesk/spec';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { AUTH_PATHS } from './openapi-auth.js';
 import { objectPaths, objectSchemas } from './openapi-objects.js';

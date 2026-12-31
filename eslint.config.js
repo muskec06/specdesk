@@ -27,7 +27,11 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   {
     // noUncheckedIndexedAccess makes `!` the clearest way to state a checked index.
-    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      // `import { type A }` still loads the file, which made a circle that never came to an end.
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+    },
   },
   {
     files: ['packages/ui/**/*.{ts,tsx}'],

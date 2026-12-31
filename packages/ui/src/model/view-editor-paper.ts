@@ -2,7 +2,7 @@
 /** What the studio changes in reports and print formats. */
 import type { Marks } from '@specdesk/spec/browser';
 import { isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
-import { type Lang } from '../i18n.js';
+import type { Lang } from '../i18n.js';
 import {
   labelOps,
   labelText,

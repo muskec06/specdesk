@@ -17,7 +17,7 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { firstDays, repeatDate, rhythm, skippable } from '../model/repeats.js';
-import { type RepeatInput } from '../model/source.js';
+import type { RepeatInput } from '../model/source.js';
 import { useApp } from './context.js';
 import { sayProblems, sayStored } from '../model/say-error.js';
 

@@ -8,7 +8,7 @@ import {
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
-import { type Db } from '../db/index.js';
+import type { Db } from '../db/index.js';
 import { faultOf } from '../db/faults.js';
 import { HookError, HookFailure, hookFailed } from '../hooks/types.js';
 import { readXlsx } from '../xlsx/read.js';

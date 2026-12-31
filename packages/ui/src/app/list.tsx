@@ -36,7 +36,7 @@ import {
   withDefaults,
 } from '../model/filters.js';
 import { filterTargets, filterText } from '../model/filter-text.js';
-import { type ViewColumn } from '../model/source.js';
+import type { ViewColumn } from '../model/source.js';
 import {
   AS,
   findView,

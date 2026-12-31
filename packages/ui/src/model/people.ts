@@ -4,7 +4,7 @@
  * It never holds a password or the secret of a link.
  */
 import { t } from '../i18n-more.js';
-import { type Lang, type MessageKey } from '../i18n.js';
+import type { Lang, MessageKey } from '../i18n.js';
 import { roleLabel, type RoleNames } from './role-label.js';
 import { SourceError, type AuditEntry } from './source.js';
 import type { PeopleData, PersonItem } from './source-people.js';

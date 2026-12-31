@@ -7,7 +7,7 @@ import {
   importFile,
   type Db,
 } from '@specdesk/core';
-import { type FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { AppParts } from './route-parts.js';
 import { XLSX, importBody } from './route-parts.js';
 

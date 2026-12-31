@@ -21,7 +21,7 @@ import { DataError } from './errors.js';
 import { access, checkLimits, demand, withinLimits, type Access } from './permissions.js';
 import type { Ctx, Doc, Input, OpenRecords, ServiceOptions } from './record-types.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { type FieldIssue } from './validate.js';
+import type { FieldIssue } from './validate.js';
 
 export const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 

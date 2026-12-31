@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Who acts, what a record is, and what the record service does. */
-import { type SpecModel } from '@specdesk/spec';
+import type { SpecModel } from '@specdesk/spec';
 import type { Db, Row } from '../db/types.js';
 import type { FileStore } from '../files/store.js';
-import { type Hooks, type PdfRenderer } from '../hooks/types.js';
-import { type Notifier } from '../notify/notify.js';
-import { type AggregateQuery, type AggregateRow } from './aggregate.js';
-import { type ApprovalState } from './approvals.js';
-import { type AuditEntry } from './audit.js';
-import { type ListQuery } from './query.js';
-import { type Named } from './stand-ins.js';
-import { type WriteOptions } from './validate.js';
+import type { Hooks, PdfRenderer } from '../hooks/types.js';
+import type { Notifier } from '../notify/notify.js';
+import type { AggregateQuery, AggregateRow } from './aggregate.js';
+import type { ApprovalState } from './approvals.js';
+import type { AuditEntry } from './audit.js';
+import type { ListQuery } from './query.js';
+import type { Named } from './stand-ins.js';
+import type { WriteOptions } from './validate.js';
 
 /** Who is acting. Every query is limited to `tenantId` (D-020). */
 export interface Ctx {

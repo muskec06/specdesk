@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What a person does with their own page: notices, saved filters. */
 import { readableNotices, type SavedFilterInput } from '@specdesk/core';
-import { type FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { AppParts } from './route-parts.js';
 import { bodyObject, viewPart } from './route-parts.js';
 

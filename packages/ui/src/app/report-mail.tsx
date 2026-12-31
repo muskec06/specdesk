@@ -9,7 +9,7 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { type ReportMailInput, type ReportMailItem } from '../model/source.js';
+import type { ReportMailInput, ReportMailItem } from '../model/source.js';
 import { useApp } from './context.js';
 import { sayProblem } from '../model/say-error.js';
 

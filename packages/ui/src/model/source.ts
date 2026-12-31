@@ -5,17 +5,17 @@ import type { Offline } from './keeping.js';
 import type { TitleWords } from './notice-title.js';
 import type { PatchOp } from './object-editor.js';
 import type { SheetObject, SheetSpec } from './sheet-objects.js';
-import {
-  type AccountSource,
-  type ConfirmSource,
-  type EmailRulesSource,
-  type HistoryCheckState,
-  type LinkInfo,
-  type ObjectAccess,
-  type PeopleSource,
-  type PersonalSource,
-  type SecondStepSource,
-  type TakeOutSource,
+import type {
+  AccountSource,
+  ConfirmSource,
+  EmailRulesSource,
+  HistoryCheckState,
+  LinkInfo,
+  ObjectAccess,
+  PeopleSource,
+  PersonalSource,
+  SecondStepSource,
+  TakeOutSource,
 } from './source-people.js';
 import type {
   BrokenRule,

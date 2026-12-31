@@ -34,18 +34,18 @@ import type { CodeModel } from './codes.js';
 import { widgetText } from './components.js';
 import { matches } from './filters.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
-import { type ListViewModel } from './list-view.js';
+import type { ListViewModel } from './list-view.js';
 import { fitsNow } from './patterns.js';
 import { roleLabel } from './role-label.js';
 import { sayIssue } from './say-error.js';
-import {
-  type ApiIssue,
-  type ApprovalState,
-  type AssignmentItem,
-  type CommentItem,
-  type DataSource,
-  type DocLike,
-  type NamedUser,
+import type {
+  ApiIssue,
+  ApprovalState,
+  AssignmentItem,
+  CommentItem,
+  DataSource,
+  DocLike,
+  NamedUser,
 } from './source.js';
 import {
   cell,
