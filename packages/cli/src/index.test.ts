@@ -213,7 +213,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2795); // +15 titles by language (38/05a), +160 typed hooks (38/03), +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
+    expect(r.stdout.length).toBeLessThan(2815); // +15 names told by check (39/01), +15 titles by language (38/05a), +160 typed hooks (38/03), +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
   });
 
   it('describes the workflow language on request', async () => {

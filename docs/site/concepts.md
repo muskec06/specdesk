@@ -840,6 +840,10 @@ wrong field, object or option does not compile, and an editor completes them ([e
 this file. Once an app has it, scaffold, the studio and the MCP write tools keep it up to date, and `specdesk check` warns when it is
 behind the spec (HK004), as after an edit by hand.
 
+`specdesk check` compiles the hooks itself, with nothing to install, and names each field, object and option the app does not have,
+with its line (HK005): `'custmer' is not a field of loan`. It does so for a hook without types too. One that uses `Objects` is read as
+typed code, so it is told of empty values and wrong kinds as well. These are warnings: the app runs.
+
 A hook asks the platform, not the machine: the time is `ctx.now` (a `Date`) and `ctx.today`, records come from `ctx.records`. So
 the same input gives the same result in a test and on every server. `specdesk check` refuses `Date.now()`, `new Date()` without an
 argument, `Math.random()`, `fetch`, `process.env` and modules such as `node:fs` in `hooks/` (HK003). What another program knows is

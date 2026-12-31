@@ -14,7 +14,7 @@ import {
 import { checkDir, type CliResult } from './index.js';
 
 /** Writes the types of a model unless they say the same already; true when written. */
-async function writeTypes(dir: string, model: SpecModel): Promise<boolean> {
+export async function writeTypes(dir: string, model: SpecModel): Promise<boolean> {
   const file = join(dir, HOOK_TYPES);
   const old = existsSync(file) ? await readFile(file, 'utf8') : undefined;
   const next = hookTypes(model);

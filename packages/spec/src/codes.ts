@@ -276,6 +276,12 @@ export const CODES = {
     explain:
       "hooks/_types.d.ts tells the compiler and the editor which fields each object has. The server does not read it, so this is a warning: the app runs, but a new field is unknown to a typed hook. 'specdesk types <dir>' writes the file again, and scaffold, the studio and the write tools of the MCP server do so by themselves. An app that wants no types deletes it.\nExample: 'specdesk types examples/purchasing'",
   },
+  HK005: {
+    title: 'a hook names what the app does not have',
+    hint: 'objects, fields and options as in the spec; what each holds is in hooks/_types.d.ts',
+    explain:
+      '\'specdesk check\' and hook_write compile the files in hooks/ against the fields of the spec, with nothing to install. A field, object or option that is not there is told with its line, also in a hook without types; one that imports Objects from ./_types.d.ts is checked like any typed code. It is a warning: the app runs, and fails only where the hook gets to that line.\nExample: "doc.custmer" -> "doc.customer"',
+  },
   SC001: {
     title: 'bad compact field',
     hint: 'write name:type, then >target for links, =a|b for selects, ! for required',

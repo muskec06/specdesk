@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { checkHookNames } from './hook-names.js';
 import { PACKAGE_USAGE, addCommand, packageCommand } from './package.js';
 import { JOBS_USAGE, jobsCommand } from './jobs.js';
 import { MCP_USAGE, mcpCommand } from './mcp.js';
@@ -265,7 +266,11 @@ async function check(args: readonly string[]): Promise<CliResult> {
     }
   }
   if (dirs.length !== 1) return usageError('check needs exactly one app directory');
-  return checkDir(dirs[0]!, { json: flags.has('--json'), all: flags.has('--all') });
+  return checkDir(dirs[0]!, {
+    json: flags.has('--json'),
+    all: flags.has('--all'),
+    hooks: true,
+  });
 }
 
 /** How many errors of other files a write names. */
@@ -280,12 +285,17 @@ export async function checkDir(
     overrides?: Record<string, string>;
     /** The file just written: errors in the others take one line. */
     file?: string;
+    /** Compiles the hooks too, about a second at first (HK005). */
+    hooks?: boolean;
   } = {},
 ): Promise<CliResult> {
   const loaded = await loadSpecDir(dir, opts.overrides);
   const { model, diagnostics, allowed } = loaded;
   // A proposed change brings the types along when it is written.
-  const warnings = (loaded.warnings ?? []).filter((w) => !opts.overrides || w.code !== 'HK004');
+  const warnings = [
+    ...(loaded.warnings ?? []).filter((w) => !opts.overrides || w.code !== 'HK004'),
+    ...(opts.hooks && model ? checkHookNames(dir, model, opts.overrides) : []),
+  ];
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
     ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} page${model.pages.length === 1 ? '' : 's'}` : ''}`

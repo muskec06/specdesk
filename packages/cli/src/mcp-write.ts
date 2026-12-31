@@ -50,15 +50,16 @@ export function appFile(dir: string, path: string, kind: RegExp, what: string): 
 /** Writes (unless dry) and returns the `check` text of the app with that file's new text. */
 async function writeAndCheck(dir: string, file: string, text: string, dry: boolean, whole = false) {
   const sample = await sampleFor(dir, file, text);
+  const hooks = file.endsWith('.ts');
   if (dry) {
-    const r = await checkDir(dir, { overrides: { [file]: text, ...sample }, file });
+    const r = await checkDir(dir, { overrides: { [file]: text, ...sample }, file, hooks });
     return { ...r, stdout: `dry run, nothing written\n${r.stdout}` };
   }
   const old = whole && existsSync(file) ? await readFile(file, 'utf8') : undefined;
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text);
   for (const [f, t] of Object.entries(sample)) await writeFile(f, t);
-  const r = await checkWritten(dir, { file });
+  const r = await checkWritten(dir, { file, hooks });
   // A whole-file write over an existing file is how agents lose pages and views they did
   // not mean to touch (faz-9/08a): name what went away.
   const lost = old === undefined ? [] : droppedKeys(old, text);

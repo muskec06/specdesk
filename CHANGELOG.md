@@ -31,6 +31,13 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 39 (told in time, being built):
+
+- `specdesk check` compiles the hooks against the fields of the spec and names what the app does not have, with its line (HK005, a
+  warning): fields, objects, options. It needs no tsconfig and no install, and reads hooks without types too. The MCP tool
+  `hook_write` does the same for the file it writes. A `check` of an app with hooks takes about a second longer.
+- `scaffold hook` writes the types with the first hook of an app.
+
 Phase 38 (sure by itself):
 
 - **Breaking:** `specdesk check` refuses hooks that ask the machine for the time, for chance, for files, settings or another program

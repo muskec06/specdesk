@@ -176,7 +176,7 @@ export function hooksSummary(): string {
     'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch (live: true follows), totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
-    "  with the fields of the app: specdesk types <dir>, import type { Objects } from './_types.d.ts', ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Objects, 'loan'>",
+    "  typed: import type { Objects } from './_types.d.ts' (specdesk types <dir>), ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Objects, 'loan'>; check tells wrong names (HK005) either way",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',
     '  before_save, transition: doc is the record to be written, change its fields in place (checked like user input); prev: the stored record on update (undefined on insert)',
     '  after_save: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',

@@ -23,7 +23,7 @@ import {
 import { isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document } from 'yaml';
 import { patchYaml } from './mcp-write.js';
 import type { CliResult } from './index.js';
-import { checkWritten } from './types.js';
+import { checkWritten, writeTypes } from './types.js';
 import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
 import { scaffoldTables, sourceTables, type FromDb } from './scaffold-db.js';
 
@@ -354,6 +354,9 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   const o = await objectDoc(dir, object);
   if ('code' in o) return o;
   const hookFile = join(dir, 'hooks', `${object}.ts`);
+  // The first hook of an app brings the types; one that has hooks without them stays as it is.
+  const { model } = existsSync(join(dir, 'hooks')) ? {} : await loadSpecDir(dir);
+  if (model) await writeTypes(dir, model);
   const types = existsSync(join(dir, HOOK_TYPES));
   // A hook that starts a file for another event than before_save has no use for HookDoc.
   const header = !types
@@ -385,7 +388,7 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   if (!exported) {
     await mkdir(join(dir, 'hooks'), { recursive: true });
     await writeFile(hookFile, old + hookStub(event, name, needs(old, event) ? object : undefined));
-    wrote.push(`hooks/${object}.ts`);
+    wrote.push(`hooks/${object}.ts`, ...(model ? [HOOK_TYPES] : []));
   }
   const r = await checkWritten(dir);
   return {

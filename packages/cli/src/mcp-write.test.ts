@@ -271,6 +271,20 @@ describe('specdesk mcp (write tools)', () => {
     expect(r.text).not.toContain(note);
     expect((await call('spec_write', { path, yaml: '' })).error).toBe(false);
   });
+
+  it('hook_write tells a name the app does not have', async () => {
+    // A name the app does not have: written all the same, and told with its line (faz-39/01).
+    const code =
+      "import type { HookContext, HookDoc } from '@specdesk/core';\nexport function f(ctx: HookContext, doc: HookDoc) {\n  if (!doc.item_cod) ctx.fail('item_code', 'XX001', 'x');\n}\n";
+    for (const dry_run of [true, false]) {
+      const w = await call('hook_write', { path: 'hooks/item.ts', code, dry_run });
+      expect(w.error).toBe(false);
+      expect(w.text).toContain(
+        "hooks/item.ts:3 HK005 'item_cod' is not a field of item\n  hint: did you mean 'item_code'?",
+      );
+    }
+    rmSync(join(dir, 'hooks/item.ts'));
+  });
 });
 
 it('gives the untouched sample note the new roles of app.yaml (faz-18/02a)', async () => {
