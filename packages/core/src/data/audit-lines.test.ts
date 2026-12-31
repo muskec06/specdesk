@@ -100,6 +100,12 @@ it('says which rows came, went and changed, sent with their id or without', asyn
   ]);
 });
 
+it('keeps a short name beside a change, never a long text', async () => {
+  const x = 'x'.repeat(9_990);
+  const [, change] = await told([{ who: x, seat: 1 }], [{ who: x, seat: 2 }]);
+  expect(change).toEqual([1, 1, [{ n: 1, was: { seat: 1 }, is: { seat: 2 } }]]);
+});
+
 it('keeps so many of a long table, and says how many more there were', async () => {
   const many = (seat: number, text = '') =>
     Array.from({ length: 120 }, (_, i) => ({ who: `G${i}${text}`, seat }));

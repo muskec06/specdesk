@@ -57,6 +57,7 @@ permissions: {vet: all}
     ['ann@x.test', 'Ann Lee'],
     ['bo@x.test', 'Bo'],
     ['bo2@x.test', 'Bo'],
+    ['ibo@x.test', 'İbrahim Işık'],
   ]) {
     const u = await pf.createUser({ email: email!, full_name: name! });
     await pf.addMember(t.id, u.id, ['vet', 'admin']);
@@ -74,6 +75,10 @@ it('reads a time on the clock of the app and a user by name', async () => {
   expect(r.stderr).toBe('');
   expect(r.stdout).toContain('starts_at: 2026-10-05T06:30:00.000Z');
   expect((await add({ animal: 'Rex', starts_at: '2026-10-05 9' })).stderr).toMatch(/starts_at DV/);
+  // No other day in place of one there is not.
+  for (const starts_at of ['2026-02-30T09:30', '2026-04-31'])
+    expect((await add({ animal: 'Rex', starts_at })).stderr).toMatch(/starts_at DV/);
+  expect((await add({ animal: 'Rex', vet: 'İbrahim Işık' }, '--dry-run')).stderr).toBe('');
   // Two of one name: the emails are for who may see them.
   const two = (await add({ animal: 'Rex', vet: 'Bo' })).stderr;
   expect(two).toMatch(/visit\.vet DV020 'Bo' is the name of several users: say which by email/);

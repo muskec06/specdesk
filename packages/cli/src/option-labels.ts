@@ -3,7 +3,7 @@
  * What people type in `--values` as the record keeps it: an option by its label (faz-39/05), "North hall"
  * for `north`, and a time without an offset on the clock of the app (faz-42/03), as in an import.
  */
-import { fromWallClock, type Field, type ObjectDef } from '@specdesk/spec';
+import { fromWallClock, isDay, type Field, type ObjectDef } from '@specdesk/spec';
 
 const same = (s: string) => s.trim().toLocaleLowerCase('en');
 
@@ -19,7 +19,10 @@ function momentOf(v: unknown, zone: string | undefined): unknown {
   const m =
     typeof v === 'string' && /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(v.trim());
   const at = m ? new Date(`${m[1]!}T${m[2] ?? '00:00'}Z`) : undefined;
-  return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, zone).toISOString() : v;
+  // 30 February stays as typed and is refused.
+  return m && at && isDay(m[1]!) && !Number.isNaN(at.getTime())
+    ? fromWallClock(at, zone).toISOString()
+    : v;
 }
 
 /** Values of a record with options by label turned into their values and times into moments, rows of tables too. */

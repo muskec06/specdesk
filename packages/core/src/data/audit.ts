@@ -32,6 +32,8 @@ export type Changes = Record<
 /** An entry is no second copy of a long table: so many rows, and so many characters. */
 const LINES_MAX = 50;
 const LINES_TEXT = 20_000;
+/** The name of a row that is kept beside its change. */
+const NAME_MAX = 80;
 
 export function keptLines(all: readonly LineChange[]): (LineChange | { more: number })[] {
   const out: LineChange[] = [];
@@ -85,7 +87,10 @@ function diffLines(
     );
     const of = (row: Row) => Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
     if (!keys.length) continue;
-    if (name && (l.row[name] ?? null) !== null && !keys.includes(name)) keys.unshift(name);
+    const called = name ? l.row[name] : undefined;
+    // A long text is no name, and cut it would hide from erasing.
+    if (typeof called === 'string' && called.length <= NAME_MAX && !keys.includes(name!))
+      keys.unshift(name!);
     out.push({ n: l.n, was: of(o.row), is: of(l.row) });
   }
   return out;

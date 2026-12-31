@@ -69,7 +69,7 @@ export function createLinks(base: RecordBase) {
               sql`SELECT u.id, u.email AS name
             FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
             WHERE m.tenant_id = ${ctx.tenantId} AND u.active AND m.active
-              AND lower(u.email) = ${key.trim().toLowerCase()}`,
+              AND lower(u.email) = lower(${key.trim()}::text)`,
             )
             .then((hits) =>
               hits.length
@@ -77,7 +77,8 @@ export function createLinks(base: RecordBase) {
                 : db.query<{ id: string; name: string }>(sql`SELECT u.id, '' AS name
                   FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
                   WHERE m.tenant_id = ${ctx.tenantId} AND u.active AND m.active
-                    AND lower(trim(u.full_name)) = ${key.trim().toLowerCase()} LIMIT 6`),
+                    AND NOT u.integration
+                    AND lower(trim(u.full_name)) = lower(${key.trim()}::text) LIMIT 6`),
             ),
         );
       if (!cache.has(k)) {
@@ -88,7 +89,8 @@ export function createLinks(base: RecordBase) {
             .fields.filter((f) => (f.unique || f.name === t.def.title_field) && f.type !== 'table')
             .map((f) => f.name),
         ];
-        const v = key.trim().toLowerCase();
+        // The database makes both sides small: it and JavaScript differ about İ.
+        const v = sql`lower(${key.trim()}::text)`;
         cache.set(
           k,
           db.query<{ id: string; name: string }>(

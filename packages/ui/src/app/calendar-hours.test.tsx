@@ -65,6 +65,8 @@ const source = () =>
   });
 const path = '_mode=week&_at=2027-01-14';
 
+const ALL = { lang: 'en' as const, roles: ['vet'], userId: 'u' };
+
 beforeEach(() => localStorage.clear());
 
 it('puts each entry at its hours, those at once in lanes', async () => {
@@ -101,6 +103,13 @@ it('puts each entry at its hours, those at once in lanes', async () => {
   expect(text).not.toContain('Jan 16');
 });
 
+it('says no end that the record does not have', async () => {
+  const same = visit('Same', '2027-01-12T09:00', '2027-01-12T09:00');
+  const s = fakeSource({ model, roles: ['vet'], signedIn: true, records: { visit: [same] } });
+  const vm = await loadCalendarView(s, model, 'visit', 'week', path, ALL);
+  expect(renderCalendar(vm)).toContain('  - 09:00 · Same');
+});
+
 it('draws the hours and still moves by days', async () => {
   const s = source();
   render(<App source={s} initialPath={`/visit/views/week?${path}`} />);
@@ -123,7 +132,6 @@ it('draws the hours and still moves by days', async () => {
   );
 });
 
-const ALL = { lang: 'en' as const, roles: ['vet'], userId: 'u' };
 const staffed = () =>
   fakeSource({
     model,

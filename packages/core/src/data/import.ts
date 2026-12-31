@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   fromWallClock,
+  isDay,
   didYouMean,
   modelFor,
   placesOf,
@@ -610,7 +611,9 @@ async function convert(
       const day = readDay(v, how.order) ?? v.trim();
       const wall = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(day);
       const at = wall && new Date(`${wall[1]!}T${wall[2] ?? '00:00'}Z`);
-      return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, how.zone).toISOString() : v;
+      return at && isDay(day) && !Number.isNaN(at.getTime())
+        ? fromWallClock(at, how.zone).toISOString()
+        : v;
     }
     case 'link':
       return resolveLink(svc, ctx, model, f, v.trim(), links);

@@ -77,7 +77,7 @@ export function reportBuilder(db: Db, model: () => SpecModel, dir: string): Buil
     if (missing) return { problem: `no report '${m.view}' on ${m.object}` };
     try {
       // A condition the app does not have any more is left out, and the email says so.
-      const { query, gone } = fitQuery(model(), m.object, m.query, ctx);
+      const { query, gone } = fitQuery(model(), m.object, m.query, ctx, true);
       const { vm, file } = await loadFor(db, dir, spec, ctx, { ...m, query }, lang, now);
       const app = spec.app.label;
       const mail = {

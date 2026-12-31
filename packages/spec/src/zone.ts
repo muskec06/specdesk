@@ -59,6 +59,13 @@ export const localDate = (at: Date, zone?: string): string =>
 export const dayStart = (date: string, zone?: string): Date =>
   fromWallClock(new Date(`${date}T00:00:00Z`), zone);
 
+/** Whether `text` begins with a day there is, from year 1 to 9999: 30 February is none. */
+export function isDay(text: string): boolean {
+  const d = /^(?!0000)\d{4}-\d\d-\d\d/.exec(text)?.[0];
+  const at = d === undefined ? NaN : Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(d!);
+}
+
 /** `date` moved by `n` days. */
 export const shiftDate = (date: string, n: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);

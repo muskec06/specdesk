@@ -14,6 +14,7 @@ fields:
   day: {type: date}
   kind: {type: select, options: [check, shot]}
   tags: {type: multiselect, options: [new, old]}
+  lines: {type: table, fields: {grams: {type: int}}}
   cost: {type: int, read: [boss]}
 permissions: {boss: all, desk: all}
 `,
@@ -42,4 +43,21 @@ it('says which conditions went, and nothing of order', () => {
 it('keeps the options of several that are left', () => {
   expect(fit('kind[in]=shot,surgery')).toEqual(['kind[in]=shot', 'kind[in]=surgery']);
   expect(fit('tags[has]=red')).toEqual(['', 'tags[has]=red']);
+});
+
+it('knows the rows of tables in a report', () => {
+  const query = 'lines.grams[gt]=5&kind=shot';
+  expect(fitQuery(model, 'visit', query, {}, true)).toEqual({ query, gone: [] });
+  expect(fitQuery(model, 'visit', 'lines.size=5', {}, true).gone).toEqual(['lines.size=5']);
+});
+
+it('leaves out groups of a field that has gone', () => {
+  expect(fit('_group=room&kind=shot')).toEqual(['kind=shot']);
+  for (const q of ['_group=-day:month', '_group=kind', '_group=created_at:month'])
+    expect(decodeURIComponent(fitQuery(model, 'visit', q).query)).toBe(q);
+});
+
+it('takes a very long list as one', () => {
+  const many = Array.from({ length: 60_000 }, (_, i) => `v${i}`).join(',');
+  expect(fitQuery(model, 'visit', `room[in]=${many}&kind=shot`).query).toBe('kind=shot');
 });

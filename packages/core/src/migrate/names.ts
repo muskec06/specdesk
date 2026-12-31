@@ -552,7 +552,7 @@ export async function stoppedRules(
 /** What people saved that names a field or an option the spec does not have any more (D-394). */
 export interface StrandedSaved {
   object: string;
-  /** `state=open` */
+  /** `state=open`; `size[gt]` of a field that has gone: what people looked for stays theirs. */
   condition: string;
   lists: number;
   mails: number;
@@ -585,7 +585,12 @@ export async function strandedSaved(
       FROM ${ident('sd_core', table)} WHERE app = ${model.app.name} AND query <> ''${own}`)) {
       const has = model.objects.some((o) => o.name === r.object);
       const object = has ? r.object : (list.find((x) => x.was === r.object)?.now ?? r.object);
-      for (const condition of fitQuery(model, object, query(object, r.query)).gone) {
+      const def = model.objects.find((o) => o.name === object);
+      const mail = kind === 'mails';
+      for (const lost of fitQuery(model, object, query(object, r.query), {}, mail).gone) {
+        const by = lost.split('=', 1)[0]!;
+        const known = def?.fields.some((f) => f.name === by.split(/[.[]/, 1)[0]);
+        const condition = known ? lost : by;
         const key = `${object}?${condition}`;
         const one = out.get(key) ?? { object, condition, lists: 0, mails: 0, calendars: 0 };
         one[kind]++;

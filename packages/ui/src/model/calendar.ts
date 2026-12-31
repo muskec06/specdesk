@@ -45,6 +45,8 @@ export interface CalendarEvent {
   group?: string;
   /** Minutes from midnight of the first day, on the app's clock; over 1440 on a later day. */
   clock?: { from: number; to: number };
+  /** The end as the record has it, HH:MM, when it is later on the same day. */
+  till?: string;
   /** Stored values of the date (and end) field, for moves. */
   value: string;
   endValue?: string;
@@ -274,6 +276,7 @@ export function toEvent(
       till && till.length > 10
         ? daysBetween(start, till.slice(0, 10)) * 1440 + minutes(till.slice(11, 16))
         : 0;
+    if (to > 0 && to !== from && to <= 1440) ev.till = clockText(to);
     ev.clock = { from, to: to > from ? to : from + 30 };
   }
   const color = v.colorBy ? def.fields.find((f) => f.name === v.colorBy) : undefined;
@@ -292,9 +295,7 @@ const clockText = (m: number): string =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 /** `09:00–09:45`: the end only when the record says one. */
 export const eventTime = (e: CalendarEvent): string | undefined =>
-  e.clock && e.endValue && e.endValue.length > 10 && e.clock.to <= 1440
-    ? `${e.time}–${clockText(e.clock.to)}`
-    : e.time;
+  e.till ? `${e.time}–${e.till}` : e.time;
 
 /** An entry between two minutes of one day; those at the same time stand side by side in lanes. */
 export interface HourBlock {

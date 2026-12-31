@@ -30,7 +30,7 @@ const spec = (extra = '') =>
     },
     {
       path: 'objects/deal.yaml',
-      text: 'object: deal\nlabel: Deal\nfields: { name: text, region: text, amount: decimal }\npermissions: { boss: all, rep: { ops: [read, create], only: own } }\n',
+      text: 'object: deal\nlabel: Deal\nfields: { name: text, region: text, amount: decimal, parts: { type: table, fields: { grams: int } } }\npermissions: { boss: all, rep: { ops: [read, create], only: own } }\n',
     },
     {
       path: 'views/deal.yaml',
@@ -228,6 +228,15 @@ it('skips an empty report when asked to, and says so otherwise', async () => {
   const [only] = await sent();
   expect(only!.to).toBe('rep@x.io');
   expect(only!.text).toContain('Bu raporda şu anda kayıt yok.');
+});
+
+it('keeps a filter on the rows of a table', async () => {
+  await mails().save(boss, { ...daily, query: 'parts.grams[gt]=5' });
+  expect(await queue(at('2026-12-24'))).toBe(1);
+  const [only] = await sent();
+  expect(only!.text).not.toMatch(/shows more than before/);
+  // Nobody has such a row: without the filter there would be records.
+  expect(only!.text).toContain('There is nothing in this report now.');
 });
 
 it('goes on without a condition the app no longer has, and says so', async () => {

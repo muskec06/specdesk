@@ -41,6 +41,7 @@ import {
   type PhysicalSchema,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { oneLine } from './email-text.js';
 import type { CliResult } from './index.js';
 
 export const DB_USAGE = [
@@ -479,6 +480,7 @@ export function stoppedLines(found: readonly StoppedRule[], dir?: string): strin
   });
 }
 
+const short = (s: string) => (s.length > 80 ? `${s.slice(0, 77)}...` : s);
 /** Saved lists with a condition the spec does not have: they open without it. */
 export function strandedLines(found: readonly StrandedSaved[]): string[] {
   const some = (n: number, one: string, many = `${one}s`) =>
@@ -489,7 +491,7 @@ export function strandedLines(found: readonly StrandedSaved[]): string[] {
       ...some(r.mails, 'report email'),
       ...some(r.calendars, 'calendar address', 'calendar addresses'),
     ].join(', ');
-    return `! ${r.object}: ${what} ask for ${r.condition}, which the spec does not have; they show more without it and say so`;
+    return `! ${r.object}: ${what} ask for ${short(oneLine(r.condition))}, which the spec does not have; they show more without it and say so`;
   });
 }
 

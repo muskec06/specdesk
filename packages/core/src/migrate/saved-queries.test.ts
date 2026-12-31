@@ -54,6 +54,12 @@ it('tells before and after the migration what a saved list asks for in vain', as
   ];
   expect(await strandedSaved(db, before, toPhysical(before))).toEqual([]);
   expect(await strandedSaved(db, after, toPhysical(after))).toEqual(told);
+  // Of a field that has gone the values are not told: they are what somebody looked for.
+  await db.query(sql`UPDATE sd_core.saved_filters SET query = 'secret=Ada' WHERE name = '3'`);
+  expect((await strandedSaved(db, before, toPhysical(before))).map((x) => x.condition)).toEqual([
+    'secret',
+  ]);
+  await db.query(sql`DELETE FROM sd_core.saved_filters WHERE name = '3'`);
   // A move takes them along.
   const moves = [{ path: 'patient.species', moves: [{ from: 'bird', to: 'exotic' }] }];
   const dry = await applyChange(db, after, toPhysical(after), moves, { dryRun: true });
