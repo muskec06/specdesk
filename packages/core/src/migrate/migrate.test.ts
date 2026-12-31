@@ -115,6 +115,21 @@ describe('what random specs found (faz-38/04)', () => {
     expect(await names()).toEqual(expect.arrayContaining(['thing_pkey', 'item_pkey']));
   });
 
+  it('a renamed object may have a rule with the name of one that goes', async () => {
+    const text = 'object: a\nfields:\n  b_x: { type: text, max_length: 20 }\n';
+    const next = 'object: a_b\nrenamed_from: a\nfields:\n';
+    await applyMigration(db, schema({ a: text }));
+    // `a_b_x_chk`: of `b_x` in `a` before, of `x` in `a_b` now; the first stays, or goes.
+    const both = '  b_x: { type: text, max_length: 20 }\n  x: { type: int, min: 1 }\n';
+    await applyMigration(db, schema({ a_b: next + both }));
+    expect((await planMigration(db, schema({ a_b: next + both }))).ops).toEqual([]);
+    await db.exec('DROP SCHEMA app_shop CASCADE; DROP SCHEMA sd_meta CASCADE;');
+    await applyMigration(db, schema({ a: text }));
+    const one = schema({ a_b: `${next}  x: { type: int, min: 1 }\n` });
+    await applyMigration(db, one, { allowDestructive: true });
+    expect((await planMigration(db, one)).ops).toEqual([]);
+  });
+
   it('two objects whose indexes would have one name both get theirs', async () => {
     const record = 'object: item_record\nfields: { name: { type: text, unique: true } }\n';
     await applyMigration(db, schema({ item_record: record }));

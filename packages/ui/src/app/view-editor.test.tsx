@@ -673,7 +673,7 @@ describe('view editor screen', () => {
     const measure = () => reportSettings(files['views/item.yaml'], 'live').measures[0]!;
     // The second one has no limit, and so nothing to tell of.
     await user.click(await within(views).findByText('Tell at a limit'));
-    await user.click(within(views).getByLabelText('Measure 1: Tell at a limit, buyer'));
+    await user.click(within(views).getByLabelText('Measure 1: Tell at a limit, Buyer'));
     const lasts = await within(views).findByLabelText('Measure 1: When it lasts');
     expect(within(lasts).getByRole('option', { name: '2 hours' })).toBeTruthy();
     await user.selectOptions(lasts, '2h');

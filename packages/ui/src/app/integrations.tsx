@@ -36,7 +36,7 @@ export function IntegrationsPage() {
         onRetry={() => void q.refetch()}
       />
     );
-  const vm = integrationsView(q.data, lang);
+  const vm = integrationsView(q.data, lang, model);
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);

@@ -63,22 +63,28 @@ export async function countLeft(
       old?.tables.find((x) => x.name === t.name) ??
       old?.tables.find((x) => x.name === t.renamedFrom);
     for (const c of before ? t.columns : []) {
-      if (!c.options) continue;
+      const options = c.options ?? (c.check && c.list);
+      if (!options) continue;
       const was =
         before!.columns.find((x) => x.name === c.name) ??
         before!.columns.find((x) => x.name === c.renamedFrom);
       // The same rule as before holds for what is there; other types are turned into text first.
-      if (was?.type !== 'text' || was.check?.expr === c.check?.expr) continue;
+      if (was?.type !== (c.list ? 'jsonb' : 'text') || was.check?.expr === c.check?.expr) continue;
       const col = ident(was.name);
       const deleted = before!.columns.some((x) => x.name === 'deleted_at')
         ? sql`count(deleted_at)::int`
         : sql`0`;
-      const left = sql`${ident(old!.schema, before!.name)}
-          WHERE ${col} IS NOT NULL AND ${col} <> ALL(${c.options}::text[])`;
+      // Of a multiselect each option that was chosen.
+      const from = c.list
+        ? sql`${ident(old!.schema, before!.name)} AS r, LATERAL jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(r.${col}) = 'array' THEN r.${col} ELSE '[]' END) AS chosen(option)`
+        : ident(old!.schema, before!.name);
+      const value = c.list ? sql`chosen.option` : col;
+      const left = sql`${from} WHERE ${value} IS NOT NULL AND ${value} <> ALL(${options}::text[])`;
       const own = tenantId ? sql` AND tenant_id = ${tenantId}` : sql``;
       const rows = await db.query<{ v: string; n: number; deleted: number; values: number }>(
         sql`SELECT *, (count(*) OVER ())::int AS values FROM (
-            SELECT ${col} AS v, count(*)::int AS n, ${deleted} AS deleted FROM ${left}${own}
+            SELECT ${value} AS v, count(*)::int AS n, ${deleted} AS deleted FROM ${left}${own}
             GROUP BY 1) x ORDER BY n DESC, v LIMIT ${SHOWN}`,
       );
       for (const r of rows)
@@ -100,7 +106,7 @@ export async function countLeft(
         });
       if (!tenantId) continue;
       const [others] = await db.query<{ n: number }>(
-        sql`SELECT count(*)::int AS n FROM ${left} AND tenant_id <> ${tenantId}`,
+        sql`SELECT count(DISTINCT id)::int AS n FROM ${left} AND tenant_id <> ${tenantId}`,
       );
       if (others!.n)
         out.push({

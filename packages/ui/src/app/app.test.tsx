@@ -56,7 +56,11 @@ describe('sign in', () => {
     const source = fakeSource({
       model,
       roles: ['buyer'],
-      demo: { roles: ['requester', 'buyer', 'purchase_manager'], resets_at: resets },
+      demo: {
+        roles: ['requester', 'buyer', 'purchase_manager'],
+        role_labels: { requester: { en: 'Who asks', tr: 'Talep eden' } },
+        resets_at: resets,
+      },
     });
     render(<App source={source} initialPath="/" />);
     const demo = await screen.findByRole('region', { name: 'Try the demo — sign in as' });
@@ -64,7 +68,7 @@ describe('sign in', () => {
       within(demo)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Requester', 'Buyer', 'Purchase manager']);
+    ).toEqual(['Who asks', 'Buyer', 'Purchase manager']);
     await userEvent.click(within(demo).getByRole('button', { name: 'Buyer' }));
     expect(await screen.findByRole('status')).toHaveProperty(
       'textContent',

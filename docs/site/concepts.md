@@ -735,6 +735,7 @@ $ specdesk db apply . --move repair.status:waiting=in_work,parts_due=true --fill
 
 - The same holds for an option taken out of any other choice, also in a row of a table (`order.lines.unit`). `--dry-run` counts and
   writes nothing. Several go at once: `a=b c=b`.
+- In a `multiselect` the other options of the record stay; two that become one stand there once.
 - It is for all organisations of the database, all or nothing. Steps, hooks, notices and emails do not run. Formulas,
   counts and copies are right after `db apply`.
 - Apply soon afterwards: a server that still runs with the old spec does not know the new state.

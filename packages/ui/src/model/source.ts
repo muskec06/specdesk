@@ -426,6 +426,8 @@ export interface Brand {
 
 export interface DemoInfo {
   roles: string[];
+  /** What the app calls them. */
+  role_labels?: Record<string, I18nText>;
   resets_at: string | null;
 }
 

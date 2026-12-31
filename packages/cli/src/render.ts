@@ -511,7 +511,11 @@ export async function renderCommand(
       };
     if (object === 'admin' && id === 'integrations' && !more.length) {
       const items = await createIntegrations(db).list(ctx.tenantId!);
-      return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };
+      return {
+        code: 0,
+        stdout: renderIntegrations(integrationsView(items, lang, model)),
+        stderr: '',
+      };
     }
     if (object === 'admin' && id === 'people' && !more.length) {
       const people = createPeople(db, { model: spec });

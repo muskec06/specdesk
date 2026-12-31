@@ -6,7 +6,7 @@
  */
 import { copiesOver, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
-import { literal, quoteIdent, type Column, type PhysicalSchema } from '../schema/physical.js';
+import { admitValues, type Column, type PhysicalSchema } from '../schema/physical.js';
 import type { DiffOptions, MigrationPlan } from './diff.js';
 import { moveValues, type MovedValues, type ValueMove } from './move-values.js';
 import type { SearchIndexChange } from './search-index.js';
@@ -26,12 +26,7 @@ function roomy(model: SpecModel, next: PhysicalSchema, todo: readonly FieldMoves
   const column = (table: string, name: string): Column | undefined =>
     out.tables.find((t) => t.name === table)?.columns.find((c) => c.name === name);
   const admit = (c: Column | undefined, values: string[]) => {
-    if (!c?.check || !c.options || !values.length) return;
-    c.check = {
-      name: c.check.name,
-      expr: `(${c.check.expr}) OR ${quoteIdent(c.name)} IN (${values.map(literal).join(', ')})`,
-    };
-    c.options = [...c.options, ...values];
+    if (c && (c.options || c.list)) admitValues(c, values);
   };
   for (const { path, moves } of todo) {
     const parts = path.split('.');

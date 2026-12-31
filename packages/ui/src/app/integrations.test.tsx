@@ -54,9 +54,9 @@ describe('integrations screen', () => {
     const tbl = await screen.findByRole('table', { name: 'Integrations' });
     const rows = within(tbl).getAllByRole('row');
     expect(rows[1]!.textContent).toBe(
-      'erp-syncbuyerread: purchase_order · write: supplier120/min2026-12-16 09:30 UTC42activeNew keyRevoke',
+      'erp-syncBuyerread: Purchase Order · write: Supplier120/min2026-12-16 09:30 UTC42activeNew keyRevoke',
     );
-    expect(rows[2]!.textContent).toBe('shoprequesterall of its rolesnonenever0revokedNew key');
+    expect(rows[2]!.textContent).toBe('shopRequesterall of its rolesnonenever0revokedNew key');
     expect(screen.queryByText(/sdk_/)).toBeNull();
 
     await userEvent.click(within(rows[1]!).getByRole('button', { name: 'New key' }));
@@ -80,14 +80,14 @@ describe('integrations screen', () => {
   });
 
   it('dumps to text in both languages', () => {
-    expect(renderIntegrations(integrationsView(items(), 'en'))).toMatchInlineSnapshot(`
+    expect(renderIntegrations(integrationsView(items(), 'en', model))).toMatchInlineSnapshot(`
       "[integrations] Integrations · 2
       | Name     | Roles     | Objects                                | Rate limit | Last used            | Requests | Status  |
-      | erp-sync | buyer     | read: purchase_order · write: supplier | 120/min    | 2026-12-16 09:30 UTC |       42 | active  |
-      | shop     | requester | all of its roles                       | none       | never                |        0 | revoked |
+      | erp-sync | Buyer     | read: Purchase Order · write: Supplier | 120/min    | 2026-12-16 09:30 UTC |       42 | active  |
+      | shop     | Requester | all of its roles                       | none       | never                |        0 | revoked |
       actions: new key, revoke"
     `);
-    expect(renderIntegrations(integrationsView([], 'tr'))).toMatchInlineSnapshot(`
+    expect(renderIntegrations(integrationsView([], 'tr', model))).toMatchInlineSnapshot(`
       "[integrations] Entegrasyonlar · 0
       (Henüz entegrasyon yok. specdesk admin integration add ile ekleyin.)"
     `);

@@ -7,10 +7,10 @@
 import { copiesOver, type Field, type SpecModel } from '@specdesk/spec';
 import { writeAudit } from '../data/audit.js';
 import { validateRecord } from '../data/validate.js';
-import { ident, sql, unsafeRaw } from '../db/sql.js';
+import { ident, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import {
-  literal,
+  admitValues,
   quoteIdent,
   tableRef,
   type Column,
@@ -36,7 +36,18 @@ export interface MovedValues extends ValueMove {
 
 class Rollback extends Error {}
 const BATCH = 500;
-const FILLS = ['text', 'longtext', 'select', 'int', 'decimal', 'money', 'bool', 'date', 'datetime'];
+const FILLS = [
+  'text',
+  'longtext',
+  'select',
+  'multiselect',
+  'int',
+  'decimal',
+  'money',
+  'bool',
+  'date',
+  'datetime',
+];
 
 const refuse = (target: string, message: string): never => {
   throw new MigrationError([{ target, code: 'MG015', message }]);
@@ -66,15 +77,34 @@ async function admit(
   at: { table: Table; column: Column },
   values: string[],
 ) {
-  const { check, name } = at.column;
+  const { check } = at.column;
   if (!check) return;
   const T = tableRef(schema, at.table.name);
-  const expr = `(${check.expr}) OR ${quoteIdent(name)} IN (${values.map(literal).join(', ')})`;
+  // The next migration finds this rule, and puts the one of the spec in its place.
+  admitValues(at.column, values);
+  const { expr } = at.column.check!;
   await tx.exec(`ALTER TABLE ${T} DROP CONSTRAINT IF EXISTS ${quoteIdent(check.name)};`);
   await tx.exec(`ALTER TABLE ${T} ADD CONSTRAINT ${quoteIdent(check.name)} CHECK (${expr});`);
-  // The next migration finds this rule, and puts the one of the spec in its place.
-  at.column.check = { name: check.name, expr };
 }
+
+const textsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(String) : [String(value)];
+/** A value as the column takes it: the options of a multiselect are a list. */
+const valueSql = (value: unknown): Sql =>
+  Array.isArray(value) ? sql`${JSON.stringify(value)}::jsonb` : sql`${value}`;
+/** Whether the column has `from`, a multiselect among others. */
+const hasSql = (C: Identifier, field: Field, from: string): Sql =>
+  !from
+    ? sql`${C} IS NULL`
+    : field.type === 'multiselect'
+      ? sql`${C} @> ${JSON.stringify([from])}::jsonb`
+      : sql`${C} = ${from}`;
+/** The value after the move; in a multiselect the others stay, each once and in the order of the options. */
+const movedSql = (C: Identifier, field: Field, from: string, value: unknown): Sql =>
+  !from || field.type !== 'multiselect'
+    ? valueSql(value)
+    : sql`(SELECT jsonb_agg(x ORDER BY array_position(${(field.options ?? []).map((o) => o.value)}::text[], x), x)
+        FROM (SELECT DISTINCT jsonb_array_elements_text((${C} - ${from}::text) || ${valueSql(value)}) AS x) o)`;
 
 /**
  * `path` is `<object>.<field>`, or `<object>.<table>.<field>` for a row of a table. Throws
@@ -120,7 +150,7 @@ export async function moveValues(
     for (const t of [...(child ? [at.table.parent!.table] : []), at.table.name])
       await tx.exec(`LOCK TABLE ${tableRef(next.schema, t)} IN SHARE ROW EXCLUSIVE MODE;`);
     if (field.options) {
-      const to = values.map((m) => String(m.value));
+      const to = values.flatMap((m) => textsOf(m.value));
       await admit(tx, next.schema, at, to);
     }
     // What is set beside it, as it is in the database now.
@@ -139,7 +169,7 @@ export async function moveValues(
     for (const m of values)
       for (const a of m.also) {
         const c = beside(a.field);
-        if (a.field.options) await admit(tx, next.schema, c, [String(a.value)]);
+        if (a.field.options) await admit(tx, next.schema, c, textsOf(a.value));
       }
     for (const m of values)
       out.push(
@@ -162,7 +192,7 @@ export async function moveValues(
           if (reads !== field.name || copy.links.at(-1)!.to !== object || !copy.field.options)
             continue;
           const there = placeNow(old, next, g.def.name, copy.field.name);
-          if (there?.column.type !== 'text') continue;
+          if (there?.column.type !== at.column.type) continue;
           const keeps = new Set(copy.field.options.map((o) => o.value));
           const due = values.filter((m) => m.from && !keeps.has(m.from));
           if (!due.length) continue;
@@ -170,11 +200,12 @@ export async function moveValues(
             tx,
             next.schema,
             there,
-            due.map((m) => String(m.value)),
+            due.flatMap((m) => textsOf(m.value)),
           );
+          const D = ident(there.column.name);
           for (const m of due)
             await tx.query(sql`UPDATE ${ident(next.schema, there.table.name)}
-              SET ${ident(there.column.name)} = ${m.value} WHERE ${ident(there.column.name)} = ${m.from}`);
+              SET ${D} = ${movedSql(D, copy.field, m.from, m.value)} WHERE ${hasSql(D, copy.field, m.from)}`);
         }
     if (out.some((m) => m.count)) {
       const plan = diffSchemas(old, next);
@@ -222,7 +253,12 @@ function checked(path: string, field: Field, moves: readonly ValueMove[]): Check
       );
     if (m.from && options!.includes(m.from))
       return refuse(path, `'${m.from}' is still an option; only what the spec lacks is moved`);
-    const given = field.type === 'bool' && /^(true|false)$/.test(m.to) ? m.to === 'true' : m.to;
+    const given =
+      field.type === 'multiselect'
+        ? m.to.split(',').map((x) => x.trim())
+        : field.type === 'bool' && /^(true|false)$/.test(m.to)
+          ? m.to === 'true'
+          : m.to;
     const plain: Field = { ...field, required: true, readonly: false };
     const { values, issues } = validateRecord(
       { name: '', fields: [plain] } as unknown as Parameters<typeof validateRecord>[0],
@@ -249,7 +285,7 @@ async function one(
   const T = ident(schema, at.table.name);
   const C = ident(at.column.name);
   const main = of.child ? ident(schema, at.table.parent!.table) : T;
-  const has = from ? sql`${C} = ${from}` : sql`${C} IS NULL`;
+  const has = hasSql(C, field, from);
   const id = unsafeRaw(of.child ? 'parent_id' : 'id');
   const out: MovedValues = { from, to, ...(set ? { set } : {}), count: 0, deleted: 0 };
   let last: string | undefined;
@@ -263,14 +299,28 @@ async function one(
     for (const a of also) {
       const A = ident(a.column);
       const old = await tx.query<{ id: string; v: unknown }>(
-        sql`SELECT id, ${A} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[]) AND ${A} IS DISTINCT FROM ${a.value}`,
+        sql`SELECT id, ${A} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[]) AND ${A} IS DISTINCT FROM ${valueSql(a.value)}`,
       );
       for (const r of old) was.set(r.id, { ...was.get(r.id), [a.field.name]: r.v });
-      await tx.query(sql`UPDATE ${T} SET ${A} = ${a.value} WHERE id = ANY(${ids}::uuid[])`);
+      await tx.query(
+        sql`UPDATE ${T} SET ${A} = ${valueSql(a.value)} WHERE id = ANY(${ids}::uuid[])`,
+      );
     }
-    await tx.query(
-      sql`UPDATE ${T} SET ${C} = ${value} WHERE ${id} = ANY(${ids}::uuid[]) AND ${has}`,
-    );
+    // The history of a multiselect says all that was chosen, before and after.
+    const lists = async () =>
+      field.type === 'multiselect' && !of.child
+        ? new Map(
+            (
+              await tx.query<{ id: string; v: unknown }>(
+                sql`SELECT id, ${C} AS v FROM ${T} WHERE id = ANY(${ids}::uuid[])`,
+              )
+            ).map((r) => [r.id, r.v]),
+          )
+        : undefined;
+    const before = await lists();
+    await tx.query(sql`UPDATE ${T} SET ${C} = ${movedSql(C, field, from, value)}
+      WHERE ${id} = ANY(${ids}::uuid[]) AND ${has}`);
+    const after = await lists();
     const docs = await tx.query<{ id: string; tenant_id: string; gone: boolean }>(
       sql`UPDATE ${main} SET version = version + 1, updated_at = now(), updated_by = ${userId ?? null}
         WHERE id = ANY(${ids}::uuid[]) RETURNING id, tenant_id, deleted_at IS NOT NULL AS gone`,
@@ -296,7 +346,7 @@ async function one(
         changes: lines
           ? { [of.table]: [n, n] }
           : {
-              [field.name]: [from || null, value],
+              [field.name]: before ? [before.get(d.id), after!.get(d.id)] : [from || null, value],
               ...Object.fromEntries(
                 also
                   .filter((a) => was.get(d.id) && Object.hasOwn(was.get(d.id)!, a.field.name))

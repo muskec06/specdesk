@@ -46,6 +46,7 @@ describe('serve --demo (D-123)', () => {
       const info = await call('GET', '/_demo');
       expect(info.body.data).toEqual({
         roles: ['requester', 'buyer', 'approver'],
+        role_labels: expect.objectContaining({ buyer: { en: 'Buyer', tr: 'Satın almacı' } }),
         resets_at: null,
       });
 

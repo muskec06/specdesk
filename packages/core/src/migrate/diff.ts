@@ -356,6 +356,18 @@ function diffColumns(
   const ops = phases.columns;
   const alter = (sqlText: string): string => `ALTER TABLE ${T} ${sqlText};`;
 
+  // Rules that go, before any that comes: of a renamed table one column may take the name of another's.
+  const added = new Set(t.columns.map((c) => c.check?.name));
+  for (const oc of o.columns) {
+    const nc = cols.pairs.find(([x]) => x === oc)?.[1];
+    if (!oc.check || same(oc.check, nc?.check)) continue;
+    if ((nc && readable(oc.type, nc.type)) || added.has(oc.check.name))
+      ops.push({
+        sql: [alter(`DROP CONSTRAINT IF EXISTS ${q(oc.check.name)}`)],
+        destructive: false,
+      });
+  }
+
   const replaced = new Set<string>();
   for (const [oc, nc] of cols.pairs) {
     const C = q(nc.name);
@@ -397,12 +409,6 @@ function diffColumns(
       ops.push({
         summary: `~ column ${t.name}.${oc.name} -> ${nc.name}`,
         sql: [alter(`RENAME COLUMN ${q(oc.name)} TO ${C}`)],
-        destructive: false,
-      });
-    }
-    if (oc.check && !same(oc.check, nc.check)) {
-      ops.push({
-        sql: [alter(`DROP CONSTRAINT IF EXISTS ${q(oc.check.name)}`)],
         destructive: false,
       });
     }

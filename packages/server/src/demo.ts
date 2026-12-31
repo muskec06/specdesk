@@ -4,6 +4,7 @@
  * write limit per address. The host (`specdesk serve --demo`) seeds and resets the data.
  */
 import type { Platform, RateStore } from '@specdesk/core';
+import type { I18nText } from '@specdesk/spec';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError } from './errors.js';
 
@@ -11,6 +12,8 @@ export interface DemoOptions {
   tenantId: string;
   /** Role → the demo user who has it. */
   users: Record<string, string>;
+  /** What the app calls its roles, for the buttons. */
+  roleLabels?: Record<string, I18nText>;
   /** When the data is reset next; unset when it is not reset. */
   resetsAt?: () => Date | undefined;
   /** Writes per address and minute (default 60). */
@@ -77,6 +80,7 @@ export function demoRoutes(
   api.get('/_demo', async () => ({
     data: {
       roles: Object.keys(demo.users),
+      ...(demo.roleLabels ? { role_labels: demo.roleLabels } : {}),
       resets_at: demo.resetsAt?.()?.toISOString() ?? null,
     },
   }));

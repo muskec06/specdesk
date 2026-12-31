@@ -29,7 +29,7 @@ import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@
 import { SourceError } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
-import { issueWords } from './notice-words.js';
+import { inWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
 import { byLabels } from './option-labels.js';
 import { parseAt, platformFits, saidAt, trial } from './trial.js';
@@ -338,25 +338,10 @@ export async function recordCommand(
   } catch (e) {
     if (e instanceof HookFailure || e instanceof HookError) return fail(e.message);
     if (e instanceof DataError || e instanceof ValidationError)
-      return fail(`${e.format()}${inWords(model, e, asked.lang)}`);
+      return fail([...inWords(model, e, asked.lang), e.format()].join('\n'));
     if (e instanceof Refused) return fail(e.message);
     throw e;
   }
-}
-
-/** For a person who chose another language than the one of the messages: the same in words. */
-function inWords(
-  model: SpecModel,
-  e: DataError | ValidationError,
-  lang: string | undefined,
-): string {
-  if (!lang || lang === 'en') return '';
-  const issues =
-    e instanceof ValidationError
-      ? e.issues
-      : [{ target: e.target, code: e.code, message: e.detail }];
-  const say = issueWords(model);
-  return issues.map((i) => `\n  ${lang}: ${say(i, lang) ?? i.message}`).join('');
 }
 
 async function onDatabase(

@@ -25,6 +25,7 @@ import {
   type Db,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { sayImport } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { RECORD_COMMANDS, RECORD_USAGE, recordCommand } from './data-record.js';
@@ -35,6 +36,7 @@ import {
   sendCommand,
   silenceCommand,
 } from './data-server.js';
+import { oneLine } from './email-text.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
@@ -254,7 +256,15 @@ export async function dataCommand(
           ...(v.sheet ? { sheet: v.sheet } : {}),
         },
       );
-      return { code: r.ok ? 0 : 1, stdout: formatImport(r, basename(csvFile!)), stderr: '' };
+      const name = basename(csvFile!);
+      const lang = ctx.lang === 'tr' ? 'tr' : 'en';
+      // For the person of `--user` first, in the language they chose.
+      const said = ctx.lang ? sayImport(r.issues, name, def.name, lang, model) : [];
+      return {
+        code: r.ok ? 0 : 1,
+        stdout: [...said.map(oneLine), formatImport(r, name)].join('\n'),
+        stderr: '',
+      };
     }
     const query = { ...q };
     delete query.limit;

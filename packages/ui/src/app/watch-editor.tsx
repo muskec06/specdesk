@@ -2,6 +2,7 @@
 import { WATCH_FOR } from '@specdesk/spec/browser';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
+import { roleLabel } from '../model/role-label.js';
 import type { WatchSetting } from '../model/view-editor.js';
 import { useApp } from './context.js';
 
@@ -31,6 +32,7 @@ export function WatchEditor({
 }) {
   const { model, lang } = useApp();
   const to = [watch.to ?? []].flat();
+  const called = (r: string) => roleLabel(r, model.app, lang);
   const set = (change: { for?: string | undefined; back?: number | undefined }) =>
     onChange(
       Object.fromEntries(
@@ -41,13 +43,13 @@ export function WatchEditor({
     <details className="w-full">
       <summary className="cursor-pointer text-xs text-muted touch:py-3.5">
         {t('studio.watch', lang)}
-        {to.length ? ` (${to.join(', ')})` : ''}
+        {to.length ? ` (${to.map(called).join(', ')})` : ''}
       </summary>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
         {model.app.roles.map((r) => (
           <label key={r} className="flex items-center gap-2 touch:min-h-11">
             <Checkbox
-              aria-label={`${name}: ${t('studio.watch', lang)}, ${r}`}
+              aria-label={`${name}: ${t('studio.watch', lang)}, ${called(r)}`}
               checked={to.includes(r)}
               onCheckedChange={(on) => {
                 const next = model.app.roles.filter((x) =>
@@ -56,7 +58,7 @@ export function WatchEditor({
                 onChange(next.length ? { ...watch, to: next } : undefined);
               }}
             />
-            {r}
+            {called(r)}
           </label>
         ))}
         {to.length ? (

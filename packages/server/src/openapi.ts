@@ -3157,7 +3157,11 @@ export function toOpenApi(model: SpecModel): Json {
             properties: { field: { type: 'string' }, value: { type: 'string' } },
           },
         },
-        issues: { type: 'array', items: { type: 'object' }, description: 'line, field, message' },
+        issues: {
+          type: 'array',
+          items: { type: 'object' },
+          description: 'line, target (field), code, message, and text: the same in words',
+        },
         id: { type: 'string', description: 'the entry in the list of imports' },
         text: { type: 'string', description: 'the same in words' },
       },

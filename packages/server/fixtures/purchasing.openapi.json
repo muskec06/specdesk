@@ -19009,7 +19009,7 @@
             "items": {
               "type": "object"
             },
-            "description": "line, field, message"
+            "description": "line, target (field), code, message, and text: the same in words"
           },
           "id": {
             "type": "string",

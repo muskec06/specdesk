@@ -38,6 +38,13 @@ Phase 40 (less code for the usual, being built):
   value; the form says which it is. Lines of a table take one as well. A text default that starts with `=` is read as an expression now.
 - Rules about other records: `checks: { free: { none: booking, where: "room={room}&starts[lt]={ends}&ends[gt]={starts}", message } }`
   refuses while such a record is there, for a new record, a changed one or the transitions named with `on`. No hook is needed.
+- An option of a `multiselect` goes like any other: `db plan` counts the records that have it (MG014; before, `db apply` failed with the
+  words of the database), and `db move` and `--move` give them another one.
+- The lines of an import and of its undo have a `text` in the API too, in the language of the reader. `specdesk data` prints the words of
+  the screen first and the line for programs after them, when the user of `--user` chose a language; an import as well.
+- The integrations screen, alerts in the studio and the sign-in of a demo say roles by their labels.
+- Fixed: `db apply` failed with MG010 when an object was renamed and a rule of a new field got the name of the rule of an old one
+  (`a.b_x` and `a_b.x`).
 - What only a screen did has a command: `specdesk admin emails` and `admin keeping` turn an automatic email or a keeping time on and off
   (`on` first says what it would do, `--apply` does it), `admin organisation` fills in name, address and logo, `admin sign-in` sets the
   second step and the email about a new device. `--user` names the admin who decides.

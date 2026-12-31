@@ -124,15 +124,17 @@ describe('specdesk data transition and attach', () => {
 
   it('refuses in the language the person chose as well (faz-39/02b)', async () => {
     const add = () => dataCommand(['insert', APP, 'fault', '--values', '{}', ...chief], {});
-    expect((await add()).stderr).not.toContain('tr:');
+    expect((await add()).stderr).toMatch(/^fault\.title DV001 /);
     const pg = await createPgliteDb(data);
     const pf = createPlatform(pg);
     const cy = (await pf.findUserByEmail('cy@x.test'))!;
     await pf.setUserLang(cy.id, 'tr');
     await pg.close();
     const said = (await add()).stderr;
-    expect(said).toMatch(/fault\.title DV001/);
-    expect(said).toContain('\n  tr: Lütfen doldurun.');
+    // The words for the person first, then the lines for programs.
+    expect(said).toMatch(
+      /^Sorun: Lütfen doldurun\.\nMakine: Lütfen doldurun\.\nfault\.title DV001 /,
+    );
     const again = await createPgliteDb(data);
     await createPlatform(again).setUserLang(cy.id, 'en');
     await again.close();

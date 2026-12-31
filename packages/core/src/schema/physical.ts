@@ -132,6 +132,28 @@ export function sqlType(f: Field): string {
   }
 }
 
+/** The rule of a multiselect: a list of its options. */
+const listRule = (name: string, options: readonly string[]): string =>
+  `jsonb_typeof(${q(name)}) = 'array' AND ${q(name)} <@ ${literal(JSON.stringify(options))}::jsonb`;
+
+/** Lets `values` into a column beside its options, until a migration puts the rule of the spec back. */
+export function admitValues(c: Column, values: readonly string[]): void {
+  if (!c.check || !values.length) return;
+  const { name, expr } = c.check;
+  if (c.type === 'jsonb') {
+    // A snapshot of long ago does not say the options.
+    const list = c.list && [...new Set([...c.list, ...values])];
+    if (list) c.list = list;
+    c.check = {
+      name,
+      expr: list ? listRule(c.name, list) : `jsonb_typeof(${q(c.name)}) = 'array'`,
+    };
+    return;
+  }
+  c.check = { name, expr: `(${expr}) OR ${q(c.name)} IN (${values.map(literal).join(', ')})` };
+  if (c.options) c.options = [...c.options, ...values];
+}
+
 function checkExpr(f: Field): string | undefined {
   const c = q(f.name);
   const parts: string[] = [];
@@ -147,7 +169,10 @@ function checkExpr(f: Field): string | undefined {
   }
   if (f.type === 'multiselect' && f.options) {
     parts.push(
-      `jsonb_typeof(${c}) = 'array' AND ${c} <@ ${literal(JSON.stringify(f.options.map((o) => o.value)))}::jsonb`,
+      listRule(
+        f.name,
+        f.options.map((o) => o.value),
+      ),
     );
   }
   return parts.length ? parts.join(' AND ') : undefined;

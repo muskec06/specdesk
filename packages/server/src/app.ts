@@ -122,7 +122,7 @@ import {
   type Shell,
 } from './pwa.js';
 import { acceptedLang } from './accept-language.js';
-import { ApiError, QueryError, toHttp, type ApiIssue, type IssueWords } from './errors.js';
+import { ApiError, QueryError, toHttp, type IssueWords } from './errors.js';
 import { databaseRoom } from './room.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -542,11 +542,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     (req.ctx as Ctx | null)?.lang ??
     acceptedLang(req.headers['accept-language'], langs) ??
     langs[0]!;
-  const worded = (errors: ApiIssue[], req: FastifyRequest): ApiIssue[] => {
-    if (!opts.issueWords) return errors;
+  /** Of `object`: the lines of an import name the field alone, those of its undo nothing. */
+  const worded = <T extends { target?: string; code: string; message: string }>(
+    errors: readonly T[],
+    req: FastifyRequest,
+    object?: string,
+  ): (T & { text?: string })[] => {
+    if (!opts.issueWords) return [...errors];
     const lang = langOf(req);
     return errors.map((i) => {
-      const text = opts.issueWords!(i, lang);
+      const target = [object, i.target].filter(Boolean).join('.');
+      const text = opts.issueWords!({ target, code: i.code, message: i.message }, lang);
       return text === undefined ? i : { ...i, text };
     });
   };
@@ -770,7 +776,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         demoRoutes(
           api,
           platform,
-          opts.demo,
+          { ...opts.demo, ...(model.app.role_labels ? { roleLabels: model.app.role_labels } : {}) },
           (req, token) => cookie(req, token, SESSION_TTL_SECONDS, opts.secureCookies ?? false),
           rates,
         );
@@ -1406,9 +1412,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       }));
       api.post<{ Params: { object: string; id: string } }>(
         '/:object/_imports/:id/_undo',
-        async (req) => ({
-          data: await imports.undo(req.ctx, object(req.params.object).name, req.params.id),
-        }),
+        async (req) => {
+          const def = object(req.params.object);
+          const r = await imports.undo(req.ctx, def.name, req.params.id);
+          return { data: { ...r, problems: worded(r.problems, req, def.name) } };
+        },
       );
 
       // CSV import (D-106): the body is the file; the answer is the report, written or not.
@@ -1444,7 +1452,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             ...choices,
           });
           return {
-            data: { ...result, text: formatImport(result, req.query.file ?? 'import.csv') },
+            data: {
+              ...result,
+              issues: worded(result.issues, req, def.name),
+              text: formatImport(result, req.query.file ?? 'import.csv'),
+            },
           };
         });
       });

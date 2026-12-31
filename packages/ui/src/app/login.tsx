@@ -254,7 +254,7 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
                 disabled={busy}
                 onClick={() => void demoSignIn(r)}
               >
-                {roleLabel(r)}
+                {roleLabel(r, demo, lang)}
               </Button>
             ))}
           </div>
