@@ -44,6 +44,9 @@ it('says each row that changed, in both languages', () => {
   expect(say(lines.slice(0, 1), 'tr')).toEqual([
     'Satırlar, 2. satır: Miktar 1 → —, Birim Kilo → Pcs',
   ]);
+  // What did not change says which row it is.
+  const named = { n: 2, was: { item: 'Bolt', qty: 1 }, is: { item: 'Bolt', qty: 2 } };
+  expect(say([named])).toEqual(['Lines, row 2: Bolt · Quantity 1 → 2']);
   expect(say([])).toEqual(['Lines: rows in another order']);
   // One of before this was told: the numbers of rows are all there is.
   expect(say(undefined)).toBeUndefined();

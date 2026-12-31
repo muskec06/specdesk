@@ -212,6 +212,11 @@ export function checkView(
       fieldRef(src, [...at, 'date_field'], v['date_field'], fields, dates);
       if (v['end_field'] !== undefined)
         fieldRef(src, [...at, 'end_field'], v['end_field'], fields, dates);
+      if (v['group_by'] !== undefined)
+        fieldRef(src, [...at, 'group_by'], v['group_by'], fields, {
+          types: ['select', 'link'],
+          what: 'the columns of a day come from a select or link field',
+        });
       if (v['color_by'] !== undefined)
         fieldRef(src, [...at, 'color_by'], v['color_by'], fields, {
           types: ['select'],
@@ -222,7 +227,7 @@ export function checkView(
       return {
         ...base,
         type: 'calendar',
-        ...copy(['date_field', 'end_field', 'color_by', 'show', 'filter']),
+        ...copy(['date_field', 'end_field', 'group_by', 'color_by', 'show', 'filter']),
       } as ViewDef;
     }
     case 'gantt': {

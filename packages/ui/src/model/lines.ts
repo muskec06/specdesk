@@ -31,8 +31,13 @@ export function lineTexts(
   };
   const has = (r: Values | undefined, f: Field) => !!r && Object.hasOwn(r, f.name);
   const one = ({ n, was, is }: LineChange): string => {
-    const what = (table.fields ?? [])
-      .filter((f) => !f.hidden && (has(was, f) || has(is, f)))
+    /** What did not change says which row it is. */
+    const called = (f: Field) =>
+      has(was, f) && has(is, f) && JSON.stringify(was![f.name]) === JSON.stringify(is![f.name]);
+    const said = (table.fields ?? []).filter((f) => !f.hidden && (has(was, f) || has(is, f)));
+    const who = said.filter(called).map((f) => cell(f, is![f.name], after));
+    const changed = said
+      .filter((f) => !called(f))
       .map((f) =>
         [
           label(f.label, lang),
@@ -43,6 +48,7 @@ export function lineTexts(
         ].join(' '),
       )
       .join(', ');
+    const what = [...who, changed].join(' · ');
     return t(!was ? 'lines.added' : !is ? 'lines.gone' : 'lines.changed', lang, { name, n, what });
   };
   if (!lines.length) return [t('lines.moved', lang, { name })];

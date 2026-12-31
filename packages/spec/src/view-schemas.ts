@@ -194,6 +194,8 @@ export const VIEW_SCHEMAS = {
     ...common,
     date_field: z.string(),
     end_field: z.string().optional(),
+    /** A day with one column for each value: who works when (faz-42/04c). */
+    group_by: z.string().optional(),
     color_by: z.string().optional(),
     show: fieldList.optional(),
     filter: query.optional(),

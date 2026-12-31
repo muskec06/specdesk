@@ -387,7 +387,7 @@ name adds a tab at `/<object>/views/<name>`:
 | `list` | columns, sort, filter, page size; `group_by` puts it in groups; `totals` adds up its numbers; `edit: true` lets people type in its cells |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
-| `calendar` | records on their dates; `show` lists what an entry says in place of its title; with a `datetime` the week has hours, and entries at the same time stand side by side |
+| `calendar` | records on their dates; `show` lists what an entry says in place of its title; with a `datetime` the week has hours, and entries at the same time stand side by side; `group_by` (a select or link) adds a day with a column for each person or room |
 | `gantt` | records from a start to an end on one time line, in groups |
 | `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |
@@ -1026,7 +1026,8 @@ specdesk i18n import my-app tr.csv --lang tr
   `{customer}` is the title of the linked record and `{customer.city}` one of its fields, over one link.
 - `subject` and `text` of the [emails an object sends](email.md#emails-that-go-by-themselves) are among them too.
 - Of a table the history says which rows came, went and changed, and their values before and after: `[2, 2, [{ n: 2, was: { qty: 1 },
-  is: { qty: 3 } }]]` in the API. A row is known by its `id`, else by what it says, else by its place. An empty list means another
+  is: { qty: 3 } }]]` in the API. A row is known by its `id`, else by what it says, else by its place. The first link or text of a changed row is on
+  both sides, the same: it says which row it is. An empty list means another
   order only. Up to 50 rows and about 20,000 characters are kept; `{ more: 70 }` stands for the rest. Changes made before 0.3.0 say
   the numbers of rows only.
 - The history of a record says a step or an option that has gone from the app by the last label it had, in the language of who

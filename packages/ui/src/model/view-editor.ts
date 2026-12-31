@@ -759,7 +759,7 @@ export interface CalendarSettings {
   date: string;
   end: string;
   colorBy: string;
-  /** Of a time line only. */
+  /** Groups of a time line, columns of a day. */
   groupBy?: string;
   /** Of a calendar only: what an entry says. */
   show?: string[];
@@ -797,6 +797,7 @@ export function calendarSettings(source: string, view: string): CalendarSettings
   return {
     date: get('date_field'),
     end: get('end_field'),
+    groupBy: get('group_by'),
     colorBy: get('color_by'),
     show: isMap(v) ? names(v.get('show', true)) : [],
     filter: get('filter'),
@@ -810,6 +811,7 @@ export const calendarOps = (
 ): PatchOp[] => [
   ...(next.date ? keyOps(view, 'date_field', cur.date, next.date) : []),
   ...keyOps(view, 'end_field', cur.end, next.end),
+  ...keyOps(view, 'group_by', cur.groupBy ?? '', next.groupBy),
   ...keyOps(view, 'color_by', cur.colorBy, next.colorBy),
   ...namesOps(view, 'show', cur.show ?? [], next.show),
   ...keyOps(view, 'filter', cur.filter, next.filter),

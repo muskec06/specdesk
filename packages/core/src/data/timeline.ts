@@ -156,7 +156,9 @@ export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
       if ('more' in l) return [l];
       const { n, was, is } = l;
       const row = { n, ...(was ? { was: seen(was) } : {}), ...(is ? { is: seen(is) } : {}) };
-      return was && is && !Object.keys(row.is!).length ? [] : [row];
+      // The name of a row alone is no change.
+      const same = (k: string) => JSON.stringify(row.was![k]) === JSON.stringify(row.is![k]);
+      return was && is && Object.keys(row.is!).every(same) ? [] : [row];
     });
     // Only what is not shown changed.
     if (c[2].length && !rows.length) continue;

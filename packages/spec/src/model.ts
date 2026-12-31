@@ -446,6 +446,8 @@ export interface CalendarViewDef extends ViewBase {
   type: 'calendar';
   date_field: string;
   end_field?: string;
+  /** Select or link field: the columns of a day. */
+  group_by?: string;
   color_by?: string;
   /** What an entry says, in this order, in place of the record's title. */
   show?: string[];

@@ -48,6 +48,9 @@ Phase 42 (what the clinic missed):
   A record that repeats takes it only when it is required; a correction keeps everything.
 - A calendar of times shows its week with hours: each entry where it is and as long as it takes, those at the same time side by side, what takes a day or more
   above. Phones list the day with beginning and end; `render --text` says the hours and what stands side by side.
+- `group_by: <select or link>` on a calendar adds the day with a column for each person or room, also who has nothing: all options, or the linked records of that
+  week. A phone lists them one under the other.
+- The history names a changed row of a table by its first link or text: "Drugs, row 2: Amoxicillin · Dose 1 → 2".
 
 Phase 41 (to be relied on):
 

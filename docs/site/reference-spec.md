@@ -64,7 +64,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   list: label, roles, columns, sort, filter, page_size, group_by, marks, edit, totals, strip, cards
   form: label, roles, layout, rules, related, code
   kanban: label, roles, group_by*, color_by, card, filter, limits
-  calendar: label, roles, date_field*, end_field, color_by, show, filter
+  calendar: label, roles, date_field*, end_field, group_by, color_by, show, filter
   master_detail: label, roles, columns, sort, filter
   tree: label, roles, parent*, columns, sort, filter
   gantt: label, roles, start*, end*, group_by, color_by, filter
@@ -75,7 +75,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]; strip: <select field>: counts; cards: {title, status, number, fill: {value, of}, picture: <attachment, also machine.photo>, show: [..]}: opens as cards
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field, match: <link field here: same target>, columns, sort}]
-  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
+  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt and calendar group_by (columns of a day): select|link; tree parent: link to its own object
   print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} (tax_no, address, phone, email, website); send: {to: supplier.email, subject, text}: a person emails its PDF; print, form code: qr (its address)|code128 (its number); draft: [states] | {states, where: <filter>} (either): DRAFT across every page; labels (mm): paper: {width, height}, or sheet: {columns, rows, margin: 13|[13, 7], gap}
   report group_by: [<field> | <date>:<unit, weekday, hour> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label, running, before, marks: {danger: '>1000', bar: true, below_peers|above_peers: 20%} (peers: the median), watch: {to: role, for: 2h, back: 5}} (running, before: group date:month|quarter; this year unless filtered)]; table.field: child rows; sort: group|measure; on paper: footer: text, sign: [<label>, ..] (lines to sign)
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen

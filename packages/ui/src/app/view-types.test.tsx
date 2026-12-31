@@ -118,10 +118,14 @@ describe('board, calendar and print settings', () => {
     expect(cur).toEqual({
       date: 'order_date',
       end: '',
+      groupBy: '',
       colorBy: 'status',
       show: [],
       filter: '',
     });
+    expect(calendarOps('schedule', cur, { groupBy: 'supplier' })).toEqual([
+      { at: 'views.schedule.group_by', set: 'supplier' },
+    ]);
     expect(calendarOps('schedule', cur, { show: ['supplier.name'] })).toEqual([
       { at: 'views.schedule.show', set: ['supplier.name'] },
     ]);

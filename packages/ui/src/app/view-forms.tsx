@@ -100,15 +100,13 @@ export function CalendarForm({
         optional={!gantt}
         onChange={(end) => edit({ end })}
       />
-      {gantt ? (
-        <FieldSelect
-          label={t('studio.groupBy', lang)}
-          value={settings.groupBy ?? ''}
-          fields={of('select', 'link')}
-          optional
-          onChange={(groupBy) => edit({ groupBy })}
-        />
-      ) : null}
+      <FieldSelect
+        label={t(gantt ? 'studio.groupBy' : 'studio.dayColumns', lang)}
+        value={settings.groupBy ?? ''}
+        fields={of('select', 'link')}
+        optional
+        onChange={(groupBy) => edit({ groupBy })}
+      />
       <FieldSelect
         label={t('studio.colorBy', lang)}
         value={settings.colorBy}

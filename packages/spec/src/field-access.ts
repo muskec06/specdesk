@@ -166,6 +166,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         if (n.no(v.date_field) || n.noFilter(v.filter)) return undefined;
         const out = reduce(v.object, v, ['show']);
         if (n.no(v.end_field)) delete out.end_field;
+        if (n.no(v.group_by)) delete out.group_by;
         if (n.no(v.color_by)) delete out.color_by;
         return out;
       }

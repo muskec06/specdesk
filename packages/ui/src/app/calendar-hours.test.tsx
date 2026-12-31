@@ -18,12 +18,23 @@ fields:
   title: {type: text, required: true}
   starts: {type: datetime}
   ends: {type: datetime}
+  vet: {type: link, to: vet}
+  room: {type: select, options: [{value: one, label: Room 1}, {value: two, label: Room 2}]}
 permissions: {vet: all}
 `,
   },
   {
+    path: 'objects/vet.yaml',
+    text: 'object: vet\ntitle_field: name\nfields: {name: {type: text}}\npermissions: {vet: all}\n',
+  },
+  {
     path: 'views/visit.yaml',
-    text: 'object: visit\nviews:\n  week: {type: calendar, date_field: starts, end_field: ends}\n',
+    text: `object: visit
+views:
+  week: {type: calendar, date_field: starts, end_field: ends}
+  vets: {type: calendar, date_field: starts, end_field: ends, group_by: vet}
+  rooms: {type: calendar, date_field: starts, end_field: ends, group_by: room}
+`,
   },
 ]).model!;
 
@@ -46,7 +57,12 @@ const visits = [
   visit('Stay', '2027-01-12T08:00', '2027-01-14T08:00'),
 ];
 const source = () =>
-  fakeSource({ model, roles: ['vet'], signedIn: true, records: { visit: visits } });
+  fakeSource({
+    model,
+    roles: ['vet'],
+    signedIn: true,
+    records: { visit: visits.map((v) => ({ ...v })) },
+  });
 const path = '_mode=week&_at=2027-01-14';
 
 beforeEach(() => localStorage.clear());
@@ -105,4 +121,62 @@ it('draws the hours and still moves by days', async () => {
       'update visit Mia {"version":1,"starts":"2027-01-13T06:30:00.000Z","ends":"2027-01-13T07:30:00.000Z"}',
     ]),
   );
+});
+
+const ALL = { lang: 'en' as const, roles: ['vet'], userId: 'u' };
+const staffed = () =>
+  fakeSource({
+    model,
+    roles: ['vet'],
+    signedIn: true,
+    records: {
+      vet: [
+        { id: 'v1', version: 1, name: 'Zoe', record_name: 'Zoe' },
+        { id: 'v2', version: 1, name: 'Ada', record_name: 'Ada' },
+      ],
+      visit: [
+        { ...visits[0]!, vet: 'v1', room: 'two' },
+        { ...visits[1]!, vet: 'v1' },
+        { ...visits[4]!, vet: 'v2' },
+      ],
+    },
+  });
+
+it('gives each person of the week a column on a day, and says who is free', async () => {
+  const day = (view: string, at: string) =>
+    loadCalendarView(staffed(), model, 'visit', view, `_mode=day&_at=${at}`, ALL);
+  const vm = await day('vets', '2027-01-12');
+  expect(vm).toMatchObject({ mode: 'day', prev: '2027-01-11', next: '2027-01-13', total: 2 });
+  expect(vm.columns).toEqual([
+    { key: 'v2', label: 'Ada' },
+    { key: 'v1', label: 'Zoe' },
+  ]);
+  const text = renderCalendar(vm);
+  expect(text).toContain('Tuesday, January 12, 2027');
+  expect(text).toContain('  Ada: free\n  Zoe\n    - 09:00–10:00 · Rex\n    - 09:30–10:30 · Mia');
+  // Rooms are all there, and what has none.
+  const rooms = await day('rooms', '2027-01-12');
+  expect(rooms.columns!.map((c) => c.label)).toEqual(['Room 1', 'Room 2', 'No Room']);
+  expect(rooms.newHref!('2027-01-12', 'two')).toBe('/visit/new?starts=2027-01-12T09:00&room=two');
+  // Without a field for columns there is the week.
+  expect((await day('week', '2027-01-12')).mode).toBe('week');
+});
+
+it('draws the columns of a day', async () => {
+  render(<App source={staffed()} initialPath="/visit/views/vets?_mode=day&_at=2027-01-12" />);
+  const grid = await screen.findByRole('grid', { name: 'Tuesday, January 12, 2027' });
+  expect(
+    within(grid)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent),
+  ).toEqual(['Hour', 'Ada', 'Zoe']);
+  const [ada, zoe] = grid.querySelectorAll<HTMLElement>('td[data-date]');
+  expect(within(ada!).queryAllByRole('button')).toHaveLength(0);
+  expect(within(zoe!).getAllByRole('button')).toHaveLength(2);
+  expect(
+    within(grid)
+      .getByRole('link', { name: /New on Tuesday.*Ada/ })
+      .getAttribute('href'),
+  ).toBe('/visit/new?starts=2027-01-12T09:00&vet=v2');
+  expect(screen.getByRole('button', { name: 'Day' }).getAttribute('aria-pressed')).toBe('true');
 });

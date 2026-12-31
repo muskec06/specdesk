@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef } from '@specdesk/spec';
+import type { Field, ObjectDef } from '@specdesk/spec';
 import { join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import type { OldNames } from './old-names.js';
@@ -10,7 +10,8 @@ export type AuditAction =
 
 /**
  * What happened to one row of a table, by its number (that before for one that went): only `is` for
- * a new one, only `was` for one that went, and of a changed one the fields that changed.
+ * a new one, only `was` for one that went, and of a changed one the fields that changed. What the
+ * row is called (`rowName`) is there too, the same on both sides.
  */
 export interface LineChange {
   n: number;
@@ -44,7 +45,11 @@ export function keptLines(all: readonly LineChange[]): (LineChange | { more: num
 }
 
 /** The rows by their id; those sent without one by what they say, then by their place. */
-function diffLines(before: readonly unknown[], after: readonly unknown[]): LineChange[] {
+function diffLines(
+  before: readonly unknown[],
+  after: readonly unknown[],
+  name?: string,
+): LineChange[] {
   const rows = (list: readonly unknown[]) =>
     list.map((r, i) => {
       const row = rowContent(r) as Row;
@@ -79,10 +84,16 @@ function diffLines(before: readonly unknown[], after: readonly unknown[]): LineC
       (k) => stable(o.row[k] ?? null) !== stable(l.row[k] ?? null),
     );
     const of = (row: Row) => Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
-    if (keys.length) out.push({ n: l.n, was: of(o.row), is: of(l.row) });
+    if (!keys.length) continue;
+    if (name && (l.row[name] ?? null) !== null && !keys.includes(name)) keys.unshift(name);
+    out.push({ n: l.n, was: of(o.row), is: of(l.row) });
   }
   return out;
 }
+
+/** The column that says which row it is: the first link or text people see. */
+const rowName = (table: Field): string | undefined =>
+  table.fields?.find((f) => !f.hidden && (f.type === 'link' || f.type === 'text'))?.name;
 
 const filled = (row: Row): Row =>
   Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined));
@@ -128,7 +139,7 @@ export function diffRecords(
         out[f.name] = [
           ra.length,
           rb.length,
-          keptLines(diffLines((a ?? []) as unknown[], (b ?? []) as unknown[])),
+          keptLines(diffLines((a ?? []) as unknown[], (b ?? []) as unknown[], rowName(f))),
         ];
     } else if (stable(a) !== stable(b)) {
       out[f.name] = [a, b];

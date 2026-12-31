@@ -10,7 +10,8 @@ import {
   localDate,
   wallClock,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import {
@@ -24,7 +25,8 @@ import {
 } from './views.js';
 import { tonesOf, type StateTone } from './workflow.js';
 
-export type CalendarMode = 'month' | 'week';
+/** `day`: the columns of `group_by` side by side. */
+export type CalendarMode = 'month' | 'week' | 'day';
 
 /** Records a calendar loads at most per range query (the API maximum page). */
 export const CALENDAR_LIMIT = 500;
@@ -39,6 +41,8 @@ export interface CalendarEvent {
   end: string;
   /** HH:MM on the app's clock for datetime fields. */
   time?: string;
+  /** Value of `group_by`; empty without one. */
+  group?: string;
   /** Minutes from midnight of the first day, on the app's clock; over 1440 on a later day. */
   clock?: { from: number; to: number };
   /** Stored values of the date (and end) field, for moves. */
@@ -76,13 +80,16 @@ export interface CalendarViewModel {
   endField?: string;
   /** Moving records is not possible: the date field is readonly/computed or no update role. */
   readonly: boolean;
+  /** Has a day of columns; `columns` are there when it is shown. */
+  groupBy?: string;
+  columns?: { key: string; label: string }[];
   /** A week of times is drawn with its hours (faz-42/04b). */
   hours?: true;
   /** Days in display order (whole weeks, Monday first). */
   days: CalendarDay[];
   total: number;
   /** Create link for a day; absent without create permission. */
-  newHref?: (date: string) => string;
+  newHref?: (date: string, group?: string) => string;
 }
 
 const DAY = 86_400_000;
@@ -101,7 +108,8 @@ export const monday = (s: string) => addDays(s, -((at(s).getUTCDay() + 6) % 7));
 
 /** First and last+1 day of what a calendar shows around `anchor`. */
 export function calendarRange(mode: CalendarMode, anchor: string): { start: string; end: string } {
-  if (mode === 'week') {
+  // A day has the people of its week as columns: who has nothing today is seen to be free.
+  if (mode !== 'month') {
     const start = monday(anchor);
     return { start, end: addDays(start, 7) };
   }
@@ -127,7 +135,7 @@ export function calendarState(
   const p = new URLSearchParams(query.replace(/^\?/, ''));
   const a = p.get('_at');
   return {
-    mode: p.get('_mode') === 'week' ? 'week' : 'month',
+    mode: (['week', 'day'] as const).find((m) => m === p.get('_mode')) ?? 'month',
     anchor: a && /^\d{4}-\d{2}-\d{2}$/.test(a) ? a : today,
   };
 }
@@ -203,15 +211,19 @@ export async function loadCalendarView(
   o: ViewOptions,
 ): Promise<CalendarViewModel> {
   const today = localDate(o.now ?? new Date(), model.app.timezone);
-  const { mode, anchor } = calendarState(query, today);
+  const { show = [], group_by } = calendarDef(model, object, view);
+  const state = calendarState(query, today);
+  const { anchor } = state;
+  const mode = state.mode === 'day' && !group_by ? 'week' : state.mode;
   const range = calendarRange(mode, anchor);
   const pages = await Promise.all(
     calendarQueries(model, object, view, query, range).map((q) => source.list(object, q)),
   );
   const seen = new Set<string>();
   const docs = pages.flatMap((p) => p.rows).filter((d) => !seen.has(d.id) && !!seen.add(d.id));
-  const { show = [] } = calendarDef(model, object, view);
-  const { rows, titles } = await loadShown(source, model, objectDef(model, object), docs, show);
+  const def = objectDef(model, object);
+  const names = mode === 'day' ? [...show, group_by!] : show;
+  const { rows, titles } = await loadShown(source, model, def, docs, names);
   return calendarView(model, object, view, { mode, anchor, today, range }, rows, o, titles);
 }
 
@@ -364,14 +376,17 @@ export function calendarView(
     const ev = toEvent(def, d, fields, o.lang, zone);
     if (!ev) return [];
     const said = shown.map((f) => objectCell(def, f, d[f.name], words, d).text).filter(Boolean);
+    if (v.group_by) ev.group = String(d[v.group_by] ?? '');
     return [said.length ? { ...ev, title: said.join(' · ') } : ev];
   });
   const days: CalendarDay[] = [];
   const month = s.anchor.slice(0, 7);
-  for (let d = s.range.start; d < s.range.end; d = addDays(d, 1))
+  const one = s.mode === 'day';
+  const [from, end] = one ? [s.anchor, addDays(s.anchor, 1)] : [s.range.start, s.range.end];
+  for (let d = from; d < end; d = addDays(d, 1))
     days.push({
       date: d,
-      inRange: s.mode === 'week' || d.slice(0, 7) === month,
+      inRange: s.mode !== 'month' || d.slice(0, 7) === month,
       today: d === s.today,
       events: events.filter((e) => e.start <= d && d <= e.end),
     });
@@ -381,7 +396,7 @@ export function calendarView(
       ...opts,
     }).format(at(d));
   const step = (n: number) => {
-    if (s.mode === 'week') return addDays(s.anchor, 7 * n);
+    if (s.mode !== 'month') return addDays(s.anchor, (one ? 1 : 7) * n);
     return monthsOn(s.anchor, n);
   };
   const vm: CalendarViewModel = {
@@ -394,22 +409,40 @@ export function calendarView(
         ? t('dash.week', o.lang, {
             day: fmt({ month: 'short', day: 'numeric', year: 'numeric' }, s.range.start),
           })
-        : fmt({ month: 'long', year: 'numeric' }, `${month}-01`),
+        : one
+          ? fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }, s.anchor)
+          : fmt({ month: 'long', year: 'numeric' }, `${month}-01`),
     mode: s.mode,
     anchor: s.anchor,
     prev: step(-1),
     next: step(1),
     field: v.date_field,
-    readonly: field.readonly || field.computed !== undefined || !can(def, o.roles, 'update'),
+    // Moving goes by days: a day of columns has nowhere to move to.
+    readonly: one || field.readonly || field.computed !== undefined || !can(def, o.roles, 'update'),
     days,
-    total: events.length,
+    total: one ? days[0]!.events.length : events.length,
   };
+  const by = def.fields.find((f) => f.name === v.group_by);
+  if (by) vm.groupBy = by.name;
+  if (by && one) {
+    const used = new Set(events.map((e) => e.group!));
+    // Options in their order, all of them; linked records by name, those of the week.
+    const keys = by.options
+      ? by.options.map((x) => ({ key: x.value, label: label(x.label, o.lang) }))
+      : [...used]
+          .filter(Boolean)
+          .map((key) => ({ key, label: titles.get(`${by.to}:${key}`) ?? key }))
+          .sort((a, b) => a.label.localeCompare(b.label, o.lang));
+    const none = t('gantt.noGroup', o.lang, { field: label(by.label, o.lang) });
+    vm.columns = [...keys, ...(used.has('') || !keys.length ? [{ key: '', label: none }] : [])];
+  }
   if (zone) vm.timezone = zone;
-  if (s.mode === 'week' && field.type === 'datetime') vm.hours = true;
+  if (s.mode !== 'month' && field.type === 'datetime') vm.hours = true;
   if (v.end_field) vm.endField = v.end_field;
   if (can(def, o.roles, 'create'))
-    vm.newHref = (date) =>
-      `/${object}/new?${v.date_field}=${field.type === 'datetime' ? `${date}T09:00` : date}`;
+    vm.newHref = (date, group) =>
+      `/${object}/new?${v.date_field}=${field.type === 'datetime' ? `${date}T09:00` : date}` +
+      (group ? `&${v.group_by!}=${encodeURIComponent(group)}` : '');
   return vm;
 }
 

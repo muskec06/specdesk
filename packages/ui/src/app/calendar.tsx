@@ -182,6 +182,23 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
     (vm.days.find((d) => d.today) ?? vm.days.find((d) => d.inRange && on(d.date).length))?.date ??
     vm.days.find((d) => d.inRange)?.date ??
     vm.days[0]!.date;
+  const row = (e: CalendarEvent) => (
+    <li key={e.id}>
+      <Link to={e.href} className="flex min-h-12 items-center gap-2 px-3 py-2 text-sm">
+        {markColor(e) ? (
+          <span
+            aria-hidden
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ background: markColor(e) }}
+          />
+        ) : null}
+        <span className="min-w-0 flex-1 break-words">{e.title}</span>
+        <span className="shrink-0 text-xs text-muted">
+          {[eventTime(e), e.colorLabel].filter(Boolean).join(' · ')}
+        </span>
+      </Link>
+    </li>
+  );
   const small = (
     <>
       <table className="w-full table-fixed border-collapse text-sm" aria-label={vm.label}>
@@ -243,25 +260,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
           ) : null}
         </header>
         {on(day).length ? (
-          <ul className="divide-y divide-border sd-card">
-            {on(day).map((e) => (
-              <li key={e.id}>
-                <Link to={e.href} className="flex min-h-12 items-center gap-2 px-3 py-2 text-sm">
-                  {markColor(e) ? (
-                    <span
-                      aria-hidden
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: markColor(e) }}
-                    />
-                  ) : null}
-                  <span className="min-w-0 flex-1 break-words">{e.title}</span>
-                  <span className="shrink-0 text-xs text-muted">
-                    {[eventTime(e), e.colorLabel].filter(Boolean).join(' · ')}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ul className="divide-y divide-border sd-card">{on(day).map(row)}</ul>
         ) : (
           <p className="text-sm text-muted">{t('cal.none', lang)}</p>
         )}
@@ -344,9 +343,30 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
       if (id) void commit(id, date);
     },
   });
+  /** What a column of the day holds. */
+  const inColumn = (key: string) => on(vm.days[0]!.date).filter((e) => e.group === key);
+  const newIn = (date: string, key: string, who: string) =>
+    vm.newHref ? (
+      <Link
+        to={vm.newHref(date, key)}
+        aria-label={t('cal.newFor', lang, { day: fullDate(date), who })}
+        className="block text-right text-xs text-muted hover:text-text"
+      >
+        +
+      </Link>
+    ) : null;
   /** The week with its hours: a column for each day, those at the same time side by side. */
   const hours = () => {
-    const days = vm.days.map((d) => ({ d, ...hourDay(on(d.date), d.date, shownStart) }));
+    const place = (d: CalendarDay, key: string, name: string, list: CalendarEvent[]) => ({
+      d,
+      key,
+      name,
+      ...hourDay(list, d.date, shownStart),
+    });
+    const only = vm.days[0]!;
+    const days = vm.columns
+      ? vm.columns.map((c) => place(only, c.key, c.label, inColumn(c.key)))
+      : vm.days.map((d, i) => place(d, d.date, weekdays[i]!, on(d.date)));
     const span = hourSpan(days.flatMap((x) => x.blocks));
     const lines = Array.from({ length: span.to - span.from }, (_, i) => span.from + i);
     const rem = (minutes: number) => `${(minutes / 60) * HOUR}rem`;
@@ -361,9 +381,9 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
             <th scope="col" className="w-12">
               <span className="sr-only">{t('cal.hour', lang)}</span>
             </th>
-            {weekdays.map((w) => (
-              <th key={w} scope="col" className="py-1 text-xs font-medium text-muted">
-                {w}
+            {days.map(({ key, name }) => (
+              <th key={key} scope="col" className="py-1 text-xs font-medium text-muted">
+                {name}
               </th>
             ))}
           </tr>
@@ -371,13 +391,13 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
         <tbody>
           <tr>
             <td />
-            {days.map(({ d, allDay }) => (
+            {days.map(({ d, key, name, allDay }) => (
               <td
-                key={d.date}
+                key={key}
                 className="border border-border bg-surface p-1 align-top"
                 {...dropOn(d.date)}
               >
-                {dayHead(d)}
+                {vm.columns ? newIn(d.date, key, name) : dayHead(d)}
                 {allDay.length ? (
                   <ul className="mt-1 flex flex-col gap-0.5">
                     {allDay.map((e) => (
@@ -388,58 +408,60 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
               </td>
             ))}
           </tr>
-          <tr>
-            <td className="p-0 align-top" aria-hidden="true">
-              {lines.map((h) => (
-                <div
-                  key={h}
-                  className="pr-1 text-right text-xs tabular-nums text-muted"
-                  style={{ height: `${HOUR}rem` }}
-                >
-                  {String(h).padStart(2, '0')}:00
-                </div>
-              ))}
-            </td>
-            {days.map(({ d, blocks }) => (
-              <td
-                key={d.date}
-                data-date={d.date}
-                className={cn(
-                  'border border-border bg-surface p-0 align-top',
-                  lifted?.to === d.date && 'ring-2 ring-inset ring-accent',
-                )}
-                {...dropOn(d.date)}
-              >
-                <div className="relative">
-                  {lines.map((h) => (
-                    <div
-                      key={h}
-                      aria-hidden="true"
-                      className="border-b border-border"
-                      style={{ height: `${HOUR}rem` }}
-                    />
-                  ))}
-                  <ul>
-                    {blocks.map((b) => (
-                      <li
-                        key={b.event.id}
-                        className="absolute p-px"
-                        style={{
-                          top: rem(b.from - span.from * 60),
-                          // A short one keeps a line of text.
-                          height: rem(Math.max(b.to - b.from, 25)),
-                          left: `${(b.lane / b.lanes) * 100}%`,
-                          width: `${100 / b.lanes}%`,
-                        }}
-                      >
-                        {entry(b.event, d.date, true)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+          {vm.hours ? (
+            <tr>
+              <td className="p-0 align-top" aria-hidden="true">
+                {lines.map((h) => (
+                  <div
+                    key={h}
+                    className="pr-1 text-right text-xs tabular-nums text-muted"
+                    style={{ height: `${HOUR}rem` }}
+                  >
+                    {String(h).padStart(2, '0')}:00
+                  </div>
+                ))}
               </td>
-            ))}
-          </tr>
+              {days.map(({ d, key, blocks }) => (
+                <td
+                  key={key}
+                  data-date={d.date}
+                  className={cn(
+                    'border border-border bg-surface p-0 align-top',
+                    lifted?.to === d.date && 'ring-2 ring-inset ring-accent',
+                  )}
+                  {...dropOn(d.date)}
+                >
+                  <div className="relative">
+                    {lines.map((h) => (
+                      <div
+                        key={h}
+                        aria-hidden="true"
+                        className="border-b border-border"
+                        style={{ height: `${HOUR}rem` }}
+                      />
+                    ))}
+                    <ul>
+                      {blocks.map((b) => (
+                        <li
+                          key={b.event.id}
+                          className="absolute p-px"
+                          style={{
+                            top: rem(b.from - span.from * 60),
+                            // A short one keeps a line of text.
+                            height: rem(Math.max(b.to - b.from, 25)),
+                            left: `${(b.lane / b.lanes) * 100}%`,
+                            width: `${100 / b.lanes}%`,
+                          }}
+                        >
+                          {entry(b.event, d.date, true)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </td>
+              ))}
+            </tr>
+          ) : null}
         </tbody>
       </table>
     );
@@ -473,7 +495,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
           >
             <Icon name="chevron_right" />
           </Button>
-          {(['month', 'week'] as CalendarMode[]).map((m) => (
+          {(['month', 'week', ...(vm.groupBy ? ['day'] : [])] as CalendarMode[]).map((m) => (
             <Button
               key={m}
               size="sm"
@@ -481,7 +503,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
               aria-pressed={vm.mode === m}
               onClick={() => setParams({ _mode: m === 'month' ? null : m, _at: vm.anchor })}
             >
-              {t(m === 'month' ? 'cal.month' : 'cal.week', lang)}
+              {t(m === 'month' ? 'cal.month' : m === 'week' ? 'cal.week' : 'cal.dayOf', lang)}
             </Button>
           ))}
         </div>
@@ -493,7 +515,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
         query={query}
         onChange={(next) => void navigate({ search: next })}
       />
-      {vm.readonly ? (
+      {vm.columns ? null : vm.readonly ? (
         <p className="text-sm text-muted">{t('cal.readonly', lang)}</p>
       ) : (
         <p id="cal-help" className="sr-only">
@@ -509,8 +531,36 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
         {notice}
       </p>
       {phone ? (
-        small
-      ) : vm.hours ? (
+        vm.columns ? (
+          vm.columns.map((c) => (
+            <section key={c.key} aria-label={c.label} className="flex flex-col gap-1">
+              <header className="flex min-h-11 items-center gap-2">
+                <h2 className="flex-1 text-sm font-semibold">{c.label}</h2>
+                {vm.newHref ? (
+                  <Button asChild size="sm">
+                    <Link
+                      to={vm.newHref(vm.days[0]!.date, c.key)}
+                      aria-label={t('cal.newFor', lang, {
+                        day: fullDate(vm.days[0]!.date),
+                        who: c.label,
+                      })}
+                    >
+                      <Icon name="plus" />
+                    </Link>
+                  </Button>
+                ) : null}
+              </header>
+              {inColumn(c.key).length ? (
+                <ul className="divide-y divide-border sd-card">{inColumn(c.key).map(row)}</ul>
+              ) : (
+                <p className="text-sm text-muted">{t('cal.free', lang)}</p>
+              )}
+            </section>
+          ))
+        ) : (
+          small
+        )
+      ) : vm.hours || vm.columns ? (
         hours()
       ) : (
         <table

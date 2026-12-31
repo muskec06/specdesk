@@ -82,7 +82,7 @@ it('says which rows came, went and changed, sent with their id or without', asyn
     ),
   ).toEqual([
     [0, 2],
-    [2, 2, [{ n: 2, was: { seat: 2 }, is: { seat: 3 } }]],
+    [2, 2, [{ n: 2, was: { who: 'Bob', seat: 2 }, is: { who: 'Bob', seat: 3 } }]],
     [2, 3, [{ n: 3, is: { who: 'Cem', size: 'big' } }]],
     [3, 2, [{ n: 1, was: ann }]],
     // Only another order.
@@ -96,7 +96,7 @@ it('says which rows came, went and changed, sent with their id or without', asyn
   expect((await svc.history(ctx, 'trip', doc.id)).map((e) => e.changes['guests'])).toContainEqual([
     2,
     2,
-    [{ n: 2, was: { seat: 1 }, is: { seat: 9 } }],
+    [{ n: 2, was: { who: 'Ann', seat: 1 }, is: { who: 'Ann', seat: 9 } }],
   ]);
 });
 
@@ -143,7 +143,18 @@ it('goes with new names, and says an option that has gone by its label', async (
       'chair' in (e.changes['people']![2]![0] as { is: object }).is,
   );
   expect(entry!.changes).toEqual({
-    people: [1, 1, [{ n: 1, was: { chair: 4, size: null }, is: { chair: 5, size: 'big' } }]],
+    people: [
+      1,
+      1,
+      [
+        // The name says which row it is; it did not change.
+        {
+          n: 1,
+          was: { name: 'Dee', chair: 4, size: null },
+          is: { name: 'Dee', chair: 5, size: 'big' },
+        },
+      ],
+    ],
   });
   expect(entry!.names).toEqual({ options: { 'people.size': { big: { en: 'Very big' } } } });
   expect(await auditMisfits(db)).toEqual([]);

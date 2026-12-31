@@ -773,7 +773,7 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
   });
   for (const d of vm.days) {
     const { allDay, blocks } = hourDay(d.events, d.date);
-    if (!(vm.hours ? allDay.length + blocks.length : d.events.length)) continue;
+    if (!vm.columns && !(vm.hours ? allDay.length + blocks.length : d.events.length)) continue;
     lines.push(`${fmt.format(new Date(`${d.date}T00:00:00Z`))}${d.today ? ' (today)' : ''}`);
     const line = (e: CalendarEvent, more = '') =>
       `  - ${[
@@ -785,7 +785,15 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
       ]
         .filter(Boolean)
         .join(' · ')}`;
-    if (vm.hours) {
+    if (vm.columns) {
+      for (const c of vm.columns) {
+        const own = d.events.filter((e) => e.group === c.key);
+        const parts = hourDay(own, d.date);
+        lines.push(`  ${c.label}${own.length ? '' : ': free'}`);
+        lines.push(...parts.allDay.map((e) => `  ${line(e, 'all day')}`));
+        lines.push(...parts.blocks.map((b) => `  ${line(b.event)}`));
+      }
+    } else if (vm.hours) {
       lines.push(...allDay.map((e) => line(e, 'all day')));
       for (const b of blocks)
         lines.push(line(b.event, b.lanes > 1 ? `side by side ${b.lane + 1}/${b.lanes}` : ''));
