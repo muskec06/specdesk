@@ -78,7 +78,16 @@ export interface ListViewModel {
   /** Saved filters of the user and the shared ones; `active` = the current query. */
   saved: (SavedFilter & { active: boolean })[];
   /** The saved view in use (faz-16/03a): the one matching the query, or the default. */
-  applied?: { id: string; name: string; default: boolean; mine: boolean; dropped?: string[] };
+  applied?: {
+    id: string;
+    name: string;
+    default: boolean;
+    mine: boolean;
+    dropped?: string[];
+    /** Conditions the app no longer has, and the query without them. */
+    gone?: string[];
+    fits?: string;
+  };
   density?: 'comfortable' | 'compact';
   /** Columns or density changed on screen and not saved (faz-16/03b). */
   draft?: boolean;
@@ -136,9 +145,14 @@ export function appliedView(saved: SavedFilter[], query: string): SavedFilter | 
 /** The query a list runs: the user's, or the default view's when the user gave none. */
 export function effectiveQuery(saved: SavedFilter[], query: string): string {
   const q = query.replace(/^\?/, '');
-  if (savedKey(q)) return q;
-  const d = saved.find((f) => f.default);
-  return d ? [d.query, q].filter(Boolean).join('&') : q;
+  const f = appliedView(saved, q);
+  if (savedKey(q)) {
+    if (f?.fits === undefined) return q;
+    const page = new URLSearchParams(q);
+    for (const k of new Set(new URLSearchParams(savedKey(q)).keys())) page.delete(k);
+    return [f.fits, page.toString()].filter(Boolean).join('&');
+  }
+  return f ? [f.fits ?? f.query, q].filter(Boolean).join('&') : q;
 }
 
 /** A list query reduced for comparing with saved filters: no paging, keys in order. */
@@ -340,6 +354,8 @@ export function listView(
             default: applied.default === true,
             mine: applied.mine,
             ...(applied.dropped?.length ? { dropped: applied.dropped } : {}),
+            ...(applied.gone?.length ? { gone: applied.gone } : {}),
+            ...(applied.fits === undefined ? {} : { fits: applied.fits }),
           },
         }
       : {}),
@@ -405,7 +421,15 @@ export async function loadListView(
       : undefined;
   const both = (q: string) => Promise.all([ask(q), counted(q)]);
   const [[page, strip], saved] = savedKey(query)
-    ? await Promise.all([both(query), filters])
+    ? await Promise.all([
+        // Asked at once; a saved view the app has outgrown is asked again with what still fits.
+        both(query).catch(async (e: unknown) => {
+          const fits = effectiveQuery(await filters, query);
+          if (savedKey(fits) === savedKey(query)) throw e;
+          return both(fits);
+        }),
+        filters,
+      ])
     : await filters.then(async (s) => [await both(effectiveQuery(s, query)), s] as const);
   const cols = listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query));
   const own = draft.flat ? undefined : shape?.cards;

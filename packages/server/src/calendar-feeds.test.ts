@@ -195,6 +195,15 @@ describe('calendar addresses', () => {
     expect(parse((await read(some.path)).body).entries).toHaveLength(1);
   });
 
+  it('goes on when a condition has gone, and says so in its name', async () => {
+    const { path, id } = await subscribe('days', 'name=Trip');
+    await db.query(sql`UPDATE sd_core.calendar_feeds SET query = 'name=Trip&colour=red'
+      WHERE id = ${id}`);
+    const { name, entries } = parse((await read(path)).body);
+    expect(name).toBe('Plans · Days (gone: colour=red)');
+    expect(entries.map((e) => e['SUMMARY'])).toEqual(['Trip']);
+  });
+
   it('says what the view names, also over links (faz-29/03b)', async () => {
     const place = await svc.insert(ann(), 'place', { city: 'Oslo', kind: 'hq' });
     await svc.insert(ann(), 'visit', {

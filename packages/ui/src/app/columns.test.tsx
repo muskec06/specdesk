@@ -4,7 +4,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { DocLike } from '../model/source.js';
+import { SourceError, type DocLike } from '../model/source.js';
 import { fakeSource, withoutViews, type FakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -137,5 +137,41 @@ describe('view actions', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Clear default' }));
     await waitFor(() => expect(source.writes).toContain('clearDefaultFilter item'));
     await screen.findByRole('button', { name: 'Make default' });
+  });
+
+  it('opens a view whose condition has gone, says so and saves it without', async () => {
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      records: { item: items() },
+    });
+    source.saved.push({
+      id: 'v1',
+      object: 'item',
+      name: 'Mine',
+      query: 'colour=red&unit=pcs',
+      shared: false,
+      mine: true,
+      default: false,
+      fits: 'unit=pcs',
+      gone: ['colour=red'],
+    });
+    const list = source.list.bind(source);
+    source.list = (object, query) =>
+      query?.includes('colour')
+        ? Promise.reject(
+            new SourceError(400, [
+              { target: 'colour', code: 'QL001', message: "unknown field 'colour'" },
+            ]),
+          )
+        : list(object, query);
+    render(<App source={source} initialPath="/item?colour=red&unit=pcs" />);
+    await screen.findByRole('table');
+    await screen.findByText(/View Mine shows more than before.*colour=red/);
+    // No filter of the bar: nothing there can go on from it.
+    expect(screen.queryByText(/colour =/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save it without' }));
+    await waitFor(() => expect(source.writes).toContain('updateFilter v1 {"query":"unit=pcs"}'));
   });
 });

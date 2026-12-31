@@ -115,6 +115,8 @@ export type BuiltReport =
       html: string;
       empty: boolean;
       file?: { name: string; content: Buffer };
+      /** What the link asks when a condition of the saved one has gone. */
+      query?: string;
     }
   | { problem: string };
 export type BuildReport = (
@@ -181,7 +183,8 @@ export async function queueReportMails(
             last_sent_at = ${mail ? now.toISOString() : r.last_sent_at}
           WHERE id = ${r.id} AND next_run_at <= ${now.toISOString()} RETURNING id`);
         if (!mine || !mail) return;
-        const link = `/${r.object}/views/${r.view}${r.query ? `?${r.query}` : ''}`;
+        const query = mail.query ?? r.query;
+        const link = `/${r.object}/views/${r.view}${query ? `?${query}` : ''}`;
         await tx.query(sql`INSERT INTO sd_core.outbox
           (id, tenant_id, channel, recipient, subject, body, html, link, lang, file, file_name)
           VALUES (${uuidv7()}, ${r.tenant_id}, 'email', ${r.email}, ${mail.subject}, ${mail.text},

@@ -83,3 +83,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
 | D-393 | 2026-12-31 | faz-42/01 | Formulas have `ceil`, `floor`, `add_minutes(t, n)` and `add_months(d, n)` (a month without that day ends with its last; a time counts as its day in the app); hooks and jobs have `ctx.addDays`, `ctx.addMonths`, `ctx.daysBetween`, which take days only and refuse anything else | the clinic needed a hook for the end of a visit; a small model wrote its own calendar and lent until the year 3996 |
+| D-394 | 2026-12-31 | faz-42/02 | What people saved keeps its text when a field or an option goes; it is read with what still fits (`fitQuery`), and each place says which condition is gone: the list, the email, the name of the calendar | rewriting it would show more without a word, an error helps nobody; if the field comes back, so does the filter |

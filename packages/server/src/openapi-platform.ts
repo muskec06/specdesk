@@ -44,6 +44,17 @@ const SAVED_FILTER: Json = {
       items: { type: 'string' },
       description: 'columns the spec no longer has',
     },
+    fits: {
+      type: 'string',
+      readOnly: true,
+      description: 'the query to ask when the spec no longer has all that `query` names',
+    },
+    gone: {
+      type: 'array',
+      readOnly: true,
+      items: { type: 'string' },
+      description: 'conditions the spec no longer has, e.g. state=open',
+    },
   },
 };
 

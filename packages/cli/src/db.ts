@@ -15,7 +15,9 @@ import {
   countTaken,
   countUnasked,
   stoppedRules,
+  strandedSaved,
   type StoppedRule,
+  type StrandedSaved,
   countEmpty,
   countUnnumbered,
   createPlatform,
@@ -234,7 +236,7 @@ export async function dbCommand(
         return { code: 1, stdout: '', stderr: `user PL004 no active user '${user}'` };
       const empty = await countEmpty(db, model, physical);
       const stopped = await stoppedRules(db, model, physical);
-      const { plan, moved } = await applyChange(db, model, physical, changes, {
+      const { plan, moved, stranded } = await applyChange(db, model, physical, changes, {
         ...opts,
         ...(by ? { userId: by } : {}),
         dryRun: sub === 'plan',
@@ -248,6 +250,7 @@ export async function dbCommand(
           ...(sub === 'plan' ? [] : await brokenLines(db, model, physical)),
           ...emptyLines(stillEmpty(empty, moved), dir),
           ...stoppedLines(stopped, dir),
+          ...strandedLines(stranded),
           countLine(plan, sub === 'plan' ? 'planned' : 'applied'),
         ].join('\n'),
         stderr: '',
@@ -262,6 +265,7 @@ export async function dbCommand(
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(await countEmpty(db, model, physical), dir),
         ...stoppedLines(await stoppedRules(db, model, physical), dir),
+        ...strandedLines(await strandedSaved(db, model, physical)),
         countLine(plan, 'planned'),
       ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
@@ -278,6 +282,7 @@ export async function dbCommand(
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(empty, dir),
         ...stoppedLines(stopped, dir),
+        ...strandedLines(await strandedSaved(db, model, physical)),
         ...strayLines(
           (await findStrays(db, model, { fields: false })).filter((s) => s.now),
           dir,
@@ -471,6 +476,20 @@ export function stoppedLines(found: readonly StoppedRule[], dir?: string): strin
           (dir === undefined
             ? `/admin/${mail ? 'emails' : 'personal'}`
             : `specdesk admin ${mail ? 'emails' : 'keeping'} ${dir} on ${at} --user <admin>`);
+  });
+}
+
+/** Saved lists with a condition the spec does not have: they open without it. */
+export function strandedLines(found: readonly StrandedSaved[]): string[] {
+  const some = (n: number, one: string, many = `${one}s`) =>
+    n ? [`${n} ${n === 1 ? one : many}`] : [];
+  return found.map((r) => {
+    const what = [
+      ...some(r.lists, 'saved list'),
+      ...some(r.mails, 'report email'),
+      ...some(r.calendars, 'calendar address', 'calendar addresses'),
+    ].join(', ');
+    return `! ${r.object}: ${what} ask for ${r.condition}, which the spec does not have; they show more without it and say so`;
   });
 }
 

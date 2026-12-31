@@ -7,6 +7,7 @@ import { sql } from '../db/sql.js';
 import { createPlatform } from '../platform/index.js';
 import { toPhysical } from '../schema/physical.js';
 import { applyChange } from './change.js';
+import { strandedSaved } from './names.js';
 import { applyMigration } from './store.js';
 
 /** `animal` is `patient` later, a bird exotic, and a nut one of two. */
@@ -33,6 +34,37 @@ permissions: {boss: all}\n`,
   if (!r.model) throw new Error(JSON.stringify(r.diagnostics));
   return r.model;
 };
+
+it('tells before and after the migration what a saved list asks for in vain', async () => {
+  const db = await testDb();
+  const [before, after] = [app(false), app(true)];
+  await applyMigration(db, toPhysical(before), { model: before });
+  const pf = createPlatform(db);
+  const tenant = await pf.createTenant('T');
+  const user = await pf.createUser({ email: 'boss@example.test' });
+  await pf.addMember(tenant.id, user.id, ['boss']);
+  const me = { tenantId: tenant.id, userId: user.id, roles: ['boss'] };
+  const filters = createSavedFilters(db, before);
+  await filters.create(me, { object: 'animal', name: '1', query: 'species=bird&name[like]=a' });
+  await filters.create(me, { object: 'visit', name: '2', query: 'animal.species=bird' });
+  await filters.create(me, { object: 'visit', name: '3', query: 'animal.species=dog' });
+  const told = [
+    { object: 'patient', condition: 'species=bird', lists: 1, mails: 0, calendars: 0 },
+    { object: 'visit', condition: 'patient.species=bird', lists: 1, mails: 0, calendars: 0 },
+  ];
+  expect(await strandedSaved(db, before, toPhysical(before))).toEqual([]);
+  expect(await strandedSaved(db, after, toPhysical(after))).toEqual(told);
+  // A move takes them along.
+  const moves = [{ path: 'patient.species', moves: [{ from: 'bird', to: 'exotic' }] }];
+  const dry = await applyChange(db, after, toPhysical(after), moves, { dryRun: true });
+  expect(dry.stranded).toEqual([]);
+  await applyMigration(db, toPhysical(after), { model: after });
+  expect(await strandedSaved(db, after, toPhysical(after))).toEqual(told);
+  // It opens without the condition and says so.
+  const [list] = await createSavedFilters(db, after).list(me, 'patient');
+  expect(list).toMatchObject({ gone: ['species=bird'], fits: 'name%5Blike%5D=a' });
+  await db.close();
+});
 
 it('a saved list finds what it found after an option got another name', async () => {
   const db = await testDb();

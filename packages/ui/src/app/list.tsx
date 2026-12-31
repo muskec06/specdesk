@@ -532,6 +532,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       text: `${c.label} ${dir === 'asc' ? '↑' : '↓'}`,
     })),
   );
+  /** Without what a saved view names and the app no longer has: that is no filter to go on from. */
+  const fitting = vm?.applied?.fits !== undefined && query ? vm.applied.fits : query;
   const filtered = parseFilters(query).length > 0 || searchOf(query) !== '';
   let body;
   if (q.isPending) body = <Skeleton />;
@@ -854,16 +856,16 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       </header>
       <ViewTabs tabs={tabs} />
       <div className="flex flex-wrap items-start gap-2">
-        {searchFields(def).length ? <SearchBox query={query} onChange={go} /> : null}
+        {searchFields(def).length ? <SearchBox query={fitting} onChange={go} /> : null}
         <div
           className={cn(
             // More filters than fit beside the buttons, as a tile of a page brings, get their own row.
-            parseFilters(query).length > 2
+            parseFilters(fitting).length > 2
               ? 'order-last basis-full'
               : 'flex-1 has-[form]:max-sm:basis-full',
           )}
         >
-          <FilterBar def={def} view={view} query={query} onChange={go} />
+          <FilterBar def={def} view={view} query={fitting} onChange={go} />
         </div>
         {(phone || tiles) && vm ? (
           <NativeSelect

@@ -13,6 +13,7 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import { checkLimits, demand, withinLimits } from './permissions.js';
+import { fitQuery } from './fit-query.js';
 import { parseQuery } from './query.js';
 import type { Ctx } from './records.js';
 import { uuidv7 } from './uuid.js';
@@ -33,6 +34,10 @@ export type SavedFilter = {
   default: boolean;
   /** Columns the spec no longer has, left out of `columns`. */
   dropped?: string[];
+  /** The query to ask when the spec no longer has all that `query` names; `gone` says what that is. */
+  fits?: string;
+  /** Conditions the spec no longer has (`state=open`): the list shows more without them. */
+  gone?: string[];
 };
 
 export interface ViewColumn {
@@ -177,6 +182,11 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       if (dropped.length) out.dropped = dropped;
     }
     if (r.density) out.density = r.density;
+    const fitted = fitQuery(model, r.object, r.query, ctx);
+    if (fitted.query !== r.query) {
+      out.fits = fitted.query;
+      if (fitted.gone.length) out.gone = fitted.gone;
+    }
     return out;
   };
   const dup = (e: unknown, name: string): never => {

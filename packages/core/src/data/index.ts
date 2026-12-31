@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+export { fitQuery, type Fitted } from './fit-query.js';
 export { DATA_CODES, DataError, type DataCode } from './errors.js';
 export {
   AGGREGATE_FNS,

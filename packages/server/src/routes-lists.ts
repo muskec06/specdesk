@@ -5,6 +5,7 @@ import {
   LIST_LIMIT,
   REPORT_FORMATS,
   createCalendarFeeds,
+  fitQuery,
   createReportMails,
   exportRows,
   exportXlsx,
@@ -84,7 +85,9 @@ export function listRoutes(
             `no calendar '${f.view}' on ${def.name}`,
           );
         const rows = new Map<string, Doc>();
-        for (const q of feedQueries(def, view, f.query, model.app.timezone)) {
+        // An address in use goes on when a condition has gone, and its name says so.
+        const { query, gone } = f.id ? fitQuery(model, def.name, f.query, ctx) : { ...f, gone: [] };
+        for (const q of feedQueries(def, view, query, model.app.timezone)) {
           const parsed = parseQuery(
             def,
             new URLSearchParams(q),
@@ -107,8 +110,11 @@ export function listRoutes(
         const says = view.show
           ? await rowTexts(records, model, ctx, def.name, view.show, docs, lang)
           : undefined;
+        const lost = gone.length
+          ? ` (${lang === 'tr' ? 'artık yok' : 'gone'}: ${gone.join(', ')})`
+          : '';
         return toIcs(
-          `${labelOf(model.app.label, lang)} · ${labelOf(view.label, lang)}`,
+          `${labelOf(model.app.label, lang)} · ${labelOf(view.label, lang)}${lost}`,
           feedEntries(def, view, docs, {
             app: model.app.name,
             zone: model.app.timezone,

@@ -89,6 +89,8 @@ export function renderList(vm: ListViewModel): string {
   const lines = [head.join(' · ')];
   if (vm.applied?.dropped)
     lines.push(`notice: view '${vm.applied.name}' lost columns ${vm.applied.dropped.join(', ')}`);
+  if (vm.applied?.gone)
+    lines.push(`notice: view '${vm.applied.name}' shows more, gone: ${vm.applied.gone.join(', ')}`);
   if (vm.strip) lines.push(`${vm.strip.field}: ${stripText(vm.strip)}`);
   if (vm.rows.length === 0) lines.push('(no rows)');
   else if (vm.as === 'cards') lines.push(...cardLines(vm), '(as a table: ?_as=table)');

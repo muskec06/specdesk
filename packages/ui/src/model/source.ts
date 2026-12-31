@@ -740,6 +740,10 @@ export interface SavedFilter {
   default?: boolean;
   /** Columns the spec no longer has. */
   dropped?: string[];
+  /** What to ask when the spec no longer has all that `query` names. */
+  fits?: string;
+  /** Conditions it no longer has: the list shows more without them. */
+  gone?: string[];
 }
 
 export interface SavedFilterInput {

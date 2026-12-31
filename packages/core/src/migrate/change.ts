@@ -10,6 +10,7 @@ import { admitValues, type Column, type PhysicalSchema } from '../schema/physica
 import type { DiffOptions, MigrationPlan } from './diff.js';
 import { moveValues, readMoves, type MovedValues, type ValueMove } from './move-values.js';
 import type { SearchIndexChange } from './search-index.js';
+import { strandedSaved, type StrandedSaved } from './names.js';
 import { applyMigration } from './store.js';
 
 /** `path` is `<object>.<field>`, or `<object>.<table>.<field>` for a row of a table. */
@@ -57,6 +58,8 @@ export async function applyChange(
 ): Promise<{
   plan: MigrationPlan & { search?: SearchIndexChange };
   moved: { path: string; done: MovedValues[] }[];
+  /** Conditions of saved lists that fit nothing then. */
+  stranded: StrandedSaved[];
 }> {
   const { userId, dryRun, ...rest } = opts;
   const of = { ...rest, model };
@@ -74,7 +77,11 @@ export async function applyChange(
           done: await moveValues(tx, model, wide, path, moves, userId ? { userId } : {}),
         });
       const last = await applyMigration(tx, next, of);
-      out = { plan: { ...plan, ops: [...plan.ops, ...last.ops] }, moved };
+      out = {
+        plan: { ...plan, ops: [...plan.ops, ...last.ops] },
+        moved,
+        stranded: await strandedSaved(tx, model, next),
+      };
       if (dryRun) throw new Rollback();
     });
   } catch (e) {

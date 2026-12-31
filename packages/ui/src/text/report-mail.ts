@@ -11,11 +11,15 @@ const TEXT = {
   en: {
     empty: 'There is nothing in this report now.',
     rest: (n: number, of: number) => `The first ${n} of ${of} rows. Open the report for all.`,
+    gone: (what: string) =>
+      `This report shows more than before: the app no longer has the condition ${what}. Open the report and ask for the email again.`,
     why: 'You asked for this report by email. To change or stop it, open the report and choose “Email me”.',
   },
   tr: {
     empty: 'Bu raporda şu anda kayıt yok.',
     rest: (n: number, of: number) => `İlk ${n} satır (toplam ${of}). Tümü için raporu açın.`,
+    gone: (what: string) =>
+      `Bu rapor eskisinden fazlasını gösteriyor: ${what} koşulu uygulamada artık yok. Raporu açıp e-postayı yeniden isteyin.`,
     why: 'Bu raporu e-postayla siz istediniz. Değiştirmek veya durdurmak için raporu açıp “E-postayla gönder” düğmesine basın.',
   },
 };
@@ -31,10 +35,11 @@ const CELL = 'padding:6px 10px;border-bottom:1px solid #d9dee5';
 
 export function reportMail(
   vm: ReportViewModel,
-  o: { lang: 'en' | 'tr'; app: string },
+  o: { lang: 'en' | 'tr'; app: string; gone?: readonly string[] },
 ): { subject: string; text: string; html: string; empty: boolean } {
   const w = TEXT[o.lang];
   const empty = !vm.rows.length;
+  const gone = o.gone?.length ? w.gone(o.gone.join(', ')) : '';
   const rows = vm.rows.slice(0, MAIL_ROWS).map((r) => signedCells(vm, r));
   const total = vm.totals && [
     ...Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : '')),
@@ -44,6 +49,7 @@ export function reportMail(
   // A thousand dots are nothing to read; they are in the attached file.
   const steps = empty || vm.chartModel?.scatter ? undefined : chartTable(vm.chartModel, o.lang);
   const text = [
+    ...(gone ? [gone, ''] : []),
     ...(empty ? [w.empty] : table(vm.columns, total ? [...rows, total] : rows)),
     ...(vm.note && !empty ? [vm.note] : []),
     ...(cut ? [cut] : []),
@@ -76,6 +82,7 @@ export function reportMail(
   const html = [
     `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:14px;color:#1c2430">`,
     `<h1 style="font-size:18px;margin:0 0 12px">${esc(vm.title)}</h1>`,
+    gone ? `<p><strong>${esc(gone)}</strong></p>` : '',
     empty
       ? `<p>${esc(w.empty)}</p>`
       : `<table cellspacing="0" style="border-collapse:collapse;font-size:14px"><thead>${line(

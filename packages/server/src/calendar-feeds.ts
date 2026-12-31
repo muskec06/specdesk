@@ -179,7 +179,7 @@ export function calendarFeedRoutes(
     /** The entries of a view for `ctx`; fails when it may not be read. */
     read: (
       ctx: Ctx,
-      f: Pick<OpenFeed, 'object' | 'view' | 'query' | 'lang'>,
+      f: Pick<OpenFeed, 'object' | 'view' | 'query' | 'lang'> & { id?: string },
       req: FastifyRequest,
     ) => Promise<string>;
     /** A calendar without entries, for whoever may no longer read it. */

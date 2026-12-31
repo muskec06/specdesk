@@ -34,6 +34,9 @@
 Phase 42 (what the clinic missed):
 
 - Formulas: `ceil(x)`, `floor(x)`, `add_minutes(starts_at, minutes)` and `add_months(given_on, 12)`, where a shorter month ends with its last day.
+- Saved lists, report emails and calendar addresses that ask for a field or an option that has gone open without that condition and say
+  so; whoever saved a list keeps the rest of it with a click. An order by it is left out. `db plan`, `db apply` and the studio count them
+  (`fits` and `gone` in the API).
 - Hooks and jobs have a calendar: `ctx.addDays(day, n)`, `ctx.addMonths(day, n)`, `ctx.daysBetween(from, to)`.
 
 Phase 41 (to be relied on):

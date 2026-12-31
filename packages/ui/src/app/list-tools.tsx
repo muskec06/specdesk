@@ -159,6 +159,26 @@ export function SavedFilters({
           {t('view.dropped', lang, { name: view.name, fields: view.dropped.join(', ') })}
         </p>
       ) : null}
+      {view?.gone ? (
+        <p role="status" className="w-full text-xs text-warning">
+          {t('view.gone', lang, { name: view.name, what: view.gone.join(', ') })}{' '}
+          {view.mine ? (
+            <button
+              type="button"
+              className="underline"
+              onClick={() =>
+                act(
+                  source
+                    .updateFilter(view.id, { query: view.fits! })
+                    .then(() => onApply(view.fits!)),
+                )
+              }
+            >
+              {t('view.keepRest', lang)}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="w-full text-xs text-danger">
           {error}

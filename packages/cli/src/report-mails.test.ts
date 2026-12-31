@@ -230,6 +230,16 @@ it('skips an empty report when asked to, and says so otherwise', async () => {
   expect(only!.text).toContain('Bu raporda şu anda kayıt yok.');
 });
 
+it('goes on without a condition the app no longer has, and says so', async () => {
+  await mails().save(boss, { ...daily, query: 'amount[gt]=1' });
+  await db.query(sql`UPDATE sd_core.report_mails SET query = 'amount[gt]=1&colour=red'`);
+  expect(await queue(at('2026-12-24'))).toBe(1);
+  const [only] = await sent();
+  expect(only!.text).toMatch(/^This report shows more than before.* colour=red\./);
+  expect(only!.html).toContain('colour=red');
+  expect(only!.text).toContain('/deal/views/by_region?amount%5Bgt%5D=1');
+});
+
 it('sends nothing to who left or may not read it any more, and says why a report is gone', async () => {
   await mails().save(boss, daily);
   await mails().save(rep, daily);

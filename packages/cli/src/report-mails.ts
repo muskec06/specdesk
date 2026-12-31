@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Builds a report email with the rights its person has now (faz-21/03). */
-import type { BuildReport, Ctx, Db, ReportFormat } from '@specdesk/core';
+import { fitQuery, type BuildReport, type Ctx, type Db, type ReportFormat } from '@specdesk/core';
 import type { ReportFile } from '@specdesk/server';
 import { localDate, modelFor, type SpecModel } from '@specdesk/spec';
 import {
@@ -71,14 +71,23 @@ export function reportBuilder(db: Db, model: () => SpecModel, dir: string): Buil
   return async (ctx, m, wanted, now) => {
     const spec = modelFor(model(), ctx.roles);
     const lang = langOf(spec, wanted);
-    const gone = !spec.views?.some(
+    const missing = !spec.views?.some(
       (v) => v.object === m.object && v.name === m.view && v.type === 'report',
     );
-    if (gone) return { problem: `no report '${m.view}' on ${m.object}` };
+    if (missing) return { problem: `no report '${m.view}' on ${m.object}` };
     try {
-      const { vm, file } = await loadFor(db, dir, spec, ctx, m, lang, now);
+      // A condition the app does not have any more is left out, and the email says so.
+      const { query, gone } = fitQuery(model(), m.object, m.query, ctx);
+      const { vm, file } = await loadFor(db, dir, spec, ctx, { ...m, query }, lang, now);
       const app = spec.app.label;
-      const mail = reportMail(vm, { lang, app: app?.[lang] ?? app?.['en'] ?? spec.app.name });
+      const mail = {
+        query,
+        ...reportMail(vm, {
+          lang,
+          app: app?.[lang] ?? app?.['en'] ?? spec.app.name,
+          gone,
+        }),
+      };
       if (!m.attach || mail.empty) return mail;
       const format = m.format ?? 'xlsx';
       const day = localDate(now, spec.app.timezone);

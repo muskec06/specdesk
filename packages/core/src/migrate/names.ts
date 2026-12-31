@@ -6,6 +6,7 @@
  */
 import { humanize, LIST_PARAMS, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { renameAudit } from '../data/audit-chain.js';
+import { fitQuery } from '../data/fit-query.js';
 import { ruleText } from '../data/keeping.js';
 import { ident, sql, unsafeRaw } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -302,9 +303,8 @@ async function moveShared(tx: Db, app: string, r: Renamed): Promise<void> {
   }
 }
 
-/** Names inside of lists, addresses and texts, also behind a link: `customer.name`. */
-async function moveInside(tx: Db, model: SpecModel, list: readonly Renamed[]): Promise<void> {
-  const app = model.app.name;
+/** Paths and queries with the names of now; `object` is the one of now. */
+function renamer(model: SpecModel, list: readonly Renamed[]) {
   const byNow = new Map(list.map((r) => [r.now, r]));
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const path = (object: string, text: string): string => {
@@ -337,6 +337,13 @@ async function moveInside(tx: Db, model: SpecModel, list: readonly Renamed[]): P
     }
     return out.toString();
   };
+  return { path, query };
+}
+
+/** Names inside of lists, addresses and texts, also behind a link: `customer.name`. */
+async function moveInside(tx: Db, model: SpecModel, list: readonly Renamed[]): Promise<void> {
+  const app = model.app.name;
+  const { path, query } = renamer(model, list);
   const olds = list.flatMap((r) => Object.keys(r.fields));
   if (olds.length) {
     for (const t of ['saved_filters', 'report_mails', 'calendar_feeds'])
@@ -540,4 +547,52 @@ export async function stoppedRules(
     out.set(key, one);
   }
   return [...out.values()];
+}
+
+/** What people saved that names a field or an option the spec does not have any more (D-394). */
+export interface StrandedSaved {
+  object: string;
+  /** `state=open` */
+  condition: string;
+  lists: number;
+  mails: number;
+  calendars: number;
+}
+
+/** Asked before the migration to `model` or after it. */
+export async function strandedSaved(
+  db: Db,
+  model: SpecModel,
+  next: PhysicalSchema,
+  tenantId?: string,
+): Promise<StrandedSaved[]> {
+  const old = await readSnapshot(db, next.schema);
+  const [there] = await db.query<{ ok: boolean }>(
+    sql`SELECT to_regclass('sd_core.calendar_feeds') IS NOT NULL
+      AND to_regclass('sd_core.renames') IS NOT NULL AS ok`,
+  );
+  if (!there!.ok) return [];
+  const list = merged([...(await renamedBefore(db, old, model)), ...renamedIn(old, next)]);
+  const { query } = renamer(model, list);
+  const own = tenantId ? sql` AND tenant_id = ${tenantId}` : sql``;
+  const out = new Map<string, StrandedSaved>();
+  for (const [table, kind] of [
+    ['saved_filters', 'lists'],
+    ['report_mails', 'mails'],
+    ['calendar_feeds', 'calendars'],
+  ] as const)
+    for (const r of await db.query<{ object: string; query: string }>(sql`SELECT object, query
+      FROM ${ident('sd_core', table)} WHERE app = ${model.app.name} AND query <> ''${own}`)) {
+      const has = model.objects.some((o) => o.name === r.object);
+      const object = has ? r.object : (list.find((x) => x.was === r.object)?.now ?? r.object);
+      for (const condition of fitQuery(model, object, query(object, r.query)).gone) {
+        const key = `${object}?${condition}`;
+        const one = out.get(key) ?? { object, condition, lists: 0, mails: 0, calendars: 0 };
+        one[kind]++;
+        out.set(key, one);
+      }
+    }
+  return [...out.values()].sort((a, b) =>
+    `${a.object}?${a.condition}`.localeCompare(`${b.object}?${b.condition}`),
+  );
 }

@@ -13,6 +13,7 @@ import {
   countBrokenChecks,
   countTaken,
   stoppedRules,
+  strandedSaved,
   formatMigrationIssue,
   planMigration,
   planText,
@@ -29,7 +30,7 @@ import {
 } from '@specdesk/server';
 import { FIELD_TYPES, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { z } from 'zod';
-import { countLine, planLines, stoppedLines } from './db.js';
+import { countLine, planLines, stoppedLines, strandedLines } from './db.js';
 import { refreshTypes } from './types.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
@@ -150,6 +151,7 @@ export function createStudioBackend(
         lines: [
           ...planLines(plan, false),
           ...stoppedLines(await stoppedRules(db, model, toPhysical(model), tenantId)),
+          ...strandedLines(await strandedSaved(db, model, toPhysical(model), tenantId)),
         ],
         summary: countLine(plan, 'planned'),
       };
@@ -169,7 +171,11 @@ export function createStudioBackend(
           ok: true,
           pending: false,
           applied: planText(plan).length > 0,
-          lines: [...planText(plan), ...stoppedLines(stopped)],
+          lines: [
+            ...planText(plan),
+            ...stoppedLines(stopped),
+            ...strandedLines(await strandedSaved(db, model, toPhysical(model), tenantId)),
+          ],
           summary: countLine(plan, 'applied'),
         };
       } catch (e) {
