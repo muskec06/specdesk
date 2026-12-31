@@ -165,7 +165,7 @@ function index<T extends { name: string }>(list: readonly T[]): Map<string, T> {
 }
 
 /** Pairs new items with old ones: same name first, then `renamedFrom`. */
-function match<T extends { name: string; renamedFrom?: string }>(
+export function match<T extends { name: string; renamedFrom?: string }>(
   olds: readonly T[],
   news: readonly T[],
 ): { pairs: [T, T][]; added: T[]; removed: T[] } {

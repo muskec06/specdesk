@@ -5,6 +5,8 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PLATFORM_SCHEMA_VERSION,
+  applyMigration,
+  toPhysical,
   createPgliteDb,
   createPlatform,
   createRecordService,
@@ -105,6 +107,42 @@ describe('specdesk db', () => {
     expect(r.stdout).toMatch(/was changed \(entry .*\n1 entries of 1 histories: 1 do not fit$/);
     expect((await run(['db', 'verify', EXAMPLE])).code).toBe(2);
   }, 30_000);
+
+  it('gives back what a rename by an earlier version left (faz-41/01)', async () => {
+    const at = mkdtempSync(join(tmpdir(), 'specdesk-names-'));
+    const [app, pglite] = [join(at, 'app'), join(at, 'pg')];
+    const object = (text: string, name: string) => {
+      mkdirSync(join(app, 'objects'), { recursive: true });
+      writeFileSync(join(app, 'objects', `${name}.yaml`), `object: ${name}\n${text}`);
+    };
+    object('fields: { size: int }\npermissions: { boss: all }\n', 'hall');
+    writeFileSync(join(app, 'app.yaml'), 'app: party\nroles: [boss]\n');
+    const say = async (...args: string[]) => {
+      const r = await run(['db', ...args, '--pglite', pglite]);
+      return `${r.code} ${r.stdout}${r.stderr}`;
+    };
+    await say('apply', app);
+    const db = await createPgliteDb(pglite);
+    const tenant = await createPlatform(db).createTenant('T');
+    const old = (await loadSpecDir(app)).model!;
+    const ctx = { tenantId: tenant.id, roles: ['boss'] };
+    await createRecordService(db, old).insert(ctx, 'hall', { size: 3 });
+    rmSync(join(app, 'objects', 'hall.yaml'));
+    object('renamed_from: hall\nfields: { size: int }\npermissions: { boss: all }\n', 'venue');
+    // As it was done before: without the names of the platform.
+    await applyMigration(db, toPhysical((await loadSpecDir(app)).model!));
+    await db.close();
+    object('fields: { size: int }\npermissions: { boss: all }\n', 'venue');
+    expect(await say('apply', app)).toBe(
+      `0 ! hall: 1 row of history, comments and settings, of records of venue; specdesk db names ${app} --give hall=venue gives them back\nno changes`,
+    );
+    expect(await say('names', app, '--give', 'hall')).toMatch(/^2 cli --give takes/);
+    expect(await say('names', app, '--give', 'hall=nix')).toMatch(/^2 cli no object 'nix'/);
+    expect(await say('names', app, '--give', 'hall=venue')).toBe(
+      '0 hall -> venue: given\nevery name is one of the spec',
+    );
+    expect(await say('verify')).toBe('0 1 entries of 1 histories: all fit');
+  }, 60_000);
 
   it('needs a database and a known subcommand', async () => {
     const saved = process.env['DATABASE_URL'];

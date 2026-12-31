@@ -20,6 +20,7 @@ usage: specdesk <command>
   db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
   db move <dir> <object>.<field> <old>=<new> [...] --user <email>   (records with an option that goes)
   db number <dir> <object> [--pglite <path>]   (numbers for records from before naming)
+  db names <dir> [--give <old>=<object>]   (what stands under names nobody has)
   db verify [--pglite <path>]   (was the history changed in the database itself?)
                                  migrate a database to the spec (or DATABASE_URL)
   upgrade <dir> --check [--pglite <path>]
@@ -79,6 +80,7 @@ usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [-
        specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)
        specdesk db apply <dir> --move <object>.<field>:<old>=<new>[,<field>=<value>] --fill <object>.<field>=<value> --user <email>   (the records with it, in one go; db plan with the same tries it)
        specdesk db move <dir> <object>.<field> <old>=<new> [...] [--set <field>=<value>] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)
+       specdesk db names <dir> [--give <old>=<object>] [--give <object>.<old>=<field>]   (what stands under names nobody has, after a rename by specdesk 0.2)
        specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)
   database: --pglite <path> (local file database) or DATABASE_URL
 ```

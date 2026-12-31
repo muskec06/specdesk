@@ -9,6 +9,7 @@ import { recount } from './rollups.js';
 import type { SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import { storeWithNames } from './renames.js';
 import { fileKey, filesOf } from '../files/service.js';
 import { discard, noteGoing } from '../files/journal.js';
 import type { FileStore } from '../files/store.js';
@@ -101,7 +102,7 @@ export async function purgeBatch(
     return gone;
   });
   // After the commit: a file without a record is only waste, a record without its file a loss.
-  if (o.files) await discard(o.files, keys);
+  if (o.files) await discard(storeWithNames(db, o.files), keys);
   return rows.length;
 }
 

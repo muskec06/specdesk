@@ -33,6 +33,13 @@ const navLinks = () =>
     .getAllByRole('link')
     .map((a) => a.textContent);
 
+it('an address with the old name of an object leads to the new one (faz-41/01)', async () => {
+  const moved = { ...model, app: { ...model.app, renamed: { vendor: 'supplier' } } };
+  const source = fakeSource({ model: moved, roles: ['buyer'], signedIn: true });
+  render(<App source={source} initialPath="/vendor/new?supplier_name=Acme" />);
+  expect(await screen.findByRole('heading', { name: 'New Supplier' })).toBeTruthy();
+});
+
 describe('sign in', () => {
   it('shows the login page when signed out, then the shell after signing in', async () => {
     const source = fake(['requester']);

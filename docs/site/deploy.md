@@ -302,6 +302,20 @@ docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /ap
 of records in the database itself; run it after a restore. It only reads, and exits with 1 when something
 does not fit. The server looks by itself every night at 02:41 on the clock of the app, and tells the admins. See [Activity timeline](timeline.md#when-somebody-changes-it-in-the-database).
 
+### Names nobody has
+
+An object or a field that got another name before 0.3.0 left its history, comments and settings under the old one. `specdesk db apply`
+gives them back while the spec still says `renamed_from`, and otherwise tells. `specdesk db names <app-dir>` lists what stands under
+names the spec does not have, with the object that has those records now:
+
+```text
+! hall: 12 rows of history, comments and settings, of records of venue; specdesk db names app --give hall=venue gives them back
+! venue.size: 3 entries of the history, of no field of today
+```
+
+`--give hall=venue` and `--give venue.size=seats` move them, both at once if you like. Of an object or a field that you removed it is
+right that they stand there.
+
 ### Taking an organisation out
 
 `specdesk admin take-out <app-dir> --out acme.zip [--tenant <id>]` writes everything of one

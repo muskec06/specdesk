@@ -16,6 +16,7 @@ import {
 } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
+import { storeWithNames } from './renames.js';
 import { fileKey, filesOf } from '../files/service.js';
 import { discard, noteGoing } from '../files/journal.js';
 import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
@@ -118,7 +119,8 @@ export function erasedValue(f: Field, seed: string): unknown {
 
 class Preview extends Error {}
 
-export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
+export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
+  const files = store && storeWithNames(db, store);
   const { schema, tables } = physicalOf(model);
   const app = model.app.name;
   const count = async (tx: Db, q: Sql) => (await tx.query(q)).length;

@@ -742,6 +742,30 @@ $ specdesk db apply . --move repair.status:waiting=in_work,parts_due=true --fill
   counts and copies are right after `db apply`.
 - Apply soon afterwards: a server that still runs with the old spec does not know the new state.
 
+### Another name
+
+`renamed_from: hall` on an object, or on a field, gives it a new name and keeps everything:
+
+```yaml
+# objects/venue.yaml
+object: venue
+renamed_from: hall
+fields:
+  seats: { type: int, renamed_from: size }
+```
+
+- The migration renames the table and the column, and what the platform knows of them follows in the same transaction: history,
+  comments, assignments, approvals, notices, saved views, report emails, proposals, imports, numbers (`H-{###}` goes on), limits of
+  API keys, and the keeping times and emails that are on. A rule that says something else than before stops, as always, until an admin
+  turns it on again.
+- The history shows former changes under the name of today, with the read rules of the field of today, and
+  `specdesk db verify` still fits; one that did not fit before does not afterwards either.
+- Files stay in the folder with the old name and are found from there. An address with the old name of the object, in an email or a
+  printed code, leads to the new one. A program that calls the API under the old name gets AP003 with the hint `it is 'venue' now`.
+- What you wrote yourself you change yourself: other objects, views, hooks and programs that name it. `specdesk check` finds those in
+  the app.
+- `renamed_from` may stay or go once the database is migrated. 100,000 entries of a history take about six seconds.
+
 ### Records from before a default
 
 A `default` is for new records. `db plan` and `db apply` say how many records are empty in a field that gets one, and

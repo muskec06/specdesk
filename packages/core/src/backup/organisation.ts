@@ -18,6 +18,7 @@ import { createRecordService, type Doc } from '../data/records.js';
 import { isUuid } from '../data/uuid.js';
 import { ident, sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
+import { storeWithNames } from '../data/renames.js';
 import { fileKey, filesOf, type FileStore } from '../files/index.js';
 import { PLATFORM_SCHEMA_VERSION, checkPlatformSchema } from '../platform/schema.js';
 import { toPhysical } from '../schema/physical.js';
@@ -361,9 +362,10 @@ export async function takeOrganisationOut(
       }
       yield { name: 'comments.csv', data: comments(), large: true };
       const missing: string[] = [];
-      for (const f of opts.files ? attached : []) {
+      const store = opts.files && storeWithNames(tx, opts.files);
+      for (const f of store ? attached : []) {
         const path = `files/${f.object}/${f.id}/${fileName(f.name)}`;
-        const data = await opts.files!.get(fileKey({ tenantId }, f.object, f.id));
+        const data = await store!.get(fileKey({ tenantId }, f.object, f.id));
         if (!data) {
           missing.push(path);
           continue;

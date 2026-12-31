@@ -55,6 +55,7 @@ import { memberView } from './record-access.js';
 import { queueEmails } from '../notify/emails.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
+import { storeWithNames } from './renames.js';
 import { createFileService } from '../files/service.js';
 import type { FileStore } from '../files/store.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
@@ -1268,11 +1269,17 @@ export function createRecordService(
           if (!bytes) throw new Error(`no ${object} ${id} to print`);
           // The platform's own file write runs no hooks, so an after_save hook cannot loop.
           const quiet = createRecordService(tx, model, { notifier, clock });
-          return createFileService(model, quiet, files).upload(sys, object, id, field, {
-            name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
-            type: 'application/pdf',
-            data: bytes,
-          });
+          return createFileService(model, quiet, storeWithNames(tx, files)).upload(
+            sys,
+            object,
+            id,
+            field,
+            {
+              name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
+              type: 'application/pdf',
+              data: bytes,
+            },
+          );
         });
     try {
       for (const h of list) {

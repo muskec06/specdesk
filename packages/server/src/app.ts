@@ -32,6 +32,8 @@ import {
   myWork,
   createTimeline,
   createFileService,
+  renamedObjects,
+  storeWithNames,
   type FileStore,
   createInbox,
   readableNotices,
@@ -473,11 +475,23 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     const still = moveSignals(signals, records, model, opts.demo.tenantId);
     app.addHook('onClose', async () => still());
   }
-  const files = opts.files ? createFileService(model, records, opts.files) : undefined;
+  const files = opts.files
+    ? createFileService(model, records, storeWithNames(db, opts.files))
+    : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
+  /** Addresses from before an object got another name (D-387). */
+  const renamed = await renamedObjects(db, model.app.name);
   const object = (name: string) => {
     const o = objects.get(name);
-    if (!o) throw new ApiError(name, 'AP003', `object '${name}' is not in the spec`);
+    if (!o) {
+      const now = objects.has(renamed[name] ?? '') ? renamed[name] : undefined;
+      throw new ApiError(
+        name,
+        'AP003',
+        `object '${name}' is not in the spec`,
+        now && `it is '${now}' now`,
+      );
+    }
     return o;
   };
 
@@ -887,7 +901,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       const openapi = new WeakMap<SpecModel, ReturnType<typeof toOpenApi>>();
       // The app as the caller sees it (D-196).
-      api.get('/_spec', async (req) => modelFor(model, req.ctx.roles));
+      api.get('/_spec', async (req) => {
+        const seen = modelFor(model, req.ctx.roles);
+        const old = Object.entries(renamed).filter(
+          ([was, now]) => !objects.has(was) && seen.objects.some((o) => o.name === now),
+        );
+        return old.length
+          ? { ...seen, app: { ...seen.app, renamed: Object.fromEntries(old) } }
+          : seen;
+      });
       // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
       if (model.app.forms)
         api.register(

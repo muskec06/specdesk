@@ -24,12 +24,20 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 41 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 42 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
+
+Phase 41 (to be relied on):
+
+- A new name keeps everything: `renamed_from` of an object or a field takes the history, comments, assignments, notices, saved views,
+  report emails, proposals, numbers, limits of API keys and rules that are on along, in the transaction of the migration. Before, only
+  the records came along. Files are found as before, and old addresses lead to the new name. Platform schema 42.
+- A database renamed by an earlier version gets back what stayed behind with the next `db apply`, as long as the spec still says
+  `renamed_from`; else `specdesk db names <dir>` says what stands under names nobody has, and `--give hall=venue` gives it back.
 
 Phase 40 (less code for the usual):
 

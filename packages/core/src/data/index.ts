@@ -54,6 +54,7 @@ export {
   type SavedFilters,
 } from './saved-filters.js';
 export { isUuid, uuidv7 } from './uuid.js';
+export { renamedObjects, storeWithNames } from './renames.js';
 export { defaultValue } from '@specdesk/spec';
 export {
   VALIDATION_CODES,

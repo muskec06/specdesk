@@ -57,12 +57,19 @@ const RECORD = unsafeRaw('tenant_id, app, object, record_id');
 
 /** Makes the chains of the records that `of` picks as their entries are now. */
 export async function sealAudit(db: Db, of: Sql = sql`true`): Promise<void> {
+  await seal(db, sql`SELECT a.* FROM sd_core.audit a WHERE ${of}`);
+}
+
+/** Makes the chains of the entries in `entries`, which may say another object and changes. */
+async function seal(db: Db, entries: Sql): Promise<void> {
   await db.query(sql`WITH w AS (
-      SELECT a.id, row_number() OVER r AS n, sd_core.audit_chain(${digest}) OVER r AS h
-      FROM sd_core.audit a WHERE ${of}
+      SELECT a.id, a.object, a.changes,
+        row_number() OVER r AS n, sd_core.audit_chain(${digest}) OVER r AS h
+      FROM (${entries}) a
       WINDOW r AS (PARTITION BY ${RECORD} ORDER BY a.seq NULLS LAST, a.at, a.id)
     ), u AS (
-      UPDATE sd_core.audit x SET seq = w.n, hash = w.h FROM w WHERE x.id = w.id
+      UPDATE sd_core.audit x SET object = w.object, changes = w.changes, seq = w.n, hash = w.h
+      FROM w WHERE x.id = w.id
       RETURNING x.tenant_id, x.app, x.object, x.record_id, w.n, w.h
     )
     INSERT INTO sd_core.audit_heads (${RECORD}, entries, hash)
@@ -152,4 +159,66 @@ export async function rewriteAudit(
     await tx.query(sql`UPDATE sd_core.audit_heads a SET hash = '' WHERE ${touched}`);
   }
   return changed.length;
+}
+
+/**
+ * An object of the app has another name, or some of its fields have (`fields`: old to new): its
+ * entries say so, and their chains are made anew. One that did not fit stays so, as above.
+ */
+export async function renameAudit(
+  tx: Db,
+  app: string,
+  { was, now, fields }: { was: string; now: string; fields: Readonly<Record<string, string>> },
+): Promise<void> {
+  const olds = Object.keys(fields);
+  const moved = was !== now;
+  if (!moved && !olds.length) return;
+  const names = sql`a.app = ${app} AND a.object IN (${was}, ${now})`;
+  await tx.query(
+    sql`SELECT 1 FROM sd_core.audit_heads a WHERE ${names} ORDER BY ${RECORD} FOR UPDATE`,
+  );
+  const broken = [...new Set((await auditMisfits(tx, names)).map((b) => b.record_id))];
+  // In an entry with both names the new one was a field that has gone since: nothing goes with it.
+  const has = sql`jsonb_exists_any(a.changes, ${olds}::text[])`;
+  const changes = olds.length
+    ? sql`CASE WHEN ${has} THEN (
+        SELECT jsonb_object_agg(CASE WHEN m.now IS NULL OR jsonb_exists(a.changes, m.now)
+          THEN e.key ELSE m.now END, e.value)
+        FROM jsonb_each(a.changes) e
+        LEFT JOIN jsonb_each_text(${JSON.stringify(fields)}::jsonb) m(was, now) ON m.was = e.key)
+      ELSE a.changes END`
+    : sql`a.changes`;
+  let both: string[] = [];
+  if (moved) {
+    // A record with entries under both: the time puts them in order.
+    both = (
+      await tx.query<{ id: string }>(sql`DELETE FROM sd_core.audit_heads h
+        USING sd_core.audit_heads n WHERE h.app = ${app} AND h.object = ${was}
+          AND n.tenant_id = h.tenant_id AND n.app = h.app AND n.object = ${now}
+          AND n.record_id = h.record_id RETURNING h.record_id AS id`)
+    ).map((r) => r.id);
+    await tx.query(sql`UPDATE sd_core.audit_heads SET object = ${now}
+      WHERE app = ${app} AND object = ${was}`);
+  }
+  const seq = both.length
+    ? sql`CASE WHEN a.record_id = ANY(${both}::uuid[]) THEN NULL ELSE a.seq END`
+    : sql`a.seq`;
+  // Every entry of a record whose object or any of whose changes gets another name.
+  const touched = moved
+    ? names
+    : sql`${names} AND a.record_id IN (SELECT a.record_id FROM sd_core.audit a
+        WHERE ${names} AND ${has})`;
+  const fits = broken.length ? sql`NOT (a.record_id = ANY(${broken}::uuid[]))` : sql`true`;
+  await seal(
+    tx,
+    sql`SELECT a.id, a.tenant_id, a.app, ${now}::text AS object, a.record_id, a.at, a.user_id,
+        a.action, a.transition, a.behalf_of, a.proposal_id, a.import_id, ${changes} AS changes,
+        ${seq} AS seq
+      FROM sd_core.audit a WHERE ${touched} AND ${fits}`,
+  );
+  if (!broken.length) return;
+  const still = sql`a.record_id = ANY(${broken}::uuid[])`;
+  await tx.query(sql`UPDATE sd_core.audit a SET object = ${now}, changes = ${changes}, hash = NULL
+    WHERE ${touched} AND ${still}`);
+  await tx.query(sql`UPDATE sd_core.audit_heads a SET hash = '' WHERE ${names} AND ${still}`);
 }

@@ -252,7 +252,7 @@ function Root({ source }: { source: AppSource }) {
     };
   }, [signedIn, source, client, bus, withSignals, signals]);
 
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   if (pathname === '/set-password') {
     const done = async (email?: string) => {
@@ -304,6 +304,11 @@ function Root({ source }: { source: AppSource }) {
       />
     );
   }
+
+  // An address from before the object got another name: an old email, a printed code.
+  const [, was = ''] = pathname.split('/');
+  const now = status.model.app.renamed?.[was];
+  if (now) return <Navigate to={`/${now}${pathname.slice(was.length + 1)}${search}`} replace />;
 
   const langs = appLangs(status.model);
   const state: AppState = {

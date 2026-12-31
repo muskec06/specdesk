@@ -533,3 +533,23 @@ describe('report API', () => {
     expect((await call(undefined, 'GET', '/_reports/purchase_order/spend')).status).toBe(401);
   });
 });
+
+it('says what an object is called now, to a program and to the screen (faz-41/01)', async () => {
+  await db.exec(`INSERT INTO sd_core.renames (app, object, field, was)
+    VALUES ('purchasing', 'supplier', '', 'vendor'), ('purchasing', 'supplier', '', 'item')`);
+  const later = await createServer({ db, model });
+  const get = async (url: string) =>
+    (
+      await later.inject({
+        url: `/api/v1${url}`,
+        headers: { authorization: `Bearer ${tokens['buyer']!}` },
+      })
+    ).json<{ errors?: unknown; app?: { renamed?: unknown } }>();
+  expect(await get('/vendor')).toMatchObject({
+    errors: [{ code: 'AP003', hint: "it is 'supplier' now" }],
+  });
+  // An object of today is meant by its own name.
+  expect((await get('/_spec')).app!.renamed).toEqual({ vendor: 'supplier' });
+  await later.close();
+  await db.exec('DELETE FROM sd_core.renames');
+});

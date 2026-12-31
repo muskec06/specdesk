@@ -56,13 +56,18 @@ export type WriteEmail = (
 ) => Promise<WrittenEmail | undefined>;
 
 /** What an admin turns on: all of the rule and the print that goes with it. */
-export function emailRuleKey(model: SpecModel, object: string, e: EmailRule): string {
+export function emailRuleKey(
+  model: SpecModel,
+  object: string,
+  e: EmailRule,
+  as: (text: string) => string = (text) => text,
+): string {
   const print =
     e.print === undefined
       ? null
       : model.views?.find((v) => v.object === object && v.type === 'print' && v.name === e.print);
   return createHash('sha256')
-    .update(JSON.stringify([e, print]))
+    .update(as(JSON.stringify([e, print])))
     .digest('hex')
     .slice(0, 32);
 }

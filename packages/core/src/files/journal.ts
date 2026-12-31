@@ -8,7 +8,9 @@ import { maybeKept } from '../db/faults.js';
 import { ident, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { isUuid } from '../data/uuid.js';
+import { appSchema } from '../schema/physical.js';
 import type { SystemJob } from '../jobs/runner.js';
+import { storeWithNames } from '../data/renames.js';
 import { smallKey, TAKE_OUT_FOLDER, type FileStore } from './store.js';
 
 /** An upload of an hour is over; until then its file belongs to who sends it. */
@@ -77,7 +79,13 @@ async function holders(db: Db, object: string): Promise<Sql[]> {
   const rows = await db.query<{ schema: string }>(sql`
     SELECT table_schema AS schema FROM information_schema.columns
     WHERE table_schema LIKE 'app\\_%' AND table_name = ${object} AND column_name = 'tenant_id'`);
-  return rows.map((r) => sql`${ident(r.schema, object)}`);
+  // An object keeps its files where they were before it was renamed (D-387).
+  const moved = await db.query<{ app: string; object: string }>(sql`
+    SELECT app, object FROM sd_core.renames WHERE was = ${object} AND field = ''`);
+  return [
+    ...rows.map((r) => sql`${ident(r.schema, object)}`),
+    ...moved.map((r) => sql`${ident(appSchema(r.app), r.object)}`),
+  ];
 }
 
 /** Looks at what was noted before `before` and deletes the files no record has; how many. */
@@ -98,7 +106,7 @@ export async function sweepFiles(db: Db, store: FileStore, before: Date): Promis
       held ||= row !== undefined;
     }
     if (!held) {
-      await drop(store, key);
+      await drop(storeWithNames(db, store), key);
       gone++;
     }
     await store.journal!.settle([key]);

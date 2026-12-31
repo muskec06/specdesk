@@ -65,6 +65,7 @@ export const USAGE = [
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '  db move <dir> <object>.<field> <old>=<new> [...] --user <email>   (records with an option that goes)',
   '  db number <dir> <object> [--pglite <path>]   (numbers for records from before naming)',
+  '  db names <dir> [--give <old>=<object>]   (what stands under names nobody has)',
   '  db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  upgrade <dir> --check [--pglite <path>]',

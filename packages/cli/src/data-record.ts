@@ -8,6 +8,7 @@ import { basename, extname } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   createFileService,
+  storeWithNames,
   createPgDb,
   createPgliteDb,
   createPlatform,
@@ -407,17 +408,15 @@ async function onDatabase(
             { keepSame: true },
           ),
         attach: (doc, field, file) =>
-          createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
-            ctx,
-            object,
-            doc.id,
-            field,
-            {
-              name: basename(file),
-              type: typeOf(file),
-              data: readFileSync(file),
-            },
-          ),
+          createFileService(
+            model,
+            records,
+            storeWithNames(db, fileStoreFor(v.files, v.pglite)),
+          ).upload(ctx, object, doc.id, field, {
+            name: basename(file),
+            type: typeOf(file),
+            data: readFileSync(file),
+          }),
       };
     }
   } finally {

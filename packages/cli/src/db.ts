@@ -2,6 +2,9 @@
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
+  findStrays,
+  giveNames,
+  type Stray,
   PLATFORM_SCHEMA_VERSION,
   applyChange,
   applyMigration,
@@ -40,6 +43,7 @@ export const DB_USAGE = [
   '       specdesk db number <dir> <object> [--pglite <path>]   (for records from before naming)',
   '       specdesk db apply <dir> --move <object>.<field>:<old>=<new>[,<field>=<value>] --fill <object>.<field>=<value> --user <email>   (the records with it, in one go; db plan with the same tries it)',
   '       specdesk db move <dir> <object>.<field> <old>=<new> [...] [--set <field>=<value>] --user <email> [--dry-run]   (options that go; =<value> fills empty ones)',
+  '       specdesk db names <dir> [--give <old>=<object>] [--give <object>.<old>=<field>]   (what stands under names nobody has, after a rename by specdesk 0.2)',
   '       specdesk db verify [--pglite <path>]   (was the history changed in the database itself?)',
   '  database: --pglite <path> (local file database) or DATABASE_URL',
 ].join('\n');
@@ -80,6 +84,7 @@ export async function dbCommand(
         move: { type: 'string', multiple: true },
         fill: { type: 'string', multiple: true },
         set: { type: 'string', multiple: true },
+        give: { type: 'string', multiple: true },
         'dry-run': { type: 'boolean' },
       },
     });
@@ -91,10 +96,14 @@ export async function dbCommand(
     if (dir !== undefined) return usage('db verify takes no app directory: it reads all of them');
     return verifyHistory(parsed.values.pglite, env['DATABASE_URL']);
   }
-  if (sub !== 'plan' && sub !== 'apply' && sub !== 'number' && sub !== 'move')
+  if (sub !== 'plan' && sub !== 'apply' && sub !== 'number' && sub !== 'move' && sub !== 'names')
     return usage(`unknown db command '${sub ?? ''}'`);
   const { user, 'dry-run': dryRun } = parsed.values;
-  const { move = [], fill = [], set = [] } = parsed.values;
+  const { move = [], fill = [], set = [], give = [] } = parsed.values;
+  if (give.length && sub !== 'names') return usage('--give goes with db names');
+  const strange = give.find((g) => !/^\w+(\.\w+)?=\w+$/.test(g));
+  if (strange !== undefined)
+    return usage(`--give takes <old>=<object> or <object>.<old>=<field>, not '${strange}'`);
   if (sub !== 'move' && (dryRun || set.length)) return usage('--dry-run and --set go with db move');
   if ((move.length || fill.length) && sub !== 'plan' && sub !== 'apply')
     return usage('--move and --fill go with db plan and db apply');
@@ -152,6 +161,30 @@ export async function dbCommand(
       ? await createPgliteDb(parsed.values.pglite)
       : createPgDb(url!);
   try {
+    if (sub === 'names') {
+      const plan = await planMigration(db, physical, opts);
+      const found = await platformSchemaVersion(db);
+      if (planText(plan).length || plan.refused.length || found !== PLATFORM_SCHEMA_VERSION)
+        return usage('the database is not at this spec: db apply first');
+      const wrong = await giveNames(
+        db,
+        model,
+        give.map((g) => ({ from: g.split('=')[0]!, to: g.split('=')[1]! })),
+      );
+      if (wrong !== undefined) return usage(wrong);
+      const strays = await findStrays(db, model);
+      return {
+        code: 0,
+        stdout: [
+          ...give.map((g) => `${g.replace('=', ' -> ')}: given`),
+          ...strayLines(strays, dir),
+          strays.length ? '' : 'every name is one of the spec',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        stderr: '',
+      };
+    }
     if (def) {
       const plan = await planMigration(db, physical, opts);
       if (planText(plan).length || plan.refused.length)
@@ -237,6 +270,10 @@ export async function dbCommand(
         ...(plan.search ? searchIndexText(plan.search) : []),
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(empty, dir),
+        ...strayLines(
+          (await findStrays(db, model, { fields: false })).filter((s) => s.now),
+          dir,
+        ),
         ...(await unnumbered(db, model, dir)),
         countLine(plan, 'applied'),
       ].join('\n'),
@@ -370,6 +407,17 @@ export function emptyLines(found: readonly EmptyValues[], dir: string): string[]
     return `! ${e.path}: ${n}, ${why}; specdesk db move ${dir} ${e.path} ${arg} --user <email> fills them${more}`;
   });
 }
+
+/** What stands under names the spec does not have; of an object that has gone it is right so. */
+const strayLines = (strays: readonly Stray[], dir: string): string[] =>
+  strays.map((s) =>
+    s.field === undefined
+      ? `! ${s.object}: ${s.rows} row${s.rows === 1 ? '' : 's'} of history, comments and settings` +
+        (s.now === undefined
+          ? ', of no object of today'
+          : `, of records of ${s.now}; specdesk db names ${dir} --give ${s.object}=${s.now} gives them back`)
+      : `! ${s.object}.${s.field}: ${s.rows} entr${s.rows === 1 ? 'y' : 'ies'} of the history, of no field of today`,
+  );
 
 /** Records from before `naming`: their number is their id until somebody asks for better ones. */
 async function unnumbered(db: Db, model: SpecModel, dir: string): Promise<string[]> {

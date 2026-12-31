@@ -208,6 +208,8 @@ export interface AppDef {
   roles: string[];
   /** What people read for a role; one without it is read from its name (D-376). */
   role_labels?: Record<string, I18nText>;
+  /** Objects by the name they had before, from the server: an old address leads on (D-387). */
+  renamed?: Record<string, string>;
   /** app.yaml `use` entries as written (D-125). */
   use?: string[];
   currency?: string;

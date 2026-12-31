@@ -57,7 +57,8 @@ export interface KeepingRule {
   rows: KeepingRow[];
 }
 
-const ruleText = (k: Keep): string => JSON.stringify([k.after, k.for, k.then, k.where ?? null]);
+export const ruleText = (k: Keep): string =>
+  JSON.stringify([k.after, k.for, k.then, k.where ?? null]);
 
 export function createKeeping(db: Db, model: SpecModel, files?: FileStore) {
   const { schema, tables } = physicalOf(model);
