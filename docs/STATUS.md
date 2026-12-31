@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-times-and-days-in-rules
+**Next step:** 04b-a-week-with-hours
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-31-faz-41-faz-sonu.md](reports/2026-12-31-faz-41-faz-sonu.md)
+**Last report:** [reports/2026-12-31-faz-42-ara.md](reports/2026-12-31-faz-42-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
 
 ## Phases
@@ -60,37 +60,34 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-times-and-days-in-rules](steps/faz-42/01-times-and-days-in-rules.md) | pending | |
-| [02-saved-lists-that-fit](steps/faz-42/02-saved-lists-that-fit.md) | pending | |
-| [03-by-hand-in-a-terminal](steps/faz-42/03-by-hand-in-a-terminal.md) | pending | |
-| [04-a-week-with-hours](steps/faz-42/04-a-week-with-hours.md) | pending | |
+| [01-times-and-days-in-rules](steps/faz-42/01-times-and-days-in-rules.md) | done | 66596f3 |
+| [02-saved-lists-that-fit](steps/faz-42/02-saved-lists-that-fit.md) | done | 19cf5e4 |
+| [03-by-hand-in-a-terminal](steps/faz-42/03-by-hand-in-a-terminal.md) | done | ff69e95 |
+| [04a-what-a-copy-leaves-out](steps/faz-42/04a-what-a-copy-leaves-out.md) | done | db2b7c7 |
+| [04b-a-week-with-hours](steps/faz-42/04b-a-week-with-hours.md) | pending | |
 | [05-release-0-3](steps/faz-42/05-release-0-3.md) | waits for the user | |
 | [06-phase-42-close](steps/faz-42/06-phase-42-close.md) | pending | |
 
 ## Latest handoff notes
 
-### 06-phase-41-close — done (ac9d99a)
-- What exists: evals (`packages/evals/results`, 2026-12-31, relied on), an acceptance run with a veterinary clinic, a review of the phase (one high, three medium, one low, all mended), the plan of phase 42.
-- Mended: `holders` (core/src/files/journal.ts) asks only tables there are; `keepRenames` (migrate/names.ts) notes what the spec calls renamed as done; `following` in erase.ts; `leaks` (spec/src/field-rules.ts) counts who creates; `visibleChanges` keeps to fields of the spec; `moveSaved` (migrate/saved-queries.ts); `objectHint` (cli).
-- For the next step: functions of formulas are in spec/src/expr.ts, listed again in the schema text and `concepts.md`; the context of hooks is `HookContext` in core/src/hooks/types.ts and its text form for HK005.
-- Run: `npx vitest run --project node packages/core/src/migrate packages/core/src/data/erase-lines.test.ts`
-- Decision: D-392.
-- Open: a saved list that names a field that has gone ends in an error → 42/02; 42/05 waits for the user's five answers.
+### 04a-what-a-copy-leaves-out — done (db2b7c7)
+- What exists: `copy: false` in the spec, the studio and `copyValues` (spec/src/copy.ts); the names left out come back in `left` and are said.
+- The step was split: the week with hours and the names of lines in the history are 04b, with the places to look at in its file.
+- Run: `npx vitest run --project node packages/spec/src/copy.test.ts`
+- Decision: D-396.
 
-### 04-smaller-parts — done (df48366)
-- What exists: no source file over about 1,300 lines (only texts and the fake source of the tests are over 1,200). `core/src/data/records.ts` (3,100 → 350) is put together from `record-types`, `record-base` (tables, rights, rows, audit), `record-links`, `record-values` (worked out, rules), `record-hooks`, `record-save`, `record-steps`, `record-lists`; it is still what others import.
-- `spec/src/views.ts` → `view-schemas`, `view-fields`, `view-checks`, `view-blocks`; `load.ts` → `load-fields`, `load-app`, `canonical`. Server: `openapi.ts` → `openapi-parts|objects|around|auth|platform`; the routes of `app.ts` → `routes-lists|records|work|print|imports|everyday`, each `(api, parts: AppParts)`.
-- UI: `source.ts` (types) apart from `http-source.ts` and `source-people.ts`; `views.ts` → `list-view`, `form-view`; `dashboard-models`, `view-editor-paper`, `app/form-parts.tsx`.
-- For the next step: a new part of a write goes to the file of what it does; parts are handed over (`createSaves(base, links, derived, hooked)`), never imported back from `records.ts`.
-- Decision: D-391.
-- Open: no behaviour changed, no test but its imports.
+### 03-by-hand-in-a-terminal — done (ff69e95)
+- What exists: `data amend`; `asMeant` (cli/src/option-labels.ts) reads options by label and times on the clock of the app; links to users by name (`resolveKeys`, core/src/data/record-links.ts); numbers of a dry run by type (`short`, cli/src/trial.ts).
+- An import for a person with a language has one line for each mistake; without a language the lines for programs as before.
+- Run: `npx vitest run --project node packages/cli/src/by-hand.test.ts`
+- Decision: D-395.
 
-### 03-lines-that-know-their-record — done (99c3403)
-- What is there: `<object>.<field>` in formulas of a line: `ExprScope.record`, `recordScope` and `Plan.reads` (spec/compute.ts), `computeRows(def, table, rows, now, record, earlier)`; `withComputed` writes lines that follow a field of the record; SD048/SD052 look through it; `data copy` (cli/data-record.ts)
-- For the next step: `withComputed` (records.ts) keeps rows and record of its first pass (`Pass`); most texts of forms and dashboards moved from `i18n.ts` to `i18n-more.ts`, new ones of lazy screens go there
-- Run: `npx vitest run --project node packages/core/src/data/worked-record.test.ts`
-- Decision: D-390 (a line reads only what is typed or fetched)
-- Tried: the order of the acceptance run of phase 40 without its hook, by hand; start bundle 238.7 of 240 KB
+### 02-saved-lists-that-fit — done (19cf5e4)
+- What exists: `fitQuery` (core/src/data/fit-query.ts) gives `{ query, gone }`; saved lists have `fits` and `gone`, report emails a line at the top, calendar addresses a word in their name; `strandedSaved` (migrate/names.ts) for `db plan`, `db apply` and the studio.
+- Mended on the way (30a87d2): `import { type A }` still loads the file, and two lazy parts of the studio waited for each other for ever in the tests; ESLint refuses it now (`no-import-type-side-effects`).
+- For the next step: `effectiveQuery` (ui/model/list-view.ts) is the query a list really asks.
+- Run: `npx vitest run --project node packages/core/src/data/fit-query.test.ts packages/core/src/migrate/saved-queries.test.ts`
+- Decision: D-394 (what people saved keeps its text).
 
 ## Tried and dropped
 - (none)
