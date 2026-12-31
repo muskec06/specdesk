@@ -189,7 +189,7 @@ describe('data --dry-run and --at', () => {
     expect(saturday.stdout).toMatch(
       /^hire \S+ is back as of 2026-10-10T12:00 \(Europe\/Istanbul\)/,
     );
-    expect(saturday.stdout).toContain('  surcharge: 0.00 -> 25.00');
+    expect(saturday.stdout).toContain('  surcharge: 0 -> 25');
     expect(saturday.stdout).toContain('notice to ada@x.test: Hafta sonu');
     const monday = await back('--dry-run', '--at', '2026-10-12');
     expect(monday.stdout).not.toContain('25.00');

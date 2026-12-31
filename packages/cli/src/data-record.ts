@@ -41,14 +41,15 @@ import { actingUser } from './acting-user.js';
 import { plainLines } from './email-text.js';
 import { inWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
-import { byLabels } from './option-labels.js';
+import { asMeant } from './option-labels.js';
 import { parseAt, platformFits, saidAt, trial } from './trial.js';
 
 export const RECORD_USAGE = [
   '       specdesk data insert <dir> <object> --values <json> --user <email>',
   '       specdesk data update <dir> <object> <record> --values <json> --user <email>',
   '       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)',
-  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label',
+  '       specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)',
+  '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
@@ -136,6 +137,7 @@ export interface Where {
   attach(doc: Doc, field: string, file: string): Promise<Doc>;
   insert(values: Record<string, unknown>): Promise<Doc>;
   update(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
+  amend(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
 }
 
 export class Refused extends Error {}
@@ -201,6 +203,13 @@ export function atServer(server: string, token: string, object: string): Where {
         typeOf(file),
       ),
     insert: (values) => call('POST', '', JSON.stringify(values), 'application/json'),
+    amend: (doc, values) =>
+      call(
+        'POST',
+        `/${doc.id}/_amend`,
+        JSON.stringify({ version: doc.version, values }),
+        'application/json',
+      ),
     update: (doc, values) =>
       call(
         'PATCH',
@@ -217,12 +226,20 @@ const said = (def: ObjectDef, doc: Doc): string => {
   return clean(`${def.name} ${doc.record_name}${typeof state === 'string' ? ` is ${state}` : ''}`);
 };
 
-export const RECORD_COMMANDS = ['insert', 'update', 'copy', 'transition', 'attach'] as const;
+export const RECORD_COMMANDS = [
+  'insert',
+  'update',
+  'copy',
+  'amend',
+  'transition',
+  'attach',
+] as const;
 type RecordCommand = (typeof RECORD_COMMANDS)[number];
 const NEEDS: Record<RecordCommand, string> = {
   insert: "<dir> <object> --values '<json>'",
   update: "<dir> <object> <record> --values '<json>'",
   copy: '<dir> <object> <record>',
+  amend: '<dir> <object> <record>',
   transition: '<dir> <object> <record> <transition>',
   attach: '<dir> <object> <record> <field> <file>',
 };
@@ -253,12 +270,12 @@ export async function recordCommand(
   }
   const { values: v, positionals } = parsed;
   const [dir = '', object = '', ref = '', what = '', file] = positionals;
-  const many = { insert: 2, update: 3, copy: 3, transition: 4, attach: 5 }[sub];
+  const many = { insert: 2, update: 3, copy: 3, amend: 3, transition: 4, attach: 5 }[sub];
   const writes = sub === 'insert' || sub === 'update';
   if (positionals.length !== many || positionals.includes('') || (writes && v.values === undefined))
     return usage(`data ${sub} needs ${NEEDS[sub]}`);
   if (sub === 'attach' && v.values !== undefined)
-    return usage('--values goes with data insert, update, copy and transition');
+    return usage('--values goes with data insert, update, copy, amend and transition');
   if (sub !== 'attach' && v.files !== undefined) return usage('--files goes with data attach');
   let values: Record<string, unknown> = {};
   if (v.values !== undefined) {
@@ -274,7 +291,7 @@ export async function recordCommand(
   if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
   const { 'dry-run': dryRun, at: atText } = v;
   if (sub === 'attach' && (dryRun || atText !== undefined))
-    return usage('--dry-run and --at go with data insert, update, copy and transition');
+    return usage('--dry-run and --at go with data insert, update, copy, amend and transition');
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
   if (v.server !== undefined) {
@@ -304,7 +321,7 @@ export async function recordCommand(
     return fail(
       `${object} DA001 object '${object}' is not in the spec\n  hint: ${objectHint(model, object)}`,
     );
-  values = byLabels(def, values);
+  values = asMeant(def, values, model.app.timezone);
   const act = async (at: Where): Promise<CliResult> => {
     if (sub === 'insert')
       return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };
@@ -319,6 +336,14 @@ export async function recordCommand(
       return {
         code: 0,
         stdout: `added ${said(def, made)}, a copy of ${clean(doc.record_name)}${not.length ? `; not copied: ${not.join(', ')}` : ''}`,
+        stderr: '',
+      };
+    }
+    if (sub === 'amend') {
+      const made = await at.amend(doc, values);
+      return {
+        code: 0,
+        stdout: `added ${said(def, made)}, a correction of ${clean(doc.record_name)}`,
         stderr: '',
       };
     }
@@ -428,6 +453,7 @@ async function onDatabase(
             ...(Object.keys(values).length ? { values } : {}),
           }),
         insert: (values) => records.insert(ctx, object, values),
+        amend: (doc, values) => records.amend(ctx, object, doc.id, doc.version, { values }),
         update: (doc, values) =>
           records.update(
             ctx,

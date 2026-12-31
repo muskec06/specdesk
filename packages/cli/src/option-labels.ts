@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Options by their label in `--values` (faz-39/05): people say "North hall", the record keeps `north`. */
-import type { Field, ObjectDef } from '@specdesk/spec';
+/**
+ * What people type in `--values` as the record keeps it: an option by its label (faz-39/05), "North hall"
+ * for `north`, and a time without an offset on the clock of the app (faz-42/03), as in an import.
+ */
+import { fromWallClock, type Field, type ObjectDef } from '@specdesk/spec';
 
 const same = (s: string) => s.trim().toLocaleLowerCase('en');
 
@@ -11,10 +14,19 @@ function optionOf(f: Field, v: unknown): unknown {
   return named.length === 1 ? named[0]!.value : v;
 }
 
-/** Values of a record with options by label turned into their values, rows of tables too. */
-export function byLabels(
+/** `2026-10-05T07:00`, with a space between, or a day alone for its midnight; anything else is as it was. */
+function momentOf(v: unknown, zone: string | undefined): unknown {
+  const m =
+    typeof v === 'string' && /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(v.trim());
+  const at = m ? new Date(`${m[1]!}T${m[2] ?? '00:00'}Z`) : undefined;
+  return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, zone).toISOString() : v;
+}
+
+/** Values of a record with options by label turned into their values and times into moments, rows of tables too. */
+export function asMeant(
   def: Pick<ObjectDef, 'fields'>,
   values: Record<string, unknown>,
+  zone: string | undefined,
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(values).map(([name, v]) => {
@@ -24,10 +36,13 @@ export function byLabels(
         return [
           name,
           v.map((r: unknown) =>
-            typeof r === 'object' && r !== null ? byLabels(rows, r as Record<string, unknown>) : r,
+            typeof r === 'object' && r !== null
+              ? asMeant(rows, r as Record<string, unknown>, zone)
+              : r,
           ),
         ];
       }
+      if (f?.type === 'datetime') return [name, momentOf(v, zone)];
       if (!f?.options) return [name, v];
       return [name, Array.isArray(v) ? v.map((x) => optionOf(f, x)) : optionOf(f, v)];
     }),

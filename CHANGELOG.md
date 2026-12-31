@@ -38,6 +38,12 @@ Phase 42 (what the clinic missed):
   so; whoever saved a list keeps the rest of it with a click. An order by it is left out. `db plan`, `db apply` and the studio count them
   (`fits` and `gone` in the API).
 - Hooks and jobs have a calendar: `ctx.addDays(day, n)`, `ctx.addMonths(day, n)`, `ctx.daysBetween(from, to)`.
+- `specdesk data amend <dir> <object> <record>`: a correction, as the button makes it. In `--values` a time without an offset is on the
+  clock of the app. A link to a user takes the name when one alone has it, everywhere a link takes a text.
+- An import in the language of the person says each mistake once, with the field and code at its end; before, once in words and once for
+  programs. Programs read `data` as a user without a language, or the API.
+- A dry run says `41 -> 28.5`, not `41.000 -> 28.500`. `render …/email/<name> --lang tr` shows the email in that language.
+  `admin emails … on` without a mail server says what it would do.
 
 Phase 41 (to be relied on):
 

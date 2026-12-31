@@ -33,6 +33,7 @@ import {
   loadSpecDir,
   modelFor,
   themeSummary,
+  emailSpeaks,
   type SpecModel,
 } from '@specdesk/spec';
 import { nowCalled } from './object-hint.js';
@@ -648,10 +649,11 @@ export async function renderCommand(
           return usage(
             `unknown email '${pv ?? ''}' of ${object}; emails: ${rules.map((x) => x.name).join(', ') || 'none'}`,
           );
-        // In the language it goes out in, whoever looks.
-        const lang = emailLang(model);
+        // In the language it goes out in, whoever looks; another one when asked for and there.
+        const first = emailLang(model);
+        const lang = v.lang !== undefined && emailSpeaks(e, v.lang) ? v.lang : first;
         const m = recordId
-          ? await fillMessage(source, model, object, recordId, emailWords(e, lang, lang), {
+          ? await fillMessage(source, model, object, recordId, emailWords(e, lang, first), {
               ...o,
               lang,
             })

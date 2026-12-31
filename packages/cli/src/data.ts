@@ -262,11 +262,16 @@ export async function dataCommand(
       );
       const name = basename(csvFile!);
       const lang = ctx.lang === 'tr' ? 'tr' : 'en';
-      // For the person of `--user` first, in the language they chose.
-      const said = ctx.lang ? sayImport(r.issues, name, def.name, lang, model) : [];
+      // For the person of `--user` in the language they chose, with the code at the end.
+      const said = ctx.lang
+        ? sayImport(r.issues, name, def.name, lang, model).map((l, i) => {
+            const at = r.issues[i];
+            return oneLine(at ? `${l} (${at.target} ${at.code})` : l);
+          })
+        : [];
       return {
         code: r.ok ? 0 : 1,
-        stdout: plainLines([...said.map(oneLine), formatImport(r, name)].join('\n')),
+        stdout: plainLines(said.length ? said.join('\n') : formatImport(r, name)),
         stderr: '',
       };
     }

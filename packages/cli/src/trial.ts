@@ -18,7 +18,7 @@ import {
   type TitleWords,
   type Changes,
 } from '@specdesk/core';
-import { dayStart, fromWallClock, zonedIso, type SpecModel } from '@specdesk/spec';
+import { dayStart, fromWallClock, zonedIso, type Field, type SpecModel } from '@specdesk/spec';
 import { emailText, oneLine } from './email-text.js';
 import { emailWriter } from './emails.js';
 import { noticeWords } from './notice-words.js';
@@ -50,10 +50,15 @@ export async function platformFits(db: Db): Promise<string | undefined> {
 class Undo extends Error {}
 
 /** `parts[2]: grams 80 -> 90`: by the names of the files, as the other lines. */
-function rowLines(field: string, rows: NonNullable<Changes[string][2]>): string[] {
+function rowLines(
+  field: string,
+  rows: NonNullable<Changes[string][2]>,
+  table: Field | undefined,
+): string[] {
+  const typeOf = (k: string) => table?.fields?.find((f) => f.name === k)?.type;
   const values = (r: Record<string, unknown>) =>
     Object.entries(r)
-      .map(([k, v]) => `${k} ${short(v)}`)
+      .map(([k, v]) => `${k} ${short(v, typeOf(k))}`)
       .join(', ');
   if (!rows.length) return [`${field}: rows in another order`];
   return rows.map((l) => {
@@ -63,17 +68,16 @@ function rowLines(field: string, rows: NonNullable<Changes[string][2]>): string[
     if (!l.is) return `${at} removed: ${values(l.was)}`;
     const { was, is } = l;
     return `${at}: ${Object.keys(is)
-      .map((k) => `${k} ${short(was[k])} -> ${short(is[k])}`)
+      .map((k) => `${k} ${short(was[k], typeOf(k))} -> ${short(is[k], typeOf(k))}`)
       .join(', ')}`;
   });
 }
-const short = (v: unknown): string => {
+const short = (v: unknown, type: string | undefined): string => {
   if (v === null || v === undefined || v === '') return '-';
-  // An amount is kept with four decimals: `9.0000` reads as `9.00`.
-  const s = oneLine(typeof v === 'string' ? v : JSON.stringify(v)).replace(
-    /^(-?\d+\.\d\d)00$/,
-    '$1',
-  );
+  let s = oneLine(typeof v === 'string' ? v : JSON.stringify(v));
+  // An amount is kept with four decimals: `9.0000` reads as `9.00`, a quantity `41.000` as `41`.
+  if (type === 'money') s = s.replace(/^(-?\d+\.\d\d)00$/, '$1');
+  if (type === 'decimal') s = s.replace(/^(-?\d+)(?:\.0+|(\.\d*?[1-9])0+)$/, '$1$2');
   return s.length > 80 ? `${s.slice(0, 77)}...` : s;
 };
 
@@ -207,9 +211,15 @@ async function happened(
     const doc = await records.get({ tenantId: c.tenant_id }, c.object, c.record_id);
     const name = oneLine(String(doc?.['record_name'] ?? c.record_id));
     lines.push(`${of(c.tenant_id)}${c.object} ${name} ${c.transition ?? c.action}`);
-    for (const [field, [was, is, rows]] of Object.entries(c.changes))
-      if (rows) lines.push(...rowLines(field, rows).map((l) => `  ${l}`));
-      else lines.push(`  ${field}: ${was === null ? '' : `${short(was)} -> `}${short(is)}`);
+    const fields = model.objects.find((o) => o.name === c.object)!.fields;
+    for (const [field, [was, is, rows]] of Object.entries(c.changes)) {
+      const f = fields.find((x) => x.name === field);
+      if (rows) lines.push(...rowLines(field, rows, f).map((l) => `  ${l}`));
+      else
+        lines.push(
+          `  ${field}: ${was === null ? '' : `${short(was, f?.type)} -> `}${short(is, f?.type)}`,
+        );
+    }
   }
 
   const words = noticeWords(model);

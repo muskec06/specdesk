@@ -49,7 +49,7 @@ export function createLinks(base: RecordBase) {
   /**
    * Links by key (faz-10/03): a link value that is not an id is looked up in the target's
    * record name, title field and unique fields (case and outer spaces ignored); a user by
-   * email among the tenant's active members (faz-17/04c2).
+   * email among the tenant's active members (faz-17/04c2), or by name when one alone has it.
    */
   async function resolveKeys(
     ctx: Ctx,
@@ -64,10 +64,21 @@ export function createLinks(base: RecordBase) {
       if (!cache.has(k) && to === 'user')
         cache.set(
           k,
-          db.query<{ id: string; name: string }>(sql`SELECT u.id, u.email AS name
+          db
+            .query<{ id: string; name: string }>(
+              sql`SELECT u.id, u.email AS name
             FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
             WHERE m.tenant_id = ${ctx.tenantId} AND u.active AND m.active
-              AND lower(u.email) = ${key.trim().toLowerCase()}`),
+              AND lower(u.email) = ${key.trim().toLowerCase()}`,
+            )
+            .then((hits) =>
+              hits.length
+                ? hits
+                : db.query<{ id: string; name: string }>(sql`SELECT u.id, '' AS name
+                  FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
+                  WHERE m.tenant_id = ${ctx.tenantId} AND u.active AND m.active
+                    AND lower(trim(u.full_name)) = ${key.trim().toLowerCase()} LIMIT 6`),
+            ),
         );
       if (!cache.has(k)) {
         const t = objects.get(to)!;
@@ -104,6 +115,12 @@ export function createLinks(base: RecordBase) {
         if (!f.to || (f.to !== 'user' && !objects.has(f.to))) continue;
         const hits = await lookup(f.to, v);
         if (hits.length === 1) out[f.name] = hits[0]!.id;
+        else if (hits.length && f.to === 'user')
+          issues.push({
+            target: `${at}.${f.name}`,
+            code: 'DV020',
+            message: `'${v}' is the name of several users: say which by email`,
+          });
         else
           issues.push(
             hits.length

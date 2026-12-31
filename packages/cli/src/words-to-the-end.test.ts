@@ -82,14 +82,12 @@ it('reads an import with mistakes in the language of the person', async () => {
   const r = await run(['data', 'import', dir, 'book', file, ...by]);
   expect(r.code).toBe(1);
   const lines = r.stdout.split('\n');
-  expect(lines.slice(0, 3)).toEqual([
-    'books.csv:2 Sayfa: En az 1 olmalı.',
-    'books.csv:3 Başlık: Lütfen doldurun.',
+  // Each once, with what programs look for at its end.
+  expect(lines).toEqual([
+    'books.csv:2 Sayfa: En az 1 olmalı. (pages DV004)',
+    'books.csv:3 Başlık: Lütfen doldurun. (title DV001)',
     '2 sorun; hiçbir şey yazılmayacak',
   ]);
-  // What programs read follows as it was.
-  expect(lines[3]).toMatch(/^books\.csv:2 pages DV004 /);
-  expect(lines.at(-1)).toBe('2 problem(s) in 2 row(s); nothing written');
 }, 60_000);
 
 it('lets nothing of a file or a value move the terminal', async () => {

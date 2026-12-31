@@ -171,7 +171,7 @@ async function emails(
     return done(`${said} is off; what waited to be written does not go`);
   }
   if (r.on) return done(`${said} is on already`);
-  if (!mail) refuse('emails', 'PL050', 'this installation has no mail server', noServer);
+  if (!mail && v.apply) refuse('emails', 'PL050', 'this installation has no mail server', noServer);
   const lines = [`${said} ${emailWhen(r.rule)}, to ${r.rule.to.join(', ')}`];
   const own = [r.rule.subject, r.rule.text].flatMap((x) =>
     typeof x === 'string' ? [] : Object.keys(x),
@@ -200,7 +200,11 @@ async function emails(
       `${n} would go at the next look, ${saidAt(next, zone)}; each goes without anybody reading it first`,
     );
   }
-  if (!v.apply) return done(...lines, 'nothing is changed; --apply turns it on');
+  if (!v.apply)
+    return done(
+      ...lines,
+      mail ? 'nothing is changed; --apply turns it on' : `nothing is changed; ${noServer}`,
+    );
   await rules.set(who, r.object, r.rule.name, true, r.key);
   return done(...lines, `${said} is on`);
 }
