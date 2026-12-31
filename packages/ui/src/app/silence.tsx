@@ -94,7 +94,7 @@ export function useKeySilence(b: SignalModel, shown: readonly string[]) {
     try {
       await source.setKeySilence!(b.def.name, keys, hours);
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
       void client.invalidateQueries({ queryKey });
@@ -159,7 +159,7 @@ export function RecordSilence({ object, id }: { object: string; id: string }) {
     try {
       await source.setSilence!(object, id, hours);
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
       void client.invalidateQueries({ queryKey: ['silence', object, id] });

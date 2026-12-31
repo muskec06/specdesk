@@ -279,7 +279,7 @@ export function draftsView(
         title: d.title ? `${kind} · ${d.title}` : kind,
         at: formatValue(at, new Date(d.at).toISOString(), fmt),
         href: `/${d.object}/new?_draft=${d.id}`,
-        problems: (d.issues ?? []).map((i) => sayIssueAt(i, o.lang, model.objects)),
+        problems: (d.issues ?? []).map((i) => sayIssueAt(i, o.lang, model)),
       };
     }),
   };

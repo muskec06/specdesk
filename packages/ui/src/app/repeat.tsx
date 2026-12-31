@@ -91,7 +91,7 @@ export function RepeatDialog(p: { def: ObjectDef; id: string; onClose: () => voi
         {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
         {saved?.problem ? (
           <p role="alert" className="text-danger">
-            {t('repeat.problem', lang, { why: sayStored(saved.problem, lang, model.objects) })}
+            {t('repeat.problem', lang, { why: sayStored(saved.problem, lang, model) })}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-3">
@@ -164,7 +164,7 @@ export function RepeatDialog(p: { def: ObjectDef; id: string; onClose: () => voi
             </div>
           </fieldset>
         ) : null}
-        {error ? <ErrorState lang={lang} lines={sayProblems(error, lang, model.objects)} /> : null}
+        {error ? <ErrorState lang={lang} lines={sayProblems(error, lang, model)} /> : null}
         <Link className="sd-tap text-accent hover:underline" to={`/${def.name}/_repeats`}>
           {t('repeat.all', lang)}
         </Link>

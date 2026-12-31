@@ -92,6 +92,16 @@ function chosen(
 const heading = (f: Field, o: Pick<ExportOptions, 'headers' | 'lang'>): string =>
   o.headers === 'names' ? f.name : (f.label[o.lang ?? 'en'] ?? f.label['en'] ?? f.name);
 
+/** Over the first column, the name of the record; an import knows it again. */
+export const RECORD_HEADING: Record<string, string> = { en: 'Record', tr: 'Kayıt' };
+const recordHeading = (fields: Field[], o: Pick<ExportOptions, 'headers' | 'lang'>): string => {
+  const own = RECORD_HEADING[o.lang ?? 'en'] ?? RECORD_HEADING['en']!;
+  // A field of that name would be taken for it.
+  return o.headers === 'names' || fields.some((f) => Object.values(f.label).includes(own))
+    ? 'record_name'
+    : own;
+};
+
 /**
  * Writes all rows of a list query (D-105) as CSV or JSON, page by page, so a large export never
  * sits in memory. Permissions and row rules are those of `records.list`. CSV is for people: link
@@ -115,7 +125,7 @@ export async function* exportRows(
   // Goes out with the first rows, whose size says how much this export holds.
   let lead = '[';
   if (csv) {
-    const head = ['record_name', ...fields.map((f) => heading(f, opts))];
+    const head = [recordHeading(def.fields, opts), ...fields.map((f) => heading(f, opts))];
     lead = '\ufeff' + head.map((h) => csvCell(h, true)).join(',') + '\r\n';
   }
 
@@ -374,7 +384,7 @@ export async function exportXlsx(
   return xlsxFile({
     name: def.label[lang] ?? def.label['en'] ?? def.name,
     columns: [
-      { label: 'record_name', type: 'text' },
+      { label: recordHeading(def.fields, opts), type: 'text' },
       ...fields.map((f, i) => ({
         ...sheetColumn(f, heading(f, opts)),
         ...(marks[i] ? { marks: true as const } : {}),

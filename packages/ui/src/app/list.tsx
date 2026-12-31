@@ -538,7 +538,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     body = (
       <ErrorState
         lang={lang}
-        lines={sayProblems(e, lang, model.objects)}
+        lines={sayProblems(e, lang, model)}
         onRetry={() => void q.refetch()}
       />
     );

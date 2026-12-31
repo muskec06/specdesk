@@ -1,4 +1,4 @@
-app.yaml:3 IN002 3 names have no label, so none in 'tr': 3 in objects/book.yaml
+app.yaml:3 IN002 4 names have no label, so none in 'tr': 3 in objects/book.yaml, 1 in app.yaml
   hint: specdesk i18n export <dir> --lang <l> --missing lists them; import writes their labels
 objects/book.yaml:2 IN001 label has no 'tr' text
   hint: add the language to the text, or use specdesk i18n export/import

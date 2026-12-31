@@ -60,7 +60,7 @@ export function WatchList({ items, links }: { items: WatchModel[]; links?: boole
     try {
       await source.silenceWatch!(w.id, hours);
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(undefined);
       for (const key of ['work', 'watches']) void client.invalidateQueries({ queryKey: [key] });

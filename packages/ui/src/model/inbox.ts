@@ -30,7 +30,7 @@ export function noticeTitle(
   n: Pick<NotificationItem, 'title' | 'object' | 'words'>,
   lang: Lang,
 ): string {
-  if (!n.words) return sayNotice(n.title, lang, model.objects);
+  if (!n.words) return sayNotice(n.title, lang, model);
   const { currency, timezone } = model.app;
   return sayTitle(
     n.words,

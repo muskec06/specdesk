@@ -269,6 +269,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     extra.push(...checkAsked(named, Object.keys(app.def.signals ?? {})));
   }
   if (app) checkTheme(app);
+  if (app) checkRoleLabels(app);
   if (app) {
     checkDbNames(app, objects);
     checkCurrencies(app, objects);
@@ -1279,6 +1280,16 @@ function checkJobs(
   }
 }
 
+/** Names of roles (D-376): each of a role the app has; `admin` is the platform's own. */
+function checkRoleLabels({ src, def }: { src: SourceFile; def: AppInput }): void {
+  for (const role of Object.keys(def.role_labels ?? {}))
+    if (def.roles && !def.roles.includes(role) && role !== 'admin')
+      src.diag('SD036', ['role_labels', role], `role '${role}' is not declared in app.yaml`, {
+        key: true,
+        hint: didYouMean(role, def.roles) ?? `roles: ${def.roles.join(', ')}`,
+      });
+}
+
 /** Theme (faz-12/01): accent is a preset or a hex color with AA contrast in light mode. */
 function checkTheme(app: { src: SourceFile; def: AppInput }): void {
   const t = app.def.theme;
@@ -1864,6 +1875,10 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
     ? [...new Set(app.roles)]
     : [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
+  if (app.role_labels)
+    appDef.role_labels = Object.fromEntries(
+      Object.entries(app.role_labels).map(([r, l]) => [r, i18n(l, r)]),
+    );
   if (app.description !== undefined) appDef.description = app.description;
   if (app.use !== undefined) appDef.use = [...app.use];
   if (app.currency !== undefined) appDef.currency = app.currency;

@@ -146,7 +146,7 @@ export function ListEditing({
       } catch (e) {
         const clash = e instanceof SourceError && e.issues.some((i) => i.code === 'DA004');
         const now = clash ? await source.get(object, d.id).catch(() => undefined) : undefined;
-        if (!now) return failed(sayProblems(e, lang, model.objects));
+        if (!now) return failed(sayProblems(e, lang, model));
         // The answer to an earlier try was lost, or both typed the same.
         if (sameValue(f.type, now[f.name], value)) return done(now);
         const other = !sameValue(f.type, now[f.name], d.base);

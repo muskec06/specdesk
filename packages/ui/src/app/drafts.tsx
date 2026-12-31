@@ -30,7 +30,7 @@ export function DraftsPage() {
     } catch (e) {
       // A refusal stands at the draft itself.
       const here = e instanceof SourceError && !e.unreachable && e.status < 500 && e.status !== 429;
-      if (!here) setError(sayProblems(e, lang, model.objects));
+      if (!here) setError(sayProblems(e, lang, model));
     } finally {
       setBusy(undefined);
       setDropping(undefined);

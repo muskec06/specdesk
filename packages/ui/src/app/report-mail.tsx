@@ -128,7 +128,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
           </label>
           {error ? (
             <p role="alert" className="text-danger">
-              {sayProblem(error, lang, model.objects)}
+              {sayProblem(error, lang, model)}
             </p>
           ) : null}
           {q.data?.length ? (

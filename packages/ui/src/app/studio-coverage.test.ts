@@ -76,7 +76,7 @@ const SPEC = new Set([
 const ROW = ['type', 'label', 'required', 'renamed_from'];
 
 const EDITED = new Set([
-  ...under('app', ['label', ...APP_SETTINGS, 'offline.days', 'company', 'theme']),
+  ...under('app', ['label', ...APP_SETTINGS, 'role_labels', 'offline.days', 'company', 'theme']),
   ...under('app.company', COMPANY_SETTINGS),
   ...under('app.theme', THEME_KEYS),
   ...under('menu', ['menu', 'menu.group', 'menu.items', 'menu.roles', 'hidden', 'pages']),
@@ -316,7 +316,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   // How far back a number has to be.
   'watch-editor.tsx': 1,
   'access-editor.tsx': 5,
-  'app-editor.tsx': 1,
+  'app-editor.tsx': 2,
   'condition-editor.tsx': 2,
   // The name of an email (it becomes a spec name) and its days.
   'emails-editor.tsx': 2,

@@ -49,9 +49,7 @@ export function BulkBar({
 
   async function run(action: Parameters<typeof runBulk>[3]) {
     setBusy(true);
-    const r = await runBulk(source, def.name, rows, action, (e) =>
-      sayProblem(e, lang, model.objects),
-    );
+    const r = await runBulk(source, def.name, rows, action, (e) => sayProblem(e, lang, model));
     setBusy(false);
     setConfirm(false);
     // The notice with "Undo" says how many were deleted; here only what failed.

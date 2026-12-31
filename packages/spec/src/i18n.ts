@@ -69,7 +69,7 @@ function isTextMap(v: unknown): v is Record<string, string> {
 export function textEntries(data: unknown, base = 'en'): TextEntry[] {
   const out: TextEntry[] = [];
   const walk = (node: unknown, path: PathSeg[], names: boolean) => {
-    const texts = !names && path.at(-1) === 'labels'; // every value is a text
+    const texts = !names && ['labels', 'role_labels'].includes(String(path.at(-1))); // every value is a text
     if (Array.isArray(node)) node.forEach((v, i) => walk(v, [...path, i], false));
     else if (isPlainObject(node))
       for (const [k, v] of Object.entries(node)) {
@@ -146,6 +146,9 @@ export function madeNames(data: unknown, base = 'en'): TextEntry[] {
   };
   if (typeof data['app'] === 'string') {
     named(data, [], data['app']);
+    for (const r of Array.isArray(data['roles']) ? (data['roles'] as unknown[]) : [])
+      if (typeof r === 'string' && map(data['role_labels'])[r] === undefined)
+        add(['role_labels', r], r);
     for (const k of ['jobs', 'forms', 'signals']) each(k);
   } else if (isPlainObject(data['views']))
     each('views', (v, n) => n === 'list' || map(v)['type'] === 'form');

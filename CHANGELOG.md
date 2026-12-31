@@ -40,6 +40,15 @@ Phase 39 (told in time, being built):
 - `ctx.fail` takes a text for each language (`{ en, tr }`), as `ctx.notify` does: the person gets theirs.
 - Every error of the API has a `text` beside its `message`: the same in words for a person, as the screens say it, in the language they
   chose, else of `Accept-Language`, else the first of the app. `code`, `target` and `message` did not change.
+- `role_labels: { front_desk: { en: Front desk, tr: Banko } }` in app.yaml says what people read for a role: on the People screen, in
+  refusals and approvals. The studio edits it, `i18n export` brings it.
+- `db apply --move repair.status:waiting=in_work,parts_due=true --fill repair.shop=Main --user <email>` changes the database and its records
+  in one transaction, `db plan` with the same tries it. `db move` takes `--set <field>=<value>`.
+- `db plan` tells a new required field that records have no value for (MG016); before, only `db apply` failed, with MG010.
+- The label of a step or option that went is no longer replaced by one made of its name.
+- `check` tells a text of `ctx.fail` or `ctx.notify` that lacks a language of the app (IN001).
+- `data insert`, `update`, `transition` and `attach` add the words of the screen under a refusal when the user of `--user` chose another
+  language than English. The first column of a CSV or Excel export with labels is called `Record`/`Kayıt`; an import knows it.
 
 Phase 38 (sure by itself):
 

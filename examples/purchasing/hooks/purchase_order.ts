@@ -13,7 +13,10 @@ type Ctx = HookContext<Objects, 'purchase_order'>;
 export function check_dates(ctx: Ctx, doc: HookDoc<Objects, 'purchase_order'>): void {
   const { order_date: ordered, delivery_date: delivery } = doc;
   if (ordered && delivery && delivery < ordered)
-    ctx.fail('delivery_date', 'PO001', `delivery date ${delivery} is before the order date`);
+    ctx.fail('delivery_date', 'PO001', {
+      en: `delivery date ${delivery} is before the order date`,
+      tr: `teslim tarihi ${delivery} sipariş tarihinden önce`,
+    });
 }
 
 /** after_save: items remember the last price they were ordered at. */

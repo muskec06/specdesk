@@ -60,7 +60,7 @@ export function Assignees({
       await client.invalidateQueries({ queryKey: ['activity', object, id] });
       await client.invalidateQueries({ queryKey: ['work'] });
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
     }
@@ -138,7 +138,7 @@ export function Assignees({
         ) : null}
       </header>
       {list.isError ? (
-        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model.objects)} />
+        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model)} />
       ) : null}
       {list.isSuccess && !items.length ? (
         <span className="text-muted">{t('assign.none', lang)}</span>

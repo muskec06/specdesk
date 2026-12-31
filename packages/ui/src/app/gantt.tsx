@@ -483,7 +483,7 @@ export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
     } catch (e) {
       const text = t('cal.returned', lang, {
         title: bar.title,
-        error: sayProblem(e, lang, model.objects),
+        error: sayProblem(e, lang, model),
       });
       setFailure(text);
       setNotice(text);
@@ -506,7 +506,7 @@ export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
     return (
       <ErrorState
         lang={lang}
-        lines={sayProblems(q.error, lang, model.objects)}
+        lines={sayProblems(q.error, lang, model)}
         onRetry={() => void q.refetch()}
       />
     );

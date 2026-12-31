@@ -16,7 +16,9 @@ import {
   appSettings,
   companyOps,
   rateFields,
+  roleOps,
 } from '../model/app-editor.js';
+import { roleLabel } from '../model/role-label.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { CheckList } from './check-list.js';
 import { Choice } from './choice.js';
@@ -165,6 +167,21 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
             currencies={app.settings.currencies}
             onMade={(name) => d.add(appOps(app, 'rates', name, lang))}
           />
+        ) : null}
+        {Object.keys(app.roles).length ? (
+          <fieldset className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
+            <legend className="mb-1 text-sm font-medium">{t('studio.roleLabels', lang)}</legend>
+            {Object.entries(app.roles).map(([r, l]) => (
+              <label key={r} className={STACK}>
+                <span className="font-mono">{r}</span>
+                <Input
+                  defaultValue={l.label}
+                  placeholder={l.labelFallback || roleLabel(r)}
+                  onBlur={(e) => d.add(roleOps(app, r, e.target.value, lang))}
+                />
+              </label>
+            ))}
+          </fieldset>
         ) : null}
         <fieldset className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
           <legend className="mb-1 text-sm font-medium">{t('studio.company', lang)}</legend>

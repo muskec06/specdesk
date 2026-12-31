@@ -59,7 +59,7 @@ export function SendDialog(p: {
       if (e instanceof SourceError && e.issues.some((x) => x.code === 'DA004')) void q.refetch();
     },
   });
-  const lines = (e: Error) => sayProblems(e, lang, model.objects);
+  const lines = (e: Error) => sayProblems(e, lang, model);
   const set = (key: keyof typeof edit, v: string) => setEdit({ ...edit, [key]: v });
 
   let content;

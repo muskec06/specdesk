@@ -100,7 +100,7 @@ function LevelPage({
           {q.isError ? (
             <ErrorState
               lang={lang}
-              lines={sayProblems(q.error, lang, model.objects)}
+              lines={sayProblems(q.error, lang, model)}
               onRetry={() => void q.refetch()}
             />
           ) : (
@@ -323,7 +323,7 @@ export function TreePage({ def, view }: { def: ObjectDef; view: string }) {
     body = (
       <ErrorState
         lang={lang}
-        lines={sayProblems(top.error, lang, model.objects)}
+        lines={sayProblems(top.error, lang, model)}
         onRetry={() => void top.refetch()}
       />
     );

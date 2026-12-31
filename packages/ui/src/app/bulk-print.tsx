@@ -44,7 +44,7 @@ export function BulkPrint({ object, ids }: { object: string; ids: string[] }) {
       save(pdf, `${title}.${zpl ? 'zpl' : 'pdf'}`);
       setOpen(false);
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     }
     setBusy(false);
   }

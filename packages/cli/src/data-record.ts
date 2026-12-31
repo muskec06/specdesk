@@ -15,6 +15,7 @@ import {
   DataError,
   ensurePlatformSchema,
   formatQueryIssue,
+  HookFailure,
   loadHooks,
   parseQuery,
   ValidationError,
@@ -25,6 +26,7 @@ import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@
 import { SourceError } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
+import { issueWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
 
 export const RECORD_USAGE = [
@@ -301,15 +303,41 @@ export async function recordCommand(
       stderr: '',
     };
   };
+  const asked: { lang?: string } = {};
   try {
     return v.server !== undefined
       ? await act(atServer(v.server, token!, object))
-      : await onDatabase(dir, model, def, { ...v, files: v.files ?? env['FILES_DIR'] }, url, act);
+      : await onDatabase(
+          dir,
+          model,
+          def,
+          { ...v, files: v.files ?? env['FILES_DIR'] },
+          url,
+          act,
+          asked,
+        );
   } catch (e) {
-    if (e instanceof DataError || e instanceof ValidationError) return fail(e.format());
+    if (e instanceof HookFailure) return fail(e.message);
+    if (e instanceof DataError || e instanceof ValidationError)
+      return fail(`${e.format()}${inWords(model, e, asked.lang)}`);
     if (e instanceof Refused) return fail(e.message);
     throw e;
   }
+}
+
+/** For a person who chose another language than the one of the messages: the same in words. */
+function inWords(
+  model: SpecModel,
+  e: DataError | ValidationError,
+  lang: string | undefined,
+): string {
+  if (!lang || lang === 'en') return '';
+  const issues =
+    e instanceof ValidationError
+      ? e.issues
+      : [{ target: e.target, code: e.code, message: e.detail }];
+  const say = issueWords(model);
+  return issues.map((i) => `\n  ${lang}: ${say(i, lang) ?? i.message}`).join('');
 }
 
 async function onDatabase(
@@ -324,6 +352,7 @@ async function onDatabase(
   },
   url: string | undefined,
   act: (at: Where) => Promise<CliResult>,
+  asked: { lang?: string },
 ): Promise<CliResult> {
   const object = def.name;
   const parsed = (query: string): ListQuery => {
@@ -336,6 +365,7 @@ async function onDatabase(
     await ensurePlatformSchema(db);
     const ctx = await actingUser(createPlatform(db), v.user!, v.tenant);
     if (typeof ctx === 'string') return fail(ctx);
+    if (ctx.lang) asked.lang = ctx.lang;
     const records = createRecordService(db, model, { hooks: await loadHooks(dir, model) });
     return await act({
       get: (id) => records.get(ctx, object, id),

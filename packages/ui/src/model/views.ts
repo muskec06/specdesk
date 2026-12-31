@@ -1146,7 +1146,7 @@ export function listView(
                 : t('report.total', o.lang),
             ...(note && all ? { note } : {}),
             ...(page.totals_problem
-              ? { problem: sayIssue(page.totals_problem, o.lang, model.objects) }
+              ? { problem: sayIssue(page.totals_problem, o.lang, model) }
               : {}),
           },
         }
@@ -1500,7 +1500,7 @@ export function formView(
               sayIssue(
                 { target: object, code: BLOCKED[b.kind], message: b.message },
                 o.lang,
-                model.objects,
+                model,
               ),
             )
             .join(' ');
@@ -1508,18 +1508,16 @@ export function formView(
         const barred = extra.barred?.get(t.name);
         if (barred && m.allowed) {
           m.allowed = false;
-          m.reason = sayIssue(
-            { target: object, code: 'DV031', message: barred },
-            o.lang,
-            model.objects,
-          );
+          m.reason = sayIssue({ target: object, code: 'DV031', message: barred }, o.lang, model);
         }
         const state = extra.approvals?.get(t.name);
         if (state && m.allowed && state.blocked) {
           m.allowed = false;
           m.reason = state.mine
             ? tr('approval.mine', o.lang)
-            : tr('approval.waits', o.lang, { roles: state.missing.map(roleLabel).join(', ') });
+            : tr('approval.waits', o.lang, {
+                roles: state.missing.map((r) => roleLabel(r, model.app, o.lang)).join(', '),
+              });
         }
         return m;
       });
@@ -1532,7 +1530,7 @@ export function formView(
             label: label(t.label, o.lang),
             have: state.have,
             need: state.need,
-            text: approvalText(state, o, fmt),
+            text: approvalText(state, o, fmt, model),
           });
         for (const p of extra.behalf?.get(t.name) ?? [])
           vm.transitions.push({
@@ -1558,7 +1556,12 @@ export function formView(
 type GivenApprovals = ApprovalState & { blocked: boolean };
 
 /** Who approved, and who is still needed: "1 of 2 · Ada (24 Dec) · waits for: director". */
-function approvalText(s: ApprovalState, o: ViewOptions, fmt: ReturnType<typeof fmtOf>): string {
+function approvalText(
+  s: ApprovalState,
+  o: ViewOptions,
+  fmt: ReturnType<typeof fmtOf>,
+  model: SpecModel,
+): string {
   const at: Field = { name: 'at', type: 'datetime', label: {}, required: false } as Field;
   return [
     tr('approval.count', o.lang, { have: String(s.have), need: String(s.need) }),
@@ -1567,7 +1570,11 @@ function approvalText(s: ApprovalState, o: ViewOptions, fmt: ReturnType<typeof f
         `${g.user.name ?? g.user.email}${g.for ? ` ${tr('approval.for', o.lang, { person: g.for.name ?? g.for.email })}` : ''} (${formatValue(at, g.at, fmt)})`,
     ),
     ...(s.missing.length
-      ? [tr('approval.waits', o.lang, { roles: s.missing.map(roleLabel).join(', ') })]
+      ? [
+          tr('approval.waits', o.lang, {
+            roles: s.missing.map((r) => roleLabel(r, model.app, o.lang)).join(', '),
+          }),
+        ]
       : []),
   ].join(' · ');
 }

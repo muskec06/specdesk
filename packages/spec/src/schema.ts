@@ -461,6 +461,8 @@ export const appSchema = z.strictObject({
   label: label.optional(),
   description: z.string().optional(),
   roles: z.array(name).optional(),
+  /** What people read for a role, by its name (D-376). */
+  role_labels: z.record(name, label).optional(),
   /** App packages (D-125): '<name>@<range>' or a relative path to a package folder. */
   use: z.array(z.string().min(1)).optional(),
   currency: z

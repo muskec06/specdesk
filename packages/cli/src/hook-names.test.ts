@@ -29,7 +29,7 @@ const PLAIN = "import type { HookContext, HookDoc } from '@specdesk/core';\n";
 const hook = (body: string, head = PLAIN, args = 'ctx: HookContext, doc: HookDoc') =>
   `${head}export async function f(${args}): Promise<void> {\n${body}\n}\n`;
 /** `<line> <message>[ (hint)]` of each warning. */
-async function told(text: string, file = 'loan.ts'): Promise<string[]> {
+async function told(text: string, file = 'loan.ts', code = 'HK005'): Promise<string[]> {
   mkdirSync(join(dir, 'hooks'), { recursive: true });
   writeFileSync(join(dir, 'hooks', file), text);
   const r = await run(['check', dir, '--json']);
@@ -38,10 +38,9 @@ async function told(text: string, file = 'loan.ts'): Promise<string[]> {
     warnings?: { line: number; code: string; message: string; hint: string }[];
   };
   expect(out.ok).toBe(true);
-  return (out.warnings ?? []).map((w) => {
-    expect(w.code).toBe('HK005');
-    return `${w.line} ${w.message}${w.hint.startsWith('did') ? ` (${w.hint})` : ''}`;
-  });
+  return (out.warnings ?? [])
+    .filter((w) => w.code === code)
+    .map((w) => `${w.line} ${w.message}${w.hint.startsWith('did') ? ` (${w.hint})` : ''}`);
 }
 
 describe('names in hooks', () => {
@@ -127,10 +126,27 @@ describe('names in hooks', () => {
     ]);
   });
 
+  it('tells what a hook says in one language of two', async () => {
+    expect(
+      await told(
+        hook(`  if (doc.fee) ctx.fail('fee', 'XX001', 'no fee yet');
+  if (doc.due) ctx.fail('due', 'XX001', { en: 'no', tr: 'olmaz' });
+  await ctx.notify({ role: 'desk' }, { en: \`Lent \${doc.id}\` });
+  const text = 'worked out';
+  await ctx.notify({ role: 'desk' }, text);`),
+        'loan.ts',
+        'IN001',
+      ),
+    ).toEqual([
+      "3 the text of ctx.fail has no 'tr' text",
+      "5 the text of ctx.notify has no 'tr' text",
+    ]);
+  });
+
   it('finds nothing in the examples', async () => {
     for (const app of ['purchasing', 'helpdesk']) {
       const r = await run(['check', join(REPO, 'examples', app)]);
-      expect(r.stdout).not.toContain('HK005');
+      expect(r.stdout).not.toMatch(/HK005|IN001/);
     }
   });
 

@@ -9,7 +9,8 @@ The whole spec language on one page, as `specdesk schema` and `specdesk schema v
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, use, currency: EUR, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
+app.yaml: app*, label, description, roles, role_labels, use, currency: EUR, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals
+app.yaml role_labels: {<role>: {en, tr}}: what people read for a role
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC); paper: Letter (default A4)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days; default never>

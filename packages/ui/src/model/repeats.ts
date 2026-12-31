@@ -108,7 +108,7 @@ export async function loadRepeats(
         .filter(Boolean)
         .join(' · '),
       ...(r.problem
-        ? { problem: t('repeat.problem', lang, { why: sayStored(r.problem, lang, model.objects) }) }
+        ? { problem: t('repeat.problem', lang, { why: sayStored(r.problem, lang, model) }) }
         : {}),
       ...(r.last_id ? { lastId: r.last_id } : {}),
     })),

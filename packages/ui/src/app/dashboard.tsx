@@ -499,7 +499,7 @@ function BlockView({ b }: { b: BlockModel }) {
         <ErrorState
           lang={lang}
           title={b.label}
-          lines={b.lines.map((l) => sayErrorLine(l, model.objects, lang))}
+          lines={b.lines.map((l) => sayErrorLine(l, model, lang))}
         />
       );
     case 'timeline':
@@ -739,7 +739,7 @@ export function DashboardPage({ page }: { page: PageDef }) {
     return (
       <ErrorState
         lang={lang}
-        lines={sayProblems(q.error, lang, model.objects)}
+        lines={sayProblems(q.error, lang, model)}
         onRetry={() => void q.refetch()}
       />
     );

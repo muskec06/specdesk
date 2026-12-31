@@ -197,7 +197,7 @@ export function Comments({
       await client.invalidateQueries({ queryKey: key });
       await client.invalidateQueries({ queryKey: ['activity', object, id] });
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
     }
@@ -226,7 +226,7 @@ export function Comments({
       </h2>
       {list.isPending ? <Spinner size="sm" label={t('comments.title', lang)} /> : null}
       {list.isError ? (
-        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model.objects)} />
+        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model)} />
       ) : null}
       {list.isSuccess && !items.length ? (
         <p className="text-sm text-muted">{t('comments.empty', lang)}</p>

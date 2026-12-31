@@ -663,6 +663,17 @@ moved; the history of each record says so
 $ specdesk db apply .
 ```
 
+The records and the spec can go in one step, all or nothing. A state may become a tick, and a new required field gets its value for
+the records there (without one `db plan` and `db apply` stop with MG016):
+
+```text
+$ specdesk db plan . --move repair.status:waiting=in_work,parts_due=true --fill repair.shop=Main
+$ specdesk db apply . --move repair.status:waiting=in_work,parts_due=true --fill repair.shop=Main --user ann@example.com
+```
+
+`db plan` with them does the change and takes it back, so it finds what `apply` would find; on a large database at a quiet hour.
+`db move` sets other fields of the same records with `--set <field>=<value>`, where the database has them already.
+
 - The same holds for an option taken out of any other choice, also in a row of a table (`order.lines.unit`). `--dry-run` counts and
   writes nothing. Several go at once: `a=b c=b`.
 - It is for all organisations of the database, all or nothing. Steps, hooks, notices and emails do not run. Formulas,
@@ -873,7 +884,12 @@ specdesk i18n import my-app tr.csv --lang tr
 - `subject` and `text` of the [emails an object sends](email.md#emails-that-go-by-themselves) are among them too.
 - The history of a record says a step or an option that has gone from the app by the last label it had, in the language of who
   reads. What went before version 0.3.0 is said by its name.
-- Not in it: names of roles, and the texts of packages. An option that is a number or a currency needs no label.
+- `role_labels: { front_desk: { en: Front desk, tr: Banko } }` in app.yaml says what people read for a role, on the People screen,
+  in refusals and in approvals. Without one it is the name in words, "Front desk". They are among the texts too.
+- Who chose a language is refused in it: by the screens, by a hook with a text for each, and by the API, whose errors have a `text` for
+  people beside the `message`. A program that calls it for somebody else sends `Accept-Language`.
+- `check` also names what a hook says in one of the languages only: `ctx.fail` and `ctx.notify` take `{ en: '...', tr: '...' }`.
+- Not in it: the texts of packages. An option that is a number or a currency needs no label.
 
 ## Time zone
 

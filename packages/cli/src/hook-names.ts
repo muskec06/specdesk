@@ -114,6 +114,7 @@ export function checkHookNames(
   for (const file of files) {
     const source = program.getSourceFile(file);
     if (!source) continue;
+    out.push(...oneLanguage(source, file, model.app.languages ?? []));
     const typed = /\bfrom\s*['"]\.\/_types\b/.test(source.text);
     for (const d of program.getSemanticDiagnostics(source)) {
       if (d.start === undefined || NOT_HERE.has(d.code)) continue;
@@ -131,6 +132,41 @@ export function checkHookNames(
       });
     }
   }
+  return out;
+}
+
+/** IN001 for what a hook says to people in some languages of the app only (faz-39/02b). */
+function oneLanguage(source: ts.SourceFile, file: string, langs: readonly string[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  if (langs.length < 2) return out;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const call = node.expression.name.text;
+      const text = node.arguments[call === 'fail' ? 2 : call === 'notify' ? 1 : -1];
+      const said =
+        text && ts.isObjectLiteralExpression(text)
+          ? text.properties.every((p) => ts.isPropertyAssignment(p))
+            ? text.properties.map((p) => p.name!.getText(source).replace(/['"]/g, ''))
+            : langs
+          : text && (ts.isStringLiteralLike(text) || ts.isTemplateExpression(text))
+            ? langs.slice(0, 1)
+            : langs;
+      const missing = langs.filter((l) => !said.includes(l));
+      if (missing.length) {
+        const at = source.getLineAndCharacterOfPosition(text!.getStart(source));
+        out.push({
+          file,
+          line: at.line + 1,
+          col: at.character + 1,
+          code: 'IN001',
+          message: `the text of ctx.${call} has no '${missing.join("', '")}' text`,
+          hint: `write one for each language: { ${langs.map((l) => `${l}: '...'`).join(', ')} }`,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return out;
 }
 

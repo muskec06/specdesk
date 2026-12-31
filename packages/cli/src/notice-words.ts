@@ -14,4 +14,4 @@ export const noticeWords = (model: SpecModel): NoticeWords => ({
 export const issueWords =
   (model: SpecModel): IssueWords =>
   (issue, lang) =>
-    sayIssue(issue, lang === 'tr' ? 'tr' : 'en', model.objects);
+    sayIssue(issue, lang === 'tr' ? 'tr' : 'en', model);

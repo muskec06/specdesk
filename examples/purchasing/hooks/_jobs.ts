@@ -17,7 +17,10 @@ export async function flag_overdue(ctx: JobContext<Objects>): Promise<void> {
   for (const po of late.rows)
     await ctx.notify(
       { role: 'buyer' },
-      `${po.record_name} is past its delivery date (${po.delivery_date})`,
+      {
+        en: `${po.record_name} is past its delivery date (${po.delivery_date})`,
+        tr: `${po.record_name} teslim tarihini geçti (${po.delivery_date})`,
+      },
       { object: 'purchase_order', id: po.id },
     );
 }

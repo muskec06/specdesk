@@ -24,7 +24,7 @@ import {
   type SlashOrder,
 } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
-import { TOTAL_LABELS } from './export.js';
+import { RECORD_HEADING, TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -215,7 +215,8 @@ function columnField(def: ObjectDef, header: string): Field | 'record_name' | un
   if (h === 'record_name') return 'record_name';
   return (
     def.fields.find((f) => f.name === h) ??
-    def.fields.find((f) => Object.values(f.label).some((l) => norm(l) === h))
+    def.fields.find((f) => Object.values(f.label).some((l) => norm(l) === h)) ??
+    (Object.values(RECORD_HEADING).some((l) => norm(l) === h) ? 'record_name' : undefined)
   );
 }
 

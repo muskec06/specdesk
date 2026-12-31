@@ -64,7 +64,7 @@ export function FromSheet() {
       setFound(objects);
       setDrafts(draftObjects(objects));
     } catch (e) {
-      setErrors(sayProblems(e, lang, model.objects));
+      setErrors(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function FromSheet() {
       await reloadModel();
       await bring(names);
     } catch (e) {
-      setErrors(sayProblems(e, lang, model.objects));
+      setErrors(sayProblems(e, lang, model));
     } finally {
       await client.invalidateQueries();
       setBusy(false);

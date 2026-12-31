@@ -17,7 +17,7 @@ import { useZone } from './zone.js';
 const EVERYBODY = '*';
 
 export function SignInRulesButton({ roles }: { roles: string[] }) {
-  const { source, me, lang, reload } = useApp();
+  const { source, model, me, lang, reload } = useApp();
   const client = useQueryClient();
   const id = useId();
   const [draft, setDraft] = useState<{ roles: string[]; mail: boolean }>();
@@ -35,7 +35,8 @@ export function SignInRulesButton({ roles }: { roles: string[] }) {
   const now = q.data;
   const words = now.roles.includes(EVERYBODY)
     ? t('account.everybody', lang)
-    : now.roles.map(roleLabel).join(', ') || t('account.policyNone', lang);
+    : now.roles.map((r) => roleLabel(r, model.app, lang)).join(', ') ||
+      t('account.policyNone', lang);
   const all = draft?.roles.includes(EVERYBODY) ?? false;
   const self =
     me.second_step?.on === false &&
@@ -110,7 +111,7 @@ export function SignInRulesButton({ roles }: { roles: string[] }) {
               <legend className="pb-1 text-sm font-medium">{t('account.policyTitle', lang)}</legend>
               <p className="pb-1 text-sm text-muted">{t('account.policyText', lang)}</p>
               {roleBox(EVERYBODY, t('account.everybody', lang))}
-              {roles.map((r) => roleBox(r, roleLabel(r), all))}
+              {roles.map((r) => roleBox(r, roleLabel(r, model.app, lang), all))}
               {self ? <p className="text-sm">{t('account.policySelf', lang)}</p> : null}
             </fieldset>
           ) : null}

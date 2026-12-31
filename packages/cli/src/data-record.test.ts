@@ -99,6 +99,22 @@ describe('specdesk data transition and attach', () => {
     expect((await write('insert')).stderr).toMatch(/data insert needs <dir> <object> --values/);
   }, 60_000);
 
+  it('refuses in the language the person chose as well (faz-39/02b)', async () => {
+    const add = () => dataCommand(['insert', APP, 'fault', '--values', '{}', ...chief], {});
+    expect((await add()).stderr).not.toContain('tr:');
+    const pg = await createPgliteDb(data);
+    const pf = createPlatform(pg);
+    const cy = (await pf.findUserByEmail('cy@x.test'))!;
+    await pf.setUserLang(cy.id, 'tr');
+    await pg.close();
+    const said = (await add()).stderr;
+    expect(said).toMatch(/fault\.title DV001/);
+    expect(said).toContain('\n  tr: Lütfen doldurun.');
+    const again = await createPgliteDb(data);
+    await createPlatform(again).setUserLang(cy.id, 'en');
+    await again.close();
+  });
+
   it('puts a file on a record', async () => {
     const attach = (...more: string[]) =>
       dataCommand(['attach', APP, 'machine', machine, ...more, ...chief], {});

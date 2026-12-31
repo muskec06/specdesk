@@ -2,6 +2,9 @@ app: quotes
 label: { en: Quotes, tr: Teklifler }
 description: Reference app - quotes to customers in three currencies, summed in one.
 roles: [sales, manager]
+role_labels:
+  sales: { en: Sales, tr: Satış }
+  manager: { en: Manager, tr: Yönetici }
 languages: [en, tr]
 # Quotes are in euros, dollars or pounds; sums over them are in euros (docs/site/concepts.md).
 currency: EUR

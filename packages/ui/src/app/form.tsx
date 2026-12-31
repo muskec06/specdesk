@@ -664,7 +664,7 @@ export function FormPage({
     return (
       <ErrorState
         lang={lang}
-        lines={sayProblems(e, lang, model.objects)}
+        lines={sayProblems(e, lang, model)}
         onRetry={() => void data.refetch()}
       />
     );
@@ -828,7 +828,7 @@ export function FormPage({
           <FieldEditor
             object={object}
             record={asTyped()}
-            said={f.error && sayError(f.error, lang, model.objects, `${object}.${f.name}`)}
+            said={f.error && sayError(f.error, lang, model, `${object}.${f.name}`)}
             id={`f-${f.name}`}
             field={fdef}
             label={f.label}
@@ -852,7 +852,7 @@ export function FormPage({
         ) : null}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">
-            {sayError(f.error, lang, model.objects, `${object}.${f.name}`)}
+            {sayError(f.error, lang, model, `${object}.${f.name}`)}
           </p>
         ) : null}
       </div>
@@ -1080,7 +1080,7 @@ export function FormPage({
               {vm.errors.length ? (
                 <ErrorState
                   lang={lang}
-                  lines={vm.errors.map((e) => sayErrorLine(e, model.objects, lang))}
+                  lines={vm.errors.map((e) => sayErrorLine(e, model, lang))}
                 />
               ) : null}
               <Sections vm={vm} field={field} tab={tab} onTab={setTab} />

@@ -28,7 +28,7 @@ export function WorkPage() {
     try {
       await source.updateAssignment!(a.object, a.recordId, a.id, { done: true });
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(undefined);
       for (const key of [
@@ -45,9 +45,7 @@ export function WorkPage() {
     <section className="flex max-w-3xl flex-col gap-6">
       <h1 className="text-xl font-semibold">{t('work.title', lang)}</h1>
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
-      {q.isError ? (
-        <ErrorState lang={lang} lines={sayProblems(q.error, lang, model.objects)} />
-      ) : null}
+      {q.isError ? <ErrorState lang={lang} lines={sayProblems(q.error, lang, model)} /> : null}
       {error ? <ErrorState lang={lang} lines={error} /> : null}
       {vm &&
       !vm.assignments.length &&

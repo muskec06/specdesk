@@ -34,7 +34,7 @@ interface Fresh {
 }
 
 export function PeoplePage() {
-  const { source, me, lang, reload } = useApp();
+  const { source, model, me, lang, reload } = useApp();
   const client = useQueryClient();
   const phone = usePhone();
   const [fresh, setFresh] = useState<Fresh>();
@@ -60,7 +60,7 @@ export function PeoplePage() {
     );
   const api = source.people;
   const data = q.data;
-  const vm = peopleView(data, lang);
+  const vm = peopleView(data, lang, model.app);
   const chosen = typeof open === 'object' ? data.people.find((p) => p.id === open.id) : undefined;
   const nameOf = (p: PersonItem) => p.full_name ?? p.email;
 
@@ -371,6 +371,7 @@ function RoleBoxes({
   lang: Lang;
 }) {
   const id = useId();
+  const { model } = useApp();
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-1 text-sm">{t('people.col.roles', lang)}</legend>
@@ -386,7 +387,7 @@ function RoleBoxes({
             />
           </span>
           <label htmlFor={`${id}-${r}`}>
-            {roleLabel(r)}
+            {roleLabel(r, model.app, lang)}
             {r === 'admin' ? (
               <span className="block text-xs text-muted">{t('people.adminHint', lang)}</span>
             ) : null}
@@ -538,7 +539,7 @@ function HistoryDialog({
   lang: Lang;
   onClose: () => void;
 }) {
-  const { source } = useApp();
+  const { source, model } = useApp();
   const q = useQuery({
     queryKey: ['people', 'history', person.id],
     queryFn: () => source.people!.history(person.id),
@@ -558,7 +559,7 @@ function HistoryDialog({
         <ErrorState lang={lang} lines={[peopleError(q.error, lang)]} />
       ) : (
         <ol className="flex flex-col gap-3 text-sm">
-          {personHistory(q.data, people, lang).map((e) => (
+          {personHistory(q.data, people, lang, model.app).map((e) => (
             <li key={e.id}>
               <p>{e.what}</p>
               <p className="text-xs text-muted">

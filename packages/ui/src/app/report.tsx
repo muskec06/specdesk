@@ -56,7 +56,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
     body = (
       <ErrorState
         lang={lang}
-        lines={sayProblems(q.error, lang, model.objects)}
+        lines={sayProblems(q.error, lang, model)}
         onRetry={() => void q.refetch()}
       />
     );

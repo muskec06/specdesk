@@ -39,6 +39,8 @@ export interface AppSettings extends LabelText {
   /** Text by key, '' when unset; `offline` as days. */
   settings: Record<AppSetting, string>;
   company: Record<CompanySetting, string>;
+  /** What people read for each role (D-376). */
+  roles: Record<string, LabelText>;
 }
 
 const text = (n: unknown): string =>
@@ -50,11 +52,13 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
   const get = (k: string) => doc.get(k, true);
   const off = get('offline');
   const company = get('company');
+  const names = get('role_labels');
+  const roles = list(get('roles'));
   return {
     ...labelText(get('label'), lang),
     settings: {
       description: text(get('description')),
-      roles: list(get('roles')),
+      roles,
       languages: list(get('languages')),
       currency: text(get('currency')),
       currencies: list(get('currencies')),
@@ -71,7 +75,22 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
     company: Object.fromEntries(
       COMPANY_SETTINGS.map((k) => [k, isMap(company) ? text(company.get(k, true)) : '']),
     ) as Record<CompanySetting, string>,
+    roles: Object.fromEntries(
+      (roles ? roles.split(', ') : []).map((r) => [
+        r,
+        labelText(isMap(names) ? names.get(r, true) : undefined, lang),
+      ]),
+    ),
   };
+}
+
+/** Ops for what people read for a role; the last label takes the key with it. */
+export function roleOps(cur: AppSettings, role: string, value: string, lang: Lang): PatchOp[] {
+  const named = Object.keys(cur.roles).filter((r) => cur.roles[r]!.labelFallback);
+  const own = cur.roles[role]!;
+  if (!value.trim() && named.length === 1 && named[0] === role && own.label === own.labelFallback)
+    return [{ at: 'role_labels', remove: true }];
+  return labelOps(`role_labels.${role}`, own, value, lang);
 }
 
 /** Ops for one setting ('' removes it), or a one-line problem. */
@@ -86,7 +105,15 @@ export function appOps(
   if (key === 'roles' || key === 'languages') {
     const items = [...new Set(v.split(/[\s,|]+/).filter(Boolean))];
     if (items.join(', ') === cur.settings[key]) return [];
-    return [items.length ? { at: key, set: items } : { at: key, remove: true }];
+    // A label of a role that is gone would be refused.
+    const gone =
+      key === 'roles'
+        ? Object.keys(cur.roles).filter((r) => cur.roles[r]!.labelFallback && !items.includes(r))
+        : [];
+    return [
+      items.length ? { at: key, set: items } : { at: key, remove: true },
+      ...gone.map((r) => ({ at: `role_labels.${r}`, remove: true as const })),
+    ];
   }
   if (key === 'currencies') {
     const items = [

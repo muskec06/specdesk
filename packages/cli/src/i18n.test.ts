@@ -29,7 +29,7 @@ describe('specdesk check warnings', () => {
     expect(r.code).toBe(0);
     const lines = r.stdout.split('\n').filter((l) => !l.startsWith('  '));
     expect(lines.map((l) => l.replace(`${dir}/`, ''))).toEqual([
-      "app.yaml:3 IN002 3 names have no label, so none in 'tr': 3 in objects/book.yaml",
+      "app.yaml:3 IN002 4 names have no label, so none in 'tr': 3 in objects/book.yaml, 1 in app.yaml",
       "objects/book.yaml:2 IN001 label has no 'tr' text",
       "objects/book.yaml:5 IN001 shelf.label has no 'tr' text",
       "objects/book.yaml:18 IN001 notify.title has no 'tr' text",
@@ -73,6 +73,7 @@ describe('specdesk i18n', () => {
     const missing = await run(['i18n', 'export', dir, '--lang', 'tr', '--missing']);
     expect(missing.stdout.split('\n')).toEqual([
       'key,source,translation',
+      'app.yaml#role_labels.librarian,Librarian,',
       'objects/book.yaml#label,Book,',
       'objects/book.yaml#fields.shelf.label,Shelf,',
       'objects/book.yaml#workflow.transitions.close.notify.0.title,{record_name} closed,',
@@ -83,7 +84,7 @@ describe('specdesk i18n', () => {
     ]);
     const out = join(dir, 'out.csv');
     expect((await run(['i18n', 'export', dir, '--lang', 'tr', '--out', out])).stdout).toBe(
-      `wrote ${out}: 12 text(s), tr`,
+      `wrote ${out}: 13 text(s), tr`,
     );
   });
 
@@ -96,10 +97,10 @@ describe('specdesk i18n', () => {
       'views/book.yaml#views.card.footer,Thanks,"Sağ olun, iyi okumalar"',
     );
     const dry = await run(['i18n', 'import', dir, file, '--lang', 'tr', '--dry-run']);
-    expect(dry.stdout).toBe('i18n tr: would write 4 text(s) in 2 file(s); 3 still missing');
+    expect(dry.stdout).toBe('i18n tr: would write 4 text(s) in 2 file(s); 4 still missing');
     expect(readFileSync(join(dir, 'objects/book.yaml'), 'utf8')).toContain('label: Book');
     const r = await run(['i18n', 'import', dir, file, '--lang', 'tr']);
-    expect(r.stdout).toBe('i18n tr: wrote 4 text(s) in 2 file(s); 3 still missing');
+    expect(r.stdout).toBe('i18n tr: wrote 4 text(s) in 2 file(s); 4 still missing');
     const book = readFileSync(join(dir, 'objects/book.yaml'), 'utf8');
     expect(book).toContain('label: { en: Book, tr: Kitap }');
     expect(book).toContain('title: { en: "{record_name} closed", tr: "{record_name} kapandı" }');
@@ -142,6 +143,8 @@ describe('specdesk i18n', () => {
 /** A lift service whose names have no label: the words a translator has to see (faz-37/01). */
 const LIFTS = fileURLToPath(new URL('../fixtures/lifts', import.meta.url));
 const WORDS: Record<string, string> = {
+  Technician: 'Teknisyen',
+  Office: 'Ofis',
   Lifts: 'Asansörler',
   'Motor Current': 'Motor akımı',
   Building: 'Bina',

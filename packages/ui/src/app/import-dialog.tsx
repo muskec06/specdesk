@@ -118,7 +118,7 @@ export function ImportDialog({
     } catch (e) {
       if (mine !== turn.current) return;
       setCheck(undefined);
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       if (mine === turn.current) setBusy(false);
     }
@@ -359,7 +359,7 @@ function Check({
             {result.issues.map((s, i) => (
               <li key={i}>
                 {t('import.line', lang, { line: s.line })} · {fieldLabel(def, s.target, lang)} ·{' '}
-                {sayIssue({ ...s, target: `${def.name}.${s.target}` }, lang, model.objects)}
+                {sayIssue({ ...s, target: `${def.name}.${s.target}` }, lang, model)}
               </li>
             ))}
           </ul>

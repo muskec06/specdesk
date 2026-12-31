@@ -51,7 +51,7 @@ export function SavedFilters({
         onReset?.();
         return refresh();
       })
-      .catch((err: unknown) => setError(sayProblem(err, lang, model.objects)));
+      .catch((err: unknown) => setError(sayProblem(err, lang, model)));
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -64,7 +64,7 @@ export function SavedFilters({
       setError(undefined);
       await refresh();
     } catch (err) {
-      setError(sayProblem(err, lang, model.objects));
+      setError(sayProblem(err, lang, model));
     }
   }
 

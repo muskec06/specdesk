@@ -96,7 +96,7 @@ export function CalendarFeedButton(p: { object: string; view: string; query: str
           ) : null}
           {error ? (
             <p role="alert" className="text-danger">
-              {sayProblem(error, lang, model.objects)}
+              {sayProblem(error, lang, model)}
             </p>
           ) : null}
           {q.data?.length ? (

@@ -69,7 +69,7 @@ export function MasterDetailPage({
     list = (
       <ErrorState
         lang={lang}
-        lines={sayProblems(q.error, lang, model.objects)}
+        lines={sayProblems(q.error, lang, model)}
         onRetry={() => void q.refetch()}
       />
     );

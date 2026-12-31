@@ -29,7 +29,7 @@ export function useDecide() {
       await f();
       return true;
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
       return false;
     } finally {
       setBusy(false);
@@ -51,7 +51,7 @@ export function useDecide() {
         await f(p.id);
         done++;
       } catch (e) {
-        failed.push(`${p.title}: ${sayProblems(e, lang, model.objects).join(' ')}`);
+        failed.push(`${p.title}: ${sayProblems(e, lang, model).join(' ')}`);
       }
     }
     setBusy(false);
@@ -349,9 +349,7 @@ export function ProposalsPage() {
       ) : null}
       {d.error && !rejecting ? <ErrorState lang={lang} lines={d.error} /> : null}
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
-      {q.isError ? (
-        <ErrorState lang={lang} lines={sayProblems(q.error, lang, model.objects)} />
-      ) : null}
+      {q.isError ? <ErrorState lang={lang} lines={sayProblems(q.error, lang, model)} /> : null}
       {q.isSuccess && !items.length ? <p className="text-sm text-muted">{q.data.empty}</p> : null}
       <ol className="flex flex-col gap-3" aria-label={t('proposals.title', lang)}>
         {items.map((p, i) => (

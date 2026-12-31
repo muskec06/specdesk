@@ -516,7 +516,7 @@ export async function renderCommand(
     if (object === 'admin' && id === 'people' && !more.length) {
       const people = createPeople(db, { model: spec });
       const data = { people: await people.list(ctx.tenantId!), roles: people.roles, links: true };
-      return { code: 0, stdout: renderPeople(peopleView(data, lang)), stderr: '' };
+      return { code: 0, stdout: renderPeople(peopleView(data, lang, model.app)), stderr: '' };
     }
     if (object === 'admin' && id === 'organisation' && !more.length) {
       const own = await createOrganisations(db).get(ctx.tenantId!);

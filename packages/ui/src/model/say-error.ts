@@ -7,14 +7,19 @@
 import type { Field, I18nText, ObjectDef } from '@specdesk/spec';
 import { label, LOCALES, t, type Lang, type MessageKey } from '../i18n.js';
 import { parseFilters } from './filters.js';
-import { roleLabel } from './role-label.js';
+import { roleLabel, type RoleNames } from './role-label.js';
 import { NOT_KEPT, SourceError, type ApiIssue } from './source.js';
 
 type Objects = readonly ObjectDef[];
+/** What the words come from: the spec, or its objects alone, which know no names of roles. */
+export type Spec = Objects | { objects: Objects; app?: RoleNames };
+const parts = (s: Spec): { objects: Objects; app?: RoleNames } =>
+  'objects' in s ? s : { objects: s };
 type Problem = Pick<ApiIssue, 'target' | 'code' | 'message'>;
 interface At {
   lang: Lang;
   objects: Objects;
+  app?: RoleNames;
   target: string;
 }
 type Rule = [RegExp, (g: string[], at: At) => string];
@@ -56,7 +61,7 @@ const optionName = (field: Field | undefined, value: string, at: At): string => 
 };
 /** `a, b` or `a or b` → `A or B`. */
 const roleNames = (text: string, at: At): string => {
-  const names = text.split(/, | or | and /).map(roleLabel);
+  const names = text.split(/, | or | and /).map((r) => roleLabel(r, at.app, at.lang));
   return new Intl.ListFormat(at.lang, { type: 'disjunction' }).format(names);
 };
 const stateOf = (value: string, at: At) => {
@@ -522,8 +527,8 @@ const dayName = (day: string, lang: Lang) =>
 export const saidCodes = (): string[] => Object.keys(RULES);
 
 /** One problem in words, without saying where; a hook's own message stays as it is. */
-export function sayIssue(i: Problem, lang: Lang, objects: Objects = []): string {
-  const at: At = { lang, objects, target: i.target };
+export function sayIssue(i: Problem, lang: Lang, spec: Spec = []): string {
+  const at: At = { lang, ...parts(spec), target: i.target };
   // A long value of somebody else must not keep the page busy.
   const message = i.message.slice(0, LONGEST);
   for (const [when, words] of RULES[i.code] ?? []) {
@@ -534,8 +539,8 @@ export function sayIssue(i: Problem, lang: Lang, objects: Objects = []): string 
 }
 
 /** The field and row a problem is about, as `Items, row 1, Quantity`; '' for the whole record. */
-export function sayPlace(target: string, lang: Lang, objects: Objects): string {
-  const { fields, row } = placeOf({ lang, objects, target });
+export function sayPlace(target: string, lang: Lang, spec: Spec): string {
+  const { fields, row } = placeOf({ lang, ...parts(spec), target });
   const [f, sub] = fields.map((x) => label(x.label, lang));
   return [f, row === undefined ? undefined : t('error.row', lang, { n: row }), sub]
     .filter(Boolean)
@@ -545,28 +550,28 @@ export function sayPlace(target: string, lang: Lang, objects: Objects): string {
 /** Problems that name their field themselves. */
 const NAMED = new Set(['DV015', 'DV016', 'DV017', 'DV027', 'DV031', 'PE001']);
 
-export function sayIssueAt(i: Problem, lang: Lang, objects: Objects = []): string {
-  const where = NAMED.has(i.code) ? '' : sayPlace(i.target, lang, objects);
-  const said = sayIssue(i, lang, objects);
+export function sayIssueAt(i: Problem, lang: Lang, spec: Spec = []): string {
+  const where = NAMED.has(i.code) ? '' : sayPlace(i.target, lang, spec);
+  const said = sayIssue(i, lang, spec);
   return where ? `${where}: ${said}` : said;
 }
 
 /** `DV004 'qty' is 0, min 1` at a field → `At least 1.` */
-export function sayError(error: string, lang: Lang, objects: Objects = [], target = ''): string {
+export function sayError(error: string, lang: Lang, spec: Spec = [], target = ''): string {
   const m = /^([A-Z]{2}\d{3}|HTTP) ([^]*)$/.exec(error);
-  return m ? sayIssue({ target, code: m[1]!, message: m[2]! }, lang, objects) : error;
+  return m ? sayIssue({ target, code: m[1]!, message: m[2]! }, lang, spec) : error;
 }
 
 /** A line of a box: `order.lines[0].qty DV001 …` → `Items, row 1, Quantity: …`. */
-export function sayErrorLine(line: string, objects: Objects, lang: Lang): string {
+export function sayErrorLine(line: string, spec: Spec, lang: Lang): string {
   const m = /^(\S+) ([A-Z]{2}\d{3}|HTTP) ([^]*)$/.exec(line);
   // `ErrorState` has words and a link of its own for a missing exchange rate.
   if (!m || m[2] === 'DA016') return line;
-  return sayIssueAt({ target: m[1]!, code: m[2]!, message: m[3]! }, lang, objects);
+  return sayIssueAt({ target: m[1]!, code: m[2]!, message: m[3]! }, lang, spec);
 }
 
 /** Whatever went wrong, as the lines of an `ErrorState`. */
-export function sayProblems(e: unknown, lang: Lang, objects: Objects = []): string[] {
+export function sayProblems(e: unknown, lang: Lang, spec: Spec = []): string[] {
   // Not from the server: a fault of the page itself, which only its console can explain.
   if (!(e instanceof SourceError)) return [t('say.again', lang)];
   if (e.issues.some((i) => i.code === NOT_KEPT)) return [NOT_KEPT];
@@ -574,16 +579,16 @@ export function sayProblems(e: unknown, lang: Lang, objects: Objects = []): stri
   if (e.status === 507) return [t('say.noRoom', lang)];
   if (e.status >= 500 || !e.issues.length)
     return [t(e.status >= 500 ? 'say.server' : 'say.again', lang)];
-  return [...new Set(e.lines().map((l) => sayErrorLine(l, objects, lang)))];
+  return [...new Set(e.lines().map((l) => sayErrorLine(l, spec, lang)))];
 }
 
 /** The same in one line, for a notice. */
-export function sayProblem(e: unknown, lang: Lang, objects: Objects = []): string {
+export function sayProblem(e: unknown, lang: Lang, spec: Spec = []): string {
   if (e instanceof SourceError && e.issues.some((i) => i.code === NOT_KEPT))
     return t('offline.notKept', lang);
   if (e instanceof SourceError && e.issues[0]?.code === 'DA016')
-    return sayIssue(e.issues[0], lang, objects);
-  return sayProblems(e, lang, objects).join(' ');
+    return sayIssue(e.issues[0], lang, spec);
+  return sayProblems(e, lang, spec).join(' ');
 }
 
 /** The titles the platform itself gives notifications; what a hook wrote stays. */
@@ -620,13 +625,13 @@ const someone = (who: string, lang: Lang) => (who === 'Someone' ? t('notice.some
 const dueText = (day: string | undefined, lang: Lang) =>
   day ? ` (${t('notice.due', lang, { day: dayName(day, lang) })})` : '';
 
-export function sayNotice(title: string, lang: Lang, objects: Objects = []): string {
+export function sayNotice(title: string, lang: Lang, spec: Spec = []): string {
   if (title.length > LONGEST) return title;
   const not = /^Not repeated on (\S+): ([^]*)$/.exec(title);
   if (not)
     return t('notice.notRepeated', lang, {
       day: dayName(not[1]!, lang),
-      why: sayStored(not[2]!, lang, objects),
+      why: sayStored(not[2]!, lang, spec),
     });
   const asks = /^([^]+?) proposes (an? (?:new|\w+ \w+)) ([^]+)$/.exec(title);
   const verb = asks && PROPOSED[asks[2]!];
@@ -636,7 +641,7 @@ export function sayNotice(title: string, lang: Lang, objects: Objects = []): str
       what: t(verb, lang, {
         what:
           verb === 'notice.p.insert'
-            ? objectName(asks[3]!, { lang, objects, target: '' })
+            ? objectName(asks[3]!, { lang, ...parts(spec), target: '' })
             : asks[3]!,
       }),
     });
@@ -648,9 +653,9 @@ export function sayNotice(title: string, lang: Lang, objects: Objects = []): str
 }
 
 /** Problems the server stored as text, one a line, with or without their place. */
-export const sayStored = (text: string, lang: Lang, objects: Objects = []): string =>
+export const sayStored = (text: string, lang: Lang, spec: Spec = []): string =>
   text
     .split(/\n|; (?=\S+ [A-Z]{2}\d{3} )/)
     .filter((l) => !/^\s+hint: /.test(l))
-    .map((l) => sayError(sayErrorLine(l, objects, lang), lang, objects))
+    .map((l) => sayError(sayErrorLine(l, spec, lang), lang, spec))
     .join(' ');

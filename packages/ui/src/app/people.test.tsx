@@ -169,6 +169,19 @@ describe('people screen (faz-20/02b)', () => {
     expect(screen.queryByRole('table', { name: 'People' })).toBeNull();
   });
 
+  it('calls roles what the app calls them (D-376)', () => {
+    const app = { role_labels: { admin: { en: 'Owner', tr: 'Sahip' } } };
+    const data = {
+      people: [{ ...people()[0]!, roles: ['admin', 'stock_keeper'] }],
+      roles: [],
+      links: true,
+    };
+    const roles = (lang: 'en' | 'tr') => peopleView(data, lang, app).rows.map((r) => r.roles);
+    expect(roles('en')).toEqual(['Owner, Stock keeper']);
+    expect(roles('tr')).toEqual(['Sahip, Stock keeper']);
+    expect(peopleView(data, 'tr').rows[0]!.roles).toBe('Admin, Stock keeper');
+  });
+
   it('dumps to text in both languages', () => {
     const data = { people: people(), roles: ['buyer'], links: true };
     expect(renderPeople(peopleView(data, 'en'))).toMatchInlineSnapshot(`

@@ -30,7 +30,7 @@ export function Away({ away, standing }: { away: string | undefined; standing: s
       await client.invalidateQueries({ queryKey: ['work'] });
       setWho('');
     } catch (e) {
-      setError(sayProblems(e, lang, model.objects));
+      setError(sayProblems(e, lang, model));
     } finally {
       setBusy(false);
     }

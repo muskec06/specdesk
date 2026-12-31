@@ -192,7 +192,7 @@ export function LinkPicker({
         >
           {options.isError ? (
             <li className="p-2">
-              <ErrorState lang={lang} lines={sayProblems(options.error, lang, model.objects)} />
+              <ErrorState lang={lang} lines={sayProblems(options.error, lang, model)} />
             </li>
           ) : options.isPending || query !== search ? (
             <li className="p-2 text-xs text-muted">{t('state.loading', lang)}</li>

@@ -227,10 +227,14 @@ describe('importRows', () => {
     expect(key.issues[0]!.message).toBe("'item_name' is not record_name or a unique field");
   });
 
-  it('reads its own export back (round trip)', async () => {
+  it.each([
+    ['en', 'Record'],
+    ['tr', 'Kayıt'],
+  ])('reads its own export back (round trip, %s)', async (lang, first) => {
     let text = '';
-    for await (const c of exportRows(service(db), model, ctx, 'item', {}, { format: 'csv' }))
-      text += c;
+    const as = { format: 'csv', lang } as const;
+    for await (const c of exportRows(service(db), model, ctx, 'item', {}, as)) text += c;
+    expect(text).toMatch(new RegExp(`^\ufeff${first},`));
     const r = await importRows(db, model, service, ctx, 'item', csv(text), { key: 'record_name' });
     expect(formatImport(r).split('\n')).toEqual([
       'skipped (not writable): last_price, image',

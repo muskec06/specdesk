@@ -122,7 +122,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
               <FieldEditor
                 object={b.object}
                 record={Object.fromEntries(vm.fields.map((x) => [x.name, x.value]))}
-                said={f.error && sayError(f.error, lang, model.objects, `${b.object}.${f.name}`)}
+                said={f.error && sayError(f.error, lang, model, `${b.object}.${f.name}`)}
                 id={id}
                 field={fd}
                 label={f.label}
@@ -142,7 +142,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
               />
               {f.error ? (
                 <p id={`${id}-error`} className="text-xs text-danger">
-                  {sayError(f.error, lang, model.objects, `${b.object}.${f.name}`)}
+                  {sayError(f.error, lang, model, `${b.object}.${f.name}`)}
                 </p>
               ) : null}
             </div>
@@ -150,7 +150,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
         })}
         {vm.errors.map((e) => (
           <p key={e} className="text-xs text-danger" role="alert">
-            {sayErrorLine(e, model.objects, lang)}
+            {sayErrorLine(e, model, lang)}
           </p>
         ))}
         <div className="flex items-center gap-2">

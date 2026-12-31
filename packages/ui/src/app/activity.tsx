@@ -94,7 +94,7 @@ export function Activity({
       <h2 className="text-sm font-semibold">{t('activity.title', lang)}</h2>
       {pages.isPending ? <Spinner size="sm" label={t('activity.title', lang)} /> : null}
       {pages.isError ? (
-        <ErrorState lang={lang} lines={sayProblems(pages.error, lang, model.objects)} />
+        <ErrorState lang={lang} lines={sayProblems(pages.error, lang, model)} />
       ) : null}
       {tampered ? (
         <p role="alert" className="rounded-sd-sm border border-danger p-2 text-sm text-danger">

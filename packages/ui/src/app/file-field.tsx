@@ -152,7 +152,7 @@ export function FileField({
         onSaved(doc);
         setNotice({ error: false, text: t('file.uploaded', lang, { name: file.name }) });
       } catch (e) {
-        setNotice({ error: true, text: sayProblem(e, lang, model.objects) });
+        setNotice({ error: true, text: sayProblem(e, lang, model) });
         return;
       } finally {
         setBusy(undefined);
@@ -167,7 +167,7 @@ export function FileField({
       onSaved(await source.removeFile(object, id!, field.name, field.multiple ? r.id : undefined));
       setNotice({ error: false, text: t('file.removed', lang, { name: r.name }) });
     } catch (e) {
-      setNotice({ error: true, text: sayProblem(e, lang, model.objects) });
+      setNotice({ error: true, text: sayProblem(e, lang, model) });
     } finally {
       setBusy(undefined);
     }

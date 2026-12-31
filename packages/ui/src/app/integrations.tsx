@@ -32,7 +32,7 @@ export function IntegrationsPage() {
     return (
       <ErrorState
         lang={lang}
-        lines={[sayProblem(q.error, lang, model.objects)]}
+        lines={[sayProblem(q.error, lang, model)]}
         onRetry={() => void q.refetch()}
       />
     );
@@ -45,7 +45,7 @@ export function IntegrationsPage() {
       await f();
       await client.invalidateQueries({ queryKey: ['integrations'] });
     } catch (e) {
-      setError(sayProblem(e, lang, model.objects));
+      setError(sayProblem(e, lang, model));
     } finally {
       setBusy(false);
     }

@@ -86,7 +86,7 @@ describe('export', () => {
       /^attachment; filename="item-\d{4}-\d\d-\d\d\.csv"$/,
     );
     const lines = r.body.replace(/^\ufeff/, '').split('\r\n');
-    expect(lines[0]).toBe('record_name,Code,Name,Unit,Default supplier,Active');
+    expect(lines[0]).toBe('Record,Code,Name,Unit,Default supplier,Active');
     expect(lines.slice(1, 4).map((l) => l.replace(/^[^,]+,/, ''))).toEqual([
       `B-10,'=cmd|calc,pcs,"Bolt & Co, ""Ltd""",true`,
       'N-8,"Nut\nM8",kg,,true',

@@ -3,7 +3,7 @@
 import type { Ctx, createPlatform } from '@specdesk/core';
 
 export async function actingUser(
-  pf: Pick<ReturnType<typeof createPlatform>, 'findUserByEmail' | 'tenantsOf'>,
+  pf: Pick<ReturnType<typeof createPlatform>, 'findUserByEmail' | 'tenantsOf' | 'userLang'>,
   email: string,
   tenantId: string | undefined,
 ): Promise<Ctx | string> {
@@ -17,5 +17,6 @@ export async function actingUser(
     return `user PL004 '${email}' is in several organisations\n  hint: pass --tenant (${all.map((t) => `${t.id} ${t.name}`).join(', ')})`;
   const tenant = tenantId === undefined ? all[0]! : all.find((t) => t.id === tenantId);
   if (!tenant) return `user PL004 '${email}' is not a member of tenant '${tenantId ?? ''}'`;
-  return { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+  const lang = await pf.userLang(user.id);
+  return { tenantId: tenant.id, userId: user.id, roles: tenant.roles, ...(lang ? { lang } : {}) };
 }

@@ -33,7 +33,7 @@ export function OrganisationPage() {
     return (
       <ErrorState
         lang={lang}
-        lines={[sayProblem(q.error, lang, model.objects)]}
+        lines={[sayProblem(q.error, lang, model)]}
         onRetry={() => void q.refetch()}
       />
     );
@@ -55,7 +55,7 @@ export function OrganisationPage() {
     } catch (e) {
       setError({
         field: e instanceof SourceError ? (e.issues[0]?.target ?? '') : '',
-        text: sayProblem(e, lang, model.objects),
+        text: sayProblem(e, lang, model),
       });
     } finally {
       setBusy(false);

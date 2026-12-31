@@ -5,7 +5,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { appOps, appSettings, companyOps } from '../model/app-editor.js';
+import { appOps, appSettings, companyOps, roleOps } from '../model/app-editor.js';
 import {
   currencyOps,
   objectFields,
@@ -63,6 +63,25 @@ describe('app settings model (faz-19/02)', () => {
     expect(appSettings('offline: { days: 3 }\n').settings.offline).toBe('3');
     expect(appOps(appSettings('offline: true\n'), 'offline', '')).toEqual([
       { at: 'offline', remove: true },
+    ]);
+  });
+
+  it('names roles, and forgets the name with the role (D-376)', () => {
+    const plain = appSettings('app: x\nroles: [clerk, boss]\n', 'tr');
+    expect(roleOps(plain, 'boss', 'Patron', 'tr')).toEqual([
+      { at: 'role_labels.boss', set: { tr: 'Patron' } },
+    ]);
+    const named = appSettings(
+      'app: x\nroles: [clerk, boss]\nrole_labels:\n  boss: { en: Boss, tr: Patron }\n',
+      'tr',
+    );
+    expect(named.roles['boss']).toMatchObject({ label: 'Patron' });
+    expect(roleOps(named, 'boss', 'Müdür', 'tr')).toEqual([
+      { at: 'role_labels.boss.tr', set: 'Müdür' },
+    ]);
+    expect(appOps(named, 'roles', 'clerk')).toEqual([
+      { at: 'roles', set: ['clerk'] },
+      { at: 'role_labels.boss', remove: true },
     ]);
   });
 

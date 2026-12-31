@@ -202,6 +202,8 @@ export interface AppDef {
   label: I18nText;
   description?: string;
   roles: string[];
+  /** What people read for a role; one without it is read from its name (D-376). */
+  role_labels?: Record<string, I18nText>;
   /** app.yaml `use` entries as written (D-125). */
   use?: string[];
   currency?: string;

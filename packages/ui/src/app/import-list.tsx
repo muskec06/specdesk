@@ -102,7 +102,7 @@ export function ImportList({ def }: { def: ObjectDef }) {
       ) : null}
       {undo.error ? (
         <p role="alert" className="text-danger">
-          {sayProblem(undo.error, lang, model.objects)}
+          {sayProblem(undo.error, lang, model)}
         </p>
       ) : null}
       {undo.data?.ok ? (
@@ -123,7 +123,7 @@ export function ImportList({ def }: { def: ObjectDef }) {
                 ·{' '}
                 {p.code === 'DA021'
                   ? t('import.changed', lang)
-                  : sayIssue({ ...p, target: def.name }, lang, model.objects)}
+                  : sayIssue({ ...p, target: def.name }, lang, model)}
               </li>
             ))}
           </ul>

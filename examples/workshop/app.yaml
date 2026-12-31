@@ -2,6 +2,10 @@ app: workshop
 label: { en: Workshop, tr: Atölye }
 description: Reference app - machines with their speed and temperature as they are now, and their faults.
 roles: [chief, fitter, sensor]
+role_labels:
+  chief: { en: Chief, tr: Ustabaşı }
+  fitter: { en: Fitter, tr: Bakımcı }
+  sensor: { en: Sensor, tr: Sensör }
 languages: [en, tr]
 theme: { accent: blue, neutral: slate }
 signals:

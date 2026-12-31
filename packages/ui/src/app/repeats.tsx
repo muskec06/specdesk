@@ -45,7 +45,7 @@ export function RepeatsPage() {
       {error ? (
         <ErrorState
           lang={lang}
-          lines={sayProblems(error, lang, model.objects)}
+          lines={sayProblems(error, lang, model)}
           onRetry={() => void q.refetch()}
         />
       ) : null}

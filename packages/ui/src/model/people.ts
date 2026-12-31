@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n-more.js';
 import { type Lang, type MessageKey } from '../i18n.js';
-import { roleLabel } from './role-label.js';
+import { roleLabel, type RoleNames } from './role-label.js';
 import { SourceError, type AuditEntry, type PeopleData, type PersonItem } from './source.js';
 import { sayProblem } from './say-error.js';
 
@@ -41,7 +41,7 @@ const linkText = (p: PersonItem, links: boolean, lang: Lang): string | undefined
   return p.status === 'invited' ? t('people.linkNone', lang) : undefined;
 };
 
-export function peopleView(data: PeopleData, lang: Lang): PeopleViewModel {
+export function peopleView(data: PeopleData, lang: Lang, app?: RoleNames): PeopleViewModel {
   return {
     kind: 'people',
     title: t('people.title', lang),
@@ -55,7 +55,7 @@ export function peopleView(data: PeopleData, lang: Lang): PeopleViewModel {
         id: p.id,
         name: p.full_name ?? p.email,
         email: p.email,
-        roles: p.roles.map(roleLabel).join(', '),
+        roles: p.roles.map((r) => roleLabel(r, app, lang)).join(', '),
         status: p.status,
         statusText: t(`people.status.${p.status}`, lang),
         ...(p.second_step ? { secondStep: t('people.secondStep', lang) } : {}),
@@ -78,9 +78,11 @@ export function personHistory(
   entries: AuditEntry[],
   people: PersonItem[],
   lang: Lang,
+  app?: RoleNames,
 ): PersonEvent[] {
   const names = new Map(people.map((p) => [p.id, p.full_name ?? p.email]));
-  const list = (v: unknown) => (Array.isArray(v) ? v.map((r) => roleLabel(String(r))) : []);
+  const list = (v: unknown) =>
+    Array.isArray(v) ? v.map((r) => roleLabel(String(r), app, lang)) : [];
   const part = (
     key: string,
     [from, to]: [unknown, unknown],
