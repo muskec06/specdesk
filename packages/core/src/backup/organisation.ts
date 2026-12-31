@@ -73,6 +73,7 @@ export const ORGANISATION_LEFT_OUT = [
   'password_links',
   'rate_windows',
   'recovery_codes',
+  'renames',
   'report_mails',
   'second_steps',
   'signal_alerts',

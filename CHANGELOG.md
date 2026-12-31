@@ -949,6 +949,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 39 | 0.3.0 (Phase 36) | notices of signals counted for all servers; keys of signals silenced for a time |
 | 40 | 0.3.0 (Phase 38) | what the titles of notices are made of |
 | 41 | 0.3.0 (Phase 38) | the last labels of steps and options, for the history when they have gone |
+| 42 | 0.3.0 (Phase 41) | what objects and fields were called before |
 
 ## 0.1.0 — 2026-12-15
 

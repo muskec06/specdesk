@@ -480,7 +480,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   /** Addresses from before an object got another name (D-387). */
-  const renamed = await renamedObjects(db, model.app.name);
+  let renamed: Record<string, string> = {};
+  let renamesRead = false;
+  const readRenames = async () => {
+    if (renamesRead) return;
+    renamed = await renamedObjects(db, model.app.name);
+    renamesRead = true;
+  };
+  // A server starts without its database too; then the next who opens the app reads them.
+  await readRenames().catch(() => undefined);
   const object = (name: string) => {
     const o = objects.get(name);
     if (!o) {
@@ -902,6 +910,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       const openapi = new WeakMap<SpecModel, ReturnType<typeof toOpenApi>>();
       // The app as the caller sees it (D-196).
       api.get('/_spec', async (req) => {
+        await readRenames();
         const seen = modelFor(model, req.ctx.roles);
         const old = Object.entries(renamed).filter(
           ([was, now]) => !objects.has(was) && seen.objects.some((o) => o.name === now),
