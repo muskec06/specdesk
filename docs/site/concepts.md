@@ -387,7 +387,7 @@ name adds a tab at `/<object>/views/<name>`:
 | `list` | columns, sort, filter, page size; `group_by` puts it in groups; `totals` adds up its numbers; `edit: true` lets people type in its cells |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
-| `calendar` | records on their dates; `show` lists what an entry says in place of its title |
+| `calendar` | records on their dates; `show` lists what an entry says in place of its title; with a `datetime` the week has hours, and entries at the same time stand side by side |
 | `gantt` | records from a start to an end on one time line, in groups |
 | `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |

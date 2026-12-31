@@ -23,7 +23,7 @@ import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
 import type { BoardViewModel } from '../model/board.js';
-import { addDays } from '../model/calendar.js';
+import { addDays, eventTime, hourDay, hourSpan, type CalendarEvent } from '../model/calendar.js';
 import type { GanttViewModel } from '../model/gantt.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import {
@@ -758,6 +758,10 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
     `${vm.total} records`,
     `date ${vm.field}${vm.endField ? `..${vm.endField}` : ''}`,
   ];
+  if (vm.hours) {
+    const { from, to } = hourSpan(vm.days.flatMap((d) => hourDay(d.events, d.date).blocks));
+    head.push(`hours ${from}-${to}`);
+  }
   if (vm.readonly) head.push('read-only');
   const lines = [head.join(' · ')];
   const fmt = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
@@ -768,14 +772,24 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
     year: 'numeric',
   });
   for (const d of vm.days) {
-    if (!d.events.length) continue;
+    const { allDay, blocks } = hourDay(d.events, d.date);
+    if (!(vm.hours ? allDay.length + blocks.length : d.events.length)) continue;
     lines.push(`${fmt.format(new Date(`${d.date}T00:00:00Z`))}${d.today ? ' (today)' : ''}`);
-    for (const e of d.events)
-      lines.push(
-        `  - ${[e.time, e.title, e.colorLabel, e.end !== e.start ? `${e.start}..${e.end}` : '']
-          .filter(Boolean)
-          .join(' · ')}`,
-      );
+    const line = (e: CalendarEvent, more = '') =>
+      `  - ${[
+        eventTime(e),
+        e.title,
+        e.colorLabel,
+        e.end !== e.start ? `${e.start}..${e.end}` : '',
+        more,
+      ]
+        .filter(Boolean)
+        .join(' · ')}`;
+    if (vm.hours) {
+      lines.push(...allDay.map((e) => line(e, 'all day')));
+      for (const b of blocks)
+        lines.push(line(b.event, b.lanes > 1 ? `side by side ${b.lane + 1}/${b.lanes}` : ''));
+    } else lines.push(...d.events.map((e) => line(e)));
   }
   if (!vm.total) lines.push('(no records)');
   const actions = [`previous ${vm.prev}`, `next ${vm.next}`];

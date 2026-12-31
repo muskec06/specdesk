@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
@@ -11,8 +11,12 @@ import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import {
   addDays,
+  eventTime,
+  hourDay,
+  hourSpan,
   loadCalendarView,
   reschedule,
+  type CalendarDay,
   type CalendarEvent,
   type CalendarMode,
 } from '../model/calendar.js';
@@ -31,11 +35,14 @@ const filterOnly = (query: string): string => {
   return p.toString();
 };
 
+/** Height of an hour in rem. */
+const HOUR = 3;
+
 /** A record moved with the keyboard: its day before and where it would land. */
 type Lifted = { id: string; from: string; to: string };
 
 /**
- * Calendar of a date field (D-060): month or week, records on their days (spanning with
+ * Calendar of a date field (D-060): month or week (with its hours, when the field has times), records on their days (spanning with
  * an end field), drag or keyboard to move by days (Space lifts, arrows move a day or a
  * week, Space drops, Escape cancels), and a create link per day that pre-fills the date.
  */
@@ -249,7 +256,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                   ) : null}
                   <span className="min-w-0 flex-1 break-words">{e.title}</span>
                   <span className="shrink-0 text-xs text-muted">
-                    {[e.time, e.colorLabel].filter(Boolean).join(' · ')}
+                    {[eventTime(e), e.colorLabel].filter(Boolean).join(' · ')}
                   </span>
                 </Link>
               </li>
@@ -261,6 +268,182 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
       </section>
     </>
   );
+
+  /** An entry to open, lift and drag; `tall` fills the hours it takes. */
+  const entry = (e: CalendarEvent, date: string, tall = false) => (
+    <div
+      ref={(el) => {
+        if (shownStart(e) === date || !refs.current.get(e.id)) refs.current.set(e.id, el);
+      }}
+      role="button"
+      tabIndex={0}
+      aria-describedby={movable ? 'cal-help' : undefined}
+      aria-pressed={movable ? lifted?.id === e.id : undefined}
+      draggable={movable}
+      onDragStart={(ev) => {
+        ev.dataTransfer?.setData('text/plain', e.id);
+        setDragging(e.id);
+      }}
+      onDragEnd={() => setDragging(undefined)}
+      onKeyDown={(ev) => onEventKey(ev, e)}
+      onClick={() => void navigate(e.href)}
+      className={cn(
+        'cursor-pointer rounded-sd-sm border border-border px-1 text-xs',
+        tall
+          ? 'h-full overflow-hidden border-l-4 bg-surface-2'
+          : 'flex items-center gap-1 truncate bg-surface',
+        lifted?.id === e.id && 'ring-2 ring-accent',
+        moved[e.id] !== undefined && 'opacity-60',
+      )}
+      // Its hours say when it begins: in a narrow lane the name comes first.
+      style={tall ? { borderLeftColor: markColor(e) ?? 'var(--sd-accent)' } : undefined}
+      title={tall ? `${eventTime(e)} ${e.title}` : undefined}
+    >
+      {!tall && markColor(e) ? (
+        <span
+          aria-hidden
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ background: markColor(e) }}
+        />
+      ) : null}
+      {!tall && e.time ? <span className="tabular-nums text-muted">{e.time}</span> : null}
+      <span className={tall ? 'break-words font-medium' : 'truncate'}>{e.title}</span>
+      {tall ? <span className="block tabular-nums text-muted">{eventTime(e)}</span> : null}
+      {e.colorLabel ? <span className="sr-only">, {e.colorLabel}</span> : null}
+    </div>
+  );
+  const dayHead = (d: CalendarDay) => (
+    <div className="group flex items-center gap-1">
+      {/* The full date for screen readers; a cell label would hide its events. */}
+      <span className="sr-only">{fullDate(d.date)}</span>
+      <span
+        aria-hidden="true"
+        className={cn('text-xs', d.today && 'rounded-full bg-accent px-1.5 text-accent-text')}
+      >
+        {Number(d.date.slice(8))}
+      </span>
+      {vm.newHref ? (
+        <Link
+          to={vm.newHref(d.date)}
+          aria-label={t('cal.new', lang, { day: fullDate(d.date) })}
+          className="ml-auto text-xs text-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
+        >
+          +
+        </Link>
+      ) : null}
+    </div>
+  );
+  const dropOn = (date: string) => ({
+    onDragOver: (e: DragEvent) => {
+      if (movable && dragging) e.preventDefault();
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      const id = dragging;
+      setDragging(undefined);
+      if (id) void commit(id, date);
+    },
+  });
+  /** The week with its hours: a column for each day, those at the same time side by side. */
+  const hours = () => {
+    const days = vm.days.map((d) => ({ d, ...hourDay(on(d.date), d.date, shownStart) }));
+    const span = hourSpan(days.flatMap((x) => x.blocks));
+    const lines = Array.from({ length: span.to - span.from }, (_, i) => span.from + i);
+    const rem = (minutes: number) => `${(minutes / 60) * HOUR}rem`;
+    return (
+      <table
+        role="grid"
+        aria-label={vm.label}
+        className="w-full table-fixed border-collapse text-sm"
+      >
+        <thead>
+          <tr>
+            <th scope="col" className="w-12">
+              <span className="sr-only">{t('cal.hour', lang)}</span>
+            </th>
+            {weekdays.map((w) => (
+              <th key={w} scope="col" className="py-1 text-xs font-medium text-muted">
+                {w}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td />
+            {days.map(({ d, allDay }) => (
+              <td
+                key={d.date}
+                className="border border-border bg-surface p-1 align-top"
+                {...dropOn(d.date)}
+              >
+                {dayHead(d)}
+                {allDay.length ? (
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {allDay.map((e) => (
+                      <li key={e.id}>{entry(e, d.date)}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td className="p-0 align-top" aria-hidden="true">
+              {lines.map((h) => (
+                <div
+                  key={h}
+                  className="pr-1 text-right text-xs tabular-nums text-muted"
+                  style={{ height: `${HOUR}rem` }}
+                >
+                  {String(h).padStart(2, '0')}:00
+                </div>
+              ))}
+            </td>
+            {days.map(({ d, blocks }) => (
+              <td
+                key={d.date}
+                data-date={d.date}
+                className={cn(
+                  'border border-border bg-surface p-0 align-top',
+                  lifted?.to === d.date && 'ring-2 ring-inset ring-accent',
+                )}
+                {...dropOn(d.date)}
+              >
+                <div className="relative">
+                  {lines.map((h) => (
+                    <div
+                      key={h}
+                      aria-hidden="true"
+                      className="border-b border-border"
+                      style={{ height: `${HOUR}rem` }}
+                    />
+                  ))}
+                  <ul>
+                    {blocks.map((b) => (
+                      <li
+                        key={b.event.id}
+                        className="absolute p-px"
+                        style={{
+                          top: rem(b.from - span.from * 60),
+                          // A short one keeps a line of text.
+                          height: rem(Math.max(b.to - b.from, 25)),
+                          left: `${(b.lane / b.lanes) * 100}%`,
+                          width: `${100 / b.lanes}%`,
+                        }}
+                      >
+                        {entry(b.event, d.date, true)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    );
+  };
 
   return (
     <section className="flex flex-col gap-3">
@@ -327,6 +510,8 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
       </p>
       {phone ? (
         small
+      ) : vm.hours ? (
+        hours()
       ) : (
         <table
           role="grid"
@@ -354,80 +539,12 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                       d.inRange ? 'bg-surface' : 'bg-surface-2 text-muted',
                       lifted?.to === d.date && 'ring-2 ring-inset ring-accent',
                     )}
-                    onDragOver={(e) => {
-                      if (movable && dragging) e.preventDefault();
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const id = dragging;
-                      setDragging(undefined);
-                      if (id) void commit(id, d.date);
-                    }}
+                    {...dropOn(d.date)}
                   >
-                    <div className="group flex items-center gap-1">
-                      {/* The full date for screen readers; a cell label would hide its events. */}
-                      <span className="sr-only">{fullDate(d.date)}</span>
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'text-xs',
-                          d.today && 'rounded-full bg-accent px-1.5 text-accent-text',
-                        )}
-                      >
-                        {Number(d.date.slice(8))}
-                      </span>
-                      {vm.newHref ? (
-                        <Link
-                          to={vm.newHref(d.date)}
-                          aria-label={t('cal.new', lang, { day: fullDate(d.date) })}
-                          className="ml-auto text-xs text-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
-                        >
-                          +
-                        </Link>
-                      ) : null}
-                    </div>
+                    {dayHead(d)}
                     <ul className="mt-1 flex flex-col gap-0.5">
                       {on(d.date).map((e) => (
-                        <li key={e.id}>
-                          <div
-                            ref={(el) => {
-                              if (shownStart(e) === d.date || !refs.current.get(e.id))
-                                refs.current.set(e.id, el);
-                            }}
-                            role="button"
-                            tabIndex={0}
-                            aria-describedby={movable ? 'cal-help' : undefined}
-                            aria-pressed={movable ? lifted?.id === e.id : undefined}
-                            draggable={movable}
-                            onDragStart={(ev) => {
-                              ev.dataTransfer?.setData('text/plain', e.id);
-                              setDragging(e.id);
-                            }}
-                            onDragEnd={() => setDragging(undefined)}
-                            onKeyDown={(ev) => onEventKey(ev, e)}
-                            onClick={() => void navigate(e.href)}
-                            className={cn(
-                              'flex cursor-pointer items-center gap-1 truncate rounded-sd-sm border border-border bg-surface px-1 text-xs',
-                              lifted?.id === e.id && 'ring-2 ring-accent',
-                              moved[e.id] !== undefined && 'opacity-60',
-                            )}
-                          >
-                            {markColor(e) ? (
-                              <span
-                                aria-hidden
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ background: markColor(e) }}
-                              />
-                            ) : null}
-                            {e.time ? (
-                              <span className="tabular-nums text-muted">{e.time}</span>
-                            ) : null}
-                            <span className="truncate">{e.title}</span>
-                            {e.colorLabel ? (
-                              <span className="sr-only">, {e.colorLabel}</span>
-                            ) : null}
-                          </div>
-                        </li>
+                        <li key={e.id}>{entry(e, d.date)}</li>
                       ))}
                     </ul>
                   </td>

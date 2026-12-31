@@ -39,6 +39,8 @@ export interface CalendarEvent {
   end: string;
   /** HH:MM on the app's clock for datetime fields. */
   time?: string;
+  /** Minutes from midnight of the first day, on the app's clock; over 1440 on a later day. */
+  clock?: { from: number; to: number };
   /** Stored values of the date (and end) field, for moves. */
   value: string;
   endValue?: string;
@@ -74,6 +76,8 @@ export interface CalendarViewModel {
   endField?: string;
   /** Moving records is not possible: the date field is readonly/computed or no update role. */
   readonly: boolean;
+  /** A week of times is drawn with its hours (faz-42/04b). */
+  hours?: true;
   /** Days in display order (whole weeks, Monday first). */
   days: CalendarDay[];
   total: number;
@@ -249,8 +253,17 @@ export function toEvent(
     value: String(d[v.start]),
   };
   if (v.end && typeof d[v.end] === 'string') ev.endValue = d[v.end] as string;
-  if (def.fields.find((f) => f.name === v.start)?.type === 'datetime')
+  if (def.fields.find((f) => f.name === v.start)?.type === 'datetime') {
     ev.time = local(d[v.start], zone)!.slice(11, 16);
+    const from = minutes(ev.time);
+    // Without an end, or with one that is a day only, it takes half an hour to be seen.
+    const till = v.end ? local(d[v.end], zone) : undefined;
+    const to =
+      till && till.length > 10
+        ? daysBetween(start, till.slice(0, 10)) * 1440 + minutes(till.slice(11, 16))
+        : 0;
+    ev.clock = { from, to: to > from ? to : from + 30 };
+  }
   const color = v.colorBy ? def.fields.find((f) => f.name === v.colorBy) : undefined;
   const ci = color?.options?.findIndex((x) => x.value === d[color.name]) ?? -1;
   if (color && ci >= 0) {
@@ -260,6 +273,74 @@ export function toEvent(
     ev.colorLabel = label(color.options![ci]!.label, lang);
   }
   return ev;
+}
+
+const minutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clockText = (m: number): string =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** `09:00–09:45`: the end only when the record says one. */
+export const eventTime = (e: CalendarEvent): string | undefined =>
+  e.clock && e.endValue && e.endValue.length > 10 && e.clock.to <= 1440
+    ? `${e.time}–${clockText(e.clock.to)}`
+    : e.time;
+
+/** An entry between two minutes of one day; those at the same time stand side by side in lanes. */
+export interface HourBlock {
+  event: CalendarEvent;
+  from: number;
+  to: number;
+  lane: number;
+  lanes: number;
+}
+
+/**
+ * The entries of a day by their hours: what goes on over midnight has a part on each day, what
+ * takes a day or more stands above the hours. `startOf`: where an entry being moved is now.
+ */
+export function hourDay(
+  events: readonly CalendarEvent[],
+  date: string,
+  startOf: (e: CalendarEvent) => string = (e) => e.start,
+): { allDay: CalendarEvent[]; blocks: HourBlock[] } {
+  const allDay: CalendarEvent[] = [];
+  const blocks: HourBlock[] = [];
+  for (const event of events) {
+    const { clock } = event;
+    if (!clock || clock.to - clock.from >= 1440) {
+      allDay.push(event);
+      continue;
+    }
+    const off = daysBetween(startOf(event), date) * 1440;
+    const from = Math.max(0, clock.from - off);
+    const to = Math.min(1440, clock.to - off);
+    // One that ends at midnight is not on the day after.
+    if (from < to) blocks.push({ event, from, to, lane: 0, lanes: 1 });
+  }
+  blocks.sort((a, b) => a.from - b.from || b.to - a.to);
+  let group: HourBlock[] = [];
+  let ends: number[] = [];
+  const close = () => {
+    for (const b of group) b.lanes = ends.length;
+    group = [];
+    ends = [];
+  };
+  for (const b of blocks) {
+    if (ends.every((e) => e <= b.from)) close();
+    const free = ends.findIndex((e) => e <= b.from);
+    b.lane = free < 0 ? ends.length : free;
+    ends[b.lane] = b.to;
+    group.push(b);
+  }
+  close();
+  return { allDay, blocks };
+}
+
+/** The hours a week shows: a working day, and more when something is earlier or later. */
+export function hourSpan(blocks: readonly HourBlock[]): { from: number; to: number } {
+  return {
+    from: Math.min(8, ...blocks.map((b) => Math.floor(b.from / 60))),
+    to: Math.max(18, ...blocks.map((b) => Math.ceil(b.to / 60))),
+  };
 }
 
 /** Calendar screen data from loaded records. */
@@ -324,6 +405,7 @@ export function calendarView(
     total: events.length,
   };
   if (zone) vm.timezone = zone;
+  if (s.mode === 'week' && field.type === 'datetime') vm.hours = true;
   if (v.end_field) vm.endField = v.end_field;
   if (can(def, o.roles, 'create'))
     vm.newHref = (date) =>

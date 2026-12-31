@@ -46,6 +46,8 @@ Phase 42 (what the clinic missed):
   `admin emails … on` without a mail server says what it would do.
 - `copy: false` on a field, a column or a whole table: a copy of the record starts without it, in the form and with `data copy`, and says so.
   A record that repeats takes it only when it is required; a correction keeps everything.
+- A calendar of times shows its week with hours: each entry where it is and as long as it takes, those at the same time side by side, what takes a day or more
+  above. Phones list the day with beginning and end; `render --text` says the hours and what stands side by side.
 
 Phase 41 (to be relied on):
 
