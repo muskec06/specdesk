@@ -4,6 +4,7 @@
  * text as the CLI, so agents and people read one format; errors are tool results, not traces.
  */
 import { guardText, rollupText } from '@specdesk/spec';
+import { objectHint } from './object-hint.js';
 import { sheetIn } from './scaffold-sheet.js';
 import { parseArgs } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -128,7 +129,7 @@ export function objectsText(model: SpecModel, name?: string): CliResult {
   return {
     code: 1,
     stdout: '',
-    stderr: `mcp unknown object '${name}'\n  hint: objects: ${model.objects.map((x) => x.name).join(', ')}`,
+    stderr: `mcp unknown object '${name}'\n  hint: ${objectHint(model, name)}`,
   };
 }
 

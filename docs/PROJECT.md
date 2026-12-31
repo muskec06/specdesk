@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–40 done, Phase 41 in docs/steps/faz-41)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–41 done, Phase 42 in docs/steps/faz-42)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -186,9 +186,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 40 — Less code for the usual:** rules that know the week, a value worked out unless typed, commands for what only a
   screen does, the last words of programs on the screens. Result: all of it built;
   the acceptance run took one hook, and found that a new name of an object loses the history of its records.
-- **Phase 41 — To be relied on (next):** a new name keeps everything, a change says all it will do, lines that know their record,
-  smaller source files, the release of 0.3.0. Steps in docs/steps/faz-41.
-- **Candidates for Phase 42:** what users of 0.3.0 ask for.
+- **Phase 41 — To be relied on:** a new name keeps everything, a change says all it will do, lines that know their record,
+  smaller source files. Result: built but for the release, which waits for the user; the acceptance run took two hooks and
+  changed names, options and fields of an app in use with one command.
+- **Phase 42 — What the clinic missed (next):** times and days in rules, saved lists that fit after a change, `data` by hand, a week with
+  hours, the release of 0.3.0. Steps in docs/steps/faz-42.
+- **Candidates for Phase 43:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

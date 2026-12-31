@@ -35,6 +35,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec';
 import { SourceError } from '@specdesk/ui/node';
+import { objectHint } from './object-hint.js';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { plainLines } from './email-text.js';
@@ -301,7 +302,7 @@ export async function recordCommand(
   const def = model.objects.find((o) => o.name === object);
   if (!def)
     return fail(
-      `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
+      `${object} DA001 object '${object}' is not in the spec\n  hint: ${objectHint(model, object)}`,
     );
   values = byLabels(def, values);
   const act = async (at: Where): Promise<CliResult> => {

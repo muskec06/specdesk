@@ -52,6 +52,12 @@ Phase 41 (to be relied on):
   which went, and each value before and after. In the API a change of a table has a third part with them. Searching and erasing
   personal data read it too.
 - `specdesk data export … --lines <table>` and `_lines=<table>` in the API: the rows of a table field in CSV, Excel and JSON.
+- Saved lists, report emails and calendar addresses follow an option that `--move` gives another name; before, they ended in an error.
+- An object or field that takes a name another one had before keeps its own history; it went to the one that was renamed.
+- The daily look at files goes on when an object that had been renamed is gone from the spec; it stopped there for good.
+- Erasing a person also empties lines worked out from what was erased. `check` tells of formulas that show a field to a role that may only
+  create (SD048). The history shows no fields of lines that left the spec.
+- `data`, `render` and the MCP tools say what an object is called now when somebody uses its old name.
 
 Phase 40 (less code for the usual):
 

@@ -79,6 +79,10 @@ export async function renamedBefore(
         ? o.renamed_from
         : o.name;
     const fields: Record<string, string> = {};
+    // One with the old name is there again: what stands under it is its own.
+    const taken = (f: string) =>
+      table.columns.some((c) => c.name === f) ||
+      old.tables.some((t) => t.name === `${o.name}__${f}`);
     for (const f of o.fields) {
       const there =
         f.type === 'table'
@@ -87,6 +91,7 @@ export async function renamedBefore(
       if (
         f.renamed_from !== undefined &&
         there &&
+        !taken(f.renamed_from) &&
         !o.fields.some((x) => x.name === f.renamed_from) &&
         !known.has(`${o.name}/${f.name}/${f.renamed_from}`)
       )
@@ -96,6 +101,24 @@ export async function renamedBefore(
     if (any(r)) out.push(r);
   }
   return out;
+}
+
+/**
+ * Notes what the spec calls renamed as done, whether it was done now, long ago, or never here (a new
+ * database). A later object or field with an old name then keeps its own history.
+ */
+export async function keepRenames(tx: Db, model: SpecModel): Promise<void> {
+  const said = model.objects.flatMap((o) => [
+    ...(o.renamed_from ? [{ object: o.name, field: '', was: o.renamed_from }] : []),
+    ...o.fields.flatMap((f) =>
+      f.renamed_from ? [{ object: o.name, field: f.name, was: f.renamed_from }] : [],
+    ),
+  ]);
+  if (said.length)
+    await tx.query(sql`INSERT INTO sd_core.renames (app, object, field, was)
+      SELECT ${model.app.name}, r.object, r.field, r.was
+      FROM jsonb_to_recordset(${JSON.stringify(said)}::jsonb) AS r(object text, field text, was text)
+      ON CONFLICT (app, object, field, was) DO NOTHING`);
 }
 
 /**

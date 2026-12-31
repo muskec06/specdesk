@@ -115,4 +115,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 41 — Güvenilir olmak (ad değişince hiçbir şey kaybolmaz, değişiklik ne yapacağını söyler, kaydını bilen satırlar, daha küçük dosyalar, 0.3.0 sürümü).
+Faz 42 — Klinikte eksik kalanlar (kurallarda saat ve günler, uyan kayıtlı listeler, uçbirimde elle çalışma, saatli hafta, 0.3.0 sürümü).

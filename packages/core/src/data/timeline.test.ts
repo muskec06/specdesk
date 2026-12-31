@@ -112,6 +112,10 @@ describe('activity timeline (faz-15/03a)', () => {
         visibleChanges(def, { rows: [1, 2, [one, { n: 2, is: { a: 3, b: 4 } }, { more: 2 }]] }),
       ).toEqual({ rows: [1, 2, [{ n: 2, is: { a: 3 } }, { more: 2 }]] });
       expect(visibleChanges(def, { rows: [1, 1] })).toEqual({ rows: [1, 1] });
+      // A field that left the spec: nobody can say any more whether it was hidden.
+      expect(visibleChanges(def, { rows: [1, 1, [{ n: 1, is: { a: 1, gone: 5 } }]] })).toEqual({
+        rows: [1, 1, [{ n: 1, is: { a: 1 } }]],
+      });
       expect(visibleChanges(supplierDef, { tax_id: ['a', 'b'], phone: [null, 'x'] })).toEqual({
         phone: [null, 'x'],
       });

@@ -4,6 +4,7 @@
  * through the record service with the app's hooks, as a real user, so permissions apply.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { objectHint } from './object-hint.js';
 import { noticeWords } from './notice-words.js';
 import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -291,11 +292,7 @@ async function dataCall(
   if (users && a.op !== 'list')
     return fail('object user works with list only', 'specdesk admin adds users');
   const o = all || users ? model.objects[0] : model.objects.find((x) => x.name === a.object);
-  if (!o)
-    return fail(
-      `unknown object '${a.object}'`,
-      `objects: ${model.objects.map((x) => x.name).join(', ')}`,
-    );
+  if (!o) return fail(`unknown object '${a.object}'`, objectHint(model, a.object));
   // Said out loud, or the write would be a real one (faz-20/06).
   const TRIED = ['insert', 'update', 'transition', 'import'];
   if (a.dry_run && !TRIED.includes(a.op))

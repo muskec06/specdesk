@@ -65,6 +65,14 @@ permissions: {boss: all}
   return r.model;
 };
 const OLD = spec(false);
+/** The app when the halls are gone for good. */
+const FEW = loadSpec([
+  { path: 'app.yaml', text: 'app: party\nroles: [boss]\n' },
+  {
+    path: 'objects/event.yaml',
+    text: 'object: event\nfields: { name: text }\npermissions: { boss: all }\n',
+  },
+]).model!;
 const NEW = spec(true);
 
 let db: Db;
@@ -315,6 +323,38 @@ describe('a new name keeps everything', () => {
     expect(await sweepFiles(db, store, new Date())).toBe(0);
     expect(noted).toEqual([]);
     expect(await files.list()).toEqual([key]);
+    // The object goes one day: its files stay, and what was noted after them is looked at too.
+    await applyMigration(db, toPhysical(FEW), { model: FEW, allowDestructive: true });
+    noted = [key!];
+    expect(await sweepFiles(db, store, new Date())).toBe(0);
+    expect(noted).toEqual([]);
+  });
+
+  it('a later one with an old name keeps its history to itself', async () => {
+    const other = await testDb();
+    const go = (m: SpecModel) =>
+      applyMigration(other, toPhysical(m), { model: m, allowDestructive: true });
+    const field = (x: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: party\nroles: [boss, low]\n' },
+        {
+          path: 'objects/thing.yaml',
+          text: `object: thing\nfields:\n  y: {type: text, renamed_from: x}\n${x}permissions: {boss: all, low: [read]}\n`,
+        },
+      ]).model!;
+    // A new database: nothing was ever renamed in it.
+    await go(field(''));
+    const tenantId = (await createPlatform(other).createTenant('N')).id;
+    const ctx = { tenantId, roles: ['boss'] };
+    const secret = field('  x: {type: text, read: [boss]}\n');
+    await go(secret);
+    const doc = await createRecordService(other, secret).insert(ctx, 'thing', { x: 'secret' });
+    await go(field(''));
+    await go(field('  z: {type: text}\n'));
+    expect(
+      await other.query(sql`SELECT changes FROM sd_core.audit WHERE record_id = ${doc.id}`),
+    ).toEqual([{ changes: { x: [null, 'secret'] } }]);
+    await other.close();
   });
 
   it('a second new name leads from both of the old ones, and the first one can come back', async () => {

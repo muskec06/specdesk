@@ -35,6 +35,7 @@ import {
   themeSummary,
   type SpecModel,
 } from '@specdesk/spec';
+import { nowCalled } from './object-hint.js';
 import { originOf } from './data-record.js';
 import { loadComponents } from './components.js';
 import {
@@ -630,7 +631,10 @@ export async function renderCommand(
       return { code: 0, stdout: renderDashboard(vm, { now, lang }), stderr: '' };
     }
     if (!model.objects.some((d) => d.name === object)) {
-      return usage(`unknown object '${object}'; routes: ${ROUTES}`);
+      const now = nowCalled(model, object!);
+      return usage(
+        `unknown object '${object}'; ${now ? `it is '${now}' now` : `routes: ${ROUTES}`}`,
+      );
     }
     if (print) {
       const ref = id!;

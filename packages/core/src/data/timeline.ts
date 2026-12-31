@@ -144,14 +144,14 @@ export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
   const out: Changes = {};
   for (const [k, c] of Object.entries(changes)) {
     if (!shown.has(k)) continue;
-    const unseen = def.fields.find((f) => f.name === k)?.fields?.filter((f) => f.hidden) ?? [];
+    const inside = def.fields.find((f) => f.name === k)?.fields?.filter((f) => !f.hidden);
     // Entries of a proposal are values, and those of before had the numbers of rows only.
-    if (!unseen.length || !Array.isArray(c) || !Array.isArray(c[2])) {
+    if (!inside || !Array.isArray(c) || !Array.isArray(c[2])) {
       out[k] = c;
       continue;
     }
     const seen = (r: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(r).filter(([n]) => !unseen.some((f) => f.name === n)));
+      Object.fromEntries(Object.entries(r).filter(([n]) => inside.some((f) => f.name === n)));
     const rows = c[2].flatMap((l): (LineChange | { more: number })[] => {
       if ('more' in l) return [l];
       const { n, was, is } = l;

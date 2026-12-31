@@ -6,7 +6,7 @@ import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
 import { keepNames } from '../data/old-names.js';
-import { moveNames, renamedBefore, renamedIn } from './names.js';
+import { keepRenames, moveNames, renamedBefore, renamedIn } from './names.js';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
 import { countOutside } from './limits.js';
@@ -203,6 +203,7 @@ async function apply(
       ...(await renamedBefore(tx, old, opts.model)),
       ...renamedIn(old, next),
     ]);
+    await keepRenames(tx, opts.model);
     await keepNames(tx, opts.model);
     return { ...plan, search: { ...(await createSearchIndexes(tx, opts.model, next)), dropped } };
   });

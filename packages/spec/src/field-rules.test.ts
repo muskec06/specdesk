@@ -59,6 +59,18 @@ describe('field permissions (SD048)', () => {
     ]);
   });
 
+  it('asks of who only creates as well: the answer to a save shows the record', () => {
+    const files = doc(`  a: { type: int, read: [agent] }
+  twice: { type: int, computed: a * 2 }
+  lines: { type: table, fields: { n: { type: int }, t: { type: int, computed: n * doc.a } } }
+`);
+    files[1]!.text = files[1]!.text.replace('guest: [read, create, update]', 'guest: [create]');
+    expect(loadSpec(files).diagnostics.map((d) => `${d.line} ${d.message}`)).toEqual([
+      "4 shows 'a' to guest, who cannot read it",
+      "5 shows 'a' to guest, who cannot read it",
+    ]);
+  });
+
   it('reports values that reach a role another way', () => {
     expect(
       problems(

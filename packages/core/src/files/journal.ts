@@ -81,7 +81,8 @@ async function holders(db: Db, object: string): Promise<Sql[]> {
     WHERE table_schema LIKE 'app\\_%' AND table_name = ${object} AND column_name = 'tenant_id'`);
   // An object keeps its files where they were before it was renamed (D-387).
   const moved = await db.query<{ app: string; object: string }>(sql`
-    SELECT app, object FROM sd_core.renames WHERE was = ${object} AND field = ''`);
+    SELECT r.app, r.object FROM sd_core.renames r WHERE r.was = ${object} AND r.field = ''
+      AND to_regclass(format('%I.%I', 'app_' || r.app, r.object)) IS NOT NULL`);
   return [
     ...rows.map((r) => sql`${ident(r.schema, object)}`),
     ...moved.map((r) => sql`${ident(appSchema(r.app), r.object)}`),

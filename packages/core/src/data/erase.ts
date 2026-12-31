@@ -8,6 +8,8 @@
 import { follow } from './copies.js';
 import { recount } from './rollups.js';
 import {
+  computePlan,
+  exprRefs,
   personalFields,
   type Field,
   type ObjectDef,
@@ -285,6 +287,17 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
         also(await overwrite(def, table, top, before, sql``));
         if (out.fields > had) erased.push(...top.map((f) => f.name));
       }
+      /** Marked fields of a table that are worked out from what was erased above, directly or not. */
+      const following = (f: Field, cols: readonly Field[]): Field[] => {
+        const gone = new Set(hit ? top.map((x) => `${object}.${x.name}`) : []);
+        const steps = computePlan(def).rows.get(f.name) ?? [];
+        const out = steps.filter((s) => {
+          const reads = exprRefs(s.expr).some((r) => gone.has(r));
+          if (reads) gone.add(s.field.name);
+          return reads;
+        });
+        return cols.filter((c) => out.some((s) => s.field.name === c.name));
+      };
       // Of the rows, those that name the person: the others are about somebody else.
       for (const f of def.fields.filter((x) => x.type === 'table')) {
         const cols = pick(
@@ -304,6 +317,12 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
           }`);
         const had = out.fields;
         for (const r of rows) also(await overwrite(def, child, cols, r, sql``));
+        const copies = q === undefined ? [] : following(f, cols);
+        if (copies.length)
+          for (const r of await tx.query(
+            sql`SELECT * FROM ${child} WHERE tenant_id = ${tenantId} AND parent_id = ${id}`,
+          ))
+            also(await overwrite(def, child, copies, r, sql``));
         if (out.fields > had) erased.push(f.name);
       }
 

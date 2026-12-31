@@ -26,6 +26,7 @@ import {
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { sayImport } from '@specdesk/ui/node';
+import { objectHint } from './object-hint.js';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { RECORD_COMMANDS, RECORD_USAGE, recordCommand } from './data-record.js';
@@ -180,7 +181,7 @@ export async function dataCommand(
   const def = model.objects.find((o) => o.name === object);
   if (!def && !moves)
     return fail(
-      `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
+      `${object} DA001 object '${object}' is not in the spec\n  hint: ${objectHint(model, object!)}`,
     );
   const names = new Map<string, string>();
   for (const pair of v.map?.split(',') ?? []) {

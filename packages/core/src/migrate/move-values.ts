@@ -18,6 +18,7 @@ import {
   type Table,
 } from '../schema/physical.js';
 import { diffSchemas } from './diff.js';
+import { moveSaved } from './saved-queries.js';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { MIGRATE_LOCK, MigrationError, readSnapshot, storeSnapshot } from './store.js';
 
@@ -198,6 +199,7 @@ export async function moveValues(
         opts.userId,
       )),
     );
+    if (!child) await moveSaved(tx, model, object, field.name, values);
     // What follows the field in other records says the same as it, without a line of its own.
     if (field.options && !child)
       for (const g of copiesOver(model, object))

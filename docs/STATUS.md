@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-smaller-parts
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
+**Next step:** 06-phase-41-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-31-faz-41-ara.md](reports/2026-12-31-faz-41-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
 ## Phases
@@ -63,13 +63,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | done | 5d31c4f |
 | [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | done | 1222a02 |
 | [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | done | 99c3403 |
-| [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
-| [05-release-0-3](steps/faz-41/05-release-0-3.md) | waits for the user | |
+| [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | done | df48366 |
+| 05-release-0-3, moved to [42/05](steps/faz-42/05-release-0-3.md) | waits for the user | |
 | [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
 
-### faz-41/03-lines-that-know-their-record — done (99c3403)
+### 04-smaller-parts — done (df48366)
+- What exists: no source file over about 1,300 lines (only texts and the fake source of the tests are over 1,200). `core/src/data/records.ts` (3,100 → 350) is put together from `record-types`, `record-base` (tables, rights, rows, audit), `record-links`, `record-values` (worked out, rules), `record-hooks`, `record-save`, `record-steps`, `record-lists`; it is still what others import.
+- `spec/src/views.ts` → `view-schemas`, `view-fields`, `view-checks`, `view-blocks`; `load.ts` → `load-fields`, `load-app`, `canonical`. Server: `openapi.ts` → `openapi-parts|objects|around|auth|platform`; the routes of `app.ts` → `routes-lists|records|work|print|imports|everyday`, each `(api, parts: AppParts)`.
+- UI: `source.ts` (types) apart from `http-source.ts` and `source-people.ts`; `views.ts` → `list-view`, `form-view`; `dashboard-models`, `view-editor-paper`, `app/form-parts.tsx`.
+- For the next step: a new part of a write goes to the file of what it does; parts are handed over (`createSaves(base, links, derived, hooked)`), never imported back from `records.ts`.
+- Decision: D-391.
+- Open: no behaviour changed, no test but its imports.
+
+### 03-lines-that-know-their-record — done (99c3403)
 - What is there: `<object>.<field>` in formulas of a line: `ExprScope.record`, `recordScope` and `Plan.reads` (spec/compute.ts), `computeRows(def, table, rows, now, record, earlier)`; `withComputed` writes lines that follow a field of the record; SD048/SD052 look through it; `data copy` (cli/data-record.ts)
 - For the next step: `withComputed` (records.ts) keeps rows and record of its first pass (`Pass`); most texts of forms and dashboards moved from `i18n.ts` to `i18n-more.ts`, new ones of lazy screens go there
 - Run: `npx vitest run --project node packages/core/src/data/worked-record.test.ts`
@@ -82,13 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/data/audit-lines.test.ts`
 - Decision: D-389 (shape and limits; changes D-035)
 - Measured: comparing 500 rows takes 4 to 6 ms a save, an entry at most about 20 KB
-
-### 02a-said-while-changing — done (5d31c4f)
-- What is there: `core/migrate/limits.ts` (`countOutside` MG017, `countUnasked`), `stoppedRules` in `migrate/names.ts`, `readMoves`/`moveAll` in `migrate/move-values.ts` (one line of history for all moves of a field), `RecordService.lines`, `lines` of `exportRows`/`exportXlsx` (`data export --lines`, `_lines` in the API)
-- For the next step: a table still says `[n, m]` in `sd_core.audit.changes`, written by `diffRecords` and by `moveAll`; readers and rewriters are listed in the step file of 02b
-- Run: `npx vitest run --project node packages/cli/src/db-said.test.ts`
-- Decision: D-388 (counted before the migration, not read out of an error)
-- Split: 02b has the lines of a table in the history; it touches erasing, rights and renames
 
 ## Tried and dropped
 - (none)

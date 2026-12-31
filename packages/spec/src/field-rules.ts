@@ -71,9 +71,10 @@ export function checkFieldRules(
         .every((_, i, all) =>
           reads(walkFields(all.slice(0, i + 1).join('.'), at(o.fields)).field, role),
         );
-    /** Roles that see `shown` (in records of `o`) but not `source`. */
+    /** Roles that see `shown` (in records of `o`, or in the answer to their own save) but not `source`. */
     const leaks = (shown: ParsedField, source: ParsedField | undefined) =>
-      roles.filter((r) => does(r, 'read') && reads(shown, r) && !reads(source, r));
+      roles.filter((r) => sees(r) && reads(shown, r) && !reads(source, r));
+    const sees = (r: string) => (['read', 'create', 'update'] as const).some((x) => does(r, x));
 
     for (const f of o.fields) {
       const rule = ruleOf(f);

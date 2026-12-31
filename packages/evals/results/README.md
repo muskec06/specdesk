@@ -995,3 +995,24 @@ seats. About 110 shell calls in 7 minutes. Everything works; one wish took a hoo
 
 These are steps 01 to 03 of phase 41. Mended after it: a confirmed order moved onto a taken day, or one opened again, is asked (it was a double
 booking), `data` of the MCP tools tries an insert, an update and a transition with `dry_run`.
+
+## 2026-12-31 — To be relied on (faz-41/06)
+
+File: `2026-12-31-subagent-relied-on.jsonl`.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, fail | 13/17 | 9 | it wrote a calendar of its own to add days, 719,468 of them too many: a loan due in the year 3996. Not tried before it stopped |
+| hook-rule | Haiku, pass | 4/4 | 8 | migrated and tried by itself |
+
+**Acceptance run: a veterinary clinic.** Sonnet got the words of a customer, the command line and the docs: animals with chips, visits with a
+dose by weight, prices with a discount, no overlapping visits, stock that never goes below zero, vaccinations with reminders, notes only vets
+see, four reports; then an object, two fields and an option with other names and a field that goes. About 80 calls in 6 minutes, two hooks
+(the end of a visit, finishing it). Records, history, comments, emails that were on and old addresses came along with one `db apply`. Left open:
+
+- An end time from a start and minutes, and rounding up, are no formulas; "a year later" is 365 days.
+- `db plan` says nothing of saved lists that name a field that goes; a correction has no command; `data` wants an offset with a time and
+  takes a user by email only; an import tells each mistake twice; the history of a line says its number, not what it is.
+- A week by person has no hours; a copy takes measured values along.
+
+These are steps 01 to 04 of phase 42. Mended after it: saved lists follow an option with another name; the command line knows old names.
