@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-code-that-moves-a-workflow
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-said-where-it-is-asked
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-42-faz-sonu.md](reports/2026-12-31-faz-42-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
 
@@ -61,13 +61,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-code-that-moves-a-workflow](steps/faz-43/01-code-that-moves-a-workflow.md) | pending | |
+| [01-code-that-moves-a-workflow](steps/faz-43/01-code-that-moves-a-workflow.md) | done | 8d2010f |
 | [02-said-where-it-is-asked](steps/faz-43/02-said-where-it-is-asked.md) | pending | |
 | [03-after-moving-in](steps/faz-43/03-after-moving-in.md) | pending | |
 | [04-release-0-3](steps/faz-43/04-release-0-3.md) | waits for the user | |
 | [05-phase-43-close](steps/faz-43/05-phase-43-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-code-that-moves-a-workflow — done (8d2010f)
+- What exists: `ctx.records.transition(object, id, name, values?)` in hooks and jobs (core/src/hooks/records.ts; `system` of `RecordService.transition` in record-steps.ts), names of steps in `hooks/_types.d.ts` (`HookRecord<Steps>`), HK005 for a wrong one, `HOOKS_DEEP` = 50 (record-hooks.ts), DV014 with the call for code.
+- For the next step: the acceptance run in packages/evals/results/README.md (2026-12-31) lists what needed a second try; words of codes are in core/src/data/validate.ts and spec/src/codes.ts, `say()` in cli/src/hook-names.ts.
+- Run: `npx vitest run --project node packages/core/src/hooks/steps.test.ts`
+- Decision: D-399 (states and conditions hold for code; roles, approvals and `not_by` are not asked).
+- Open: apps with an older `hooks/_types.d.ts` run `specdesk types` once (HK004 says so).
 
 ### 06-phase-42-close — done (981c9a5)
 - What exists: evals (`packages/evals/results`, 2026-12-31, hours and people), an acceptance run with a letting agency, a review of the phase (one high, five medium, four low, all mended), the plan of phase 43.
@@ -83,12 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: 05 waits for the user, so 06 (evals, acceptance run, review, plan of phase 43) is next.
 - Run: `npx vitest run --project ui packages/ui/src/app/calendar packages/ui/src/model/lines.test.ts`
 - Decision: D-397, D-398.
-
-### 04b-a-week-with-hours — done (49f4bb8)
-- What exists: `clock`, `hourDay` (parts by day, lanes), `hourSpan`, `eventTime` in ui/src/model/calendar.ts; `hours()` in app/calendar.tsx; `hours 8-18` and `side by side 1/2` in the text form. A month, and a week of dates without times, are as before.
-- For the next step: `hourDay(events, date)` lays out any list, so a column for a person is one more call; moving is still by days.
-- Run: `npx vitest run --project ui packages/ui/src/app/calendar`
-- Decision: none; an entry without an end takes half an hour.
 
 ## Tried and dropped
 - (none)
