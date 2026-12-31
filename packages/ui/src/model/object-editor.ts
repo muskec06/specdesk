@@ -35,7 +35,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
 };
 const COMMON_SETTINGS = ['computed', 'fetch', 'live', 'index', 'widget'] as const;
 /** Settings of every type. */
-const SHOW_SETTINGS = ['description', 'readonly', 'hidden', 'personal'] as const;
+const SHOW_SETTINGS = ['description', 'readonly', 'hidden', 'personal', 'copy'] as const;
 /** Roles that may see and set a field (D-196). */
 const ROLE_SETTINGS = ['read', 'write'] as const;
 /** Settings written as `a|b|c` lists. */
@@ -59,6 +59,7 @@ export const FLAG_SETTINGS = new Set([
   'hidden',
   'index',
   'personal',
+  'copy',
 ]);
 
 /** Whether the spec lets a field of this type have the column's key. */

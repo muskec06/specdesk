@@ -123,6 +123,7 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   if (rollup) Object.assign(out, { readonly: true, rollup });
   if (d.live === true && d.fetch !== undefined) Object.assign(out, { readonly: true, live: true });
   if (d.personal === true) out.personal = true;
+  if (d.copy === false) out.copy = false;
   if (d.type === 'text' && d.pattern_message !== undefined)
     out.pattern_message = i18n(d.pattern_message, f.name);
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')

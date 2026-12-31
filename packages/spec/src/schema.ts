@@ -94,6 +94,8 @@ const base = {
   renamed_from: name.optional(),
   /** Tells something about a person: found, taken out and erased on request (faz-26/03). */
   personal: z.boolean().optional(),
+  /** `false`: a copy starts without it, as a measured value or a note about one day (faz-42/04a). */
+  copy: z.boolean().optional(),
   /** An app component that shows the value (components/<name>.ts, faz-12/04b). */
   widget: name.optional(),
 };
@@ -208,6 +210,7 @@ export const FIELD_SCHEMAS = {
     readonly: base.readonly,
     hidden: base.hidden,
     personal: base.personal,
+    copy: base.copy,
     read: base.read,
     write: base.write,
     fetch: base.fetch,
@@ -232,6 +235,7 @@ export const FIELD_SCHEMAS = {
     readonly: base.readonly,
     hidden: base.hidden,
     personal: base.personal,
+    copy: base.copy,
     read: base.read,
     write: base.write,
     renamed_from: base.renamed_from,

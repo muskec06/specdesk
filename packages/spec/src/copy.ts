@@ -22,7 +22,7 @@ export interface CopyMove {
  * are readonly and computed fields, the workflow state, files and unique values; a date that
  * defaults to today or now starts again, and what is worked out is worked out again. `def` is the object as the caller's roles see it, so
  * fields they may not read or write are not copied either. `left`: the unique and file fields
- * that had a value.
+ * that had a value, and those with `copy: false`.
  */
 export function copyValues(
   def: ObjectDef,
@@ -50,7 +50,9 @@ export function copyValues(
         continue;
       }
       if (isEmpty(v) || (f.type === 'datetime' && f.default === 'now')) continue;
-      if (f.unique || f.type === 'attachment') {
+      // Nobody is there to fill in a record that comes back by itself: it takes what it must have.
+      const own = f.copy === false && !(move && f.required);
+      if (f.unique || f.type === 'attachment' || own) {
         if (!left.includes(f)) left.push(f);
       } else
         // New rows: without their ids the server stores them as rows of the copy.

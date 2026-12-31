@@ -425,6 +425,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'readonly',
       'hidden',
       'personal',
+      'copy',
       'read',
       'write',
       'count',

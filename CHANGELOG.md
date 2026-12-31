@@ -44,6 +44,8 @@ Phase 42 (what the clinic missed):
   programs. Programs read `data` as a user without a language, or the API.
 - A dry run says `41 -> 28.5`, not `41.000 -> 28.500`. `render …/email/<name> --lang tr` shows the email in that language.
   `admin emails … on` without a mail server says what it would do.
+- `copy: false` on a field, a column or a whole table: a copy of the record starts without it, in the form and with `data copy`, and says so.
+  A record that repeats takes it only when it is required; a correction keeps everything.
 
 Phase 41 (to be relied on):
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it } from 'vitest';
-import { alongWith, copyValues, moveDate, nextRepeat, repeatDay } from './copy.js';
+import { alongWith, amendValues, copyValues, moveDate, nextRepeat, repeatDay } from './copy.js';
 import { loadSpec } from './load.js';
 
 it('keeps the day of the month where the month has it', () => {
@@ -91,4 +91,40 @@ permissions: { r: all }
   // A copy by a person: the day starts again, the others stay.
   expect(copyValues(def, doc).values).toMatchObject({ due: '2026-09-30', note: 'n' });
   expect(copyValues(def, doc).values).not.toHaveProperty('day');
+});
+
+it('leaves out what is about one day, and says so', () => {
+  const { model } = loadSpec([
+    { path: 'app.yaml', text: 'app: vet\nroles: [vet]\n' },
+    {
+      path: 'objects/visit.yaml',
+      text: `object: visit
+fields:
+  animal: {type: text}
+  weight: {type: decimal, copy: false}
+  temp: {type: decimal, copy: false, required: true}
+  drugs:
+    type: table
+    fields: {name: {type: text}, batch: {type: text, copy: false}}
+  notes: {type: table, copy: false, fields: {text: {type: text}}}
+permissions: {vet: all}
+`,
+    },
+  ]);
+  const def = model!.objects[0]!;
+  const doc = {
+    animal: 'Rex',
+    weight: '41.0',
+    temp: '38.5',
+    drugs: [{ id: '1', name: 'A', batch: 'X7' }],
+    notes: [{ id: '2', text: 'n' }],
+  };
+  const { values, left } = copyValues(def, doc);
+  expect(values).toEqual({ animal: 'Rex', drugs: [{ name: 'A' }] });
+  expect(left.map((f) => f.name)).toEqual(['weight', 'temp', 'batch', 'notes']);
+  // One that comes back by itself takes what it cannot be without.
+  const move = { day: '2027-01-01', date: (d: string) => d, skip: [] };
+  expect(copyValues(def, doc, move).values).toHaveProperty('temp', '38.5');
+  // A correction is the same record: nothing is left out.
+  expect(amendValues(def, doc)).toMatchObject({ weight: '41.0', notes: [{ text: 'n' }] });
 });

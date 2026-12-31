@@ -320,7 +320,7 @@ changes stay on screen until saved as a new view or into the view in use.
 
 **Copy** on a form, on one selected list row or with the key C opens a new, unsaved form with the
 values and table rows of a record. The record number, the workflow state and readonly, `unique` and
-file fields stay behind; the form says which filled ones did.
+file fields stay behind, and so does what says `copy: false`: a measured value, a note about one day; the form says which filled ones did.
 
 ## Permissions
 
