@@ -93,7 +93,7 @@ describe('export', () => {
       'X-1,X,pcs,,true',
     ]);
     const tr = await get('buyer', '/item?format=csv&lang=tr&columns=item_code&item_code=X-1');
-    expect(tr.body.split('\r\n')[0]).toBe('\ufeffrecord_name,Kod');
+    expect(tr.body.split('\r\n')[0]).toBe('\ufeffKayıt,Kod');
     const names = await get('buyer', '/item?format=csv&headers=names&columns=item_code');
     expect(names.body.split('\r\n')[0]).toBe('\ufeffrecord_name,item_code');
   });

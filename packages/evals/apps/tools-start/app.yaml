@@ -4,3 +4,4 @@ currency: EUR
 timezone: Europe/Istanbul
 languages: [en, tr]
 roles: [desk, chief]
+role_labels: { desk: { en: Desk, tr: Banko }, chief: { en: Chief, tr: Şef } }
