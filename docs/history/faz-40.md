@@ -69,3 +69,11 @@
 - Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
 - Decision: D-386.
 - Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.
+
+### faz-40/03 — done (4523c0a)
+
+- What there is: packages/cli/src/admin-settings.ts: `specdesk admin emails`, `keeping`, `organisation`, `sign-in` (`settingsArgs`, `settingsCommand`), `noticesOf` for `admin init`, which takes `--roles`; `emailsAt` in trial.ts counts what one email would send at the next look, and keeps nothing.
+- For the next step: nothing here touches the screens; the start package is at 239.4 of 240 KB, so 40/04 takes something out first.
+- Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
+- Decision: D-384.
+- Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-a-new-name-keeps-everything
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-said-while-changing
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
@@ -59,7 +59,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | pending | |
+| [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | done | b99a3da |
 | [02-said-while-changing](steps/faz-41/02-said-while-changing.md) | pending | |
 | [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
 | [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
@@ -67,6 +67,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-a-new-name-keeps-everything — done (b99a3da)
+- What is there: `core/migrate/names.ts` (`renamedIn`, `renamedBefore`, `moveNames`, `NAMED_COLUMNS`), `renameAudit` in `data/audit-chain.ts`, `data/renames.ts` (`renamedObjects`, `storeWithNames`), `migrate/strays.ts` (`findStrays`, `giveNames`), `specdesk db names`; `app.renamed` in `_spec` for old addresses
+- For the next step: `renamedIn(old, next)` says what a migration renames; `migrate/names.test.ts` fails for a text column of the platform nobody placed
+- Run: `npx vitest run --project node packages/core/src/migrate/names.test.ts`
+- Decision: D-387 (names are rewritten, chains made anew; changes D-371)
+- Open: a draft kept in a browser under an old name is not moved; a history of 100,000 entries takes about 6 s in the migration
 
 ### faz-40/05 — done (7760b0f, f236769)
 
@@ -85,14 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
 - Decision: D-385.
 - Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.
-
-### faz-40/03 — done (4523c0a)
-
-- What there is: packages/cli/src/admin-settings.ts: `specdesk admin emails`, `keeping`, `organisation`, `sign-in` (`settingsArgs`, `settingsCommand`), `noticesOf` for `admin init`, which takes `--roles`; `emailsAt` in trial.ts counts what one email would send at the next look, and keeps nothing.
-- For the next step: nothing here touches the screens; the start package is at 239.4 of 240 KB, so 40/04 takes something out first.
-- Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
-- Decision: D-384.
-- Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.
 
 ## Tried and dropped
 - (none)
