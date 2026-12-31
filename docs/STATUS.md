@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-phase-40-close
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-31-faz-40-ara.md](reports/2026-12-31-faz-40-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
+**Next step:** 01-a-new-name-keeps-everything
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
 ## Phases
 
@@ -52,21 +52,30 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 37 | To the last mile | done |
 | 38 | Sure by itself | done |
 | 39 | Told in time | done |
-| 40 | Less code for the usual | active |
+| 40 | Less code for the usual | done |
+| 41 | To be relied on | active |
 
-## Phase 40 — Less code for the usual
+## Phase 41 — To be relied on
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-rules-that-know-the-week](steps/faz-40/01a-rules-that-know-the-week.md) | done | 02f57d8 |
-| [01b-not-while-another-is-open](steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
-| [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
-| [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | done | d92f375 |
-| [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | done | 4523c0a |
-| [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | done | 5777790 |
-| [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |
+| [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | pending | |
+| [02-said-while-changing](steps/faz-41/02-said-while-changing.md) | pending | |
+| [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
+| [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
+| [05-release-0-3](steps/faz-41/05-release-0-3.md) | waits for the user | |
+| [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-40/05 — done (7760b0f)
+
+- What there is: evals of `packages/evals/results` (2026-12-31, less code), an acceptance run with a catering kitchen, a review of the phase (one high, four medium, five low, all mended), the plan of phase 41.
+- Mended: `withComputed` says nothing of a worked out value the person may not read; `askOthers` (core/src/data/records.ts) locks the pair of objects where values do not do, leaves out corrected records, asks on reopening and, with `on`, where the step led; `data` of MCP tries writes with `dry_run`; `plainLines` (cli/src/email-text.ts).
+- For the next step: nothing in core/src/migrate touches `sd_core`; about twenty tables there have a column `object` (platform/schema.ts).
+- Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
+- Decision: D-386.
+- Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.
 
 ### faz-40/04 — done (ec1f389)
 
@@ -84,14 +93,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
 - Decision: D-384.
 - Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.
-
-### faz-40/02b — done (d92f375)
-
-- What there is: `default: "= …"` on fields of a table: `computeRows(def, table, rows, now, { rows, made, stored })`, `rowWorkedOut`, `bareRows` and `bareDoc` (copies, corrections) in spec/src/compute.ts; `withComputed` in core/src/data/records.ts remembers the rows of its first pass for hooks; `rows[].worked` of `FormField`, `raw` and `bare` of `TableEditor`.
-- For the next step: 40/03 is about commands and needs nothing of this; the start package is at 239.4 of 240 KB, so 40/04 has to take something out before it puts words in.
-- Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
-- Decision: D-383.
-- Open: a worked out cell of a line has no mark of its own, only a typed one tells what it would be.
 
 ## Tried and dropped
 - (none)

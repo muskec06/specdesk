@@ -20,6 +20,12 @@ export interface AppHost {
   close(graceMs?: number): Promise<void>;
 }
 
+/**
+ * Longer than proxies keep an idle connection (nginx 60 s, Caddy 2 min): the one that sends the
+ * next request must be the one that closes, else that request is lost (502). Node says 5 s.
+ */
+export const KEEP_ALIVE_MS = 125_000;
+
 export async function createAppHost(
   build: (host: AppHost) => Promise<FastifyInstance>,
 ): Promise<AppHost> {
@@ -43,7 +49,9 @@ export async function createAppHost(
       }, 1000).unref();
     },
     listen(port, address) {
-      server = createHttpServer((req, res) => current.routing(req, res));
+      server = createHttpServer({ keepAliveTimeout: KEEP_ALIVE_MS }, (req, res) =>
+        current.routing(req, res),
+      );
       return new Promise((done, fail) => {
         server!.once('error', fail);
         server!.listen(port, address, () => {

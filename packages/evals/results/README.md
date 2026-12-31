@@ -980,7 +980,7 @@ File: `2026-12-31-subagent-less-code.jsonl`.
 | --- | --- | --- | --- | --- |
 | tool-loans | Haiku, pass | 17/17 | 8 | as in phase 39 |
 | hook-rule | Haiku, fail | 3/4 | 5 | the rule is right; `db_apply` left to us again. It wanted to try the rule, and `data` refused `dry_run` for an insert |
-HOOKRERUN
+| hook-rule, again | Haiku, pass | 4/4 | 8 | after `dry_run` was mended, though it did not use it: it migrated and tried a real insert. One run each is few |
 
 **Acceptance run: a catering kitchen.** Sonnet got the words of a customer, the command line and the docs: prices of lines worked out unless
 typed, a deposit and a last day the same way, no Mondays, one confirmed order for a hall and a day, a surcharge at weekends, the whole

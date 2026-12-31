@@ -1,4 +1,16 @@
-# faz-40: handoff notes
+# Phase 40 — Less code for the usual (done)
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-rules-that-know-the-week](../steps/faz-40/01a-rules-that-know-the-week.md) | done | 02f57d8 |
+| [01b-not-while-another-is-open](../steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
+| [02a-worked-out-unless-typed](../steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
+| [02b-worked-out-in-rows](../steps/faz-40/02b-worked-out-in-rows.md) | done | d92f375 |
+| [03-what-only-a-screen-does](../steps/faz-40/03-what-only-a-screen-does.md) | done | 4523c0a |
+| [04-words-to-the-end](../steps/faz-40/04-words-to-the-end.md) | done | 5777790 |
+| [05-phase-40-close](../steps/faz-40/05-phase-40-close.md) | done | 7760b0f |
+
+## Handoff notes
 
 ### faz-40/01a — done (02f57d8)
 
@@ -23,3 +35,37 @@
 - Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
 - Decision: D-382.
 - Open: rows of tables are refused (02b); a renamed field in a formula is told by `check`, not rewritten, as for `computed`.
+
+### faz-40/02b — done (d92f375)
+
+- What there is: `default: "= …"` on fields of a table: `computeRows(def, table, rows, now, { rows, made, stored })`, `rowWorkedOut`, `bareRows` and `bareDoc` (copies, corrections) in spec/src/compute.ts; `withComputed` in core/src/data/records.ts remembers the rows of its first pass for hooks; `rows[].worked` of `FormField`, `raw` and `bare` of `TableEditor`.
+- For the next step: 40/03 is about commands and needs nothing of this; the start package is at 239.4 of 240 KB, so 40/04 has to take something out before it puts words in.
+- Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
+- Decision: D-383.
+- Open: a worked out cell of a line has no mark of its own, only a typed one tells what it would be.
+
+### faz-40/03 — done (4523c0a)
+
+- What there is: packages/cli/src/admin-settings.ts: `specdesk admin emails`, `keeping`, `organisation`, `sign-in` (`settingsArgs`, `settingsCommand`), `noticesOf` for `admin init`, which takes `--roles`; `emailsAt` in trial.ts counts what one email would send at the next look, and keeps nothing.
+- For the next step: nothing here touches the screens; the start package is at 239.4 of 240 KB, so 40/04 takes something out first.
+- Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
+- Decision: D-384.
+- Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.
+
+### faz-40/04 — done (ec1f389)
+
+- What there is: `sayImport` (ui/src/model/import-words.ts) and `inWords` (cli/src/notice-words.ts) for `data`; `worded` in server/src/app.ts words the lines of `_import` and `_undo`; `role_labels` in `GET /_demo`; `admitValues` (core/src/schema/physical.ts), `movedSql` and `hasSql` (core/src/migrate/move-values.ts) and `countLeft` know multiselects.
+- The nightly run of 40/02b found that a renamed object could take the name of a rule that had not gone yet (MG010): `diffColumns` drops the rules that go first.
+- For the next step: a bulk action sends one request for each record, so its lines had their `text` already; `data --server` prints the program's lines only.
+- Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
+- Decision: D-385.
+- Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.
+
+### faz-40/05 — done (7760b0f)
+
+- What there is: evals of `packages/evals/results` (2026-12-31, less code), an acceptance run with a catering kitchen, a review of the phase (one high, four medium, five low, all mended), the plan of phase 41.
+- Mended: `withComputed` says nothing of a worked out value the person may not read; `askOthers` (core/src/data/records.ts) locks the pair of objects where values do not do, leaves out corrected records, asks on reopening and, with `on`, where the step led; `data` of MCP tries writes with `dry_run`; `plainLines` (cli/src/email-text.ts).
+- For the next step: nothing in core/src/migrate touches `sd_core`; about twenty tables there have a column `object` (platform/schema.ts).
+- Run: `npx vitest run packages/core/src/data/others.test.ts packages/cli/src/mcp-data.test.ts`
+- Decision: D-386.
+- Open: history is lost with a new name of an object or field → 41/01; 41/05 waits for the user's five answers.

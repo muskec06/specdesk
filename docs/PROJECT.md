@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–39 done, Phase 40 in docs/steps/faz-40)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–40 done, Phase 41 in docs/steps/faz-41)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -183,9 +183,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 39 — Told in time:** where the acceptance run of phase 38 stumbled: hooks checked where they are written, refusals in
   the reader's language, a change of an app in use in one go, emails and reminders seen before they are sent, days in rules. Result: all of it
   built; the acceptance run got every wish, two of them with a hook for want of a weekday and of `$today` in counts.
-- **Phase 40 — Less code for the usual (next):** rules that know the week, a value worked out unless typed, commands for what only a
-  screen does, the last words of programs on the screens. Steps in docs/steps/faz-40.
-- **Candidates for Phase 41:** what users of 0.3.0 ask for.
+- **Phase 40 — Less code for the usual:** rules that know the week, a value worked out unless typed, commands for what only a
+  screen does, the last words of programs on the screens. Result: all of it built;
+  the acceptance run took one hook, and found that a new name of an object loses the history of its records.
+- **Phase 41 — To be relied on (next):** a new name keeps everything, a change says all it will do, lines that know their record,
+  smaller source files, the release of 0.3.0. Steps in docs/steps/faz-41.
+- **Candidates for Phase 42:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

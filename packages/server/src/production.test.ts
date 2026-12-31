@@ -130,6 +130,18 @@ describe('graceful shutdown (D-119)', () => {
     await expect(get('/slow')).rejects.toThrow(/ECONNREFUSED/);
   });
 
+  it('keeps an idle connection longer than a proxy in front does', async () => {
+    const host = await createAppHost(async () => Fastify().get('/', () => 'ok'));
+    const base = await host.listen(0, '127.0.0.1');
+    const kept = await new Promise((done) =>
+      request(base, (res) => done(res.resume().headers['keep-alive'])).end(),
+    );
+    expect(kept).toBe('timeout=125');
+    const t0 = Date.now();
+    await host.close(5_000);
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+
   it('cuts requests still running after the grace period', async () => {
     const host = await createAppHost(async () => {
       const app = Fastify();

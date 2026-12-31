@@ -31,7 +31,7 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
-Phase 40 (less code for the usual, being built):
+Phase 40 (less code for the usual):
 
 - Expressions know the week: `weekday(d)` (1 is Monday), `month(d)`, `year(d)`, of a day or of a time on the clock of the app.
 - A default can be worked out: `due: { type: date, default: "= lent_on + 14" }` follows its fields until somebody types another
@@ -51,6 +51,8 @@ Phase 40 (less code for the usual, being built):
   record be corrected, are asked when a record of the same object opens again, and, with `on`, go on once the record is where the step
   led; `admin sign-in --second-step ""` is refused; the history says who set the email about a new device; nothing in a file or value
   that is refused moves the terminal.
+- Fixed: the server closed an idle connection after five seconds, so behind a proxy that keeps connections a request now and then met a closed
+  one (502). It waits 125 seconds now, longer than nginx and Caddy.
 - What only a screen did has a command: `specdesk admin emails` and `admin keeping` turn an automatic email or a keeping time on and off
   (`on` first says what it would do, `--apply` does it), `admin organisation` fills in name, address and logo, `admin sign-in` sets the
   second step and the email about a new device. `--user` names the admin who decides.

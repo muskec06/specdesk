@@ -178,6 +178,8 @@ What to copy into your own setup:
 - Every replica gets the same settings and app folder; attachments (`FILES_DIR`) and
   `BACKUP_DIR` must be shared volumes, or attachments go missing on the other replica.
 - `TRUST_PROXY=1` (one proxy in front), so the sign-in limit counts the visitor's address.
+- The server keeps an idle connection for 125 seconds. A proxy must close its own sooner (nginx and Caddy do), or a request now and then
+  meets a closed one.
 - The proxy checks `GET /api/v1/_health` and sends no traffic to a replica that does not
   answer; a replica answers only after its migration is done. Caddy's `lb_try_duration`
   retries a request on the other replica while one restarts.
