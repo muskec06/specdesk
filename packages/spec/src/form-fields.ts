@@ -77,7 +77,7 @@ export const namesClash = (naming: string | undefined): boolean =>
 /** Names of the fields a new record cannot do without, which a form must ask or set. */
 export function neededFields(
   fields: readonly (Pick<Field, 'name'> &
-    Partial<Pick<Field, 'required' | 'computed' | 'default'>>)[],
+    Partial<Pick<Field, 'required' | 'computed' | 'worked' | 'default'>>)[],
   naming: string | undefined,
   workflow: Pick<NonNullable<ObjectDef['workflow']>, 'field'> | undefined,
 ): string[] {
@@ -88,6 +88,7 @@ export function neededFields(
         (f.required || tokens.includes(f.name)) &&
         f.computed === undefined &&
         f.default === undefined &&
+        f.worked === undefined &&
         workflow?.field !== f.name,
     )
     .map((f) => f.name);

@@ -443,6 +443,7 @@ export function FormPage({
       if (vm.mode === 'create') {
         const input: Record<string, unknown> = {};
         for (const f of editable) {
+          if (f.worked && !f.worked.typed) continue;
           const v = apiValue(f.name, f.value);
           if (v !== null && !(Array.isArray(v) && v.length === 0)) input[f.name] = v;
         }
@@ -453,6 +454,7 @@ export function FormPage({
         const keep = async (tried: boolean) => {
           const shown = editable.flatMap((f) => {
             const v = f.name in values ? values[f.name] : f.value;
+            if (f.worked && !f.worked.typed) return [];
             return v === undefined || v === null ? [] : [[f.name, v] as const];
           });
           const title = def.title_field === undefined ? undefined : input[def.title_field];
@@ -787,7 +789,11 @@ export function FormPage({
     const wide = f.type === 'longtext' || f.type === 'table';
     const editable = !f.readonly && editableField(fdef);
     // Tables show the view model's rows: they carry live computed cells (D-066).
-    const value = f.type === 'table' || !(f.name in values) ? f.value : values[f.name];
+    // A worked out one that was given back (null) says what it is; an emptied input stays empty.
+    const value =
+      f.type === 'table' || !(f.name in values) || (f.worked && values[f.name] === null)
+        ? f.value
+        : values[f.name];
     return (
       <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-full')}>
         {editable && f.type !== 'table' && f.type !== 'multiselect' ? (
@@ -845,6 +851,23 @@ export function FormPage({
         ) : (
           <ReadOnly f={f} object={object} record={data.data?.doc} row={vm.canSave && !vm.reading} />
         )}
+        {f.worked?.text ? (
+          <p className="flex items-center gap-2 text-xs text-muted" data-worked>
+            {f.worked.typed || value === ''
+              ? t('form.workedIs', lang, { value: f.worked.text })
+              : t('form.worked', lang)}
+            {f.worked.typed ? (
+              <button
+                type="button"
+                aria-label={`${t('form.workedUse', lang)}: ${f.label}`}
+                className="text-accent hover:underline"
+                onClick={() => change(f.name)(null)}
+              >
+                {t('form.workedUse', lang)}
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         {f.drawn ? (
           <CodePicture
             code={{ ...f.drawn, text: typeof value === 'string' && value ? value : f.drawn.text }}

@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-worked-out-unless-typed
+**Next step:** 02a-worked-out-unless-typed
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-39-faz-sonu.md](reports/2026-12-31-faz-39-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
@@ -60,7 +60,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-rules-that-know-the-week](steps/faz-40/01a-rules-that-know-the-week.md) | done | 02f57d8 |
 | [01b-not-while-another-is-open](steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
-| [02-worked-out-unless-typed](steps/faz-40/02-worked-out-unless-typed.md) | pending | |
+| [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | pending | |
+| [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | pending | |
 | [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | pending | |
 | [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | pending | |
 | [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |

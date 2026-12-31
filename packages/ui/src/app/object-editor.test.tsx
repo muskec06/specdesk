@@ -193,6 +193,12 @@ fields:
         ],
       },
     ]);
+    // A default that is worked out is typed like any other, and stays when options change.
+    expect(editOps(row('last_price'), { default: '= 2 * 3' })).toEqual([
+      { at: 'fields.last_price.default', set: '= 2 * 3' },
+    ]);
+    const worked = { ...row('unit'), default: "= 'box'" };
+    expect(optionListOps(worked, [items[0]])).toHaveLength(1);
     // The default goes with its option, and follows it to a new value.
     expect(optionListOps(row('unit'), items.slice(1))).toEqual([
       { at: 'fields.unit.options', set: items.slice(1) },

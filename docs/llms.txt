@@ -40,8 +40,9 @@ specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang
 Types: text longtext int decimal money bool date datetime select link attachment; tables in YAML.
 
 ## Expressions and logic
-- computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
-- fetch: item.last_price copies when empty, stays (price); live: true follows (name)
+- computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total"
+- default: "= day+14"
+- fetch: item.last_price copies when empty (price); live: true follows (name)
 - checks: {<name>: {must: a >= b, message}}, no hook
 - hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops it;
   schema hooks

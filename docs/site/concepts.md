@@ -30,6 +30,25 @@ no code is needed for `set: { due: lent_on + tool_days }` on a transition, or fo
 `if(weekday(back_on) >= 6, 5, 0)` is what a weekend costs; `month(d)` and `year(d)` are numbers too. With an empty date the result is empty. Between
 two times (`datetime`) `hours_between(a, b)` counts.
 
+A value the app works out but a person may change is one field, a `default` that starts with `=`:
+
+```yaml
+# objects/loan.yaml
+due: { type: date, required: true, default: "= lent_on + tool_days" }
+```
+
+The form shows the value as it is worked out and says so; whoever types another day sees both, and takes the worked out
+one back with one click. The rules:
+
+- An empty field gets its value on save, from every side: form, import, API, hook. So it cannot be left empty on purpose.
+- As long as nobody typed another value it follows the fields it reads, also counts of other records. A typed value stays.
+- The record does not store which it is: a value that is what the expression gives counts as worked out.
+- `today()` in it is the day the record was made, so a value of last week does not move.
+- A copy or a correction of the record takes a typed value along and works out the others again.
+- `db apply` leaves the records there are as they stand; an empty one is filled when it is saved next.
+- It stands on the record's own fields of the types `int`, `decimal`, `money`, `date`, `datetime`, `text`, `longtext` and
+  `select`. Rows of a table take `computed`. `check` finds a wrong place (SD062), type or name.
+
 To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
 search or a formula it takes a field. With `live: true` that copy follows its source:
 

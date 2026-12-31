@@ -2,7 +2,7 @@
 filters: Period: All (?period=) · Country: All (?country= of Netherlands, United States)
 grid: 3 columns
 row: [1] Open quotes · [1] Won against the goal · [1] Waiting for an answer
-# Open quotes: €8,223.58
+# Open quotes: €7,025.57
 (Amounts in EUR, at the rate of the day of each record)
 # Won against the goal: €0.00 of €20,000.00 (0%, warning)
 (Amounts in EUR, at the rate of the day of each record)
@@ -10,16 +10,15 @@ row: [1] Open quotes · [1] Won against the goal · [1] Waiting for an answer
 row: [1] Value by currency · [2] Value by month
 ## Value by currency (donut, Sum of Total)
 | Currency | Sum of Total |
-| EUR      |    €2,480.00 |
-| USD      |    €3,904.75 |
-| GBP      |    €1,838.83 |
+| EUR      |    €4,084.00 |
+| USD      |    €2,123.04 |
+| GBP      |      €818.53 |
 narrows the page: ?_pick=quote.currency:EUR|USD|GBP
 (Amounts in EUR, at the rate of the day of each record)
 ## Value by month (bar, Sum of Total, by Currency)
-| Quote date | Sum of Total |       EUR |       USD |       GBP |
-| Dec 2026   |    €1,701.08 |         — | €1,701.08 |         — |
-| Jan 2027   |    €6,522.50 | €2,480.00 | €2,203.67 | €1,838.83 |
-narrows the page: ?_pick=quote.quote_date@month:2026-12-01|2027-01-01
+| Quote date | Sum of Total |       EUR |       USD |     GBP |
+| Jan 2027   |    €7,025.57 | €4,084.00 | €2,123.04 | €818.53 |
+narrows the page: ?_pick=quote.quote_date@month:2027-01-01
 opens by week: ?_in= with one of the same
 (Amounts in EUR, at the rate of the day of each record)
 row: [3] From draft to won
@@ -33,10 +32,10 @@ row: [3] Latest quotes
 ## Latest quotes
 [list quote] 5 of 5 · sort -quote_date
 | Number      | Customer           | Quote date   | Currency |     Total | Status |
-| Q-2027-0004 | Harbour Hotels     | Jan 15, 2027 | EUR      | €1,500.00 | Draft  |
-| Q-2027-0003 | Cedar & Sons       | Jan 15, 2027 | GBP      | £1,604.00 | Draft  |
-| Q-2027-0001 | Cedar & Sons       | Jan 15, 2027 | EUR      |   €980.00 | Draft  |
-| Q-2027-0002 | Atlas Freight      | Jan 10, 2027 | USD      | $2,460.00 | Draft  |
-| Q-2027-0005 | Brightwell Clinics | Dec 16, 2026 | USD      | $1,850.00 | Draft  |
+| Q-2027-0003 | Brightwell Clinics | Jan 30, 2027 | GBP      |   £714.00 | Draft  |
+| Q-2027-0004 | Brightwell Clinics | Jan 23, 2027 | EUR      | €1,500.00 | Draft  |
+| Q-2027-0002 | Brightwell Clinics | Jan 16, 2027 | USD      | $1,480.00 | Draft  |
+| Q-2027-0001 | Cedar & Sons       | Jan 15, 2027 | EUR      | €2,584.00 | Draft  |
+| Q-2027-0005 | Atlas Freight      | Jan 6, 2027  | USD      |   $890.00 | Draft  |
 actions: new
 selection: delete, set customer|quote_date|valid_until|currency

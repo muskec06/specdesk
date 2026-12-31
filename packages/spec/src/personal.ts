@@ -59,8 +59,9 @@ export function checkPersonalCopies(
       if (f.personal || table?.personal) return;
       const path = ['fields', ...(table ? [table.name, 'fields'] : []), f.name];
       const hint = `add personal: true to '${f.name}', or erasing somebody leaves the copy`;
-      if (f.computed !== undefined) {
-        const from = exprRefs(parseExpr(f.computed)).find((r) =>
+      const text = f.computed ?? f.worked;
+      if (text !== undefined) {
+        const from = exprRefs(parseExpr(text)).find((r) =>
           own.has(table && !r.includes('.') ? `${table.name}.${r}` : r),
         );
         if (from) copied(f, path, `'${f.name}' is computed from personal data ('${from}')`, hint);

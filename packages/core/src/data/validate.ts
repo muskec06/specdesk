@@ -210,7 +210,7 @@ export const patternText = (f: Field): string =>
  * Checks and normalizes one value. Returns [value, issue?]; numbers stay exact
  * (decimal/money as strings), datetimes become ISO UTC strings.
  */
-function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?] {
+export function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?] {
   const bad = (code: ValidationCode, message: string): [unknown, FieldIssue] => [
     v,
     { target, code, message },
@@ -314,6 +314,9 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
   }
 }
 
+/** What the record service fills when it is empty, and asks for afterwards. */
+const later = (f: Field): boolean => f.fetch !== undefined || f.worked !== undefined;
+
 function checkFields(
   fields: readonly Field[],
   input: Record<string, unknown>,
@@ -350,7 +353,7 @@ function checkFields(
       v = defaultValue(f, now, zone);
       if (v === undefined) {
         // Fetched fields are checked after the fetch (records service).
-        if (f.required && f.computed === undefined && f.fetch === undefined) {
+        if (f.required && f.computed === undefined && !later(f)) {
           out.issues.push({
             target,
             code: f.type === 'table' ? 'DV011' : 'DV001',
@@ -362,7 +365,7 @@ function checkFields(
       }
     }
     if (v === null || v === undefined) {
-      if (f.required && f.fetch === undefined)
+      if (f.required && !later(f))
         out.issues.push({ target, code: 'DV001', message: `'${f.name}' is required` });
       else values[f.name] = null;
       continue;

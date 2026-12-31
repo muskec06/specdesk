@@ -1,10 +1,8 @@
-[report quote.by_month] Quotes by month · 4 group(s) · chart bar
+[report quote.by_month] Quotes by month · 3 group(s) · chart bar
 | Quote date      | Currency | Count | Sum of Total |
-| Dec 2026        | USD      |     1 |    €1,701.08 |
-| Total: Dec 2026 |          |     1 |    €1,701.08 |
-| Jan 2027        | EUR      |     2 |    €2,480.00 |
-| Jan 2027        | USD      |     1 |    €2,203.67 |
-| Jan 2027        | GBP      |     1 |    €1,838.83 |
-| Total: Jan 2027 |          |     4 |    €6,522.50 |
-| Total           |          |     5 |    €8,223.58 |
+| Jan 2027        | EUR      |     2 |    €4,084.00 |
+| Jan 2027        | USD      |     2 |    €2,123.04 |
+| Jan 2027        | GBP      |     1 |      €818.53 |
+| Total: Jan 2027 |          |     5 |    €7,025.57 |
+| Total           |          |     5 |    €7,025.57 |
 (Amounts in EUR, at the rate of the day of each record)

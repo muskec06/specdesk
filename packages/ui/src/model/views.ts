@@ -14,6 +14,7 @@ import {
   can,
   computeRows,
   computeTop,
+  workedOut,
   defaultValue,
   hasComputed,
   transitionsFrom,
@@ -317,6 +318,11 @@ export interface FormField {
   computed?: boolean;
   /** App component that shows the value (faz-12/04b); `text` is its text form. */
   widget?: string;
+  /**
+   * A default that is worked out (D-382), where it can be typed over: what it gives now, and
+   * whether the field says something else.
+   */
+  worked?: { text: string; typed: boolean };
   value: unknown;
   text: string;
   /** Drawn under the value (D-312). */
@@ -1259,7 +1265,10 @@ export function formView(
             )
           : v;
     }
-    Object.assign(live, computeTop(def, { ...doc, ...live }, now));
+    const typed = new Set(
+      Object.entries(extra.values ?? {}).flatMap(([k, v]) => (v === null || v === '' ? [] : [k])),
+    );
+    Object.assign(live, computeTop(def, { ...doc, ...live }, now, doc && { doc, typed }));
   }
 
   // What its amounts are in: the currency as chosen now.
@@ -1317,7 +1326,7 @@ export function formView(
         name: f.name,
         label: label(f.label, o.lang),
         type: f.type,
-        required: f.required,
+        required: f.required && f.worked === undefined,
         readonly: !canWrite || reading || f.readonly || f.computed !== undefined,
         value,
         text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt, priced),
@@ -1328,6 +1337,10 @@ export function formView(
       if (badges) ff.badges = badges;
       if (tone) ff.tone = tone;
       if (f.computed !== undefined || f.rollup || f.live) ff.computed = true;
+      if (f.worked !== undefined && !ff.readonly) {
+        const w = workedOut(def, f.name, { ...doc, ...live }, now)!;
+        ff.worked = { text: formatValue(f, w.value, fmt, priced), typed: !w.same };
+      }
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;
       if (f.options)

@@ -219,6 +219,9 @@ function scalarText(n: unknown): string {
 /** A list as `a|b`, one value as it is. */
 const listText = (v: unknown): string =>
   isSeq(v) ? (v.toJSON() as unknown[]).map(String).join('|') : scalarText(v);
+/** A default that is worked out (D-382). */
+export const isFormula = (text: string): boolean => text.startsWith('=');
+
 const listOf = (text: string): string[] =>
   text
     .split('|')
@@ -464,11 +467,13 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
     if (row.default && (edit.type === 'multiselect' || row.type === 'multiselect'))
       ops.push({
         at: at('default'),
-        ...(edit.type === 'multiselect'
-          ? { set: listOf(row.default) }
-          : edit.type === 'select'
-            ? { set: listOf(row.default)[0] }
-            : { remove: true }),
+        ...(isFormula(row.default)
+          ? { remove: true }
+          : edit.type === 'multiselect'
+            ? { set: listOf(row.default) }
+            : edit.type === 'select'
+              ? { set: listOf(row.default)[0] }
+              : { remove: true }),
       });
   }
   if (edit.label !== undefined) ops.push(...labelOps(at('label'), row, edit.label, lang));
@@ -622,7 +627,7 @@ export function optionListOps(
     .filter((v) => values.includes(v));
   return [
     items.length ? { at, set: items } : { at, remove: true },
-    ...(was.join('|') === now.join('|')
+    ...(isFormula(row.default) || was.join('|') === now.join('|')
       ? []
       : editOps(row as FieldRow, { default: now.join('|') })),
   ];

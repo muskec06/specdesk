@@ -228,6 +228,14 @@ export function exprTypeOf(fieldType: string): ExprType | 'table' | undefined {
   }
 }
 
+/** The expression of `default: = <expression>` (D-382). */
+export function workedText(f: { def: unknown }): string | undefined {
+  const { type, default: d } = f.def as { type?: string; default?: unknown };
+  return typeof d === 'string' && d.startsWith('=') && exprTypeOf(type ?? '')
+    ? d.slice(1).trim()
+    : undefined;
+}
+
 const AGGREGATES = new Set(['sum', 'min', 'max', 'avg', 'count']);
 /** Numbers of a day: 1 is Monday. */
 const DAY_PARTS = new Set(['weekday', 'month', 'year']);

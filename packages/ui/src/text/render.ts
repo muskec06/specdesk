@@ -294,7 +294,9 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
       // Computed (D-066): `Label = value`, never editable.
       lines.push(`${name} = ${f.text || '—'}`);
     } else {
-      lines.push(`${name}: ${f.text || '—'}${ro}`);
+      const w = f.worked;
+      const how = !w?.text ? '' : w.typed ? ` (typed; worked out: ${w.text})` : ' (worked out)';
+      lines.push(`${name}: ${f.text || '—'}${ro}${how}`);
     }
     if (f.drawn) lines.push(`  code ${f.drawn.kind}: ${f.drawn.text}`);
     if (f.error) lines.push(`  ! ${f.error}`);

@@ -117,7 +117,7 @@ export function formInfo(
     const offer = form.offer?.[n];
     const target = offer && model.objects.find((x) => x.name === f.to);
     return {
-      ...shown(f, f.required || form.required.includes(n)),
+      ...shown(f, (f.required && f.worked === undefined) || form.required.includes(n)),
       ...(own ? { label: own } : {}),
       ...(target
         ? {

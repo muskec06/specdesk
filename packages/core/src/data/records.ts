@@ -116,6 +116,7 @@ import {
   type LinkRef,
   type Validated,
   type WriteOptions,
+  checkValue,
 } from './validate.js';
 
 /** Who is acting. Every query is limited to `tenantId` (D-020). */
@@ -999,6 +1000,12 @@ export function createRecordService(
     if (issues.length) throw new ValidationError(issues);
   }
 
+  /** What the last pass over the values of a write worked out (D-382). */
+  const worked = new WeakMap<
+    Record<string, unknown>,
+    Map<string, { typed: boolean; value: unknown; start: unknown }>
+  >();
+
   /**
    * Adds computed values to a write (D-066): rows being written get their row fields; parent
    * fields come from the stored record (update) merged with the written values.
@@ -1012,7 +1019,42 @@ export function createRecordService(
     for (const f of def.fields)
       if (f.type === 'table' && Array.isArray(values[f.name]))
         computeRows(def, f.name, values[f.name] as Record<string, unknown>[], now);
-    Object.assign(values, computeTop(def, { ...before, ...values }, now));
+    const doc = { ...before, ...values };
+    const open = def.fields.filter((f) => f.worked !== undefined);
+    const typed = new Set<string>();
+    const was = worked.get(values);
+    const pass = new Map<string, { typed: boolean; value: unknown; start: unknown }>();
+    for (const { name } of open) {
+      // The second time (a hook ran) the value of the first is not one somebody gave.
+      const last = was?.get(name);
+      const own = Object.hasOwn(values, name);
+      const v = values[name];
+      const again = last !== undefined && last.value === v;
+      if (again ? last.typed : own && v !== null && v !== undefined && v !== '') typed.add(name);
+      else doc[name] = again ? last.start : own ? null : (before?.[name] ?? null);
+      pass.set(name, { typed: typed.has(name), value: undefined, start: doc[name] });
+    }
+    Object.assign(values, computeTop(def, doc, now, before && { doc: before, typed }));
+    const issues: FieldIssue[] = [];
+    for (const f of open) {
+      const v = values[f.name];
+      pass.get(f.name)!.value = v;
+      if (typed.has(f.name)) continue;
+      const target = `${def.name}.${f.name}`;
+      if (v === null || v === undefined) {
+        if (f.required)
+          issues.push({
+            target,
+            code: 'DV001',
+            message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
+          });
+        continue;
+      }
+      const [, issue] = checkValue(f, v, target);
+      if (issue) issues.push(issue);
+    }
+    worked.set(values, pass);
+    if (issues.length) throw new ValidationError(issues);
   }
 
   /** DV029: the rules between fields (D-283), on the record as it is stored now. */

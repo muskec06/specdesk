@@ -84,7 +84,7 @@ export function schemaSummary(): string {
     'type-specific keys:',
     ...types,
     'table: fields = map of child fields (no nested table, unique or index); (multi)select options: [a, b] or [{value, label, tone}], in sort order; tone (color): neutral|accent|success|warning|danger, default by meaning',
-    'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ',
+    'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ; "= lent_on + 14" (an expression, not in tables): worked out while nobody types another, follows its fields',
     'computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b), weekday(d) (1 = Monday), month(d), year(d); dates: due + 14, today() - due (days)',
     `text format: ${TEXT_FORMATS.join('|')}; code: qr|code128 (drawn on forms, prints); title_field: a record's name in links; search: [fields] for q=`,
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... ; sample: [values] for demo data; personal: true = about a person',

@@ -1613,7 +1613,11 @@ function fakeImport(
       : undefined;
     if (!old)
       for (const f of def.fields)
-        if (f.required && f.default === undefined && !f.computed && doc[f.name] === undefined)
+        if (
+          f.required &&
+          (f.default ?? f.computed ?? f.worked) === undefined &&
+          doc[f.name] === undefined
+        )
           issues.push({ line, target: f.name, code: 'DV001', message: 'is required' });
     if (old) {
       updated++;

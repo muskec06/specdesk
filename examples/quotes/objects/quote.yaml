@@ -6,7 +6,7 @@ currency: { field: currency, date: quote_date }
 fields:
   customer: { type: link, to: customer, label: { en: Customer, tr: Müşteri }, required: true }
   quote_date: { type: date, label: { en: Quote date, tr: Teklif tarihi }, default: today, required: true, index: true }
-  valid_until: { type: date, label: { en: Valid until, tr: Geçerlilik sonu } }
+  valid_until: { type: date, default: "= quote_date + 30", label: { en: Valid until, tr: Geçerlilik sonu } }
   currency: { type: select, label: { en: Currency, tr: Para birimi }, required: true, default: EUR, options: [EUR, USD, GBP] }
   status:
     type: select

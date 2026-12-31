@@ -252,7 +252,7 @@ export function makeFiller(
       if (f.computed !== undefined || f.type === 'attachment') continue;
       // A hook or a person's tool sets these; sample data has neither, so a required one gets
       // a value here (a workflow state has its default).
-      const must = f.required && f.default === undefined && f.fetch === undefined;
+      const must = f.required && f.default === undefined && !(f.fetch ?? f.worked);
       if ((f.readonly || f.hidden) && !must) continue;
       if (f.type === 'table') {
         const rows = 1 + Math.floor(rand() * 3);
@@ -264,6 +264,7 @@ export function makeFiller(
       // Optional fields: about two in three get a value; numbers with `sample:` always, so
       // totals are not zero.
       const picked = f.sample && f.type !== 'text' && f.type !== 'longtext';
+      if (f.worked !== undefined) continue;
       if (!f.required && f.default === undefined && !picked && rand() < 0.33) continue;
       // A record's own day (default today) stays the day it was made.
       if (f.default !== undefined && (opts.madeAt?.() !== undefined || rand() < 0.5))

@@ -6,6 +6,7 @@ import {
   checkExpr,
   exprRefs,
   exprTypeOf,
+  workedText,
   ExprError,
   parseExpr,
   type ExprScope,
@@ -834,7 +835,7 @@ function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): vo
         src.diag('SD049', [...path, 'options', i], `option '${val}' has a comma or outer space`);
     });
     for (const one of [def.default ?? []].flat())
-      if (!seen.has(one))
+      if (!one.startsWith('=') && !seen.has(one))
         src.diag('SD034', [...path, 'default'], `default '${one}' is not an option`, {
           hint: didYouMean(one, values) ?? `options: ${values.join(', ')}`,
         });
@@ -974,11 +975,26 @@ function checkComputed(o: ParsedObject): ExprScope {
         .map((f) => [f.name, typed(f.children) as Map<string, ExprType>]),
     ),
   };
+  const pathOf = (f: ParsedField) => [
+    ...f.path,
+    (f.def as { computed?: string }).computed === undefined ? 'default' : 'computed',
+  ];
   const deps = new Map<string, { refs: string[]; f: ParsedField }>();
   const one = (f: ParsedField, scope: ExprScope, prefix: string) => {
-    const text = (f.def as { computed?: string }).computed;
+    const worked = workedText(f);
+    const text = (f.def as { computed?: string }).computed ?? worked;
     if (text === undefined) return;
-    const path = [...f.path, 'computed'];
+    const path = pathOf(f);
+    const bad = (message: string, hint: string) =>
+      (f.src ?? o.src).diag('SD062', [...f.path, 'default'], message, { hint });
+    if (worked !== undefined) {
+      if ((f.def as { computed?: string }).computed !== undefined)
+        return bad(`'${f.name}' is computed; nobody types it`, 'remove default, or computed');
+      if (prefix)
+        return bad(`'${f.name}' is in a table`, 'use computed there, or put it on the record');
+      if (f.name === o.def.workflow?.field)
+        return bad(`'${f.name}' is a workflow field`, 'its first state is workflow.initial');
+    }
     try {
       const e = parseExpr(text);
       const got = checkExpr(e, scope);
@@ -1008,11 +1024,7 @@ function checkComputed(o: ParsedObject): ExprScope {
     if (!node || state.get(key) === 'done') return;
     if (state.get(key) === 'open') {
       const cycle = [...trail.slice(trail.indexOf(key)), key];
-      (node.f.src ?? o.src).diag(
-        'EX005',
-        [...node.f.path, 'computed'],
-        `cycle: ${cycle.join(' -> ')}`,
-      );
+      (node.f.src ?? o.src).diag('EX005', pathOf(node.f), `cycle: ${cycle.join(' -> ')}`);
       return;
     }
     state.set(key, 'open');
@@ -1810,6 +1822,11 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   };
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
+  const worked = workedText(f);
+  if (worked !== undefined) {
+    delete out.default;
+    out.worked = worked;
+  }
   if (rollup) Object.assign(out, { readonly: true, rollup });
   if (d.live === true && d.fetch !== undefined) Object.assign(out, { readonly: true, live: true });
   if (d.personal === true) out.personal = true;

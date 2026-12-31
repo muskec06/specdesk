@@ -20,10 +20,12 @@ import type { Field, ObjectDef } from './model.js';
 interface Step {
   field: Field;
   expr: Expr;
+  /** `default: = <expression>`: only while nobody typed another value (D-382). */
+  open?: true;
 }
 
 interface Plan {
-  /** Parent computed fields in dependency order. */
+  /** Parent computed fields, and defaults that are worked out, in dependency order. */
   top: Step[];
   /** Child-row computed fields per table field, in dependency order. */
   rows: Map<string, Step[]>;
@@ -103,11 +105,11 @@ export function computePlan(def: ObjectDef): Plan {
   }
   const scope = exprScope(def);
   const top = def.fields
-    .filter((f) => f.computed !== undefined)
-    .map((f) => {
-      const expr = parseExpr(f.computed!);
+    .filter((f) => f.computed !== undefined || f.worked !== undefined)
+    .map((f): Step => {
+      const expr = parseExpr(f.computed ?? f.worked!);
       checkExpr(expr, scope);
-      return { field: f, expr };
+      return { field: f, expr, ...(f.computed === undefined ? { open: true } : {}) };
     });
   const plan = { top: ordered(top, (r) => r), rows };
   plans.set(def, plan);
@@ -145,28 +147,92 @@ export function computeRows(
   return rows;
 }
 
+const nothing = (v: unknown) => v === null || v === undefined || v === '';
+
+/** Whether two values of a field are one, however they are written. */
+function alike(f: Field, a: unknown, b: unknown): boolean {
+  if (nothing(a) || nothing(b)) return nothing(a) && nothing(b);
+  if (exprTypeOf(f.type) === 'number') return Number(a) === Number(b);
+  if (f.type === 'datetime')
+    return new Date(a as string).getTime() === new Date(b as string).getTime();
+  return String(a) === String(b);
+}
+
+function valueOf(
+  def: ObjectDef,
+  s: Step,
+  doc: Record<string, unknown>,
+  now: Date,
+  get = (n: string): unknown => doc[n],
+): unknown {
+  const made = s.open ? doc['created_at'] : undefined;
+  return store(
+    s.field,
+    evaluate(s.expr, {
+      get,
+      rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
+      // A start value is one of the day the record was made, also when it is asked for later.
+      now: nothing(made) ? now : new Date(made as string),
+      timezone: def.timezone,
+    }),
+  );
+}
+
+/** The record before a write, for the values that are worked out unless typed. */
+export interface Earlier {
+  doc: Record<string, unknown>;
+  /** Fields the write gives a value: those are typed, also when it is the one from before. */
+  typed?: ReadonlySet<string>;
+}
+
 /**
  * Parent computed values for a whole record (child rows must already carry their
- * computed fields). Returns only the computed fields.
+ * computed fields). Returns only the computed fields, and the defaults that are worked out
+ * (D-382): an empty one gets its value; one that is what its expression gave for the record as it
+ * was (`earlier`) follows; any other was typed and stays. With `stored` those are left alone.
  */
 export function computeTop(
   def: ObjectDef,
   doc: Record<string, unknown>,
   now: Date,
+  earlier?: Earlier | 'stored',
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const get = (n: string) => (Object.hasOwn(out, n) ? out[n] : doc[n]);
-  for (const s of computePlan(def).top)
-    out[s.field.name] = store(
-      s.field,
-      evaluate(s.expr, {
-        get,
-        rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
-        now,
-        timezone: def.timezone,
-      }),
-    );
+  for (const s of computePlan(def).top) {
+    const { name, required } = s.field;
+    if (s.open) {
+      if (earlier === 'stored') continue;
+      const has = doc[name];
+      if (!nothing(has)) {
+        const follows =
+          earlier &&
+          !earlier.typed?.has(name) &&
+          alike(s.field, earlier.doc[name], valueOf(def, s, earlier.doc, now));
+        const next = follows ? valueOf(def, s, doc, now, get) : has;
+        out[name] = nothing(next) && required ? has : next;
+        continue;
+      }
+    }
+    out[name] = valueOf(def, s, doc, now, get);
+  }
   return out;
+}
+
+/**
+ * What the expression of a default gives for the record as it stands, and whether that is what the
+ * field says; undefined for every other field.
+ */
+export function workedOut(
+  def: ObjectDef,
+  name: string,
+  doc: Record<string, unknown>,
+  now: Date,
+): { value: unknown; same: boolean } | undefined {
+  const s = computePlan(def).top.find((x) => x.open && x.field.name === name);
+  if (!s) return undefined;
+  const value = valueOf(def, s, doc, now);
+  return { value, same: alike(s.field, doc[name], value) };
 }
 
 /** True when the object has any computed field (parent or child row). */

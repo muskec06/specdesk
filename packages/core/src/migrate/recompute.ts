@@ -103,7 +103,8 @@ export async function recomputeObject(
         const own = counts?.get(r['id'] as string);
         const doc: Record<string, unknown> = { ...r, ...own };
         for (const [field, byParent] of kids) doc[field] = byParent.get(r['id'] as string) ?? [];
-        const values = { ...own, ...computeTop(def, doc, now) };
+        const values = { ...own, ...computeTop(def, doc, now, 'stored') };
+        if (!Object.keys(values).length) continue;
         const broken = brokenLimit(def, values);
         if (broken) throw new LimitError(def, r, broken);
         await tx.query(

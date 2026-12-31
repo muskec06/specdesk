@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
   },
+  SD062: {
+    title: 'default cannot be worked out here',
+    hint: 'due: { type: date, default: = lent_on + 14 }',
+    explain:
+      'A default that starts with = is an expression: the platform works the value out while nobody typed another. It stands on a field of the record itself. A computed field has no default, a row of a table takes `computed`, and a workflow starts in its `initial` state.\nExample: due: { type: date, computed: lent_on + 14, default: today } -> due: { type: date, default: = lent_on + 14 }',
+  },
   SD061: {
     title: 'code cannot be used',
     hint: 'sku: { type: text, code: qr }',

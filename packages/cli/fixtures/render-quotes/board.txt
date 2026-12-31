@@ -1,10 +1,10 @@
 [board quote board] 5 cards · group status
--- Draft (5) €8,223.58 --
-  - Q-2027-0001 · Cedar & Sons · €980.00 · -> sent
-  - Q-2027-0002 · Atlas Freight · $2,460.00 · -> sent
-  - Q-2027-0003 · Cedar & Sons · £1,604.00 · -> sent
-  - Q-2027-0004 · Harbour Hotels · €1,500.00 · -> sent
-  - Q-2027-0005 · Brightwell Clinics · $1,850.00 · -> sent
+-- Draft (5) €7,025.57 --
+  - Q-2027-0001 · Cedar & Sons · €2,584.00 · -> sent
+  - Q-2027-0002 · Brightwell Clinics · $1,480.00 · -> sent
+  - Q-2027-0003 · Brightwell Clinics · £714.00 · -> sent
+  - Q-2027-0004 · Brightwell Clinics · €1,500.00 · -> sent
+  - Q-2027-0005 · Atlas Freight · $890.00 · -> sent
 -- Sent (0) --
   (empty)
 -- Won (0) --

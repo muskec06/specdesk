@@ -34,6 +34,8 @@
 Phase 40 (less code for the usual, being built):
 
 - Expressions know the week: `weekday(d)` (1 is Monday), `month(d)`, `year(d)`, of a day or of a time on the clock of the app.
+- A default can be worked out: `due: { type: date, default: "= lent_on + 14" }` follows its fields until somebody types another
+  value; the form says which it is. A text default that starts with `=` is read as an expression now.
 - Rules about other records: `checks: { free: { none: booking, where: "room={room}&starts[lt]={ends}&ends[gt]={starts}", message } }`
   refuses while such a record is there, for a new record, a changed one or the transitions named with `on`. No hook is needed.
 

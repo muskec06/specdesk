@@ -49,6 +49,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD059 | fields cannot be unique together | unique: [[room, starts_at]] |
 | SD060 | pattern cannot work | pattern: '[A-Z]{2}-\d{4}', pattern_message: {en: .., tr: ..} |
 | SD061 | code cannot be used | sku: { type: text, code: qr } |
+| SD062 | default cannot be worked out here | due: { type: date, default: = lent_on + 14 } |
 
 ## EX — Expressions
 

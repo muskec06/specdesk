@@ -117,6 +117,9 @@ const over = {
 const sampleText = z.array(z.string().min(1)).min(1).optional();
 const sampleNumber = z.array(z.number()).min(1).optional();
 
+/** A default that is worked out (D-382): `= lent_on + 14`. */
+const formula = z.string().regex(/^=/);
+
 const option = z.union([
   z.string().min(1),
   z.strictObject({
@@ -150,7 +153,7 @@ export const FIELD_SCHEMAS = {
   int: z.strictObject({
     type: z.literal('int'),
     ...base,
-    default: z.number().int().optional(),
+    default: z.union([z.number().int(), formula]).optional(),
     min: z.number().int().optional(),
     max: z.number().int().optional(),
     gt: z.number().int().optional(),
@@ -162,7 +165,7 @@ export const FIELD_SCHEMAS = {
   decimal: z.strictObject({
     type: z.literal('decimal'),
     ...base,
-    default: z.number().optional(),
+    default: z.union([z.number(), formula]).optional(),
     ...numRange,
     precision: z.number().int().min(1).max(38).optional(),
     scale: z.number().int().min(0).max(38).optional(),
@@ -172,7 +175,7 @@ export const FIELD_SCHEMAS = {
   money: z.strictObject({
     type: z.literal('money'),
     ...base,
-    default: z.number().optional(),
+    default: z.union([z.number(), formula]).optional(),
     ...numRange,
     /** Of an object with `currency`: this amount is in the app's currency all the same. */
     currency: z.literal('app').optional(),
@@ -183,12 +186,12 @@ export const FIELD_SCHEMAS = {
   date: z.strictObject({
     type: z.literal('date'),
     ...base,
-    default: z.union([z.literal('today'), dateValue]).optional(),
+    default: z.union([z.literal('today'), dateValue, formula]).optional(),
   }),
   datetime: z.strictObject({
     type: z.literal('datetime'),
     ...base,
-    default: z.union([z.literal('now'), datetimeValue]).optional(),
+    default: z.union([z.literal('now'), datetimeValue, formula]).optional(),
   }),
   select: z.strictObject({
     type: z.literal('select'),
@@ -620,5 +623,5 @@ export const UNION_HINTS: Record<string, string> = {
   label: 'use text, or a language map like {en: Order, tr: Sipariş}',
   draft: 'a list of states, or a map: {states: [..], where: total[gt]=300}',
   options: "use text, or a map like {value: draft, label: Draft}; 'options' must be a list",
-  default: 'use a value of the field type (date: today or YYYY-MM-DD; datetime: now or ISO UTC)',
+  default: 'use a value of the type (date: today, 2027-01-31; datetime: now), or "= lent_on + 14"',
 };

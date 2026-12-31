@@ -141,7 +141,7 @@ function objectSchemas(o: ObjectDef): [string, Json][] {
         rowOut[c.name] = c.required ? valueSchema(c, false) : nullable(valueSchema(c, false));
         if (c.readonly || c.computed !== undefined) continue;
         rowIn[c.name] = c.required ? valueSchema(c, true) : nullable(valueSchema(c, true));
-        if (c.required && c.default === undefined) rowReq.push(c.name);
+        if (c.required && (c.default ?? c.worked) === undefined) rowReq.push(c.name);
       }
       out.push([row, { type: 'object', properties: rowOut }]);
       out.push([
@@ -170,7 +170,7 @@ function objectSchemas(o: ObjectDef): [string, Json][] {
       continue;
     }
     inProps[f.name] = f.required ? valueSchema(f, true) : nullable(valueSchema(f, true));
-    if (f.required && f.default === undefined) required.push(f.name);
+    if (f.required && (f.default ?? f.worked) === undefined) required.push(f.name);
   }
   const doc = o.description ? { description: o.description } : {};
   out.unshift([

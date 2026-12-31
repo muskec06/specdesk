@@ -40,6 +40,7 @@ import {
   renameOps,
   settingOps,
   labelOps,
+  isFormula,
   optionListOps,
   optionValue,
   renameOptionOps,
@@ -701,7 +702,7 @@ function DefaultValue({
         className="flex-col items-start"
       />
     );
-  if (row.type === 'select' || row.type === 'bool')
+  if ((row.type === 'select' && !isFormula(row.default)) || row.type === 'bool')
     return (
       <Choice
         name={name}
@@ -722,6 +723,8 @@ function DefaultValue({
       aria-label={name}
       data-text="default"
       defaultValue={row.default}
+      title={row.default}
+      placeholder={row.type === 'date' ? '= start + 14' : undefined}
       onBlur={(e) => onChange(e.target.value)}
       className="w-24"
     />

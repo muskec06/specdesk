@@ -4,7 +4,7 @@
  * must not reach it through another field, a title, a notice or a link, and a role that creates
  * records must be able to fill them.
  */
-import { exprRefs, parseExpr } from './expr.js';
+import { exprRefs, parseExpr, workedText } from './expr.js';
 import { mayReadField, mayWriteField } from './field-access.js';
 import { filterRefs, filterTerms } from './filter.js';
 import type { ParsedField, ParsedObject } from './load.js';
@@ -98,12 +98,12 @@ export function checkFieldRules(
         bad(f, ['write'], `${blind.join(', ')} cannot read '${f.name}'`, 'add the role to read');
 
       // Copies: computed and fetched values.
-      for (const ref of refsOf(d.computed)) {
+      for (const ref of refsOf(d.computed ?? workedText(f))) {
         const who = leaks(f, field.get(ref));
         if (who.length)
           bad(
             f,
-            ['computed'],
+            [d.computed === undefined ? 'default' : 'computed'],
             `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
             `give '${f.name}' the same read roles`,
           );

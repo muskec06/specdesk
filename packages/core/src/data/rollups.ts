@@ -74,7 +74,8 @@ export async function countsOf(
 export function brokenLimit(def: ObjectDef, row: Row): { field: Field; rule: string } | undefined {
   for (const field of def.fields) {
     const v = row[field.name];
-    if (v === null || v === undefined || (!field.rollup && field.computed === undefined)) continue;
+    if (v === null || v === undefined || !(field.rollup ?? field.computed ?? field.worked))
+      continue;
     const n = Number(v);
     const { min, max, gt, lt } = field;
     const rule =
@@ -210,7 +211,10 @@ export async function recountRecords(
   for (const [i, before] of rows.entries()) {
     const id = before['id'] as string;
     const values = counts.get(id)!;
-    Object.assign(values, computeTop(def, { ...docs[i], ...values }, new Date()));
+    Object.assign(
+      values,
+      computeTop(def, { ...docs[i], ...values }, new Date(), { doc: docs[i]! }),
+    );
     const broken = brokenLimit(def, values);
     if (broken) await refuseLimit(tx, def, before, broken, target, who);
     const sets = Object.entries(values).map(([k, v]) => sql`${ident(k)} = ${v ?? null}`);

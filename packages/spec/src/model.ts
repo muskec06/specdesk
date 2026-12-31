@@ -39,6 +39,8 @@ export interface Field {
   index: boolean;
   default?: string | number | boolean | string[];
   computed?: string;
+  /** `default: = <expression>`: worked out while nobody typed a value (D-382). */
+  worked?: string;
   /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
   fetch?: string;
   /** The copy follows its source (D-284); such a field is always readonly. */

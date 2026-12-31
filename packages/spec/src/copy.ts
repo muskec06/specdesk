@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Copies of a record: by a person (D-223) and on a rhythm (D-249). */
+import { workedOut } from './compute.js';
 import type { Field, ObjectDef } from './model.js';
 import { fromWallClock, wallClock } from './zone.js';
 
@@ -44,6 +45,7 @@ export function copyValues(
       const v = from[f.name];
       if (f.hidden || f.readonly || f.computed !== undefined) continue;
       if (f.name === def.workflow?.field || (top && move?.skip.includes(f.name))) continue;
+      if (top && ownWay(def, f, doc)) continue;
       if (f.type === 'date' && f.default === 'today') {
         if (move) values[f.name] = move.day;
         continue;
@@ -63,6 +65,10 @@ export function copyValues(
   return { values: take(def.fields, doc, true), left };
 }
 
+/** Worked out in the record it comes from: it is worked out again in the new one. */
+const ownWay = (def: ObjectDef, f: Field, doc: Record<string, unknown>): boolean =>
+  f.worked !== undefined && workedOut(def, f.name, doc, new Date())!.same;
+
 /**
  * What a corrected record takes over (D-250): everything people or hooks wrote, unique values and
  * hidden fields too; not what transitions and expressions set, and not files, which belong to one
@@ -74,7 +80,7 @@ export function amendValues(def: ObjectDef, doc: Record<string, unknown>): Recor
     for (const f of fields) {
       const v = from[f.name];
       if (f.readonly || f.computed !== undefined || f.name === def.workflow?.field) continue;
-      if (f.type === 'attachment') continue;
+      if (f.type === 'attachment' || (from === doc && ownWay(def, f, doc))) continue;
       if (f.type === 'table')
         values[f.name] = ((v as Record<string, unknown>[] | undefined) ?? []).map((r) =>
           take(f.fields ?? [], r),

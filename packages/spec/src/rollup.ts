@@ -4,7 +4,7 @@
  * `sum: payment.amount`, with `where` for some of them and `via` when they link here more than
  * once. The value is stored, so lists sort and filter by it and formulas read it.
  */
-import { exprRefs, parseExpr, ExprError } from './expr.js';
+import { exprRefs, parseExpr, workedText, ExprError } from './expr.js';
 import { filterTerms } from './filter.js';
 import type { ParsedField } from './load.js';
 import type { Field, ObjectDef, SpecModel } from './model.js';
@@ -63,7 +63,7 @@ export function behind(
   if (!f || seen.has(name)) return undefined;
   seen.add(name);
   if (is(f)) return name;
-  const text = rollupInput(f).computed;
+  const text = rollupInput(f).computed ?? workedText(f);
   if (text === undefined) return undefined;
   try {
     for (const r of exprRefs(parseExpr(text))) {

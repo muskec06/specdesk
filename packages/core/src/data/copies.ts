@@ -360,7 +360,7 @@ async function formulas(
   );
   const out: Record<string, unknown>[] = [];
   for (const [i, { before, after }] of batch.entries()) {
-    const values = computeTop(def, docs[i]!, now);
+    const values = computeTop(def, docs[i]!, now, { doc: { ...docs[i], ...before } });
     const broken = brokenLimit(def, values);
     if (broken) await refuseLimit(tx, def, before, broken, target, who);
     out.push({ id: after['id'], ...values });
