@@ -364,7 +364,9 @@ export async function adminCommand(
         );
         const lines = [`invited ${person.email} roles ${person.roles.join(',')}`];
         if (link?.sent)
-          lines.push(`the link goes by email; it works once, until ${link.expires_at}`);
+          lines.push(
+            `the link goes by email, once the server runs; it works once, until ${link.expires_at}`,
+          );
         else if (link)
           lines.push(
             `${site ?? '<address of the server>'}${link.path}`,

@@ -85,6 +85,16 @@ const linksNamed = (n: Notification): string[] => [
 const linkOf = (model: SpecModel, n: Notification, field: string): string | undefined =>
   model.objects.find((o) => o.name === n.object)?.fields.find((f) => f.name === field)?.to;
 
+/** What every record has, for all who read it. */
+const SYSTEM_NAMES = new Set([
+  'id',
+  'record_name',
+  'created_at',
+  'updated_at',
+  'created_by',
+  'updated_by',
+]);
+
 /**
  * Without the values of fields the caller may not read by now, and without the titles of linked
  * records they can no longer open, or that are gone.
@@ -101,7 +111,9 @@ function readableWords(
     f?.read !== undefined && ctx.roles !== undefined && !f.read.some((r) => ctx.roles!.includes(r));
   const closed = Object.keys(n.words.values).filter((name) => {
     const there = namedField(model.objects, def, name);
-    if (!there?.link) return shut(there?.field);
+    // What rules it has is unknown once the field or its link has gone from the app.
+    if (!there) return !SYSTEM_NAMES.has(name);
+    if (!there.link) return shut(there.field);
     const id = n.words!.values[there.link.name];
     return (
       shut(there.link) || shut(there.field) || !links.has(`${there.target!.name} ${String(id)}`)

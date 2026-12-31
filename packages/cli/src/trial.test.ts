@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  createPeople,
   createPgliteDb,
   createPlatform,
   createRecordService,
@@ -220,7 +221,7 @@ describe('emails without a mail server', () => {
       ['invite', APP, 'can@x.test', '--roles', 'desk', '--lang', 'tr', ...db],
       env,
     );
-    expect(mailed.stdout).toMatch(/the link goes by email/);
+    expect(mailed.stdout).toMatch(/the link goes by email, once the server runs/);
     const list = await adminCommand(['outbox', ...db], env);
     const id = list.stdout.split(' ')[0]!;
     const one = await adminCommand(['outbox', '--show', id, ...db], env);
@@ -231,6 +232,10 @@ describe('emails without a mail server', () => {
     const send = smtpSender(c.mail!);
     expect(await drainOutbox(pg, send)).toMatchObject({ sent: 1, failed: 0 });
     send.close();
+    // The People screen knows of the link, though no person of the app made it.
+    const [t] = await pg.query<{ id: string }>(sql`SELECT id FROM sd_core.tenants LIMIT 1`);
+    const people = await createPeople(pg, { model: (await loadSpecDir(APP)).model! }).list(t!.id);
+    expect(people.find((p) => p.email === 'eda@x.test')?.link).toMatchObject({ kind: 'invite' });
     await pg.close();
     const [file, ...more] = readdirSync(folder);
     expect(more).toEqual([]);

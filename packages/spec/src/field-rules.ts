@@ -25,7 +25,7 @@ const ruleOf = (f: ParsedField) => f.def as Pick<Field, 'read' | 'write'>;
 const placesIn = (text: string | Record<string, string> = ''): string[] => [
   ...new Set(
     (typeof text === 'string' ? [text] : Object.values(text)).flatMap((x) =>
-      [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!),
+      [...x.matchAll(/\{(\w+(?:\.\w+)?)\}/g)].map((m) => m[1]!),
     ),
   ),
 ];
@@ -255,6 +255,8 @@ export function checkFieldRules(
           // An amount says the currency of its record too.
           const cur = o.def.currency?.field;
           const f = field.get(x);
+          // `{customer.city}` tells something of the link too.
+          if (x.includes('.')) return x.split('.', 1);
           return cur && f?.def.type === 'money' && f.def.currency !== 'app' ? [x, cur] : [x];
         })) {
           const f = field.get(n);

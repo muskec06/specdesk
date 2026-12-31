@@ -29,7 +29,7 @@ import {
 } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 import { noticeWords } from './notice-words.js';
-import { parseAt, saidAt, trial } from './trial.js';
+import { parseAt, platformFits, saidAt, trial } from './trial.js';
 import { watchWords } from './watch-words.js';
 
 export const JOBS_USAGE = [
@@ -130,7 +130,13 @@ export async function jobsCommand(
       ? await createPgliteDb(parsed.values.pglite)
       : createPgDb(url!);
   try {
-    if (db) await ensurePlatformSchema(db);
+    const tries =
+      sub === 'run' &&
+      !apply &&
+      (dryRun || atText !== undefined || !jobs.some((j) => j.name === name));
+    const old = tries ? await platformFits(db!) : undefined;
+    if (old) return { code: 1, stdout: old, stderr: '' };
+    if (db && !tries) await ensurePlatformSchema(db);
     if (sub === 'list') {
       if (!jobs.length && !platform.length)
         return { code: 0, stdout: `${model.app.name}: no jobs`, stderr: '' };
@@ -195,10 +201,7 @@ export async function jobsCommand(
         ...(notifier ? { notifier } : {}),
         clock: () => at,
       }).run(name!);
-    const tried =
-      dryRun || (atText !== undefined && !apply)
-        ? await trial(db!, model, dir, start, publicUrl)
-        : undefined;
+    const tried = tries ? await trial(db!, model, dir, start, publicUrl) : undefined;
     const runs = tried?.value ?? (await start(db!));
     const lines = runs.map(
       (r) =>

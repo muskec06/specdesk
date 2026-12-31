@@ -43,7 +43,7 @@ type-specific keys:
   attachment: accept, max_size, multiple
 table: fields = map of child fields (no nested table, unique or index); (multi)select options: [a, b] or [{value, label, tone}], in sort order; tone (color): neutral|accent|success|warning|danger, default by meaning
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
-computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
+computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b); dates: due + 14, today() - due (days)
 text format: email|phone|url; code: qr|code128 (drawn on forms, prints); title_field: a record's name in links; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... ; sample: [values] for demo data; personal: true = about a person
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"

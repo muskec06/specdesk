@@ -239,6 +239,11 @@ describe('dates and days (faz-39/05)', () => {
     expect([at('2027-03-02'), at('2027-03-03'), at(null)]).toEqual([true, false, undefined]);
   });
 
+  it('looks at each term of a long sum once', () => {
+    const long = parseExpr(Array.from({ length: 60 }, () => 'n').join(' + '));
+    expect(checkExpr(long, s)).toBe('number');
+  });
+
   it('refuses what is no calculation', () => {
     const bad = (src: string) => () => checkExpr(parseExpr(src), s);
     expect(bad('due + out')).toThrow('date + date is not a calculation');

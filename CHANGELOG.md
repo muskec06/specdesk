@@ -59,6 +59,10 @@ Phase 39 (told in time, being built):
 - Expressions count in days: `lent_on + 14`, `today() + 60`, `due - lent_on`, in formulas, checks, `if` and `set`, in the browser too.
 - Titles of notices take a field of a linked record (`{customer.city}`), with the rights of who reads them.
 - `--values` of `specdesk data` takes an option by its label in any language of the app.
+- From the security review of this phase: `{customer.city}` in a title of a notice obeys the read roles of `customer` too (SD048), an old
+  notice shows nothing of a field that has gone, a trial waits five seconds at most for people at work and does not upgrade the
+  platform's tables, and an organisation's studio is not told how many records of others lack a value.
+- An invitation made with `admin invite` shows on the People screen. The role `admin` reads `Yönetici` in Turkish.
 
 Phase 38 (sure by itself):
 

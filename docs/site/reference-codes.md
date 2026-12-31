@@ -102,7 +102,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | WF006 | workflow field not readonly | add readonly: true to the field |
 | WF007 | workflow field not a select | name a select field of this object |
 | WF008 | unknown notification target | use a role, a link-to-user field or $creator |
-| WF009 | unknown placeholder in notification title | use {field} with a field of this object or {record_name} |
+| WF009 | unknown placeholder in notification title | use {field} of this object, {customer} for the title of a linked record, {customer.city} for a field of it |
 | WF010 | amend cannot work | list states a record is closed in, and keep amends and replaced_by free |
 | WF011 | approval by each role needs roles | name two or more roles on the transition, or a number: approvals: 2 |
 | WF012 | transition sends an unknown print | name a print view of the object that has `send` |
@@ -258,7 +258,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | MG011 | recompute needs the spec | apply with the spec model (specdesk db apply does); nothing was changed |
 | MG012 | a record breaks the new limit | correct that record, or change min, max, gt or lt; nothing was changed |
 | MG013 | records have the same values | correct or delete one of them, then apply again; nothing was changed |
-| MG014 | records have an option that goes | specdesk db move \<dir\> \<object\>.\<field\> \<old\>=\<new\> --user \<email\> gives them another one; or keep the option; nothing was changed |
+| MG014 | records have an option that goes | specdesk db apply \<dir\> --move \<object\>.\<field\>:\<old\>=\<new\> --user \<email\> gives them another one; or keep the option; nothing was changed |
 | MG015 | values cannot be moved | specdesk db move \<dir\> \<object\>.\<field\> \<old\>=\<new\> [...], or =\<value\> for empty ones; nothing was changed |
 | MG016 | records have no value for a required field | specdesk db apply \<dir\> --fill \<object\>.\<field\>=\<value\> --user \<email\> gives them one; or leave out required; nothing was changed |
 

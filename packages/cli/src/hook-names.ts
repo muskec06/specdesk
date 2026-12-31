@@ -6,7 +6,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { didYouMean, HOOK_TYPES, hookTypes, type Diagnostic, type SpecModel } from '@specdesk/spec';
 import ts from 'typescript';
 
@@ -85,6 +85,7 @@ export function checkHookNames(
   host.getSourceFile = (f, lang) => {
     const text = own.get(resolve(f));
     if (text !== undefined) return ts.createSourceFile(f, text, lang, true);
+    if (resolve(f).startsWith(hooks + sep)) return read(f, lang);
     if (!parsed.has(f)) parsed.set(f, read(f, lang));
     return parsed.get(f);
   };

@@ -326,14 +326,19 @@ export async function writeDueEmails(
   db: Db,
   model: SpecModel,
   write: WriteEmail,
-  o: { perHour?: number } = {},
+  o: {
+    perHour?: number;
+    /** Only what came after this id: a trial leaves alone what waits already. */
+    after?: string;
+  } = {},
 ): Promise<number> {
+  const those = o.after === undefined ? sql`` : sql` AND id > ${o.after}`;
   const app = model.app.name;
   const perHour = o.perHour ?? EMAILS_PER_HOUR;
   await db.transaction(async (tx) => {
     const late = await tx.query<{ tenant_id: string }>(sql`UPDATE sd_core.sendings
       SET status = 'failed' WHERE status = 'due' AND app = ${app}
-        AND created_at < clock_timestamp() - ${TOO_OLD}::interval RETURNING tenant_id`);
+        AND created_at < clock_timestamp() - ${TOO_OLD}::interval${those} RETURNING tenant_id`);
     for (const tenant of new Set(late.map((r) => r.tenant_id))) {
       const n = late.filter((r) => r.tenant_id === tenant).length;
       await tellAdmins(tx, app, tenant, 'late', String(n));
@@ -345,7 +350,7 @@ export async function writeDueEmails(
   );
   const byVisitor = sql`(user_id IS NULL AND object || '.' || rule = ANY(${onCreate}::text[]))`;
   const tenants = await db.query<{ tenant_id: string }>(
-    sql`SELECT DISTINCT tenant_id FROM sd_core.sendings WHERE status = 'due' AND app = ${app}`,
+    sql`SELECT DISTINCT tenant_id FROM sd_core.sendings WHERE status = 'due' AND app = ${app}${those}`,
   );
   let n = 0;
   for (const { tenant_id: tenantId } of tenants)
@@ -391,7 +396,7 @@ export async function writeDueEmails(
           rule: string;
         }>(sql`SELECT id, object, record_id, rule, ${byVisitor} AS visitor
           FROM sd_core.sendings
-          WHERE tenant_id = ${tenantId} AND app = ${app} AND status = 'due'
+          WHERE tenant_id = ${tenantId} AND app = ${app} AND status = 'due'${those}
           ORDER BY ${visitorsFull ? sql`${byVisitor},` : sql``} created_at, id LIMIT 1 FOR UPDATE`);
         if (!row) return 'done';
         due = row;

@@ -83,7 +83,7 @@ export async function planMigration(
     refused: [
       ...plan.refused,
       ...(await countLeft(db, old, next, opts.tenantId)),
-      ...(await countMissing(db, old, next)),
+      ...(await countMissing(db, old, next, opts.tenantId)),
     ],
   };
 }
@@ -152,7 +152,7 @@ async function apply(
     const plan = diffSchemas(old, next, opts);
     plan.refused.push(
       ...(await countLeft(tx, old, next, opts.tenantId)),
-      ...(await countMissing(tx, old, next)),
+      ...(await countMissing(tx, old, next, opts.tenantId)),
     );
     if (plan.refused.length) throw new MigrationError(plan.refused);
     if (old) await renameOldKeys(tx, old);

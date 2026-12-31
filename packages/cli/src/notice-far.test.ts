@@ -14,7 +14,11 @@ import { loadSpec, type SpecModel } from '@specdesk/spec';
 import { inboxView } from '@specdesk/ui/node';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-const spec = (title = '{buyer.city}, {buyer.level}: {buyer.credit}', closed = 'boss, clerk') =>
+const spec = (
+  title = '{buyer.city}, {buyer.level}: {buyer.credit}',
+  closed = 'boss, clerk',
+  link = '',
+) =>
   loadSpec([
     {
       path: 'app.yaml',
@@ -43,7 +47,7 @@ permissions: { seller: all, ${closed
       text: `object: car
 label: { en: Car, tr: Araba }
 fields:
-  buyer: { type: link, to: buyer, label: { en: Buyer, tr: Alıcı } }
+  buyer: { type: link, to: buyer, label: { en: Buyer, tr: Alıcı }${link} }
   owner: { type: link, to: user, label: { en: Owner, tr: Sahip } }
   status: { type: select, options: [stock, sold], default: stock, readonly: true, label: { en: Status, tr: Durum } }
 permissions: { seller: all, boss: { ops: [read] }, clerk: { ops: [read] } }
@@ -114,6 +118,20 @@ it('says nothing any more of a record that is closed to them by now', async () =
   const later = spec(undefined, 'boss').model!;
   expect(await bell('clerk', 'en', later)).toEqual([', : ']);
   expect(await bell('boss', 'en', later)).toEqual(['Izmir, Best: €1,600.00']);
+});
+
+it('says nothing of a field that has gone from the app, whose rules nobody knows any more', async () => {
+  const gone = structuredClone(model);
+  const buyerDef = gone.objects.find((o) => o.name === 'buyer')!;
+  buyerDef.fields = buyerDef.fields.filter((f) => f.name !== 'city');
+  expect(await bell('clerk', 'en', gone)).toEqual([', Best: ']);
+});
+
+it('SD048: a link with read roles is not told by a field behind it either', () => {
+  const closed = (title: string) =>
+    spec(title, undefined, ', read: [seller]').diagnostics.filter((d) => d.code === 'SD048');
+  expect(closed('{buyer.city}')[0]?.message).toBe("the notice shows 'buyer', which has read roles");
+  expect(closed('{status}')).toEqual([]);
 });
 
 it('WF009: names what a title cannot say, with a way out', () => {

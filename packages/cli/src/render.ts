@@ -651,7 +651,7 @@ export async function renderCommand(
         if (!m) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
         const on =
           e.on ??
-          `${e.before ?? e.after} days ${e.after === undefined ? 'before' : 'after'} ${e.date}`;
+          `${e.before ?? e.after} day${(e.before ?? e.after) === 1 ? '' : 's'} ${e.after === undefined ? 'before' : 'after'} ${e.date}`;
         const file = e.print === undefined ? {} : { file: `${m.recordName}.pdf` };
         const text = renderEmail({ ...m, ...file, object, lang, name: e.name, on });
         return { code: 0, stdout: text, stderr: '' };

@@ -50,7 +50,8 @@ beforeAll(async () => {
           before_save: [
             {
               name: 'careful',
-              fn: (ctx, doc) => {
+              fn: async (ctx, doc) => {
+                if (doc.title === 'nested') await ctx.records.insert('note', { title: 'both' });
                 if (doc.title === 'both')
                   ctx.fail('title', 'XX001', { en: 'Not this one', tr: 'Bu olmaz' });
                 if (doc.title === 'one') ctx.fail('title', 'XX001', 'Just so');
@@ -106,6 +107,10 @@ it('words a refusal by the browser, else by the first language of the app', asyn
 });
 
 it('lets the language a person chose win', async () => {
+  // Also where a hook writes a record whose own hook refuses.
+  expect(await ask({ title: 'nested' }, 'en')).toEqual([
+    'note.title XX001 Not this one | Not this one',
+  ]);
   await pf.setUserLang(ann, 'en');
   expect(await ask({ title: 'both' }, 'tr')).toEqual([
     'note.title XX001 Not this one | Not this one',

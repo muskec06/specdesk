@@ -32,7 +32,7 @@ import { actingUser } from './acting-user.js';
 import { issueWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
 import { byLabels } from './option-labels.js';
-import { parseAt, saidAt, trial } from './trial.js';
+import { parseAt, platformFits, saidAt, trial } from './trial.js';
 
 export const RECORD_USAGE = [
   '       specdesk data insert <dir> <object> --values <json> --user <email>',
@@ -384,7 +384,9 @@ async function onDatabase(
   };
   const db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
   try {
-    await ensurePlatformSchema(db);
+    const old = v.dryRun ? await platformFits(db) : undefined;
+    if (old) return fail(old);
+    if (!v.dryRun) await ensurePlatformSchema(db);
     const who = await actingUser(createPlatform(db), v.user!, v.tenant);
     if (typeof who === 'string') return fail(who);
     if (who.lang) asked.lang = who.lang;

@@ -92,11 +92,11 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   for (const c of o.checks ?? []) lines.push(`check ${c.name}: ${c.must} at ${c.field}`);
   for (const r of o.reminders ?? [])
     lines.push(
-      `reminder ${r.name}: ${r.before ?? r.after} days ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,
+      `reminder ${r.name}: ${r.before ?? r.after} day${(r.before ?? r.after) === 1 ? '' : 's'} ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,
     );
   for (const e of o.emails ?? [])
     lines.push(
-      `email ${e.name}: ${e.on ? `on ${e.on}` : `${e.before ?? e.after} days ${e.after === undefined ? 'before' : 'after'} ${e.date}`}${e.where ? ` where ${e.where}` : ''} -> ${e.to.join(', ')}${e.print ? ` with ${e.print}` : ''}`,
+      `email ${e.name}: ${e.on ? `on ${e.on}` : `${e.before ?? e.after} day${(e.before ?? e.after) === 1 ? '' : 's'} ${e.after === undefined ? 'before' : 'after'} ${e.date}`}${e.where ? ` where ${e.where}` : ''} -> ${e.to.join(', ')}${e.print ? ` with ${e.print}` : ''}`,
     );
   if (o.keep)
     lines.push(

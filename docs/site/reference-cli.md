@@ -106,12 +106,14 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password
   set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one
   add-member <tenant-id> <email> <role,role> [--lang <l>] [--shared]   shared: an account of another tenant
+  invite <app-dir> <email> --roles a,b [--name <n>] [--lang <l>] [--tenant <id>]   a link to choose a password
   reset-second-step <email>                  for an admin without device and recovery codes
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]
   integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]
       [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429
   integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems
   outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error
+  outbox --show <id>                      one email as it reads
   webhooks [--status queued|sent|failed] webhook deliveries with the last response or error
   outbox-retry <id|failed>                queue failed emails and webhooks again
 ```
@@ -153,13 +155,14 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
        specdesk data insert <dir> <object> --values <json> --user <email>
        specdesk data update <dir> <object> <record> --values <json> --user <email>
-  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}
+  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
        specdesk data silence <dir> <signal|object> <record|key> [--server <url>]   (where a person silences its alerts)
   record: its number, title, unique value, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,
   for a server that runs (a --pglite folder is open in one program at a time)
+  --dry-run: tried and taken back: what would change, who would hear of it; --at <2026-10-05T07:00> as if it were then (without --dry-run: --pglite only)
   --tenant <id> with every data command: which organisation, for a user of several
 ```
 
@@ -174,9 +177,11 @@ CSV columns: key (file#path), source (default language), translation (<l>)
 ## jobs
 
 ```text
-usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>]
-  list: jobs of the app with their next run (UTC) and, with a database, the last run
+usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>] [--at <time>] [--dry-run|--apply]
+  list: jobs of the app, its reminders, dated emails and watches, with their next run (UTC) and, with a database, the last run
   run <name>: run a job now for every tenant (database: --pglite <path> or DATABASE_URL)
+  run reminders | run watches: who would hear what, in their language; --apply tells them
+  --at <2026-10-05T07:00>: as if it were then; tried and taken back, as with --dry-run (kept with --apply, --pglite only)
 ```
 
 ## mcp

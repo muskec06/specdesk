@@ -831,7 +831,8 @@ specdesk jobs run shop sweep --at 2026-10-05 --pglite .data/shop
   database that a server may use, `--at` is always a trial.
 - An email that no admin turned on is shown too, with a word about it. A watch with `for:` tells nothing at a first look.
 - What the database notes by itself (`created_at`, the history) has the real time.
-- A trial holds the records it touches for the seconds it takes. Hooks that call other systems call them.
+- A trial holds the records it touches, and the next number of their kind, for the seconds it takes: on a database people work
+  with, try one record or a quiet hour. It gives way after five seconds of waiting for them. Hooks that call other systems call them.
 
 Who silenced an alert is a name that others read, so a person does it: `specdesk data silence shop <signal or object> <record>`
 refuses, and gives the address of the page to do it on.

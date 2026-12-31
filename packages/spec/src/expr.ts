@@ -313,10 +313,17 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
         return 'bool';
       }
       if (['+', '-', '*', '/'].includes(e.op)) {
-        const days = checkDays(e, scope, inTable);
+        // Each side is looked at once, or a long sum would take twice as long with every term.
+        const l = checkExpr(e.l, scope, inTable);
+        const r = checkExpr(e.r, scope, inTable);
+        const days = checkDays(e, l, r);
         if (days) return days;
-        want(e.l, 'number', `'${e.op}'`);
-        want(e.r, 'number', `'${e.op}'`);
+        for (const [x, got] of [
+          [e.l, l],
+          [e.r, r],
+        ] as const)
+          if (!fits(got, 'number'))
+            throw new ExprError('EX004', x.pos + 1, `'${e.op}' needs number, got ${got}`);
         return 'number';
       }
       const l = checkExpr(e.l, scope, inTable);
@@ -332,13 +339,7 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
 }
 
 /** `due + 14`, `due - 1` and `due - lent_on`: a date and days (faz-39/05); undefined when it is none. */
-function checkDays(
-  e: Extract<Expr, { k: 'bin' }>,
-  scope: ExprScope,
-  inTable?: string,
-): ExprType | undefined {
-  const l = checkExpr(e.l, scope, inTable);
-  const r = checkExpr(e.r, scope, inTable);
+function checkDays(e: Extract<Expr, { k: 'bin' }>, l: ExprType, r: ExprType): ExprType | undefined {
   const time = l === 'datetime' ? e.l : r === 'datetime' ? e.r : undefined;
   if (time)
     throw new ExprError(

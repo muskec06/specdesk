@@ -143,7 +143,7 @@ export function createPeople(db: Db, opts: PeopleOptions) {
       FROM sd_core.memberships m
       JOIN sd_core.users u ON u.id = m.user_id AND NOT u.integration
       LEFT JOIN LATERAL (SELECT p.kind, p.expires_at FROM sd_core.password_links p
-        WHERE p.user_id = u.id AND p.tenant_id = m.tenant_id AND p.created_by IS NOT NULL
+        WHERE p.user_id = u.id AND p.tenant_id = m.tenant_id AND (p.created_by IS NOT NULL OR p.kind = 'invite')
           AND p.used_at IS NULL AND p.revoked_at IS NULL AND p.expires_at > now()
         ORDER BY p.created_at DESC LIMIT 1) l ON true
       WHERE m.tenant_id = ${tenantId}${id === undefined ? sql`` : sql` AND u.id = ${id}`}

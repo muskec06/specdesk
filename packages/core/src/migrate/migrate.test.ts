@@ -224,6 +224,13 @@ describe('migrations of an existing schema', () => {
     );
     expect(cols).toEqual([]);
     expect((await planMigration(db, next)).ops).toHaveLength(1);
+    // A studio is one organisation's: records of others are told as theirs.
+    const other = { tenantId: '00000000-0000-7000-8000-00000000abcd' };
+    expect((await planMigration(db, next, other)).refused.map((r) => r.message)).toEqual([
+      expect.stringMatching(
+        /^\d+ records? of other organisations ha(s|ve) no value, and it is required now$/,
+      ),
+    ]);
   });
 });
 

@@ -14,6 +14,8 @@ export async function countMissing(
   db: Db,
   old: PhysicalSchema | undefined,
   next: PhysicalSchema,
+  /** Records of others are told as such: a studio is one tenant's. */
+  tenantId?: string,
 ): Promise<MigrationIssue[]> {
   const out: MigrationIssue[] = [];
   for (const t of next.tables) {
@@ -26,17 +28,23 @@ export async function countMissing(
         before!.columns.find((x) => x.name === c.name) ??
         before!.columns.find((x) => x.name === c.renamedFrom);
       if (was && !was.nullable) continue;
-      const [r] = await db.query<{ n: number }>(
-        sql`SELECT count(*)::int AS n FROM ${ident(old!.schema, before!.name)}
+      const own = tenantId ? sql`tenant_id = ${tenantId}` : sql`true`;
+      const [r] = await db.query<{ n: number; others: number }>(
+        sql`SELECT (count(*) FILTER (WHERE ${own}))::int AS n,
+            (count(*) FILTER (WHERE NOT (${own})))::int AS others
+          FROM ${ident(old!.schema, before!.name)}
           ${was ? sql`WHERE ${ident(was.name)} IS NULL` : sql``}`,
       );
-      if (!r!.n) continue;
-      const path = `${t.name.replace('__', '.')}.${c.name}`;
-      out.push({
-        target: path,
-        code: 'MG016',
-        message: `${r!.n} record${r!.n === 1 ? ' has' : 's have'} no value, and it is required now`,
-      });
+      for (const [n, whose] of [
+        [r!.n, ''],
+        [r!.others, ' of other organisations'],
+      ] as const)
+        if (n)
+          out.push({
+            target: `${t.name.replace('__', '.')}.${c.name}`,
+            code: 'MG016',
+            message: `${n} record${n === 1 ? '' : 's'}${whose} ${n === 1 ? 'has' : 'have'} no value, and it is required now`,
+          });
     }
   }
   return out;

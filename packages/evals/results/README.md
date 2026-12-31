@@ -947,3 +947,27 @@ reader's language, the second file changed nothing. It left open:
 
 These are steps 01 to 05 of phase 39. Mended after it: a database behind the spec is said in a line (it was 21 KB of SQL), MG010 names the
 way, `render` speaks the language of `--user`, DV009 says that roles decide, the docs name `lang` of a new person.
+
+## 2026-12-31 — Told in time (faz-39/06)
+
+The replay of `tool-loans` works out the last day and the fee without code now: two fields that copy from the tool, `set: { due: lent_on
++ tool_days }` and a formula for the fee. Hooks are left for the refusal and the notice. File: `2026-12-31-subagent-told-in-time.jsonl`.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, pass | 17/17 | 8 | 10 calls in phase 38; the hooks compile against the fields of the app |
+| hook-rule | Haiku, fail | 3/4 | 4 | the rule is right; it left `db_apply` to us, though `check` named it |
+
+**Acceptance run: a music school lends instruments.** Sonnet got the words of a customer, the command line and the docs: a last day worked
+out by itself, a surcharge at weekends, a reminder with the city of the student, a refusal in the language of the reader, and then a
+renamed state with two new required fields. About 55 shell calls in 4 minutes, 15 to 20 of them needed; nothing was waited for and no
+mail server was there. All wishes work, the change with one `db apply`. It left open:
+
+- No weekday in expressions, no `$today` in counts: the surcharge and the refusal took a hook.
+- A day that is worked out but may be promised otherwise takes a second field and `coalesce`.
+- An email of an object is turned on from a screen only, no command does it.
+- A role `admin` gives every role to the first person, who then gets the notices of all.
+- `data` prints the refusal for programs first and the words for people after it.
+
+Mended after it: an invitation from the command line is known to the People screen, a trial names records by their number and amounts with
+two decimals, `Admin` is `Yönetici` in Turkish, `1 day before`, MG014 names the way in one go.

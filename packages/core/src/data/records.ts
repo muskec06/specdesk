@@ -1040,10 +1040,12 @@ export function createRecordService(
     if (!list.length) return;
     const transition = event.startsWith('transition:') ? event.slice(11) : undefined;
     const inner = createRecordService(tx, model, opts);
-    const sys: Ctx =
-      ctx.userId === undefined
-        ? { tenantId: ctx.tenantId }
-        : { tenantId: ctx.tenantId, userId: ctx.userId };
+    const sys: Ctx = {
+      tenantId: ctx.tenantId,
+      ...(ctx.userId === undefined ? {} : { userId: ctx.userId }),
+      // A hook of the record it writes refuses to the same person.
+      ...(ctx.lang === undefined ? {} : { lang: ctx.lang }),
+    };
     // A call the hook does not await still belongs to the write (D-201).
     const calls = createHookCalls();
     const early = transition !== undefined || event === 'before_save';
@@ -1961,9 +1963,16 @@ export function createRecordService(
           );
           // Who may not open the record hears nothing of it, as with reminders.
           const told: string[] = [];
-          for (const u of userIds)
-            if (!someRows(o.def) || (await memberView(tx, model, ctx, o.def, id, { id: u })))
-              told.push(u);
+          const seen = new Map<string, HookDoc>();
+          for (const u of userIds) {
+            const view =
+              links || someRows(o.def)
+                ? await memberView(tx, model, ctx, o.def, id, { id: u })
+                : undefined;
+            if (view) seen.set(u, view.doc);
+            else if (links || someRows(o.def)) continue;
+            told.push(u);
+          }
           if (!told.length) continue;
           for (const to of links ? told.map((u) => [u]) : [told])
             await notifier.notify(
@@ -1974,7 +1983,15 @@ export function createRecordService(
                 app,
                 object,
                 recordId: id,
-                ...(await ruleTitle(tx, model, ctx, o.def, doc, rule.title, links ? to[0] : '')),
+                ...(await ruleTitle(
+                  tx,
+                  model,
+                  ctx,
+                  o.def,
+                  links ? seen.get(to[0]!)! : doc,
+                  rule.title,
+                  links ? to[0] : '',
+                )),
                 link: `/${object}/${id}`,
               },
               ctx.userId,

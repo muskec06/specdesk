@@ -5,7 +5,10 @@
  */
 import {
   createNotifier,
+  createRecordService,
   emailRuleKey,
+  PLATFORM_SCHEMA_VERSION,
+  platformSchemaVersion,
   sql,
   uuidv7,
   writeDueEmails,
@@ -34,11 +37,23 @@ export function parseAt(text: string, zone?: string): Date | undefined {
 export const saidAt = (at: Date, zone?: string): string =>
   `${zonedIso(at, zone).slice(0, 16)} (${zone ?? 'UTC'})`;
 
+/** A trial writes nothing for good, so it does not bring the platform's own tables up to date. */
+export async function platformFits(db: Db): Promise<string | undefined> {
+  const found = await platformSchemaVersion(db);
+  return found === PLATFORM_SCHEMA_VERSION
+    ? undefined
+    : `platform schema is ${found}, not ${PLATFORM_SCHEMA_VERSION}: db apply first`;
+}
+
 class Undo extends Error {}
 
 const short = (v: unknown): string => {
   if (v === null || v === undefined || v === '') return '-';
-  const s = oneLine(typeof v === 'string' ? v : JSON.stringify(v));
+  // An amount is kept with four decimals: `9.0000` reads as `9.00`.
+  const s = oneLine(typeof v === 'string' ? v : JSON.stringify(v)).replace(
+    /^(-?\d+\.\d\d)00$/,
+    '$1',
+  );
   return s.length > 80 ? `${s.slice(0, 77)}...` : s;
 };
 
@@ -51,25 +66,44 @@ export async function trial<T>(
   publicUrl?: string,
 ): Promise<{ value: T; lines: string[] }> {
   let out: { value: T; lines: string[] } | undefined;
-  try {
-    await db.transaction(async (tx) => {
-      // What others write meanwhile is not seen, so all that is new is of `work`.
-      await tx.query(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
-      const tenants = await tx.query<{ id: string; name: string }>(
-        sql`SELECT id, name FROM sd_core.tenants ORDER BY created_at, id`,
-      );
-      const mark = uuidv7();
-      const on = await turnOn(tx, model, tenants);
-      const value = await work(tx, createNotifier());
-      const lines = await happened(tx, model, dir, mark, tenants, on, publicUrl);
-      out = { value, lines };
-      throw new Undo();
-    });
-  } catch (e) {
-    if (!(e instanceof Undo)) throw e;
+  for (let tries = 1; ; tries++)
+    try {
+      await once();
+      return out!;
+    } catch (e) {
+      // Somebody wrote the same record or number meanwhile: once more, on what is there now.
+      const code = (e as { code?: string }).code;
+      if (code === '40001' && tries < TRIES) continue;
+      if (code === '40001' || code === '55P03')
+        throw new Error('somebody is changing the same records: try again in a moment', {
+          cause: e,
+        });
+      throw e;
+    }
+
+  async function once(): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        // What others write meanwhile is not seen, so all that is new is of `work`.
+        await tx.query(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+        // People at work go first: it does not wait long for a record they are changing.
+        await tx.query(sql`SET LOCAL lock_timeout = '5s'`);
+        const tenants = await tx.query<{ id: string; name: string }>(
+          sql`SELECT id, name FROM sd_core.tenants ORDER BY created_at, id`,
+        );
+        const mark = uuidv7();
+        const on = await turnOn(tx, model, tenants);
+        const value = await work(tx, createNotifier());
+        const lines = await happened(tx, model, dir, mark, tenants, on, publicUrl);
+        out = { value, lines };
+        throw new Undo();
+      });
+    } catch (e) {
+      if (!(e instanceof Undo)) throw e;
+    }
   }
-  return out!;
 }
+const TRIES = 3;
 
 type Tenant = { id: string; name: string };
 
@@ -115,9 +149,12 @@ async function happened(
     changes: Record<string, [unknown, unknown]>;
   }>(sql`SELECT tenant_id, object, record_id, action, transition, changes FROM sd_core.audit
     WHERE id > ${mark} AND app = ${model.app.name} ORDER BY id`);
+  const records = createRecordService(tx, model);
   for (const c of changed) {
     if (!model.objects.some((o) => o.name === c.object)) continue;
-    lines.push(`${of(c.tenant_id)}${c.object} ${c.record_id} ${c.transition ?? c.action}`);
+    const doc = await records.get({ tenantId: c.tenant_id }, c.object, c.record_id);
+    const name = oneLine(String(doc?.['record_name'] ?? c.record_id));
+    lines.push(`${of(c.tenant_id)}${c.object} ${name} ${c.transition ?? c.action}`);
     for (const [field, [was, is]] of Object.entries(c.changes))
       lines.push(`  ${field}: ${was === null ? '' : `${short(was)} -> `}${short(is)}`);
   }
@@ -141,14 +178,15 @@ async function happened(
     lines.push(`${of(n.tenant_id)}notice to ${n.email}: ${oneLine(said)}`);
   }
 
-  // Only the emails of this trial are written, not the ones that wait already.
-  await tx.query(sql`DELETE FROM sd_core.sendings WHERE status = 'due' AND id <= ${mark}`);
   const due = await tx.query<{ id: string; tenant_id: string; object: string; rule: string }>(
     sql`SELECT id, tenant_id, object, rule FROM sd_core.sendings
-      WHERE status = 'due' AND app = ${model.app.name} ORDER BY id`,
+      WHERE status = 'due' AND id > ${mark} AND app = ${model.app.name} ORDER BY id`,
   );
   if (due.length)
-    await writeDueEmails(tx, model, emailWriter(model, dir, publicUrl), { perHour: 1_000_000 });
+    await writeDueEmails(tx, model, emailWriter(model, dir, publicUrl), {
+      perHour: 1_000_000,
+      after: mark,
+    });
   let emails = 0;
   for (const d of due) {
     const [mail] = await tx.query<Parameters<typeof emailText>[0]>(sql`SELECT o.id, o.tenant_id,
