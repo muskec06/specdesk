@@ -115,4 +115,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 39 — Zamanında söylenen (yazıldığı yerde denetlenen hook'lar, okuyanın dilinde ret mesajları, kullanımdaki uygulamanın tek seferde değişmesi, gönderilmeden görülen e-posta ve hatırlatmalar, kurallarda günler).
+Faz 40 — Alışılmış olan için daha az kod (haftayı bilen kurallar, yazılmadıkça hesaplanan değer, yalnız ekranın yaptığını komutla yapmak, son program sözleri).

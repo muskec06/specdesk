@@ -37,7 +37,7 @@ Phase 40 (less code for the usual, being built):
 - Rules about other records: `checks: { free: { none: booking, where: "room={room}&starts[lt]={ends}&ends[gt]={starts}", message } }`
   refuses while such a record is there, for a new record, a changed one or the transitions named with `on`. No hook is needed.
 
-Phase 39 (told in time, being built):
+Phase 39 (told in time):
 
 - `specdesk check` compiles the hooks against the fields of the spec and names what the app does not have, with its line (HK005, a
   warning): fields, objects, options. It needs no tsconfig and no install, and reads hooks without types too. The MCP tool

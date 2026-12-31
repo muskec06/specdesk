@@ -74,3 +74,12 @@
 - Run: `npx vitest run packages/cli/src/db-move.test.ts packages/core/src/migrate/left.test.ts`
 - Decision: D-372 (`--user` is asked for the history only, no membership is).
 - Open: options of a `multiselect` are not moved (an import does it); a database from before this step is told once of every `default` whose field has empty records; MG015 is new.
+
+### faz-38/07 — done (4376532)
+
+- What there is: eval `tool-loans` (app `packages/evals/apps/tools-start`), an acceptance run with bicycle repairs, a review of the phase (three medium, seven low, all mended but the blind spots of HK003, which the docs now name).
+- Mended: linked titles in notices are asked for again when read (`openLinks` in core/data/notices.ts), erasing takes notices of other records, `someRows` in records.ts tells only who may open the record, the hook of a transition that writes itself is told so (`OWN_RECORD`), `missingInDatabase` in core/db/faults.ts.
+- For the next step: 39/01 needs the types of `@specdesk/core` in the command line; `typescript` is already loaded by cli/src/mcp-write.ts.
+- Run: `npx vitest run packages/cli/src/notice-titles.test.ts packages/cli/src/old-names.test.ts packages/cli/src/db-move.test.ts`
+- Decision: D-373.
+- Open: refusals are English, hooks are not checked against their types; phase 39 has both.
