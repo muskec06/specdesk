@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-words-to-the-end
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-phase-40-close
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-ara.md](reports/2026-12-31-faz-40-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
 
@@ -63,10 +63,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
 | [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | done | d92f375 |
 | [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | done | 4523c0a |
-| [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | pending | |
+| [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | done | 5777790 |
 | [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-40/04 — done (ec1f389)
+
+- What there is: `sayImport` (ui/src/model/import-words.ts) and `inWords` (cli/src/notice-words.ts) for `data`; `worded` in server/src/app.ts words the lines of `_import` and `_undo`; `role_labels` in `GET /_demo`; `admitValues` (core/src/schema/physical.ts), `movedSql` and `hasSql` (core/src/migrate/move-values.ts) and `countLeft` know multiselects.
+- The nightly run of 40/02b found that a renamed object could take the name of a rule that had not gone yet (MG010): `diffColumns` drops the rules that go first.
+- For the next step: a bulk action sends one request for each record, so its lines had their `text` already; `data --server` prints the program's lines only.
+- Run: `npx vitest run packages/cli/src/words-to-the-end.test.ts packages/core/src/migrate/migrate.test.ts`
+- Decision: D-385.
+- Open: the studio shows the names of roles where the spec is edited (steps, rights), as they are written there.
 
 ### faz-40/03 — done (4523c0a)
 
@@ -83,14 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
 - Decision: D-383.
 - Open: a worked out cell of a line has no mark of its own, only a typed one tells what it would be.
-
-### faz-40/02a — done (7e52af4, cf433a1)
-
-- What there is: `default: "= lent_on + 14"` → `Field.worked` (`workedText` in spec/src/expr.ts, `computeTop(def, doc, now, earlier)` and `workedOut` in spec/src/compute.ts, SD062); `withComputed` in core/src/data/records.ts keeps what was typed over hooks and checks what was worked out; `FormField.worked` and its line under the input in form.tsx; `valid_until` of the quotes example.
-- For the next step: `Step.open` in `computePlan`; `computeRows` has no rows from before yet; the start package has 0.9 KB left.
-- Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
-- Decision: D-382.
-- Open: rows of tables are refused (02b); a renamed field in a formula is told by `check`, not rewritten, as for `computed`.
 
 ## Tried and dropped
 - (none)
