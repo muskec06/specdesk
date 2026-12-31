@@ -29,6 +29,7 @@ import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@
 import { SourceError } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
+import { plainLines } from './email-text.js';
 import { inWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
 import { byLabels } from './option-labels.js';
@@ -338,7 +339,7 @@ export async function recordCommand(
   } catch (e) {
     if (e instanceof HookFailure || e instanceof HookError) return fail(e.message);
     if (e instanceof DataError || e instanceof ValidationError)
-      return fail([...inWords(model, e, asked.lang), e.format()].join('\n'));
+      return fail(plainLines([...inWords(model, e, asked.lang), e.format()].join('\n')));
     if (e instanceof Refused) return fail(e.message);
     throw e;
   }

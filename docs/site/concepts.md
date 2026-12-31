@@ -147,12 +147,14 @@ checks:
     message: { en: The room is taken then, tr: Salon o saatte dolu }
 ```
 
-- With `on` these transitions ask it; without, a new record does, one that comes back from the deleted ones, and a change of a value `where`
-  names. The record itself does not
-  count, nor do deleted ones. An empty value breaks no rule.
+- With `on` these transitions ask it, and a change of a value `where` names once the record is where they lead; without, a new record does,
+  and such a change at any time. A record that comes back from the deleted ones asks as well. The record itself does not count, nor do
+  deleted and corrected ones. An empty value breaks no rule.
+- "One confirmed order for a hall and a day" is `none: order`, `where: hall={hall}&day={day}&status=confirmed`, `on: [confirm]`.
 - It counts records that the person may not see, and the refusal says the `message` only. The server asks it at the save, not the form.
-- Of two people who save at the same moment the second one is refused when both name the same values with `=` (`room={room}`). A record
-  that begins to meet the filter by a change of its own, such as a date moved into the past, is not looked for.
+- Of two people who save at the same moment the second one is refused, also when two objects exclude each other. A record that begins to meet
+  the filter by a change of its own is asked when it is of the same object and the rule has no `on` (a booking that is opened again);
+  one of another object, or one that only the day makes overdue, is not looked for.
 
 A text can have to look a certain way, and fields can be unique together:
 

@@ -36,7 +36,7 @@ import {
   sendCommand,
   silenceCommand,
 } from './data-server.js';
-import { oneLine } from './email-text.js';
+import { oneLine, plainLines } from './email-text.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
@@ -262,7 +262,7 @@ export async function dataCommand(
       const said = ctx.lang ? sayImport(r.issues, name, def.name, lang, model) : [];
       return {
         code: r.ok ? 0 : 1,
-        stdout: [...said.map(oneLine), formatImport(r, name)].join('\n'),
+        stdout: plainLines([...said.map(oneLine), formatImport(r, name)].join('\n')),
         stderr: '',
       };
     }

@@ -6,6 +6,8 @@ type Email = Omit<OutboxRow, 'file' | 'reply_to'>;
 
 /** Shown in a terminal: it does not get to steer it. */
 export const oneLine = (s: string): string => s.replace(/\p{Cc}/gu, ' ');
+/** Lines that hold what somebody typed: nothing in them moves or colours the terminal. */
+export const plainLines = (s: string): string => s.split('\n').map(oneLine).join('\n');
 
 export function emailText(row: Email, publicUrl?: string): string {
   const text = mailText(row, publicUrl?.replace(/\/+$/, '')).replace(/[^\P{Cc}\n]/gu, '');

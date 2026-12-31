@@ -79,11 +79,11 @@ export function accountRoutes(
     },
   }));
   api.put('/_admin/sign-in', async (req) => {
-    const { tenantId } = admin(req);
+    const { tenantId, userId } = admin(req);
     const on = body(req)['new_device_mail'];
     if (typeof on !== 'boolean')
       throw new ApiError('new_device_mail', 'AP001', 'new_device_mail must be true or false');
-    await sessions.setMailsNewDevice(tenantId, on);
+    await sessions.setMailsNewDevice({ tenantId, userId }, on);
     return { data: { new_device_mail: on, mail: opts.mail } };
   });
 }

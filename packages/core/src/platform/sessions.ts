@@ -10,7 +10,8 @@ import type { Db } from '../db/types.js';
 import { uuidv7 } from '../data/uuid.js';
 import { writeAudit } from '../data/audit.js';
 import { hashPassword } from './password.js';
-import { PEOPLE_AUDIT, checkPasswordText } from './people.js';
+import { ORGANISATION_AUDIT } from './organisation.js';
+import { PEOPLE_AUDIT, checkPasswordText, type Actor } from './people.js';
 
 /** Newest sign-ins kept per person, and as many refused ones: a flood of tries ends the older tries only. */
 export const SIGN_INS_KEPT = 50;
@@ -124,8 +125,18 @@ export function createSessions(db: Db, opts: SessionsOptions) {
       );
       return t?.sign_in_mail ?? false;
     },
-    async setMailsNewDevice(tenantId: string, on: boolean): Promise<void> {
-      await db.query(sql`UPDATE sd_core.tenants SET sign_in_mail = ${on} WHERE id = ${tenantId}`);
+    async setMailsNewDevice(who: Actor, on: boolean): Promise<void> {
+      const { tenantId, userId } = who;
+      await db.transaction(async (tx) => {
+        const changed = await tx.query(sql`UPDATE sd_core.tenants SET sign_in_mail = ${on}
+          WHERE id = ${tenantId} AND sign_in_mail <> ${on} RETURNING id`);
+        if (!changed.length) return;
+        await writeAudit(tx, {
+          ...{ tenantId, userId, app: '', object: ORGANISATION_AUDIT, recordId: tenantId },
+          action: 'update',
+          changes: { sign_in_mail: [!on, on] },
+        });
+      });
     },
 
     /**

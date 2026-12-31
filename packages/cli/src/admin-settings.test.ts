@@ -188,7 +188,14 @@ permissions:
     expect((await admin([...signIn, '--second-step', 'everybody'], {})).stderr).toMatch(
       /^second_step PL044 this server has no SECRET_KEY/,
     );
+    // An unset variable of a script turns nothing off.
+    for (const empty of ['', ','])
+      expect((await admin([...signIn, '--second-step', empty])).stderr).toMatch(
+        /^second_step PL044 no role given/,
+      );
     await admin([...signIn, '--second-step', 'none', '--new-device-mail', 'off']);
+    const said = JSON.stringify(await audit('_organisation'));
+    expect(said).toMatch(/"sign_in_mail":\[true,false\]/);
     expect((await admin(['sign-in', app, ...data])).stdout).toBe(
       'Acme Ltd: second step for who wants it; email about a new device off',
     );

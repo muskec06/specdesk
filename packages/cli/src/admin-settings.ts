@@ -320,6 +320,9 @@ async function signIn(db: Db, model: SpecModel, v: SettingsValues, env: Env): Pr
           : asked === 'everybody'
             ? [EVERYBODY]
             : asked.split(',').filter(Boolean);
+      // An unset variable of a script must not turn it off for everybody.
+      if (!roles.length && asked !== 'none')
+        refuse('second_step', 'PL044', 'no role given', 'roles, everybody, or none to turn it off');
       const known = [...new Set([...model.app.roles, ADMIN_ROLE])];
       const bad = roles.find((r) => r !== EVERYBODY && !known.includes(r));
       if (bad !== undefined)
@@ -331,7 +334,7 @@ async function signIn(db: Db, model: SpecModel, v: SettingsValues, env: Env): Pr
         );
       await steps.setPolicy(who, roles);
     }
-    if (device !== undefined) await sessions.setMailsNewDevice(who.tenantId, device === 'on');
+    if (device !== undefined) await sessions.setMailsNewDevice(who, device === 'on');
   }
   const lines: string[] = [];
   for (const t of await tenantsOf(db, of)) {

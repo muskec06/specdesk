@@ -1012,6 +1012,7 @@ export function createRecordService(
    * fields come from the stored record (update) merged with the written values.
    */
   function withComputed(
+    ctx: Ctx,
     def: ObjectDef,
     values: Record<string, unknown>,
     before: Doc | undefined,
@@ -1020,17 +1021,28 @@ export function createRecordService(
     const was = worked.get(values);
     const issues: FieldIssue[] = [];
     /** What was worked out is checked like a typed value. */
-    const check = (f: Field, v: unknown, target: string): void => {
-      if (v !== null && v !== undefined) {
-        const [, issue] = checkValue(f, v, target);
-        if (issue) issues.push(issue);
-      } else if (f.required)
+    const check = (f: Field, v: unknown, target: string, of?: Field): void => {
+      const [, issue] =
+        v !== null && v !== undefined
+          ? checkValue(f, v, target)
+          : f.required
+            ? [null, needed(f, target)]
+            : [];
+      if (!issue) return;
+      // Neither the value nor what it comes from is said to who may not read the field.
+      if (mayReadField(f, ctx.roles) && (!of || mayReadField(of, ctx.roles))) issues.push(issue);
+      else if (!issues.some((i) => i.target === def.name))
         issues.push({
-          target,
-          code: 'DV001',
-          message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
+          target: def.name,
+          code: 'DV005',
+          message: 'a value worked out here is out of its limits; you may not see which',
         });
     };
+    const needed = (f: Field, target: string): FieldIssue => ({
+      target,
+      code: 'DV001',
+      message: `'${f.name}' is required (nothing to work it out from: ${f.worked})`,
+    });
     const made = before?.['created_at'];
     const tables = new Map<string, Record<string, unknown>[]>();
     for (const f of def.fields) {
@@ -1052,6 +1064,7 @@ export function createRecordService(
               open.find((c) => c.name === name)!,
               row[name],
               `${def.name}.${f.name}[${i}].${name}`,
+              f,
             );
     }
     const doc = { ...before, ...values };
@@ -1099,29 +1112,65 @@ export function createRecordService(
     doc: Doc,
     before: Doc | undefined,
     now: Date,
-    transition?: string,
+    step?: string,
   ): Promise<void> {
-    for (const g of def.guards ?? []) {
+    const none = (n: string) => (doc[n] ?? '') === '';
+    const changed = (n: string) => String(doc[n] ?? '') !== String(before?.[n] ?? '');
+    // Where a step led its rules go on: for a value changed there, and for a record that comes back.
+    const flow = def.workflow;
+    const led = flow?.transitions.filter((s) => s.to === doc[flow.field]).map((s) => s.name) ?? [];
+    const asks = (def.guards ?? []).flatMap((g) => {
       const refs = filterRefs(g.where);
-      const asked = g.on
-        ? transition !== undefined && g.on.includes(transition)
-        : !before || refs.some((n) => String(doc[n] ?? '') !== String(before[n] ?? ''));
       // An empty value breaks no rule.
-      if (!asked || refs.some((n) => doc[n] === null || doc[n] === undefined)) continue;
+      if (refs.some(none)) return [];
+      const terms = filterTerms(g.where).flatMap((x) => (x.key === undefined ? [] : [x]));
+      // One of its own kind that opens again stands where another one may be by now.
+      const own =
+        g.none === def.name &&
+        terms.some((x) => !filterRef(x.value) && changed(x.field.split('.')[0]!));
+      const asked = g.on
+        ? (step !== undefined && g.on.includes(step)) ||
+          ((!before || refs.some(changed)) && g.on.some((s) => led.includes(s)))
+        : !before || refs.some(changed) || own;
+      if (!asked) return [];
       const t = info(g.none);
-      // Of two people at the same moment the second one looks after the first one is done.
-      const same = filterTerms(g.where).flatMap((x) => {
-        const ref = x.key !== undefined && x.op === 'eq' ? filterRef(x.value) : undefined;
-        return ref ? [String(doc[ref])] : [];
-      });
-      const key = `none ${JSON.stringify([ctx.tenantId, app, def.name, g.name, ...same])}`;
-      await tx.query(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
       const met = rowCondition(t.def, t.table, [{ where: fillFilter(g.where, (n) => doc[n]) }], {
         now,
       });
-      const [r] = await tx.query(sql`SELECT 1 FROM ${ref(t.table)}
-        WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND id <> ${doc.id}
-          AND ${met ?? sql`true`} LIMIT 1`);
+      // Of two people at the same moment the second one looks after the first one is done. Two that
+      // look for what they have themselves (`room={room}`) wait for each other at the same value;
+      // all others at the two objects, whichever of them has the rule.
+      const equal = terms.filter((x) => x.op === 'eq' && filterRef(x.value));
+      const alike = g.none === def.name && equal.length > 0;
+      const key =
+        alike && equal.every((x) => filterRef(x.value) === x.field)
+          ? [def.name, g.name, ...equal.map((x) => String(doc[x.field]))]
+          : [[def.name, g.none].sort()];
+      return [
+        {
+          g,
+          t,
+          met: met ?? sql`true`,
+          key: `none ${JSON.stringify([ctx.tenantId, app, ...key])}`,
+          // Only its own state changed: it counts when it meets the filter itself now.
+          self: !g.on && before !== undefined && !refs.some(changed),
+        },
+      ];
+    });
+    // In one order, so that two saves do not wait for each other.
+    for (const key of [...new Set(asks.map((a) => a.key))].sort())
+      await guard(info(def.name).table, def.name, () =>
+        tx.query(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`),
+      );
+    for (const { g, t, met, self } of asks) {
+      const there = (id: Sql) =>
+        tx.query(sql`SELECT 1 FROM ${ref(t.table)}
+        WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND ${id}
+          AND ${met} LIMIT 1`);
+      if (self && !(await there(sql`id = ${doc.id}`)).length) continue;
+      // A corrected record counts no more, its correction does.
+      const current = amends(t) ? sql` AND replaced_by IS NULL` : sql``;
+      const [r] = await there(sql`id <> ${doc.id}${current}`);
       if (!r) continue;
       const f = def.fields.find((x) => x.name === g.field);
       throw new ValidationError([
@@ -1339,7 +1388,7 @@ export function createRecordService(
     );
     await fillFetched(tx, ctx, def, rows, was);
     Object.assign(values, checked.values);
-    if (hasComputed(def)) withComputed(def, values, before, now);
+    if (hasComputed(def)) withComputed(ctx, def, values, before, now);
   }
 
   /**
@@ -1514,7 +1563,7 @@ export function createRecordService(
   ): Promise<void> => {
     if (!opts.hooks?.get(def.name) || !def.fields.some((f) => f.live)) return;
     await copied(tx, ctx, def, values, before);
-    if (hasComputed(def)) withComputed(def, values, before, now);
+    if (hasComputed(def)) withComputed(ctx, def, values, before, now);
   };
   /** Counts again where the record links to (D-279). */
   const recounts = (
@@ -1600,7 +1649,7 @@ export function createRecordService(
     await copied(tx, ctx, o.def, checked.values, undefined);
     const now = at ?? clock();
     for (const f of rollupsOf(o.def)) checked.values[f.name] = 0; // nothing links to it yet
-    if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
+    if (hasComputed(o.def)) withComputed(ctx, o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
     await copiedAgain(tx, ctx, o.def, checked.values, undefined, now);
     const { cols, children } = split(object, o, checked.values);
@@ -1681,7 +1730,7 @@ export function createRecordService(
     if (before) {
       await fillFetched(tx, ctx, o.def, values, before);
       await copied(tx, ctx, o.def, values, before);
-      if (hasComputed(o.def)) withComputed(o.def, values, before, now);
+      if (hasComputed(o.def)) withComputed(ctx, o.def, values, before, now);
       if (transition !== undefined)
         await beforeSave(tx, ctx, o.def, values, before, now, `transition:${transition}`);
       await beforeSave(tx, ctx, o.def, values, before, now);

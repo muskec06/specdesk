@@ -92,6 +92,20 @@ it('reads an import with mistakes in the language of the person', async () => {
   expect(lines.at(-1)).toBe('2 problem(s) in 2 row(s); nothing written');
 }, 60_000);
 
+it('lets nothing of a file or a value move the terminal', async () => {
+  const bad = join(root, 'bad.csv');
+  writeFileSync(bad, 'title,pages\nOne,\u001b[31mred\n');
+  const r = await run(['data', 'import', dir, 'book', bad, ...by]);
+  expect(r.code).toBe(1);
+  expect(r.stdout).toMatch(/red/);
+  const one = await run([
+    ...['data', 'insert', dir, 'book', '--values'],
+    '{"title":"x","pages":"\\u001b[31mred"}',
+    ...by,
+  ]);
+  for (const text of [r.stdout, one.stderr]) expect(text).not.toMatch(/[^\P{Cc}\n]/u);
+}, 60_000);
+
 it('says the words for people first when a record is refused', async () => {
   const r = await run(['data', 'insert', dir, 'book', '--values', '{"pages":0}', ...by]);
   expect(r.stderr.split('\n').slice(0, 3)).toEqual([

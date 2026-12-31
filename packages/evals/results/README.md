@@ -971,3 +971,27 @@ mail server was there. All wishes work, the change with one `db apply`. It left 
 
 Mended after it: an invitation from the command line is known to the People screen, a trial names records by their number and amounts with
 two decimals, `Admin` is `Yönetici` in Turkish, `1 day before`, MG014 names the way in one go.
+
+## 2026-12-31 — Less code for the usual (faz-40/05)
+
+File: `2026-12-31-subagent-less-code.jsonl`.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, pass | 17/17 | 8 | as in phase 39 |
+| hook-rule | Haiku, fail | 3/4 | 5 | the rule is right; `db_apply` left to us again. It wanted to try the rule, and `data` refused `dry_run` for an insert |
+HOOKRERUN
+
+**Acceptance run: a catering kitchen.** Sonnet got the words of a customer, the command line and the docs: prices of lines worked out unless
+typed, a deposit and a last day the same way, no Mondays, one confirmed order for a hall and a day, a surcharge at weekends, the whole
+installation by commands, an import with mistakes in Turkish, and then a renamed object, an option split in two and a new least number of
+seats. About 110 shell calls in 7 minutes. Everything works; one wish took a hook, one a way round. It left open:
+
+- The history of a record is lost when its object is renamed, that of a field when the field is.
+- A default in a line cannot name a field of the record (`portions` from `guests`): a hook.
+- A new `min` that a record breaks stops `db apply` with the name of a constraint; an email that a change turns off is not told.
+- `--move a.b:x=y,z=w` sets another field; whoever wants two moves needs two `--move`, and MG014 does not say so.
+- No command copies a record; `--dry-run` and the history say of lines only how many there are.
+
+These are steps 01 to 03 of phase 41. Mended after it: a confirmed order moved onto a taken day, or one opened again, is asked (it was a double
+booking), `data` of the MCP tools tries an insert, an update and a transition with `dry_run`.

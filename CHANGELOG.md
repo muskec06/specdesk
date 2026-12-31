@@ -45,6 +45,12 @@ Phase 40 (less code for the usual, being built):
 - The integrations screen, alerts in the studio and the sign-in of a demo say roles by their labels.
 - Fixed: `db apply` failed with MG010 when an object was renamed and a rule of a new field got the name of the rule of an old one
   (`a.b_x` and `a_b.x`).
+- The MCP tool `data` takes `dry_run` with `insert`, `update` and `transition` too: done, told and taken back, as `specdesk data --dry-run`.
+- From the security review and the acceptance run of this phase: a value worked out (`default: "= …"`) that breaks its limits is not told
+  to who may not read the field; rules with `none` hold for two people at the same moment also when two objects exclude each other, let a
+  record be corrected, are asked when a record of the same object opens again, and, with `on`, go on once the record is where the step
+  led; `admin sign-in --second-step ""` is refused; the history says who set the email about a new device; nothing in a file or value
+  that is refused moves the terminal.
 - What only a screen did has a command: `specdesk admin emails` and `admin keeping` turn an automatic email or a keeping time on and off
   (`on` first says what it would do, `--apply` does it), `admin organisation` fills in name, address and logo, `admin sign-in` sets the
   second step and the email about a new device. `--user` names the admin who decides.
