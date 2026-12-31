@@ -82,3 +82,5 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-374 | 2026-12-31 | faz-39/01 | `check` and `hook_write` compile the hooks in memory against the types of the spec and tell what they name wrong (HK005), a warning, always, for hooks without types too. The server does not at its start | An option nobody passes helps nobody; names are checked for all, kinds of values only where the hook asks for types, so a loose hook stays quiet |
+| D-375 | 2026-12-31 | faz-39/02a | An error of the API has a `text` for people in the language they chose, else of `Accept-Language`, else the first of the app; `message` stays for programs. Only what a hook says comes in that language in `message` as well | Screens, tests and agents read `message`; one list of words (say-error.ts) serves the screens and the API |

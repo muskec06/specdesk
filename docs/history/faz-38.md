@@ -57,3 +57,20 @@
 - Run: `npx vitest run packages/cli/src/notice-titles.test.ts`
 - Decision: D-370. The step was split: 05b has the history, `--lang`, `emails` and one error for one mistake.
 - Open: notices from before this version keep their one text; a title of a platform notice (`Acme needs your approval`) names records as before.
+
+### faz-38/05b — done (06fe486)
+
+- What there is: core/data/old-names.ts (`keepNames`, `oldNames`; table `sd_core.old_names`, platform schema 41), ui/model/old-names.ts (`stepName`, `withOld`); `names` in the timeline and history of the API; spec/emails.ts (`emailIn`, `emailSpeaks`, `emailTexts`), cli/emails.ts (`emailWords`, the reader's language), `lang` of a new person (API, People screen, `admin --lang`).
+- One mistake, one error: `salvage` in spec/issues.ts takes away the smallest wrong part; `SourceFile.leftOut` keeps quiet about what is missing there; `stepNames` counts unreadable transitions too.
+- For the next step: `keepNames(db, model)` runs with each migration, a start of the server and a restore; a state that goes keeps its label in `old_names`.
+- Run: `npx vitest run packages/cli/src/old-names.test.ts`
+- Decision: D-371.
+- Open: labels that went before schema 41 are not known (the name is made readable); an organisation taken out does not carry old labels; a plain email text in an app with two languages now gives the warning IN001.
+
+### faz-38/06 — done (8ff4b7d)
+
+- What there is: `specdesk db move` (cli/db.ts) over core/migrate/move-values.ts (`moveValues`) and empty.ts (`countEmpty`); `Column.preset` and `PhysicalSchema.moved` in the stored snapshot; `update(..., { keepSame: true })` with data/same.ts, `PATCH ?same=keep`; `render --text` finds by `find` of data-record.ts; live values without records say what does not filter them.
+- For the next step: a move before `db apply` widens the rule of the column in the database and in the snapshot; the migration puts the rule of the spec back and works the object out again.
+- Run: `npx vitest run packages/cli/src/db-move.test.ts packages/core/src/migrate/left.test.ts`
+- Decision: D-372 (`--user` is asked for the history only, no membership is).
+- Open: options of a `multiselect` are not moved (an import does it); a database from before this step is told once of every `default` whose field has empty records; MG015 is new.
