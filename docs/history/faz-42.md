@@ -12,3 +12,9 @@
 - For the next step: `effectiveQuery` (ui/model/list-view.ts) is the query a list really asks.
 - Run: `npx vitest run --project node packages/core/src/data/fit-query.test.ts packages/core/src/migrate/saved-queries.test.ts`
 - Decision: D-394 (what people saved keeps its text).
+
+### 03-by-hand-in-a-terminal — done (ff69e95)
+- What exists: `data amend`; `asMeant` (cli/src/option-labels.ts) reads options by label and times on the clock of the app; links to users by name (`resolveKeys`, core/src/data/record-links.ts); numbers of a dry run by type (`short`, cli/src/trial.ts).
+- An import for a person with a language has one line for each mistake; without a language the lines for programs as before.
+- Run: `npx vitest run --project node packages/cli/src/by-hand.test.ts`
+- Decision: D-395.

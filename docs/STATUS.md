@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04c-a-column-for-each-person
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-42-close
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-42-ara.md](reports/2026-12-31-faz-42-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
 
@@ -65,11 +65,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-by-hand-in-a-terminal](steps/faz-42/03-by-hand-in-a-terminal.md) | done | ff69e95 |
 | [04a-what-a-copy-leaves-out](steps/faz-42/04a-what-a-copy-leaves-out.md) | done | db2b7c7 |
 | [04b-a-week-with-hours](steps/faz-42/04b-a-week-with-hours.md) | done | 49f4bb8 |
-| [04c-a-column-for-each-person](steps/faz-42/04c-a-column-for-each-person.md) | pending | |
+| [04c-a-column-for-each-person](steps/faz-42/04c-a-column-for-each-person.md) | done | ed511ec |
 | [05-release-0-3](steps/faz-42/05-release-0-3.md) | waits for the user | |
 | [06-phase-42-close](steps/faz-42/06-phase-42-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 04c-a-column-for-each-person — done (ed511ec)
+- What exists: `group_by` of a calendar and its mode `day` (`columns`, `groupBy`, `newHref(date, group)` in ui/src/model/calendar.ts); the studio has "Columns of a day"; `render --text "/<object>/views/<view>?_mode=day&_at=<day>"` says who is free.
+- `rowName` (core/src/data/audit.ts): a changed row keeps its first link or text on both sides; `lineTexts` (ui/src/model/lines.ts) says what did not change as the name.
+- For the next step: 05 waits for the user, so 06 (evals, acceptance run, review, plan of phase 43) is next.
+- Run: `npx vitest run --project ui packages/ui/src/app/calendar packages/ui/src/model/lines.test.ts`
+- Decision: D-397, D-398.
 
 ### 04b-a-week-with-hours — done (49f4bb8)
 - What exists: `clock`, `hourDay` (parts by day, lanes), `hourSpan`, `eventTime` in ui/src/model/calendar.ts; `hours()` in app/calendar.tsx; `hours 8-18` and `side by side 1/2` in the text form. A month, and a week of dates without times, are as before.
@@ -82,12 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - The step was split: the week with hours and the names of lines in the history are 04b, with the places to look at in its file.
 - Run: `npx vitest run --project node packages/spec/src/copy.test.ts`
 - Decision: D-396.
-
-### 03-by-hand-in-a-terminal — done (ff69e95)
-- What exists: `data amend`; `asMeant` (cli/src/option-labels.ts) reads options by label and times on the clock of the app; links to users by name (`resolveKeys`, core/src/data/record-links.ts); numbers of a dry run by type (`short`, cli/src/trial.ts).
-- An import for a person with a language has one line for each mistake; without a language the lines for programs as before.
-- Run: `npx vitest run --project node packages/cli/src/by-hand.test.ts`
-- Decision: D-395.
 
 ## Tried and dropped
 - (none)
