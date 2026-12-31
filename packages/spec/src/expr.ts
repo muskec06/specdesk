@@ -4,7 +4,7 @@
  * tokenizer → parser (AST) → static checker → evaluator. Browser-safe, never `eval`.
  * Numbers are exact decimals (scaled BigInt); dates are ISO text.
  */
-import { dayStart, localDate, shiftDate } from './zone.js';
+import { dayStart, localDate, shiftDate, shiftMonths } from './zone.js';
 
 // ---- AST ----
 
@@ -251,11 +251,15 @@ const DAY_PARTS = new Set(['weekday', 'month', 'year']);
 const FUNCTIONS = [
   ...AGGREGATES,
   'round',
+  'ceil',
+  'floor',
   'coalesce',
   'if',
   'today',
   'now',
   'hours_between',
+  'add_minutes',
+  'add_months',
   ...DAY_PARTS,
 ];
 
@@ -398,7 +402,7 @@ function checkDays(e: Extract<Expr, { k: 'bin' }>, l: ExprType, r: ExprType): Ex
       'EX004',
       time.pos + 1,
       `'${e.op}' takes dates and numbers, got datetime`,
-      'hours_between(a, b) counts between two times',
+      'add_minutes(t, n) goes on from a time; hours_between(a, b) counts between two',
     );
   if (l !== 'date' && r !== 'date') return undefined;
   if (e.op === '-' && l === 'date' && r === 'date') return 'number';
@@ -478,6 +482,20 @@ function checkCall(e: Extract<Expr, { k: 'call' }>, scope: ExprScope, inTable?: 
           'e.g. round(x, 2)',
         );
       return 'number';
+    }
+    case 'ceil':
+    case 'floor':
+      arity(1);
+      checkExprArg(e.args[0]!, 'number', `${e.fn}()`, scope, inTable);
+      return 'number';
+    case 'add_minutes':
+    case 'add_months': {
+      arity(2);
+      const t = checkExpr(e.args[0]!, scope, inTable);
+      if (!isDate(t) && t !== 'null' && t !== 'any')
+        throw new ExprError('EX004', e.args[0]!.pos + 1, `${e.fn}() needs a date, got ${t}`);
+      checkExprArg(e.args[1]!, 'number', `${e.fn}()`, scope, inTable);
+      return e.fn === 'add_minutes' ? 'datetime' : 'date';
     }
     case 'coalesce': {
       if (e.args.length < 2)
@@ -617,6 +635,14 @@ export function roundDec(a: Dec, s: number): Dec {
   const r = a.n % div;
   const up = (r < 0n ? -r : r) * 2n >= div;
   return { n: up ? q + (a.n < 0n ? -1n : 1n) : q, s };
+}
+
+/** The whole number not below (`up`) or not above it. */
+function wholeDec(a: Dec, up: boolean): Dec {
+  const div = pow10(a.s);
+  const q = a.n / div;
+  const rest = a.n % div;
+  return { n: rest > 0n && up ? q + 1n : rest < 0n && !up ? q - 1n : q, s: 0 };
 }
 
 /** Decimal text with exactly `scale` places, or trimmed when no scale is given. */
@@ -822,6 +848,17 @@ function compare(op: string, l: Value, r: Value, zone?: string): boolean {
   }
 }
 
+/** The day of a value; a time counts as its day in the app. */
+function dayOf(v: Value, env: ExprEnv): string | undefined {
+  if (typeof v !== 'string' || DAY.test(v)) return typeof v === 'string' ? v : undefined;
+  const at = new Date(v);
+  return Number.isNaN(at.getTime()) ? undefined : localDate(at, env.timezone);
+}
+
+/** The moment of a value; a date counts from its midnight in the app. NaN when it is none. */
+const timeOf = (v: Value, env: ExprEnv): number =>
+  typeof v !== 'string' ? NaN : DAY.test(v) ? dayStart(v, env.timezone).getTime() : Date.parse(v);
+
 function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
   const [a, b, c] = e.args;
   if (AGGREGATES.has(e.fn)) {
@@ -846,11 +883,8 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
     return best;
   }
   if (DAY_PARTS.has(e.fn)) {
-    // A time counts as its day in the app.
-    const v = evaluate(a!, env);
-    const at = typeof v === 'string' && !DAY.test(v) ? new Date(v) : undefined;
-    if (typeof v !== 'string' || Number.isNaN(at?.getTime())) return null;
-    const day = at ? localDate(at, env.timezone) : v;
+    const day = dayOf(evaluate(a!, env), env);
+    if (day === undefined) return null;
     const n =
       e.fn === 'weekday'
         ? new Date(day).getUTCDay() || 7
@@ -861,6 +895,23 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
     case 'round': {
       const v = num(evaluate(a!, env));
       return v ? roundDec(v, Number((b as { v: string }).v)) : null;
+    }
+    case 'ceil':
+    case 'floor': {
+      const v = num(evaluate(a!, env));
+      return v ? wholeDec(v, e.fn === 'ceil') : null;
+    }
+    case 'add_months': {
+      const [day, n] = [dayOf(evaluate(a!, env), env), num(evaluate(b!, env))];
+      if (day === undefined || !n) return null;
+      const months = Number(wholeDec(n, n.n < 0n).n);
+      const to = Number(day.slice(0, 4)) + months / 12;
+      return to >= 2 && to < 9999 ? shiftMonths(day, months) : null;
+    }
+    case 'add_minutes': {
+      const [at, n] = [timeOf(evaluate(a!, env), env), num(evaluate(b!, env))];
+      const to = n ? at + Number(decText(n)) * 60_000 : NaN;
+      return to >= FIRST_DAY && to <= LAST_DAY ? new Date(to).toISOString() : null;
     }
     case 'coalesce':
       for (const x of e.args) {
@@ -874,13 +925,7 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
       return localDate(env.now, env.timezone);
     case 'hours_between': {
       // From a to b, negative when b is earlier; a date counts from its midnight in the app (D-200, D-240).
-      const [from, to] = [evaluate(a!, env), evaluate(b!, env)].map((v) =>
-        typeof v !== 'string'
-          ? NaN
-          : /^\d{4}-\d{2}-\d{2}$/.test(v)
-            ? dayStart(v, env.timezone).getTime()
-            : Date.parse(v),
-      );
+      const [from, to] = [evaluate(a!, env), evaluate(b!, env)].map((v) => timeOf(v, env));
       if (Number.isNaN(from!) || Number.isNaN(to!)) return null;
       return arith('/', { n: BigInt(to! - from!), s: 0 }, { n: 3_600_000n, s: 0 });
     }

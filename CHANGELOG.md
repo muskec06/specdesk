@@ -31,6 +31,11 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 42 (what the clinic missed):
+
+- Formulas: `ceil(x)`, `floor(x)`, `add_minutes(starts_at, minutes)` and `add_months(given_on, 12)`, where a shorter month ends with its last day.
+- Hooks and jobs have a calendar: `ctx.addDays(day, n)`, `ctx.addMonths(day, n)`, `ctx.daysBetween(from, to)`.
+
 Phase 41 (to be relied on):
 
 - A new name keeps everything: `renamed_from` of an object or a field takes the history, comments, assignments, notices, saved views,

@@ -63,6 +63,21 @@ export const dayStart = (date: string, zone?: string): Date =>
 export const shiftDate = (date: string, n: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
+/** `date` moved by `n` months; a month without that day ends with its last: 31 January + 1 is 28 February. */
+export function shiftMonths(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const at = y * 12 + (m - 1) + n;
+  const [year, month] = [Math.floor(at / 12), ((at % 12) + 12) % 12];
+  const text = (day: number) =>
+    `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const last = 32 - new Date(Date.parse(`${text(1)}T00:00:00Z`) + 31 * DAY).getUTCDate();
+  return text(Math.min(d, last));
+}
+
+/** The days from `from` to `to`, below zero when `to` is earlier. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+
 /** A time as the zone's clock shows it, with its offset: `2026-12-24T01:30:00+03:00`. */
 export function zonedIso(at: Date, zone?: string): string {
   if (!zone) return at.toISOString();

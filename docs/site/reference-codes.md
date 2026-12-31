@@ -60,7 +60,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | EX003 | table field outside an aggregate | wrap table values in sum/min/max/avg, count the rows with count(table) |
 | EX004 | type mismatch in expression | use values of the type the operator or field needs |
 | EX005 | computed fields depend on each other | break the cycle: one of the fields must not read the other |
-| EX006 | unknown function or wrong arguments | functions: sum min max avg count round coalesce if today now |
+| EX006 | unknown function or wrong arguments | functions: sum min max avg count round ceil floor coalesce if today now hours_between add_minutes add_months weekday month year |
 
 ## VW — Views
 

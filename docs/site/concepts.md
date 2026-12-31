@@ -28,7 +28,9 @@ Expressions count in days: `due - lent_on` is the days between two dates, `lent_
 no code is needed for `set: { due: lent_on + tool_days }` on a transition, or for the rule under `checks`
 `promised <= today() + 60`. Days are whole numbers: part of a day is left out. `weekday(back_on)` is 1 on a Monday and 7 on a Sunday, so
 `if(weekday(back_on) >= 6, 5, 0)` is what a weekend costs; `month(d)` and `year(d)` are numbers too. With an empty date the result is empty. Between
-two times (`datetime`) `hours_between(a, b)` counts.
+two times (`datetime`) `hours_between(a, b)` counts, and `add_minutes(starts_at, length)` is when a visit of so many minutes ends.
+`add_months(given_on, 12)` is the same day a year later; where a month has no such day, it is its last one. `ceil(weight / 10)` rounds up,
+`floor(x)` down, `round(x, 2)` to the nearest.
 
 A value the app works out but a person may change is one field, a `default` that starts with `=`:
 

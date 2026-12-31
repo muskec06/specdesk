@@ -5,6 +5,7 @@ export {
   HookFailure,
   type AttachPdfOptions,
   type FileRef,
+  type DayTools,
   type HookContext,
   type HookDoc,
   type HookFn,

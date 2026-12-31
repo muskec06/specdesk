@@ -91,7 +91,7 @@ export function schemaSummary(): string {
     ...types,
     'table: fields = map of child fields (no nested table, unique or index); (multi)select options: [a, b] or [{value, label, tone}], in sort order; tone (color): neutral|accent|success|warning|danger, default by meaning',
     'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ; "= lent_on + 14" (an expression): worked out while nobody types another, follows its fields',
-    'computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b), weekday(d) (1 = Monday), month(d), year(d); dates: due + 14, today() - due (days)',
+    'computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), ceil(x), floor(x), coalesce, if(c,a,b), today(), hours_between(a,b), add_minutes(t,n), add_months(d,n), weekday(d) (1 = Monday), month(d), year(d); dates: due + 14, today() - due (days)',
     `text format: ${TEXT_FORMATS.join('|')}; code: qr|code128 (drawn on forms, prints); title_field: a record's name in links; search: [fields] for q=`,
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... ; sample: [values] for demo data; personal: true = about a person',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
@@ -188,6 +188,7 @@ export function hooksSummary(): string {
     '  before_save, transition: doc is the record to be written, change its fields in place (checked like user input); prev: the stored record on update (undefined on insert)',
     '  after_save: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',
     'ctx: tenantId, userId, roles, now (Date), today (YYYY-MM-DD), object, event, transition',
+    "  days: ctx.addDays('2026-01-31', 1), ctx.addMonths(day, 12), ctx.daysBetween(from, to): no calendar of your own",
     'time and records come from ctx only: Date.now(), new Date(), Math.random(), fetch, process.env, node:fs are refused (HK003; in a job only clock and chance)',
     "ctx.fail(field, 'XX001', message | {en, tr}): stops the write with a field error",
     'ctx.notify({user: id} | {role: name}, title | {en, tr}): inbox message about this record',
@@ -199,6 +200,6 @@ export function hooksSummary(): string {
     '  update(object, id, {field: value}) -> record; add version: rec.version when the value depends on what you read',
     '  remove(object, id)',
     'record: id, record_name, version, created_at, created_by and its fields; links are ids, dates ISO strings, decimal and money strings ("12.50"), tables arrays',
-    'jobs: export async function <name>(ctx) in hooks/_jobs.ts; ctx: tenantId, now, job, records, notify(to, title, {object, id})',
+    'jobs: export async function <name>(ctx) in hooks/_jobs.ts; ctx: tenantId, now, today, addDays, job, records, notify(to, title, {object, id})',
   ].join('\n');
 }

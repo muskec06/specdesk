@@ -512,7 +512,7 @@ export const CODES = {
   },
   EX006: {
     title: 'unknown function or wrong arguments',
-    hint: 'functions: sum min max avg count round coalesce if today now',
+    hint: 'functions: sum min max avg count round ceil floor coalesce if today now hours_between add_minutes add_months weekday month year',
     explain:
       "sum/min/max/avg(table.field expr), count(table), round(x, places), coalesce(a, b, ...), if(condition, a, b), today(), now(). A date takes days: due + 14, today() - due.\nExample: 'total(lines.amount)' -> 'sum(lines.amount)'",
   },

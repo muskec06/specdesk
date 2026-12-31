@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Hooks inside a write: what they get, and what they changed. */
+import { dayTools } from '../hooks/days.js';
 import { filterRefs, localDate, type Field, type HookEvent, type ObjectDef } from '@specdesk/spec';
 import type { Db } from '../db/types.js';
 import { createFileService } from '../files/service.js';
@@ -55,6 +56,7 @@ export function createHookRuns(base: RecordBase, links: RecordLinks, derived: Re
       tenantId: ctx.tenantId,
       now: at,
       today: localDate(at, model.app.timezone),
+      ...dayTools,
       object,
       event: transition === undefined ? (event as HookEvent) : 'transition',
       records,

@@ -202,6 +202,44 @@ describe('dates and days (faz-39/05)', () => {
     );
   };
 
+  it('adds minutes and months, and rounds up and down', () => {
+    const at = '2027-03-04T22:30:00.000Z';
+    expect(value('add_minutes(at, 45)', 'datetime', { at })).toBe('2027-03-04T23:15:00.000Z');
+    expect(value('add_minutes(at, -n / 2)', 'datetime', { at })).toBe('2027-03-04T22:27:30.000Z');
+    // A day begins at its midnight in the app.
+    expect(value('add_minutes(due, 60)', 'datetime')).toBe('2027-03-09T22:00:00.000Z');
+    expect(value('add_months(out, 12)', 'date')).toBe('2028-02-26');
+    expect(value('add_months(out, 1)', 'date', { out: '2027-01-31' })).toBe('2027-02-28');
+    expect(value('add_months(out, -2)', 'date', { out: '2027-01-31' })).toBe('2026-11-30');
+    expect(value('add_months(at, 1)', 'date', { at })).toBe('2027-04-05');
+    for (const [n, up, down] of [
+      ['4.1', '5', '4'],
+      ['4', '4', '4'],
+      ['4.000', '4', '4'],
+      ['-4.1', '-4', '-5'],
+      ['0.9', '1', '0'],
+      ['-0.9', '0', '-1'],
+    ]) {
+      expect(value('ceil(n)', 'number', { n })).toBe(up);
+      expect(value('floor(n)', 'number', { n })).toBe(down);
+    }
+    expect(value('ceil(n / 10)', 'number', { n: '41' })).toBe('5');
+    for (const src of ['add_minutes(at, n)', 'add_months(due, n)', 'ceil(n)'])
+      for (const over of [{ n: null }, { at: null, due: null, n: null }])
+        expect(
+          value(
+            src,
+            src.startsWith('ceil') ? 'number' : src.includes('min') ? 'datetime' : 'date',
+            over,
+          ),
+        ).toBe(null);
+    // Beyond the years a field takes there is nothing.
+    expect(value('add_months(due, n)', 'date', { n: '999999999999' })).toBe(null);
+    expect(value('add_minutes(due, n)', 'datetime', { n: '99999999999999' })).toBe(null);
+    expect(() => checkExpr(parseExpr('add_minutes(t, 5)'), s)).toThrow(/needs a date, got string/);
+    expect(() => checkExpr(parseExpr('add_months(due, t)'), s)).toThrow(/needs number, got string/);
+  });
+
   it('adds and takes away days, over months and leap years', () => {
     expect(value('out + n', 'date')).toBe('2027-03-03');
     expect(value('n + out', 'date')).toBe('2027-03-03');

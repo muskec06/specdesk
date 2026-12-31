@@ -996,6 +996,11 @@ seats. About 110 shell calls in 7 minutes. Everything works; one wish took a hoo
 These are steps 01 to 03 of phase 41. Mended after it: a confirmed order moved onto a taken day, or one opened again, is asked (it was a double
 booking), `data` of the MCP tools tries an insert, an update and a transition with `dry_run`.
 
+## 2026-12-31 — Times and days in rules (faz-42/01)
+
+File: `2026-12-31-subagent-times.jsonl`. `tool-loans` with Haiku again, after hooks got `ctx.addDays`, `ctx.addMonths` and `ctx.daysBetween`:
+pass, 17/17 checks in 9 calls. It used them for the due date and the days of the fee; before, its own calendar lent a drill until the year 3996.
+
 ## 2026-12-31 — To be relied on (faz-41/06)
 
 File: `2026-12-31-subagent-relied-on.jsonl`.

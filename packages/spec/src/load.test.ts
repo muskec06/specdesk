@@ -300,7 +300,7 @@ describe('computed expressions', () => {
       "objects/doc.yaml:11 EX003 'lines.amount' must be inside sum/min/max/avg of lines (col 1)\n  hint: wrap table values in sum/min/max/avg, count the rows with count(table)",
       "objects/doc.yaml:12 EX004 gives bool, but 'd' is money (col 1)\n  hint: use values of the type the operator or field needs",
       'objects/doc.yaml:14 EX005 cycle: e -> f -> e\n  hint: break the cycle: one of the fields must not read the other',
-      "objects/doc.yaml:16 EX006 unknown function 'total' (col 1)\n  hint: functions: sum min max avg count round coalesce if today now",
+      "objects/doc.yaml:16 EX006 unknown function 'total' (col 1)\n  hint: functions: sum min max avg count round ceil floor coalesce if today now hours_between add_minutes add_months weekday month year",
     ]);
   });
 

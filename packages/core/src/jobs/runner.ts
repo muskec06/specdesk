@@ -5,6 +5,7 @@
  * calls the hook once per tenant, each in its own transaction, retried once on failure, and
  * logs one sd_core.job_runs row per tenant.
  */
+import { dayTools } from '../hooks/days.js';
 import { localDate, nextRun, parseCron, type JobDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -13,12 +14,12 @@ import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
-import type { HookRecords, Hooks, Untyped } from '../hooks/types.js';
+import type { DayTools, HookRecords, Hooks, Untyped } from '../hooks/types.js';
 import { saidTitle } from '../notify/title.js';
 import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
 
 /** `JobContext<Objects>` knows the fields, as `HookContext` does. */
-export interface JobContext<M = Untyped> {
+export interface JobContext<M = Untyped> extends DayTools {
   tenantId: string;
   /** When this run started. */
   now: Date;
@@ -118,6 +119,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
         tenantId,
         now,
         today: localDate(now, zone),
+        ...dayTools,
         job: def.name,
         records,
         notify: (to, title, record) =>

@@ -265,6 +265,7 @@ function hooksPage(): string {
     block(declaration(types, 'HookFn'), 'ts'),
     '## HookContext',
     block(declaration(types, 'HookContext'), 'ts'),
+    block(declaration(types, 'DayTools'), 'ts'),
     '## HookDoc',
     block(declaration(types, 'HookDoc'), 'ts'),
     '## HookRecords',

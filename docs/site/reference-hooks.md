@@ -36,7 +36,7 @@ export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | 
  * `HookContext<Objects, 'loan'>` with the `Objects` that `specdesk types` writes to hooks/_types.d.ts:
  * a wrong object, field or option does not compile. `HookContext` alone takes any name.
  */
-export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
+export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> extends DayTools {
   tenantId: string;
   userId?: string;
   roles?: string[];
@@ -67,6 +67,18 @@ export interface HookContext<M = Untyped, O extends Name<M> = Name<M>> {
    * runs no hooks. Present when the server has a PDF renderer and a file store.
    */
   attachPdf?(field: keyof M[O] & string, opts?: AttachPdfOptions): Promise<M[O]>;
+}
+```
+
+```ts
+/** The calendar of hooks and jobs: days are `YYYY-MM-DD`, as date fields have them. */
+export interface DayTools {
+  /** `addDays('2026-01-31', 1)` is `'2026-02-01'`; the days may be below zero. */
+  addDays(day: string, days: number): string;
+  /** `addMonths('2026-01-31', 1)` is `'2026-02-28'`: a shorter month ends with its last day. */
+  addMonths(day: string, months: number): string;
+  /** The days from one to the other, below zero when `to` is earlier. */
+  daysBetween(from: string, to: string): number;
 }
 ```
 
@@ -130,7 +142,7 @@ export interface AttachPdfOptions {
 
 ```ts
 /** `JobContext<Objects>` knows the fields, as `HookContext` does. */
-export interface JobContext<M = Untyped> {
+export interface JobContext<M = Untyped> extends DayTools {
   tenantId: string;
   /** When this run started. */
   now: Date;
