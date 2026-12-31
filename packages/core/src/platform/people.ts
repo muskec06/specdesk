@@ -203,22 +203,24 @@ export function createPeople(db: Db, opts: PeopleOptions) {
       changes,
     });
 
-  /** Makes a link; `by` is the admin who asked for it, unset when the person did. */
+  /** Makes a link; `by` is the admin who asked for it, unset at the command line. */
   async function makeLink(
     tx: Db,
     tenantId: string,
     user: { id: string; email: string },
     kind: LinkKind,
     by: string | undefined,
+    /** The person asked for it on the login page. */
+    asked = false,
   ): Promise<LinkResult> {
     const token = `sdl_${randomBytes(32).toString('base64url')}`;
-    const seconds = by === undefined ? LINK_SECONDS.forgot : LINK_SECONDS[kind];
+    const seconds = asked ? LINK_SECONDS.forgot : LINK_SECONDS[kind];
     const expires = new Date(Date.now() + seconds * 1000).toISOString();
     const path = `${LINK_ROUTE}#${token}`;
     const mail = opts.mail === true;
     // A newer link of an admin replaces the older ones. One anybody can ask for on the login
     // page must not end an invitation.
-    if (by !== undefined)
+    if (!asked)
       await tx.query(sql`UPDATE sd_core.password_links SET revoked_at = now()
         WHERE user_id = ${user.id} AND tenant_id = ${tenantId} AND used_at IS NULL
           AND revoked_at IS NULL`);
@@ -395,7 +397,7 @@ export function createPeople(db: Db, opts: PeopleOptions) {
           JOIN sd_core.memberships m ON m.user_id = u.id AND m.active
           WHERE lower(u.email) = lower(${email.trim()}) AND u.active AND NOT u.integration
           ORDER BY m.tenant_id LIMIT 1`);
-        if (u) await makeLink(tx, u.tenant_id, u, 'reset', undefined);
+        if (u) await makeLink(tx, u.tenant_id, u, 'reset', undefined, true);
       });
     },
 

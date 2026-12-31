@@ -81,7 +81,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     env: 'SMTP_URL',
     default: '-',
-    about: 'smtp(s)://user:pass@host:port; sends notification emails',
+    about: 'smtp(s)://user:pass@host:port; sends emails; file:<folder> writes them as files',
   },
   { env: 'MAIL_FROM', default: '-', about: 'sender address of emails (needed with SMTP_URL)' },
   {
@@ -177,9 +177,12 @@ export function serveConfig(
     return { error: `invalid QUERY_TIMEOUT '${seconds}' (seconds; 0 for no limit)` };
 
   const smtpUrl = pick(undefined, 'SMTP_URL');
-  const from = pick(undefined, 'MAIL_FROM');
-  if (smtpUrl !== undefined && !/^smtps?:\/\/[^\s/]+/.test(smtpUrl))
-    return { error: 'invalid SMTP_URL (like smtp://user:pass@mail.example.com:587)' };
+  const toFiles = /^file:./i.test(smtpUrl ?? '');
+  const from = pick(undefined, 'MAIL_FROM') ?? (toFiles ? 'specdesk@localhost' : undefined);
+  if (smtpUrl !== undefined && !toFiles && !/^smtps?:\/\/[^\s/]+/.test(smtpUrl))
+    return {
+      error: 'invalid SMTP_URL (like smtp://user:pass@mail.example.com:587 or file:./mails)',
+    };
   if (
     smtpUrl !== undefined &&
     (from === undefined || !/^[^\s@]+@[^\s@]+$|<[^\s@<>]+@[^\s@<>]+>$/.test(from))

@@ -109,6 +109,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       const svc = createRecordService(tx, o.model, {
         ...(o.hooks ? { hooks: o.hooks } : {}),
         notifier,
+        ...(o.clock ? { clock: () => now } : {}),
       });
       const ctx: Ctx = { tenantId };
       const calls = createHookCalls();

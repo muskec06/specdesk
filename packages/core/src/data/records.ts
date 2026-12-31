@@ -348,9 +348,17 @@ function storedLinks(def: ObjectDef, doc: Doc): Set<string> {
 export function createRecordService(
   db: Db,
   model: SpecModel,
-  opts: { hooks?: Hooks; notifier?: Notifier; pdf?: PdfRenderer; files?: FileStore } = {},
+  opts: {
+    hooks?: Hooks;
+    notifier?: Notifier;
+    pdf?: PdfRenderer;
+    files?: FileStore;
+    /** What time it is for rules and hooks, to try another day (faz-39/04). */
+    clock?: () => Date;
+  } = {},
 ): RecordService {
   const setup = opts;
+  const clock = opts.clock ?? (() => new Date());
   const notifier = opts.notifier ?? createNotifier();
   const may = (ctx: Ctx, def: ObjectDef, op: Operation) => {
     checkLimits(ctx, def.name, op);
@@ -1045,7 +1053,7 @@ export function createRecordService(
       calls,
       early && prev ? { object, id: doc['id'] } : undefined,
     );
-    const at = new Date();
+    const at = clock();
     const hctx: HookContext = {
       tenantId: ctx.tenantId,
       now: at,
@@ -1101,7 +1109,7 @@ export function createRecordService(
           );
           if (!bytes) throw new Error(`no ${object} ${id} to print`);
           // The platform's own file write runs no hooks, so an after_save hook cannot loop.
-          const quiet = createRecordService(tx, model, { notifier });
+          const quiet = createRecordService(tx, model, { notifier, clock });
           return createFileService(model, quiet, files).upload(sys, object, id, field, {
             name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
             type: 'application/pdf',
@@ -1481,7 +1489,7 @@ export function createRecordService(
     await checkLinks(tx, ctx, o.def, checked, undefined, at);
     await fillFetched(tx, ctx, o.def, checked.values, undefined);
     await copied(tx, ctx, o.def, checked.values, undefined);
-    const now = at ?? new Date();
+    const now = at ?? clock();
     for (const f of rollupsOf(o.def)) checked.values[f.name] = 0; // nothing links to it yet
     if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
@@ -1559,7 +1567,7 @@ export function createRecordService(
     at: Date | undefined,
     transition?: string,
   ): Promise<Doc> {
-    const now = at ?? new Date();
+    const now = at ?? clock();
     if (before) {
       await fillFetched(tx, ctx, o.def, values, before);
       await copied(tx, ctx, o.def, values, before);
@@ -1696,6 +1704,7 @@ export function createRecordService(
 
   const service: RecordService = {
     async insert(ctx, object, input, opts = {}) {
+      if (setup.clock) opts = { now: clock(), ...opts };
       const o = info(object);
       may(ctx, o.def, 'create');
       const { key } = opts;
@@ -1749,6 +1758,7 @@ export function createRecordService(
     },
 
     async update(ctx, object, id, patch, opts = {}) {
+      if (setup.clock) opts = { now: clock(), ...opts };
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'update'));
       checkId(object, id);
@@ -1824,7 +1834,7 @@ export function createRecordService(
       checkLimits(ctx, object, 'update');
       const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
-      const now = topts.now ?? new Date();
+      const now = topts.now ?? clock();
       const { values: input } = topts;
       if (input && Object.keys(input).length)
         return db.transaction(async (tx) => {
@@ -1975,6 +1985,7 @@ export function createRecordService(
     },
 
     async amend(ctx, object, id, version, aopts = {}) {
+      if (setup.clock) aopts = { now: clock(), ...aopts };
       const o = info(object);
       if (!amends(o))
         throw new DataError(object, 'DA017', `${object} has no workflow.amend`, {
@@ -2022,7 +2033,7 @@ export function createRecordService(
       checkId(object, id);
       const doc = await read(db, ctx, object, id, scope);
       if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
-      const now = new Date();
+      const now = clock();
       const at = { tenantId: ctx.tenantId, app, object, recordId: id };
       const steps = o.def.workflow?.transitions.filter((t) =>
         t.from.includes(String(doc[o.def.workflow!.field])),

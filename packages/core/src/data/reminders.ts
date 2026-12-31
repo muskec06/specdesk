@@ -23,6 +23,7 @@ import { memberView } from './record-access.js';
 import { createRecordService, physicalOf, type Ctx, type Doc } from './records.js';
 
 export const REMINDERS_JOB = 'sd:reminders';
+export const REMINDERS_CRON = '10 6 * * *';
 /** A reminder missed while the server was down is still sent this many days later. */
 const CATCH_UP = 7;
 const PAGE = 500;
@@ -183,7 +184,7 @@ export function remindersJob(
 ): SystemJob {
   return {
     name: REMINDERS_JOB,
-    cron: '10 6 * * *',
+    cron: REMINDERS_CRON,
     run: async (now) => {
       await sendReminders(db, model(), now, notifier);
     },

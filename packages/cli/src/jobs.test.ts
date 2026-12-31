@@ -15,10 +15,17 @@ const at = () => new Date('2026-03-01T07:00:00Z');
 
 describe('specdesk jobs', () => {
   it('lists jobs with their next run, and the last run with a database', async () => {
+    const own = [
+      'reminders  10 6 * * *  next 2026-03-02T06:10:00.000Z',
+      '  purchase_order.late  1 day after delivery_date where status=sent  to $creator',
+    ];
     const r = await jobsCommand(['list', EXAMPLE], {}, at);
     expect(r).toEqual({
       code: 0,
-      stdout: 'overdue_orders  0 6 * * *  flag_overdue  next 2026-03-02T06:00:00.000Z',
+      stdout: [
+        'overdue_orders  0 6 * * *  flag_overdue  next 2026-03-02T06:00:00.000Z',
+        ...own,
+      ].join('\n'),
       stderr: '',
     });
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-jobs-')), 'pg');
@@ -27,7 +34,7 @@ describe('specdesk jobs', () => {
       const ran = await jobsCommand(['run', EXAMPLE, 'overdue_orders', '--pglite', data], {}, at);
       expect(ran).toEqual({ code: 0, stdout: 'overdue_orders: 0/0 tenant(s) ok', stderr: '' });
       const listed = await jobsCommand(['list', EXAMPLE, '--pglite', data], {}, at);
-      expect(listed.stdout).toMatch(/flag_overdue {2}next 2026-03-02T06:00:00.000Z {2}never run$/);
+      expect(listed.stdout).toMatch(/flag_overdue {2}next 2026-03-02T06:00:00.000Z {2}never run$/m);
     } finally {
       rmSync(join(data, '..'), { recursive: true, force: true });
     }

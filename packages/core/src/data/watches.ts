@@ -26,6 +26,7 @@ import { runReport } from './report.js';
 import { uuidv7 } from './uuid.js';
 
 export const WATCHES_JOB = 'sd:watches';
+export const WATCHES_CRON = '*/10 * * * *';
 /** Notices that are over are kept this many days. */
 const KEPT = 90;
 
@@ -236,7 +237,7 @@ export function watchesJob(
 ): SystemJob {
   return {
     name: WATCHES_JOB,
-    cron: '*/10 * * * *',
+    cron: WATCHES_CRON,
     run: async (now) => {
       await lookAtWatches(db, model(), now, o);
     },

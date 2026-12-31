@@ -208,6 +208,8 @@ export {
 export {
   WATCHES_JOB,
   lookAtWatches,
+  watchName,
+  WATCHES_CRON,
   watchesJob,
   type SayWatch,
   type WatchHit,
@@ -219,7 +221,13 @@ export {
   type OpenWatch,
   type OpenWatches,
 } from './open-watches.js';
-export { REMINDERS_JOB, reminderDays, remindersJob, sendReminders } from './reminders.js';
+export {
+  REMINDERS_CRON,
+  REMINDERS_JOB,
+  reminderDays,
+  remindersJob,
+  sendReminders,
+} from './reminders.js';
 export {
   PERSONAL_AUDIT,
   PERSONAL_LIMIT,

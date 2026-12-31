@@ -49,6 +49,13 @@ Phase 39 (told in time, being built):
 - `check` tells a text of `ctx.fail` or `ctx.notify` that lacks a language of the app (IN001).
 - `data insert`, `update`, `transition` and `attach` add the words of the screen under a refusal when the user of `--user` chose another
   language than English. The first column of a CSV or Excel export with labels is called `Record`/`Kayıt`; an import knows it.
+- `specdesk jobs run <dir> reminders --at 2026-10-05T07:00` prints who would hear what on that day, in their language, with the dated emails
+  as they read, and keeps and sends nothing; `watches` too. `jobs run <job> --at` tries a job of the app. `jobs list` names them all.
+- `specdesk data insert|update|transition --dry-run` prints what would change and who would hear of it; `--at` says what day it is for
+  rules and hooks.
+- `SMTP_URL=file:<folder>` writes emails as `.eml` files; `specdesk admin outbox --show <id>` prints one.
+- `specdesk admin invite <dir> <email> --roles a,b [--lang tr]`: a person with a link to choose a password.
+- The email about a new sign-in says the time in the time zone of the app.
 
 Phase 38 (sure by itself):
 

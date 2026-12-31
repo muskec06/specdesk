@@ -7,6 +7,7 @@ import {
   PlatformError,
   createPgDb,
   createPgliteDb,
+  createPeople,
   createPlatform,
   ensurePlatformSchema,
   sql,
@@ -28,6 +29,7 @@ import {
   type Db,
   type OutboxStatus,
 } from '@specdesk/core';
+import { emailText } from './email-text.js';
 import { appFiles, formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fileStoreFor } from './serve.js';
 import { cliVersion } from './version.js';
@@ -45,12 +47,14 @@ export const ADMIN_USAGE = [
   '  create-user <email> [--name <full name>] [--lang <l>]   password from SPECDESK_PASSWORD or --password',
   '  set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one',
   '  add-member <tenant-id> <email> <role,role> [--lang <l>] [--shared]   shared: an account of another tenant',
+  '  invite <app-dir> <email> --roles a,b [--name <n>] [--lang <l>] [--tenant <id>]   a link to choose a password',
   '  reset-second-step <email>                  for an admin without device and recovery codes',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
   '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
   '      [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429',
   '  integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems',
   '  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error',
+  '  outbox --show <id>                      one email as it reads',
   '  webhooks [--status queued|sent|failed] webhook deliveries with the last response or error',
   '  outbox-retry <id|failed>                queue failed emails and webhooks again',
 ].join('\n');
@@ -66,6 +70,7 @@ const COMMANDS: Record<string, number> = {
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
+  invite: 2,
   'reset-second-step': 1,
   'create-key': 2,
   integration: -1,
@@ -135,6 +140,7 @@ export async function adminCommand(
         files: { type: 'string' },
         tenant: { type: 'string' },
         status: { type: 'string' },
+        show: { type: 'string' },
         read: { type: 'string' },
         write: { type: 'string' },
         rate: { type: 'string' },
@@ -173,9 +179,11 @@ export async function adminCommand(
   let model: SpecModel | undefined;
   if ((cmd === 'backup' || cmd === 'take-out') && parsed.values.out === undefined)
     return usage(`${cmd} needs --out <file>`);
+  if (cmd === 'invite' && !parsed.values.roles) return usage('invite needs --roles a,b');
+  if (parsed.values.show !== undefined && cmd !== 'outbox') return usage('--show goes with outbox');
   if (cmd === 'init' && parsed.values.email === undefined)
     return usage('init needs --email <address>');
-  if (['init', 'backup', 'restore', 'keeping', 'take-out'].includes(cmd!)) {
+  if (['init', 'backup', 'restore', 'keeping', 'take-out', 'invite'].includes(cmd!)) {
     const loaded = await loadSpecDir(pos[0]!);
     const diagnostics = loaded.diagnostics;
     model = loaded.model;
@@ -326,7 +334,53 @@ export async function adminCommand(
         if (given === undefined) lines.push(`password ${password}`, '(shown once; store it now)');
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
+      case 'invite': {
+        const tenants = await db.query<{ id: string; name: string }>(
+          sql`SELECT id, name FROM sd_core.tenants ORDER BY name, id`,
+        );
+        const id = parsed.values.tenant ?? (tenants.length === 1 ? tenants[0]!.id : undefined);
+        if (id === undefined || !tenants.some((t) => t.id === id))
+          return fail(
+            [
+              id === undefined
+                ? `${tenants.length} organisations; name one with --tenant <id>`
+                : `tenant PL003 no tenant '${id}'`,
+              ...tenants.map((t) => `  ${t.id} ${t.name}`),
+            ].join('\n'),
+          );
+        const site = env['PUBLIC_URL']?.replace(/\/+$/, '');
+        const { person, link } = await createPeople(db, {
+          model: model!,
+          mail: !!env['SMTP_URL'] && !!site,
+          passwords: env['PASSWORD_LOGIN'] !== 'false',
+        }).add(
+          { tenantId: id },
+          {
+            email: pos[1]!,
+            roles: parsed.values.roles!.split(',').filter(Boolean),
+            ...(parsed.values.name === undefined ? {} : { full_name: parsed.values.name }),
+            ...(parsed.values.lang === undefined ? {} : { lang: parsed.values.lang }),
+          },
+        );
+        const lines = [`invited ${person.email} roles ${person.roles.join(',')}`];
+        if (link?.sent)
+          lines.push(`the link goes by email; it works once, until ${link.expires_at}`);
+        else if (link)
+          lines.push(
+            `${site ?? '<address of the server>'}${link.path}`,
+            `(shown once; it works once, until ${link.expires_at})`,
+          );
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
       case 'outbox': {
+        const { show } = parsed.values;
+        if (show !== undefined) {
+          const [row] = /^[0-9a-f-]{36}$/i.test(show)
+            ? await listOutbox(db, { channel: 'email', id: show })
+            : [];
+          if (!row) return fail(`outbox: no email ${show}`);
+          return { code: 0, stdout: emailText(row, env['PUBLIC_URL']), stderr: '' };
+        }
         const rows = await listOutbox(db, {
           channel: 'email',
           ...(status ? { status: status as OutboxStatus } : {}),

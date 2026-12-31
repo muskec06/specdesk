@@ -28,6 +28,9 @@ whether or not the account exists.
 In an app with more than one language the admin chooses the one of the new person: the invitation, the screens and notices
 are in it until they choose another. `specdesk admin create-user` and `add-member` take `--lang tr`.
 
+`specdesk admin invite my-app ada@example.com --roles buyer --lang tr` does the same at the database: it prints the link, or has it
+emailed when `SMTP_URL` and `PUBLIC_URL` are set.
+
 Nobody makes a link for themselves: **Change password** on the account page asks for the old one.
 A password has 10 to 200 characters. The database keeps a hash of each link, not the link.
 

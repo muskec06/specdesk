@@ -231,7 +231,7 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
 /** The newest outbox rows, optionally of one status. */
 export async function listOutbox(
   db: Db,
-  opts: { status?: OutboxStatus; channel?: string; limit?: number } = {},
+  opts: { status?: OutboxStatus; channel?: string; id?: string; limit?: number } = {},
 ): Promise<Omit<OutboxRow, 'file' | 'reply_to'>[]> {
   const limit = opts.limit ?? 50;
   return db.query<
@@ -241,6 +241,7 @@ export async function listOutbox(
       created_at, sent_at FROM sd_core.outbox
     WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})
       AND (${opts.channel ?? null}::text IS NULL OR channel = ${opts.channel ?? null})
+      AND (${opts.id ?? null}::uuid IS NULL OR id = ${opts.id ?? null}::uuid)
     ORDER BY created_at DESC, id DESC LIMIT ${limit}`);
 }
 

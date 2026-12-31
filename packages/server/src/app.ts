@@ -688,6 +688,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         app: model.app.name,
         label: (lang) => labelOf(model.app.label, lang),
         ...(model.app.languages?.[0] ? { lang: model.app.languages[0] } : {}),
+        ...(model.app.timezone ? { timezone: model.app.timezone } : {}),
         mail: opts.emailLinks ?? false,
       });
   const studioRole = opts.studio ? (opts.studio.role ?? ADMIN_ROLE) : undefined;

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Something tried on a database and taken back (faz-39/04): who would hear what, in their language,
+ * and which records would change. `--at` says what time it is meanwhile.
+ */
+import {
+  createNotifier,
+  emailRuleKey,
+  sql,
+  uuidv7,
+  writeDueEmails,
+  type Db,
+  type Notifier,
+  type TitleWords,
+} from '@specdesk/core';
+import { dayStart, fromWallClock, zonedIso, type SpecModel } from '@specdesk/spec';
+import { emailText, oneLine } from './email-text.js';
+import { emailWriter } from './emails.js';
+import { noticeWords } from './notice-words.js';
+
+/** `2026-10-05T07:00` on the clock of the app, or with an offset; a day alone is its noon. */
+export function parseAt(text: string, zone?: string): Date | undefined {
+  const m = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?)(Z|[+-]\d\d:\d\d)?)?$/.exec(text);
+  if (!m) return undefined;
+  const [, day, time = '12:00', offset] = m;
+  const wall = new Date(`${day}T${time}${offset ?? 'Z'}`);
+  // 2026-02-30 is not a day, though the clock takes it.
+  if (Number.isNaN(wall.getTime()) || dayStart(day!).toISOString().slice(0, 10) !== day)
+    return undefined;
+  return offset ? wall : fromWallClock(wall, zone);
+}
+
+/** A time as `--at` takes it. */
+export const saidAt = (at: Date, zone?: string): string =>
+  `${zonedIso(at, zone).slice(0, 16)} (${zone ?? 'UTC'})`;
+
+class Undo extends Error {}
+
+const short = (v: unknown): string => {
+  if (v === null || v === undefined || v === '') return '-';
+  const s = oneLine(typeof v === 'string' ? v : JSON.stringify(v));
+  return s.length > 80 ? `${s.slice(0, 77)}...` : s;
+};
+
+/** Runs `work` in a transaction that is taken back, and tells what it did. */
+export async function trial<T>(
+  db: Db,
+  model: SpecModel,
+  dir: string,
+  work: (tx: Db, notifier: Notifier) => Promise<T>,
+  publicUrl?: string,
+): Promise<{ value: T; lines: string[] }> {
+  let out: { value: T; lines: string[] } | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      // What others write meanwhile is not seen, so all that is new is of `work`.
+      await tx.query(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+      const tenants = await tx.query<{ id: string; name: string }>(
+        sql`SELECT id, name FROM sd_core.tenants ORDER BY created_at, id`,
+      );
+      const mark = uuidv7();
+      const on = await turnOn(tx, model, tenants);
+      const value = await work(tx, createNotifier());
+      const lines = await happened(tx, model, dir, mark, tenants, on, publicUrl);
+      out = { value, lines };
+      throw new Undo();
+    });
+  } catch (e) {
+    if (!(e instanceof Undo)) throw e;
+  }
+  return out!;
+}
+
+type Tenant = { id: string; name: string };
+
+/** An email that is off can be tried too; returns the ones that are on without it. */
+async function turnOn(tx: Db, model: SpecModel, tenants: readonly Tenant[]): Promise<Set<string>> {
+  const on = new Set<string>();
+  for (const def of model.objects)
+    for (const e of def.emails ?? []) {
+      const key = emailRuleKey(model, def.name, e);
+      for (const t of tenants) {
+        const [was] = await tx.query<{ rule: string }>(sql`SELECT rule FROM sd_core.email_rules
+          WHERE tenant_id = ${t.id} AND app = ${model.app.name} AND object = ${def.name}
+            AND name = ${e.name}`);
+        if (was?.rule === key) on.add(`${t.id}/${def.name}/${e.name}`);
+        else
+          await tx.query(sql`INSERT INTO sd_core.email_rules (tenant_id, app, object, name, rule)
+            VALUES (${t.id}, ${model.app.name}, ${def.name}, ${e.name}, ${key})
+            ON CONFLICT (tenant_id, app, object, name) DO UPDATE SET rule = excluded.rule`);
+      }
+    }
+  return on;
+}
+
+async function happened(
+  tx: Db,
+  model: SpecModel,
+  dir: string,
+  mark: string,
+  tenants: readonly Tenant[],
+  on: ReadonlySet<string>,
+  publicUrl: string | undefined,
+): Promise<string[]> {
+  const lines: string[] = [];
+  const of = (id: string) =>
+    tenants.length > 1 ? `${oneLine(tenants.find((t) => t.id === id)?.name ?? id)}: ` : '';
+
+  const changed = await tx.query<{
+    tenant_id: string;
+    object: string;
+    record_id: string;
+    action: string;
+    transition: string | null;
+    changes: Record<string, [unknown, unknown]>;
+  }>(sql`SELECT tenant_id, object, record_id, action, transition, changes FROM sd_core.audit
+    WHERE id > ${mark} AND app = ${model.app.name} ORDER BY id`);
+  for (const c of changed) {
+    if (!model.objects.some((o) => o.name === c.object)) continue;
+    lines.push(`${of(c.tenant_id)}${c.object} ${c.record_id} ${c.transition ?? c.action}`);
+    for (const [field, [was, is]] of Object.entries(c.changes))
+      lines.push(`  ${field}: ${was === null ? '' : `${short(was)} -> `}${short(is)}`);
+  }
+
+  const words = noticeWords(model);
+  const notices = await tx.query<{
+    tenant_id: string;
+    email: string;
+    lang: string | null;
+    title: string;
+    object: string;
+    words: TitleWords | null;
+  }>(sql`SELECT n.tenant_id, u.email, u.lang, n.title, n.object, n.words
+    FROM sd_core.notifications n JOIN sd_core.users u ON u.id = n.user_id
+    WHERE n.id > ${mark} AND n.app = ${model.app.name} ORDER BY n.id`);
+  for (const n of notices) {
+    const said = words.say(
+      { title: n.title, object: n.object, ...(n.words ? { words: n.words } : {}) },
+      n.lang ?? words.lang ?? 'en',
+    );
+    lines.push(`${of(n.tenant_id)}notice to ${n.email}: ${oneLine(said)}`);
+  }
+
+  // Only the emails of this trial are written, not the ones that wait already.
+  await tx.query(sql`DELETE FROM sd_core.sendings WHERE status = 'due' AND id <= ${mark}`);
+  const due = await tx.query<{ id: string; tenant_id: string; object: string; rule: string }>(
+    sql`SELECT id, tenant_id, object, rule FROM sd_core.sendings
+      WHERE status = 'due' AND app = ${model.app.name} ORDER BY id`,
+  );
+  if (due.length)
+    await writeDueEmails(tx, model, emailWriter(model, dir, publicUrl), { perHour: 1_000_000 });
+  let emails = 0;
+  for (const d of due) {
+    const [mail] = await tx.query<Parameters<typeof emailText>[0]>(sql`SELECT o.id, o.tenant_id,
+        o.channel, o.recipient, o.subject, o.body, o.html, o.file_name, o.link, o.lang, o.status,
+        o.attempts, o.next_attempt_at, o.last_error, o.response, o.created_at, o.sent_at
+      FROM sd_core.sendings s JOIN sd_core.outbox o ON o.id = s.outbox_id WHERE s.id = ${d.id}`);
+    const [left] = await tx.query(sql`SELECT 1 FROM sd_core.sendings WHERE id = ${d.id}`);
+    const off = on.has(`${d.tenant_id}/${d.object}/${d.rule}`)
+      ? ''
+      : ' (off now: an admin turns it on)';
+    const name = `${of(d.tenant_id)}email ${d.object}.${d.rule}${off}`;
+    if (!mail) {
+      lines.push(`${name}: ${left ? 'cannot be written' : 'the record has no address'}`);
+      continue;
+    }
+    emails++;
+    const text = emailText(mail, publicUrl)
+      .split('\n')
+      .filter((l) => !l.startsWith('Status: '));
+    lines.push(name, ...text.map((l) => (l ? `  ${l}` : '')));
+  }
+  lines.push(
+    `tried, nothing kept or sent: ${notices.length} notice(s), ${emails} email(s)` +
+      (changed.length ? `, ${changed.length} change(s)` : ''),
+  );
+  return lines;
+}

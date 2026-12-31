@@ -807,6 +807,27 @@ place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does
 it prints the screen that the user of the key sees, with live values. And so do
 `specdesk data export` and `specdesk data import`, so that a program with a key needs no HTTP of its own.
 
+### Trying another day
+
+`--dry-run` with `insert`, `update` and `transition` does all of it and takes it back: it prints what would change, who would
+hear of it in their language, and the emails as they read. `--at` says what time it is meanwhile, on the clock of the app, for
+rules and hooks that look at the day (`ctx.today`, `$today`):
+
+```bash
+specdesk data transition shop hire H-2026-0004 return --dry-run --at 2026-10-10 --user ann@example.com --pglite .data/shop
+specdesk jobs list shop                                    # jobs, reminders, dated emails, watches
+specdesk jobs run shop reminders --at 2026-10-05T07:00 --pglite .data/shop
+specdesk jobs run shop sweep --at 2026-10-05 --pglite .data/shop
+```
+
+- `jobs run reminders` and `jobs run watches` are always tried and taken back; `--apply` tells people. A job of the app runs for
+  real, as before, unless `--at` or `--dry-run` is there.
+- Another time is kept only in a folder of its own (`--pglite`): with `--apply`, or `data transition --at` without `--dry-run`. In a
+  database that a server may use, `--at` is always a trial.
+- An email that no admin turned on is shown too, with a word about it. A watch with `for:` tells nothing at a first look.
+- What the database notes by itself (`created_at`, the history) has the real time.
+- A trial holds the records it touches for the seconds it takes. Hooks that call other systems call them.
+
 Who silenced an alert is a name that others read, so a person does it: `specdesk data silence shop <signal or object> <record>`
 refuses, and gives the address of the page to do it on.
 
@@ -1010,6 +1031,7 @@ reminders:
   people who may read the record are told, and a field they may not read stays empty in the text.
 - `where` limits it to some records with the filters of a row rule. Deleted records and those a
   corrected one replaced are left out.
+- [Try a day](#trying-another-day) with `specdesk jobs run <dir> reminders --at 2026-10-05`.
 
 The studio has them under "Reminders" of an object.
 

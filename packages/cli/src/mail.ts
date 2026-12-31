@@ -4,12 +4,37 @@
  * nodemailer transport; a loop drains sd_core.outbox every few seconds. startLoop also
  * runs the webhook sender (faz-11/02).
  */
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { createTransport } from 'nodemailer';
 import { drainOutbox, type Db, type DrainOptions, type SendMail } from '@specdesk/core';
 import type { MailConfig } from './config.js';
 
-/** A sender over SMTP. */
+/** `file:<folder>` of SMTP_URL: emails are kept as files, to be read before a mail server is set up. */
+export const mailFolder = (url: string): string | undefined =>
+  /^file:/i.test(url) ? resolve(url.slice(5).replace(/^\/\/(?=\/)/, '')) : undefined;
+
+/** Writes each email as an .eml file, which mail programs open; only the owner reads it. */
+function fileSender(c: MailConfig, folder: string): SendMail & { close(): void } {
+  const transport = createTransport({ streamTransport: true, buffer: true });
+  const send: SendMail = async (m) => {
+    const { message } = await transport.sendMail({ from: c.from, ...m });
+    mkdirSync(folder, { recursive: true });
+    const at = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '');
+    const to = String(m.to)
+      .replace(/[^\w.@-]+/g, '_')
+      .slice(0, 60);
+    const name = `${at}-${to}-${randomBytes(3).toString('hex')}.eml`;
+    writeFileSync(join(folder, name), message as Buffer, { mode: 0o600 });
+  };
+  return Object.assign(send, { close: () => transport.close() });
+}
+
+/** A sender over SMTP, or into a folder. */
 export function smtpSender(c: MailConfig): SendMail & { close(): void } {
+  const folder = mailFolder(c.url);
+  if (folder !== undefined) return fileSender(c, folder);
   const transport = createTransport(c.url);
   const send: SendMail = async (m) => {
     await transport.sendMail({ from: c.from, ...m });

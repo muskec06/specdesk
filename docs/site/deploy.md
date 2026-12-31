@@ -18,7 +18,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `DEMO_RESET_MINUTES` | `--demo` | `60` | demo mode only: minutes between data resets; `0` never resets |
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
 | `QUERY_TIMEOUT` | – | `30` | seconds a query of a request may take on PostgreSQL; reports, exports, prints and imports have ten times that; `0` is no limit |
-| `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends notification emails ([Email](email.md)) |
+| `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends emails ([Email](email.md)); `file:<folder>` writes them as files |
 | `MAIL_FROM` | – | – | sender address, required with `SMTP_URL` |
 | `EMAILS_PER_HOUR` | – | `100` | [emails that go by themselves](email.md#emails-that-go-by-themselves), for each organisation; the others wait |
 | `WEBHOOK_ALLOW_PRIVATE` | – | `false` | `true` lets [webhooks](webhooks.md) call private and loopback addresses |

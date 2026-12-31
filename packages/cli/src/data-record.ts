@@ -15,12 +15,15 @@ import {
   DataError,
   ensurePlatformSchema,
   formatQueryIssue,
+  HookError,
   HookFailure,
   loadHooks,
   parseQuery,
   ValidationError,
+  type Db,
   type Doc,
   type ListQuery,
+  type Notifier,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { SourceError } from '@specdesk/ui/node';
@@ -28,6 +31,7 @@ import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { issueWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
+import { parseAt, saidAt, trial } from './trial.js';
 
 export const RECORD_USAGE = [
   '       specdesk data insert <dir> <object> --values <json> --user <email>',
@@ -39,6 +43,7 @@ export const RECORD_USAGE = [
   '       specdesk data silence <dir> <signal|object> <record|key> [--server <url>]   (where a person silences its alerts)',
   '  record: its number, title, unique value, id or @n (the n-th of its list); in place of --user: --server <url>, with an API key in SPECDESK_TOKEN,',
   '  for a server that runs (a --pglite folder is open in one program at a time)',
+  '  --dry-run: tried and taken back: what would change, who would hear of it; --at <2026-10-05T07:00> as if it were then (without --dry-run: --pglite only)',
   '  --tenant <id> with every data command: which organisation, for a user of several',
 ];
 
@@ -220,6 +225,8 @@ export async function recordCommand(
         values: { type: 'string' },
         files: { type: 'string' },
         server: { type: 'string' },
+        'dry-run': { type: 'boolean' },
+        at: { type: 'string' },
       },
     });
   } catch (e) {
@@ -246,16 +253,23 @@ export async function recordCommand(
   }
   if (sub === 'update' && !Object.keys(values).length) return usage('--values names no field');
   if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
+  const { 'dry-run': dryRun, at: atText } = v;
+  if (sub === 'attach' && (dryRun || atText !== undefined))
+    return usage('--dry-run and --at go with data insert, update and transition');
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
   if (v.server !== undefined) {
     if (!/^https?:\/\/[^/]/.test(v.server)) return usage(`'${v.server}' is not an address`);
     if (!token) return usage('--server needs an API key in SPECDESK_TOKEN');
+    if (dryRun || atText !== undefined)
+      return usage('--dry-run and --at need the database, not --server');
     if (v.user ?? v.tenant ?? v.pglite ?? v.files)
       return usage('the server knows the user by the key, and has the database and the files');
   } else if (!v.user) return usage(`pass --user <email>: data ${sub} acts as that user`);
   else if (v.pglite === undefined && !url)
     return usage('no database: pass --pglite <path>, set DATABASE_URL or pass --server <url>');
+  else if (atText !== undefined && !dryRun && v.pglite === undefined)
+    return usage('--at without --dry-run is for a database of its own: --pglite <path>');
 
   const { model, diagnostics } = await loadSpecDir(dir);
   if (!model) {
@@ -263,6 +277,9 @@ export async function recordCommand(
     lines.push(`spec has ${diagnostics.length} error(s); run specdesk check`);
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
+  const at = atText === undefined ? undefined : parseAt(atText, model.app.timezone);
+  if (atText !== undefined && !at)
+    return usage(`--at takes a time like 2026-10-05T07:00, not '${atText}'`);
   const def = model.objects.find((o) => o.name === object);
   if (!def)
     return fail(
@@ -311,13 +328,13 @@ export async function recordCommand(
           dir,
           model,
           def,
-          { ...v, files: v.files ?? env['FILES_DIR'] },
+          { ...v, files: v.files ?? env['FILES_DIR'], at, dryRun, publicUrl: env['PUBLIC_URL'] },
           url,
           act,
           asked,
         );
   } catch (e) {
-    if (e instanceof HookFailure) return fail(e.message);
+    if (e instanceof HookFailure || e instanceof HookError) return fail(e.message);
     if (e instanceof DataError || e instanceof ValidationError)
       return fail(`${e.format()}${inWords(model, e, asked.lang)}`);
     if (e instanceof Refused) return fail(e.message);
@@ -349,6 +366,9 @@ async function onDatabase(
     user?: string | undefined;
     tenant?: string | undefined;
     files?: string | undefined;
+    at?: Date | undefined;
+    dryRun?: boolean | undefined;
+    publicUrl?: string | undefined;
   },
   url: string | undefined,
   act: (at: Where) => Promise<CliResult>,
@@ -363,39 +383,53 @@ async function onDatabase(
   const db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
   try {
     await ensurePlatformSchema(db);
-    const ctx = await actingUser(createPlatform(db), v.user!, v.tenant);
-    if (typeof ctx === 'string') return fail(ctx);
-    if (ctx.lang) asked.lang = ctx.lang;
-    const records = createRecordService(db, model, { hooks: await loadHooks(dir, model) });
-    return await act({
-      get: (id) => records.get(ctx, object, id),
-      list: async (query) => (await records.list(ctx, object, parsed(query))).rows,
-      transition: (doc, name, values) =>
-        records.transition(ctx, object, doc.id, name, doc.version, {
-          ...(Object.keys(values).length ? { values } : {}),
-        }),
-      insert: (values) => records.insert(ctx, object, values),
-      update: (doc, values) =>
-        records.update(
-          ctx,
-          object,
-          doc.id,
-          { ...values, version: doc.version },
-          { keepSame: true },
-        ),
-      attach: (doc, field, file) =>
-        createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
-          ctx,
-          object,
-          doc.id,
-          field,
-          {
-            name: basename(file),
-            type: typeOf(file),
-            data: readFileSync(file),
-          },
-        ),
-    });
+    const who = await actingUser(createPlatform(db), v.user!, v.tenant);
+    if (typeof who === 'string') return fail(who);
+    if (who.lang) asked.lang = who.lang;
+    const ctx = who;
+    const hooks = await loadHooks(dir, model);
+    const { at } = v;
+    const clock = at ? { clock: () => at } : {};
+    if (!v.dryRun) return await act(where(createRecordService(db, model, { hooks, ...clock })));
+    const work = (tx: Db, notifier: Notifier) =>
+      act(where(createRecordService(tx, model, { hooks, notifier, ...clock })));
+    const { value, lines } = await trial(db, model, dir, work, v.publicUrl);
+    if (value.code !== 0) return value;
+    const zone = model.app.timezone;
+    const head = `${value.stdout}${at ? ` as of ${saidAt(at, zone)}` : ''}`;
+    return { ...value, stdout: [head, ...lines].join('\n') };
+
+    function where(records: ReturnType<typeof createRecordService>): Where {
+      return {
+        get: (id) => records.get(ctx, object, id),
+        list: async (query) => (await records.list(ctx, object, parsed(query))).rows,
+        transition: (doc, name, values) =>
+          records.transition(ctx, object, doc.id, name, doc.version, {
+            ...(Object.keys(values).length ? { values } : {}),
+          }),
+        insert: (values) => records.insert(ctx, object, values),
+        update: (doc, values) =>
+          records.update(
+            ctx,
+            object,
+            doc.id,
+            { ...values, version: doc.version },
+            { keepSame: true },
+          ),
+        attach: (doc, field, file) =>
+          createFileService(model, records, fileStoreFor(v.files, v.pglite)).upload(
+            ctx,
+            object,
+            doc.id,
+            field,
+            {
+              name: basename(file),
+              type: typeOf(file),
+              data: readFileSync(file),
+            },
+          ),
+      };
+    }
   } finally {
     await db.close();
   }

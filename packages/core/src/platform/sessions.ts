@@ -4,6 +4,7 @@
  * its browser and system in words; no address and no full user agent is kept.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { wallClock } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { uuidv7 } from '../data/uuid.js';
@@ -84,13 +85,13 @@ const MAIL = {
   en: {
     subject: (app: string) => `New sign-in to ${app}`,
     body: (app: string, device: string, at: string) =>
-      `Your account in ${app} was signed in to from a browser it was not used in before: ${device}, ${at} UTC.\n\nIf it was you, there is nothing to do. If not, change your password and end the other sessions under My account.`,
+      `Your account in ${app} was signed in to from a browser it was not used in before: ${device}, ${at}.\n\nIf it was you, there is nothing to do. If not, change your password and end the other sessions under My account.`,
     unknown: 'unknown device',
   },
   tr: {
     subject: (app: string) => `${app}: yeni giriş`,
     body: (app: string, device: string, at: string) =>
-      `${app} hesabınıza daha önce kullanılmadığı bir tarayıcıdan girildi: ${device}, ${at} UTC.\n\nGiren sizseniz yapacak bir şey yok. Değilseniz Hesabım sayfasında şifrenizi değiştirin ve diğer oturumları kapatın.`,
+      `${app} hesabınıza daha önce kullanılmadığı bir tarayıcıdan girildi: ${device}, ${at}.\n\nGiren sizseniz yapacak bir şey yok. Değilseniz Hesabım sayfasında şifrenizi değiştirin ve diğer oturumları kapatın.`,
     unknown: 'bilinmeyen cihaz',
   },
 };
@@ -103,6 +104,8 @@ export interface SessionsOptions {
   lang?: string;
   /** Emails with links go out. */
   mail?: boolean;
+  /** Times in emails are on this clock (the app's); without it UTC. */
+  timezone?: string;
 }
 
 export function createSessions(db: Db, opts: SessionsOptions) {
@@ -164,7 +167,8 @@ export function createSessions(db: Db, opts: SessionsOptions) {
           const lang = own ?? opts.lang ?? 'en';
           const text = MAIL[lang === 'tr' ? 'tr' : 'en'];
           const app = opts.label(lang);
-          const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          const day = wallClock(new Date(), opts.timezone).toISOString().slice(0, 16);
+          const at = `${day.replace('T', ' ')} (${opts.timezone ?? 'UTC'})`;
           await tx.query(sql`INSERT INTO sd_core.outbox
               (id, tenant_id, channel, recipient, subject, body, link, lang)
             VALUES (${uuidv7()}, ${s.tenantId}, 'email', ${email}, ${text.subject(app)},

@@ -16,6 +16,10 @@ specdesk serve my-app
 Use `smtps://…:465` for a TLS port; on `smtp://` the sender upgrades with STARTTLS when the
 server offers it. Without `SMTP_URL` no email is queued and only in-app notifications are made.
 
+Without a mail server yet, `SMTP_URL=file:./mails` writes each email as an `.eml` file into that
+folder, which any mail program opens; `MAIL_FROM` is optional then. The files can hold links to
+choose a password: keep the folder to yourself.
+
 ## What is sent
 
 - **Subject:** the notification title, e.g. `PO-2026-00001 (12.00) needs approval`.
@@ -136,7 +140,12 @@ keeps its last error.
 
 ```bash
 specdesk admin outbox --status failed --pglite data/app   # newest 50, with the last error
+specdesk admin outbox --show <id> --pglite data/app        # one email as it reads
 specdesk admin outbox-retry failed --pglite data/app      # or one email id
 ```
 
 If emails are queued while `SMTP_URL` is not set, `serve` warns at start.
+
+What a day will bring is seen before it comes: `specdesk jobs run my-app reminders --at 2026-10-05`
+prints every reminder and dated email of that day, also of rules an admin has not turned on, and
+sends nothing ([Trying another day](concepts.md#trying-another-day)).

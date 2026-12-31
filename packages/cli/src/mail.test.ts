@@ -83,7 +83,7 @@ describe('email sender (faz-11/01)', () => {
     expect(text).toContain('SMTP_URL     smtp://u:***@mail.example.com:587');
     expect(text).toContain('MAIL_FROM    erp@example.com');
     expect(serveConfig({}, { SMTP_URL: 'mail.example.com' })).toEqual({
-      error: 'invalid SMTP_URL (like smtp://user:pass@mail.example.com:587)',
+      error: 'invalid SMTP_URL (like smtp://user:pass@mail.example.com:587 or file:./mails)',
     });
     expect(serveConfig({}, { SMTP_URL: 'smtp://mail.example.com' })).toEqual({
       error: 'MAIL_FROM is required with SMTP_URL (like specdesk@example.com)',
