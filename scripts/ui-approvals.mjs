@@ -76,7 +76,9 @@ try {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('navigation').first().waitFor();
     const api = async (method, url, data) => {
-      const r = await context.request.fetch(`${base}/api/v1${url}`, { method, data });
+      // A connection of its own: one kept open may be closed by the server just as it is used again.
+      const headers = { connection: 'close' };
+      const r = await context.request.fetch(`${base}/api/v1${url}`, { method, data, headers });
       return { status: r.status(), body: await r.json() };
     };
     return { page, api };
