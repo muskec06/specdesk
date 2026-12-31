@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-lines-that-know-their-record
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-smaller-parts
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-faz-sonu.md](reports/2026-12-31-faz-40-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
 
@@ -62,12 +62,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-a-new-name-keeps-everything](steps/faz-41/01-a-new-name-keeps-everything.md) | done | b99a3da |
 | [02a-said-while-changing](steps/faz-41/02a-said-while-changing.md) | done | 5d31c4f |
 | [02b-lines-of-a-table-in-the-history](steps/faz-41/02b-lines-of-a-table-in-the-history.md) | done | 1222a02 |
-| [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | pending | |
+| [03-lines-that-know-their-record](steps/faz-41/03-lines-that-know-their-record.md) | done | 99c3403 |
 | [04-smaller-parts](steps/faz-41/04-smaller-parts.md) | pending | |
 | [05-release-0-3](steps/faz-41/05-release-0-3.md) | waits for the user | |
 | [06-phase-41-close](steps/faz-41/06-phase-41-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-41/03-lines-that-know-their-record — done (99c3403)
+- What is there: `<object>.<field>` in formulas of a line: `ExprScope.record`, `recordScope` and `Plan.reads` (spec/compute.ts), `computeRows(def, table, rows, now, record, earlier)`; `withComputed` writes lines that follow a field of the record; SD048/SD052 look through it; `data copy` (cli/data-record.ts)
+- For the next step: `withComputed` (records.ts) keeps rows and record of its first pass (`Pass`); most texts of forms and dashboards moved from `i18n.ts` to `i18n-more.ts`, new ones of lazy screens go there
+- Run: `npx vitest run --project node packages/core/src/data/worked-record.test.ts`
+- Decision: D-390 (a line reads only what is typed or fetched)
+- Tried: the order of the acceptance run of phase 40 without its hook, by hand; start bundle 238.7 of 240 KB
 
 ### 02b-lines-of-a-table-in-the-history — done (1222a02)
 - What is there: `data/audit.ts` (`diffLines`, `keptLines`, `lineSides`, type `LineChange`), read by `erase.ts`/`personal.ts` (`inLines`), `renameAudit` (`rows`), `old-names.ts` (`<table>.<field>`), `moveAll`; words in `ui/model/lines.ts` (`lineTexts`) and `rowLines` in `cli/trial.ts`
@@ -82,13 +89,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/cli/src/db-said.test.ts`
 - Decision: D-388 (counted before the migration, not read out of an error)
 - Split: 02b has the lines of a table in the history; it touches erasing, rights and renames
-
-### 01-a-new-name-keeps-everything — done (b99a3da)
-- What is there: `core/migrate/names.ts` (`renamedIn`, `renamedBefore`, `moveNames`, `NAMED_COLUMNS`), `renameAudit` in `data/audit-chain.ts`, `data/renames.ts` (`renamedObjects`, `storeWithNames`), `migrate/strays.ts` (`findStrays`, `giveNames`), `specdesk db names`; `app.renamed` in `_spec` for old addresses
-- For the next step: `renamedIn(old, next)` says what a migration renames; `migrate/names.test.ts` fails for a text column of the platform nobody placed
-- Run: `npx vitest run --project node packages/core/src/migrate/names.test.ts`
-- Decision: D-387 (names are rewritten, chains made anew; changes D-371)
-- Open: a draft kept in a browser under an old name is not moved; a history of 100,000 entries takes about 6 s in the migration
 
 ## Tried and dropped
 - (none)
