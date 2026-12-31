@@ -16,6 +16,7 @@ import {
   type Db,
   type Notifier,
   type TitleWords,
+  type Changes,
 } from '@specdesk/core';
 import { dayStart, fromWallClock, zonedIso, type SpecModel } from '@specdesk/spec';
 import { emailText, oneLine } from './email-text.js';
@@ -48,6 +49,24 @@ export async function platformFits(db: Db): Promise<string | undefined> {
 
 class Undo extends Error {}
 
+/** `parts[2]: grams 80 -> 90`: by the names of the files, as the other lines. */
+function rowLines(field: string, rows: NonNullable<Changes[string][2]>): string[] {
+  const values = (r: Record<string, unknown>) =>
+    Object.entries(r)
+      .map(([k, v]) => `${k} ${short(v)}`)
+      .join(', ');
+  if (!rows.length) return [`${field}: rows in another order`];
+  return rows.map((l) => {
+    if ('more' in l) return `${field}: ${l.more} more`;
+    const at = `${field}[${l.n}]`;
+    if (!l.was) return `${at} added: ${values(l.is ?? {})}`;
+    if (!l.is) return `${at} removed: ${values(l.was)}`;
+    const { was, is } = l;
+    return `${at}: ${Object.keys(is)
+      .map((k) => `${k} ${short(was[k])} -> ${short(is[k])}`)
+      .join(', ')}`;
+  });
+}
 const short = (v: unknown): string => {
   if (v === null || v === undefined || v === '') return '-';
   // An amount is kept with four decimals: `9.0000` reads as `9.00`.
@@ -179,7 +198,7 @@ async function happened(
     record_id: string;
     action: string;
     transition: string | null;
-    changes: Record<string, [unknown, unknown]>;
+    changes: Changes;
   }>(sql`SELECT tenant_id, object, record_id, action, transition, changes FROM sd_core.audit
     WHERE id > ${mark} AND app = ${model.app.name} ORDER BY id`);
   const records = createRecordService(tx, model);
@@ -188,8 +207,9 @@ async function happened(
     const doc = await records.get({ tenantId: c.tenant_id }, c.object, c.record_id);
     const name = oneLine(String(doc?.['record_name'] ?? c.record_id));
     lines.push(`${of(c.tenant_id)}${c.object} ${name} ${c.transition ?? c.action}`);
-    for (const [field, [was, is]] of Object.entries(c.changes))
-      lines.push(`  ${field}: ${was === null ? '' : `${short(was)} -> `}${short(is)}`);
+    for (const [field, [was, is, rows]] of Object.entries(c.changes))
+      if (rows) lines.push(...rowLines(field, rows).map((l) => `  ${l}`));
+      else lines.push(`  ${field}: ${was === null ? '' : `${short(was)} -> `}${short(is)}`);
   }
 
   const words = noticeWords(model);

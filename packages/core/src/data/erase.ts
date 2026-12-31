@@ -22,11 +22,12 @@ import { discard, noteGoing } from '../files/journal.js';
 import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { queueWebhooks } from '../notify/webhook.js';
-import { writeAudit } from './audit.js';
+import { lineSides, writeAudit, type Changes } from './audit.js';
 import { rewriteAudit } from './audit-chain.js';
 import {
   PERSONAL_AUDIT,
   holds,
+  inLines,
   personalKeys,
   personalPattern,
   proposalHolds,
@@ -307,17 +308,33 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
       }
 
       // The history loses the old values when they name the person or the record does no more.
-      // Of a table it holds counts only.
+      // Of a table with marked fields only the numbers of rows stay.
       const was = top.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
-      const old = await tx.query<{ id: string; changes: Record<string, [unknown, unknown]> }>(sql`
+      const inRows = marked.filter((m) => m.row !== undefined);
+      const wasRows = [...new Set(inRows.map((m) => m.field))];
+      const old = await tx.query<{ id: string; changes: Changes }>(sql`
         SELECT a.id, a.changes FROM sd_core.audit a WHERE ${of} AND a.action <> 'erase'
-          AND jsonb_exists_any(a.changes, ${was}::text[]) ORDER BY a.at, a.id`);
+          AND (jsonb_exists_any(a.changes, ${was}::text[]) OR EXISTS (
+            SELECT 1 FROM jsonb_each(a.changes) e
+            WHERE e.key = ANY(${wasRows}::text[]) AND e.value -> 2 IS NOT NULL))
+        ORDER BY a.at, a.id`);
       const [named] = old.length
         ? await tx.query(sql`SELECT 1 FROM sd_core.audit a, jsonb_each(a.changes) e
             WHERE ${of} AND e.key = ANY(${was}::text[]) AND ${holds(sql`e.value::text`, words)}
             LIMIT 1`)
         : [];
-      if (old.length && (named || erased.length || q === undefined)) {
+      // The rows that name the person, as they were: what else they said is theirs too.
+      const sides =
+        old.length && inRows.length
+          ? await tx.query<{ o: Record<string, unknown> }>(sql`SELECT s.o
+              FROM sd_core.audit a, jsonb_each(a.changes) e, ${lineSides(sql`e.value`)}
+              WHERE ${of} AND a.action <> 'erase' AND (${
+                q === undefined
+                  ? sql`e.key = ANY(${wasRows}::text[]) AND s.o IS NOT NULL`
+                  : inLines(inRows, words)
+              })`)
+          : [];
+      if (old.length && (named || sides.length || erased.length || q === undefined)) {
         for (const a of old)
           for (const f of top)
             for (const key of [f.name, f.renamed_from ?? '']) {
@@ -330,8 +347,18 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
                     if (hit || !filesOf(before[f.name]).some((y) => y.id === x.id))
                       keys.push(fileKey({ tenantId }, object, x.id));
             }
+        for (const { o } of sides)
+          for (const m of inRows) {
+            const f = def.fields
+              .find((x) => x.name === m.field)!
+              .fields!.find((x) => x.name === m.row)!;
+            if (f.type === 'text') also([o[f.name]]);
+          }
         out.history += await rewriteAudit(tx, of, () =>
-          tx.query(sql`UPDATE sd_core.audit SET changes = changes - ${was}::text[]
+          tx.query(sql`UPDATE sd_core.audit SET changes = (
+              SELECT coalesce(jsonb_object_agg(e.key, CASE WHEN e.key = ANY(${wasRows}::text[])
+                THEN e.value - 2 ELSE e.value END), '{}')
+              FROM jsonb_each(changes) e WHERE NOT (e.key = ANY(${was}::text[])))
             WHERE id = ANY(${old.map((a) => a.id)}::uuid[]) RETURNING id`),
         );
       }

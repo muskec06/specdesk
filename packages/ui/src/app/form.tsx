@@ -32,6 +32,7 @@ import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
 import { sendViews } from '../model/send.js';
 import { rememberRecord } from '../model/recent.js';
+import { lineTexts } from '../model/lines.js';
 import { stepName, withOld } from '../model/old-names.js';
 import { SourceError, type ApiIssue, type DocLike, type OldNames } from '../model/source.js';
 import {
@@ -287,12 +288,19 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
             ) : null}
             {e.action === 'update' || e.action === 'transition' ? (
               <ul className="ml-4 list-disc text-xs">
-                {Object.entries(e.changes).map(([k, [a, b]]) => (
-                  <li key={k}>
-                    {nameOf(k)}: {show(k, a, trail[i]?.[0], e.names)} →{' '}
-                    {show(k, b, trail[i]?.[1], e.names)}
-                  </li>
-                ))}
+                {Object.entries(e.changes).flatMap(([k, c]) =>
+                  (
+                    lineTexts(
+                      def.fields.find((f) => f.name === k),
+                      c,
+                      fmt,
+                      trail[i],
+                      e.names,
+                    ) ?? [
+                      `${nameOf(k)}: ${show(k, c[0], trail[i]?.[0], e.names)} → ${show(k, c[1], trail[i]?.[1], e.names)}`,
+                    ]
+                  ).map((text, n) => <li key={`${k}${n}`}>{text}</li>),
+                )}
               </ul>
             ) : null}
           </li>

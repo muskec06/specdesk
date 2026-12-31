@@ -38,6 +38,7 @@ import {
   type ComponentData,
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
+import { lineTexts } from './lines.js';
 import { stepName, withOld } from './old-names.js';
 import { loadAttention, type AttentionList } from './attention.js';
 import { loadStrip, type StripModel } from './status.js';
@@ -1100,9 +1101,17 @@ async function recordBlock(
           : t(`history.${e.action}`, o.lang),
         changes:
           e.action === 'update' || e.action === 'transition'
-            ? Object.entries(e.changes).map(
-                ([k, [a, z]]) =>
-                  `${label(fieldOf(def, k, o.lang).label, o.lang)}: ${show(k, a, e.names)} → ${show(k, z, e.names)}`,
+            ? Object.entries(e.changes).flatMap(
+                ([k, c]) =>
+                  lineTexts(
+                    def.fields.find((f) => f.name === k),
+                    c,
+                    fmt,
+                    [doc, doc],
+                    e.names,
+                  ) ?? [
+                    `${label(fieldOf(def, k, o.lang).label, o.lang)}: ${show(k, c[0], e.names)} → ${show(k, c[1], e.names)}`,
+                  ],
               )
             : [],
       };

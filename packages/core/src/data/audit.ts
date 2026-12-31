@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ObjectDef } from '@specdesk/spec';
-import { join, sql } from '../db/sql.js';
+import { join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import type { OldNames } from './old-names.js';
 import { uuidv7 } from './uuid.js';
@@ -9,10 +9,88 @@ export type AuditAction =
   'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval' | 'erase';
 
 /**
- * Field → [old, new]. Scalar fields carry their values; table fields carry row
- * counts and appear when any row changed (D-035).
+ * What happened to one row of a table, by its number (that before for one that went): only `is` for
+ * a new one, only `was` for one that went, and of a changed one the fields that changed.
  */
-export type Changes = Record<string, [unknown, unknown]>;
+export interface LineChange {
+  n: number;
+  was?: Row;
+  is?: Row;
+}
+
+/**
+ * Field → [old, new]. Scalar fields carry their values; table fields carry row counts and appear
+ * when any row changed (D-035), and since faz-41/02b say which: none when only their order did. The
+ * last one may be `{ more }`: so many are not kept.
+ */
+export type Changes = Record<
+  string,
+  [unknown, unknown] | [unknown, unknown, (LineChange | { more: number })[]]
+>;
+
+/** An entry is no second copy of a long table: so many rows, and so many characters. */
+const LINES_MAX = 50;
+const LINES_TEXT = 20_000;
+
+export function keptLines(all: readonly LineChange[]): (LineChange | { more: number })[] {
+  const out: LineChange[] = [];
+  let size = 0;
+  for (const l of all) {
+    size += JSON.stringify(l).length;
+    if (out.length === LINES_MAX || size > LINES_TEXT) break;
+    out.push(l);
+  }
+  return out.length < all.length ? [...out, { more: all.length - out.length }] : out;
+}
+
+/** The rows by their id; those sent without one by what they say, then by their place. */
+function diffLines(before: readonly unknown[], after: readonly unknown[]): LineChange[] {
+  const rows = (list: readonly unknown[]) =>
+    list.map((r, i) => {
+      const row = rowContent(r) as Row;
+      return { n: i + 1, id: (r as Row | null)?.['id'], row, text: stable(row) };
+    });
+  type Line = ReturnType<typeof rows>[number];
+  const [old, now] = [rows(before), rows(after)];
+  const pairs = new Map<Line, Line>();
+  const left = new Set(old);
+  const pair = (key: (l: Line) => unknown) => {
+    const by = new Map<unknown, Line[]>();
+    for (const o of left) by.set(key(o), [...(by.get(key(o)) ?? []), o]);
+    for (const l of now) {
+      const o = pairs.has(l) ? undefined : by.get(key(l))?.shift();
+      if (!o) continue;
+      pairs.set(l, o);
+      left.delete(o);
+    }
+  };
+  pair((l) => l.id ?? l);
+  pair((l) => l.text);
+  pair((l) => l.n);
+  const out: LineChange[] = [...left].map((o) => ({ n: o.n, was: filled(o.row) }));
+  for (const l of now) {
+    const o = pairs.get(l);
+    if (!o) {
+      out.push({ n: l.n, is: filled(l.row) });
+      continue;
+    }
+    if (o.text === l.text) continue;
+    const keys = [...new Set([...Object.keys(o.row), ...Object.keys(l.row)])].filter(
+      (k) => stable(o.row[k] ?? null) !== stable(l.row[k] ?? null),
+    );
+    const of = (row: Row) => Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
+    if (keys.length) out.push({ n: l.n, was: of(o.row), is: of(l.row) });
+  }
+  return out;
+}
+
+const filled = (row: Row): Row =>
+  Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined));
+
+/** `FROM` items for the sides (`s.o`) of the rows an entry `value` of `changes` tells of. */
+export const lineSides = (value: Sql): Sql => sql`jsonb_array_elements(
+    CASE WHEN jsonb_typeof(${value} -> 2) = 'array' THEN ${value} -> 2 ELSE '[]'::jsonb END) l(v),
+  LATERAL (VALUES (l.v -> 'was'), (l.v -> 'is')) s(o)`;
 
 export type AuditEntry = {
   id: string;
@@ -43,7 +121,15 @@ export function diffRecords(
     if (f.type === 'table') {
       const ra = Array.isArray(a) ? a.map(rowContent) : [];
       const rb = Array.isArray(b) ? b.map(rowContent) : [];
-      if (stable(ra) !== stable(rb)) out[f.name] = [ra.length, rb.length];
+      if (stable(ra) === stable(rb)) continue;
+      out[f.name] = [ra.length, rb.length];
+      // Of a new or deleted record the numbers do: no other field says more in the history.
+      if (before && after)
+        out[f.name] = [
+          ra.length,
+          rb.length,
+          keptLines(diffLines((a ?? []) as unknown[], (b ?? []) as unknown[])),
+        ];
     } else if (stable(a) !== stable(b)) {
       out[f.name] = [a, b];
     }

@@ -162,15 +162,31 @@ export async function rewriteAudit(
 }
 
 /**
- * An object of the app has another name, or some of its fields have (`fields`: old to new): its
+ * An object of the app has another name, or some of its fields have (`fields`: old to new), or those
+ * of its tables (`rows`, by the table as it is called now): its
  * entries say so, and their chains are made anew. One that did not fit stays so, as above.
  */
 export async function renameAudit(
   tx: Db,
   app: string,
-  { was, now, fields }: { was: string; now: string; fields: Readonly<Record<string, string>> },
+  {
+    was,
+    now,
+    fields,
+    rows = {},
+  }: {
+    was: string;
+    now: string;
+    fields: Readonly<Record<string, string>>;
+    rows?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  },
 ): Promise<void> {
-  const olds = Object.keys(fields);
+  const inside = Object.fromEntries(Object.entries(rows).filter(([, r]) => Object.keys(r).length));
+  const olds = [
+    ...Object.keys(fields),
+    // A table that is renamed as well stands there under its old name or its new one.
+    ...Object.keys(inside),
+  ];
   const moved = was !== now;
   if (!moved && !olds.length) return;
   const names = sql`a.app = ${app} AND a.object IN (${was}, ${now})`;
@@ -180,12 +196,27 @@ export async function renameAudit(
   const broken = [...new Set((await auditMisfits(tx, names)).map((b) => b.record_id))];
   // In an entry with both names the new one was a field that has gone since: nothing goes with it.
   const has = sql`jsonb_exists_any(a.changes, ${olds}::text[])`;
+  // The fields in the rows of a table: `[2, 2, [{ n, was, is }]]`.
+  const side = (name: string) => sql`CASE WHEN jsonb_exists(l.v, ${name}) THEN
+    jsonb_build_object(${name}::text, (SELECT coalesce(jsonb_object_agg(
+      CASE WHEN x.now IS NULL OR jsonb_exists(l.v -> ${name}, x.now) THEN c.key ELSE x.now END,
+      c.value), '{}') FROM jsonb_each(l.v -> ${name}) c
+      LEFT JOIN jsonb_each_text(i.names) x(was, now) ON x.was = c.key)) ELSE '{}' END`;
+  const value = Object.keys(inside).length
+    ? sql`CASE WHEN i.names IS NOT NULL AND jsonb_typeof(e.value -> 2) = 'array'
+        THEN jsonb_set(e.value, '{2}', (SELECT coalesce(jsonb_agg(
+          (l.v - 'was' - 'is') || ${side('was')} || ${side('is')} ORDER BY l.at), '[]')
+          FROM jsonb_array_elements(e.value -> 2) WITH ORDINALITY l(v, at)))
+        ELSE e.value END`
+    : sql`e.value`;
   const changes = olds.length
     ? sql`CASE WHEN ${has} THEN (
         SELECT jsonb_object_agg(CASE WHEN m.now IS NULL OR jsonb_exists(a.changes, m.now)
-          THEN e.key ELSE m.now END, e.value)
+          THEN e.key ELSE m.now END, ${value})
         FROM jsonb_each(a.changes) e
-        LEFT JOIN jsonb_each_text(${JSON.stringify(fields)}::jsonb) m(was, now) ON m.was = e.key)
+        LEFT JOIN jsonb_each_text(${JSON.stringify(fields)}::jsonb) m(was, now) ON m.was = e.key
+        LEFT JOIN jsonb_each(${JSON.stringify(inside)}::jsonb) i(name, names)
+          ON i.name = coalesce(m.now, e.key))
       ELSE a.changes END`
     : sql`a.changes`;
   let both: string[] = [];

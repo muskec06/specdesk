@@ -43,6 +43,9 @@ Phase 41 (to be relied on):
   emails and keeping times that stop because their text changed. The studio says the last as well.
 - `--move dish.allergens:nuts=peanut,milk=dairy` is refused with the `--move` that was meant. Several moves of one field are one line
   in the history of a record, not one each.
+- The history, activity, `data … --dry-run` and a proposal say what changed in the rows of a table, not `2 rows → 2 rows`: which came,
+  which went, and each value before and after. In the API a change of a table has a third part with them. Searching and erasing
+  personal data read it too.
 - `specdesk data export … --lines <table>` and `_lines=<table>` in the API: the rows of a table field in CSV, Excel and JSON.
 
 Phase 40 (less code for the usual):

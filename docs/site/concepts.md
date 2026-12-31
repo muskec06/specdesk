@@ -1004,6 +1004,10 @@ specdesk i18n import my-app tr.csv --lang tr
   option, an amount with its currency, a date, the title of a linked record. What the reader may not open stays empty.
   `{customer}` is the title of the linked record and `{customer.city}` one of its fields, over one link.
 - `subject` and `text` of the [emails an object sends](email.md#emails-that-go-by-themselves) are among them too.
+- Of a table the history says which rows came, went and changed, and their values before and after: `[2, 2, [{ n: 2, was: { qty: 1 },
+  is: { qty: 3 } }]]` in the API. A row is known by its `id`, else by what it says, else by its place. An empty list means another
+  order only. Up to 50 rows and about 20,000 characters are kept; `{ more: 70 }` stands for the rest. Changes made before 0.3.0 say
+  the numbers of rows only.
 - The history of a record says a step or an option that has gone from the app by the last label it had, in the language of who
   reads. What went before version 0.3.0 is said by its name.
 - `role_labels: { front_desk: { en: Front desk, tr: Banko } }` in app.yaml says what people read for a role, on the People screen,

@@ -5,10 +5,10 @@
  * somebody and takes them out as one file. The search is wide on purpose (part of a word, deleted
  * records, history); a person picks which hits are the one who asked.
  */
-import { personalFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { personalFields, type PersonalField, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
-import { writeAudit } from './audit.js';
+import { lineSides, writeAudit } from './audit.js';
 import { recordTitle } from './record-access.js';
 import { physicalOf, type Doc } from './records.js';
 import { isUuid } from './uuid.js';
@@ -74,6 +74,15 @@ export const personalKeys = (def: ObjectDef, tables = true): string[] => {
     .flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
 };
 
+/** Whether a row in the history (`lineSides` of `e.value`) names somebody in a marked field. */
+export const inLines = (marked: readonly PersonalField[], like: readonly string[]): Sql =>
+  marked.length
+    ? sql`(${join(
+        marked.map((m) => sql`(e.key = ${m.field} AND ${holds(sql`s.o ->> ${m.row!}`, like)})`),
+        ' OR ',
+      )})`
+    : sql`false`;
+
 export function createPersonalData(db: Db, model: SpecModel) {
   const { schema, tables } = physicalOf(model);
   const app = model.app.name;
@@ -130,6 +139,12 @@ export function createPersonalData(db: Db, model: SpecModel) {
             d.id IN (SELECT a.record_id FROM sd_core.audit a, jsonb_each(a.changes) e
               WHERE ${of} AND jsonb_exists_any(a.changes, ${personalKeys(def, false)}::text[])
                 AND e.key = ANY(${personalKeys(def, false)}::text[]) AND ${holds(sql`e.value::text`, like)})
+              OR d.id IN (SELECT a.record_id
+                FROM sd_core.audit a, jsonb_each(a.changes) e, ${lineSides(sql`e.value`)}
+                WHERE ${of} AND a.action <> 'erase' AND ${inLines(
+                  marked.filter((m) => m.row !== undefined),
+                  like,
+                )})
               AS p_history,
             d.id IN (SELECT record_id FROM sd_core.comments
               WHERE ${of} AND ${holds(sql`body`, like)}) AS p_comments,

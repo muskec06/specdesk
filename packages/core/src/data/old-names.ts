@@ -10,9 +10,28 @@ import type { Db } from '../db/types.js';
 /** Labels of what an entry of the history names and the spec does not have any more. */
 export interface OldNames {
   transition?: I18nText;
-  /** Field → value → label. */
+  /** Field (`<table>.<field>` of a row) → value → label. */
   options?: Record<string, Record<string, I18nText>>;
 }
+
+/** Fields with options, those of tables as `<table>.<field>`. */
+const choicesOf = (def: ObjectDef) =>
+  def.fields.flatMap((f) => [
+    ...(f.options ? [{ path: f.name, table: undefined, name: f.name, options: f.options }] : []),
+    ...(f.fields ?? []).flatMap((c) =>
+      c.options
+        ? [{ path: `${f.name}.${c.name}`, table: f.name, name: c.name, options: c.options }]
+        : [],
+    ),
+  ]);
+
+/** The rows a change or a proposal tells of, both sides of a changed one. */
+const rowsIn = (e: Entry, table: string): Record<string, unknown>[] =>
+  [own(e.changes, table)?.[2], own(e.values, table)]
+    .flat()
+    .flatMap((l) => (l && typeof l === 'object' ? [l as Record<string, unknown>] : []))
+    .flatMap((l) => ('was' in l || 'is' in l ? [l['was'], l['is']] : [l]))
+    .filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null);
 
 /** Notes the labels of this spec; those of what is not in it stay as they are. */
 export async function keepNames(db: Db, model: SpecModel): Promise<void> {
@@ -23,13 +42,8 @@ export async function keepNames(db: Db, model: SpecModel): Promise<void> {
       name: t.name,
       label: t.label,
     })),
-    ...o.fields.flatMap((f) =>
-      (f.options ?? []).map((x) => ({
-        object: o.name,
-        field: f.name,
-        name: x.value,
-        label: x.label,
-      })),
+    ...choicesOf(o).flatMap(({ path, options }) =>
+      options.map((x) => ({ object: o.name, field: path, name: x.value, label: x.label })),
     ),
   ]);
   const insert = (some: typeof rows) => sql`
@@ -68,14 +82,18 @@ export async function oldNames(
   entries: readonly Entry[],
 ): Promise<(OldNames | undefined)[]> {
   const steps = new Set(def.workflow?.transitions.map((t) => t.name));
-  const choices = def.fields.filter((f) => f.options);
+  const choices = choicesOf(def);
   const gone = entries.map((e) => {
     const options = choices.flatMap((f) => {
-      const known = new Set(f.options!.map((x) => x.value));
-      return [...(own(e.changes, f.name) ?? []), own(e.values, f.name)]
+      const known = new Set(f.options.map((x) => x.value));
+      const values =
+        f.table === undefined
+          ? [...(own(e.changes, f.name) ?? []), own(e.values, f.name)]
+          : rowsIn(e, f.table).map((r) => own(r, f.name));
+      return values
         .flat()
         .filter((v): v is string => typeof v === 'string' && v !== '' && !known.has(v))
-        .map((name) => ({ field: f.name, name }));
+        .map((name) => ({ field: f.path, name }));
     });
     const step = e.transition !== undefined && !steps.has(e.transition) ? e.transition : undefined;
     return [...(step === undefined ? [] : [{ field: '', name: step }]), ...options];

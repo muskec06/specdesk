@@ -66,7 +66,7 @@ describe('audit log', () => {
     expect(h.map((e) => [e.action, e.changes])).toEqual([
       ['delete', {}],
       ['update', {}],
-      ['update', { lines: [1, 2] }],
+      ['update', { lines: [1, 2, [{ n: 2, is: { text: 'y' } }]] }],
       ['update', { title: ['a', 'b'], qty: [null, 3] }],
       ['insert', { title: [null, 'a'], lines: [0, 1] }],
     ]);

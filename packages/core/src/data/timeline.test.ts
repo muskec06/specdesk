@@ -100,6 +100,18 @@ describe('activity timeline (faz-15/03a)', () => {
     const was = taxId.hidden;
     taxId.hidden = true;
     try {
+      const rows = {
+        name: 'rows',
+        type: 'table',
+        fields: [{ name: 'a' }, { name: 'b', hidden: true }],
+      };
+      const def = { ...supplierDef, fields: [rows] } as unknown as typeof supplierDef;
+      const one = { n: 1, was: { b: 1 }, is: { b: 2 } };
+      expect(visibleChanges(def, { rows: [1, 1, [one]] })).toEqual({});
+      expect(
+        visibleChanges(def, { rows: [1, 2, [one, { n: 2, is: { a: 3, b: 4 } }, { more: 2 }]] }),
+      ).toEqual({ rows: [1, 2, [{ n: 2, is: { a: 3 } }, { more: 2 }]] });
+      expect(visibleChanges(def, { rows: [1, 1] })).toEqual({ rows: [1, 1] });
       expect(visibleChanges(supplierDef, { tax_id: ['a', 'b'], phone: [null, 'x'] })).toEqual({
         phone: [null, 'x'],
       });

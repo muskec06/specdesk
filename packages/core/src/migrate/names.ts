@@ -204,6 +204,21 @@ export async function moveNames(tx: Db, model: SpecModel, all: readonly Renamed[
         fields: Object.fromEntries(emails.map((e) => [`${r.was}.${e.name}`, `${r.now}.${e.name}`])),
       });
     }
+    // Options of the rows of a table are noted under `<table>.<field>`.
+    for (const { field } of await tx.query<{ field: string }>(sql`SELECT DISTINCT field
+      FROM sd_core.old_names WHERE app = ${app} AND object = ${r.now}
+        AND strpos(field, '.') > 0`)) {
+      const [t, f] = field.split('.') as [string, string];
+      const table = own(r.fields, t) ?? t;
+      const now = `${table}.${own(r.rows[table] ?? {}, f) ?? f}`;
+      if (now === field) continue;
+      const mine = sql`app = ${app} AND object = ${r.now}`;
+      await tx.query(sql`DELETE FROM sd_core.old_names n WHERE ${mine} AND field = ${now}
+        AND EXISTS (SELECT 1 FROM sd_core.old_names o WHERE o.app = n.app AND o.object = n.object
+          AND o.field = ${field} AND o.name = n.name)`);
+      await tx.query(sql`UPDATE sd_core.old_names SET field = ${now}
+        WHERE ${mine} AND field = ${field}`);
+    }
     for (const [was, now] of Object.entries(r.fields)) {
       for (const [t, key] of [
         ['old_names', 'name'],

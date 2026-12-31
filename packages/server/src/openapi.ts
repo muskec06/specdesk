@@ -238,6 +238,10 @@ const IDEMPOTENCY_KEY: Json = {
   schema: { type: 'string', format: 'uuid' },
 };
 
+/** What the history says of a table. */
+const LINES_TOLD =
+  'table fields → [old row count, new row count, rows]: of each row that changed {n, was, is}, `was` alone when it went and `is` alone when it came; {more} at the end when there were too many';
+
 /** `?format=` on a list: every matching row as a file (D-105). */
 const EXPORT_PARAMS: Json[] = [
   {
@@ -3257,8 +3261,8 @@ export function toOpenApi(model: SpecModel): Json {
         import: { type: 'string', description: 'file of the import that did it or was taken back' },
         changes: {
           type: 'object',
-          description: 'field → [old, new]; hidden fields left out',
-          additionalProperties: { type: 'array', minItems: 2, maxItems: 2 },
+          description: `field → [old, new]; hidden fields left out; ${LINES_TOLD}`,
+          additionalProperties: { type: 'array', minItems: 2, maxItems: 3 },
         },
         body: { type: 'string', description: 'comment text' },
         assignee: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
@@ -3390,8 +3394,8 @@ export function toOpenApi(model: SpecModel): Json {
         transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {
           type: 'object',
-          description: 'field → [old, new]; table fields → [old row count, new row count]',
-          additionalProperties: { type: 'array', minItems: 2, maxItems: 2 },
+          description: `field → [old, new]; ${LINES_TOLD}`,
+          additionalProperties: { type: 'array', minItems: 2, maxItems: 3 },
         },
       },
     },

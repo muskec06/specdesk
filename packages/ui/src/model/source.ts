@@ -440,7 +440,7 @@ export interface AuditEntry {
   /** Workflow transition name (action 'transition'). */
   transition?: string;
   names?: OldNames;
-  changes: Record<string, [unknown, unknown]>;
+  changes: Changes;
 }
 
 /** Labels of a step and of options that the spec does not have any more (D-371). */
@@ -533,6 +533,18 @@ export interface AssignmentItem {
   mine: boolean;
 }
 
+/** One row of a table in the history: `was` alone when it went, `is` alone when it came. */
+export interface LineChange {
+  n: number;
+  was?: Record<string, unknown>;
+  is?: Record<string, unknown>;
+}
+/** Field → [old, new]; of a table the numbers of rows, and since faz-41/02b what changed in them. */
+export type Changes = Record<
+  string,
+  [unknown, unknown] | [unknown, unknown, (LineChange | { more: number })[]]
+>;
+
 /** One thing that happened to a record (GET /<object>/<id>/_timeline, faz-15/03a). */
 export interface TimelineEvent {
   id: string;
@@ -563,7 +575,7 @@ export interface TimelineEvent {
   /** The file of the import that did it, or that was taken back (faz-25/02b). */
   import?: string;
   /** Field → [old, new] (fields hidden in the spec are left out). */
-  changes?: Record<string, [unknown, unknown]>;
+  changes?: Changes;
   body?: string;
   assignee?: { id: string; email: string; name: string | null } | null;
   due_date?: string | null;

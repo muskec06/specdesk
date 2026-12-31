@@ -160,7 +160,11 @@ it('takes a state away with db move and db apply alone', async () => {
     const basil = rows.find((r) => r['plant'] === 'Basil')!;
     const history = await s.history(ctx, 'tray', basil.id);
     expect(history.slice(0, 2)).toMatchObject([
-      { user_id: ctx.userId, action: 'update', changes: { pots: [2, 2] } },
+      {
+        user_id: ctx.userId,
+        action: 'update',
+        changes: { pots: [2, 2, [{ n: 1, was: { size: 'small' }, is: { size: 'big' } }]] },
+      },
       { user_id: ctx.userId, action: 'update', changes: { status: ['growing', 'checking'] } },
     ]);
     // Formulas, counts and copies say what the new spec says.

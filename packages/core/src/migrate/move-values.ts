@@ -5,7 +5,7 @@
  * all organisations at once and all or nothing, with a line in the history of each record.
  */
 import { copiesOver, type Field, type SpecModel } from '@specdesk/spec';
-import { writeAudit } from '../data/audit.js';
+import { keptLines, writeAudit, type LineChange } from '../data/audit.js';
 import { validateRecord } from '../data/validate.js';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -327,6 +327,15 @@ async function moveAll(
             ).map((r) => [r.id, r.v] as const),
       );
     const before = await values();
+    // The rows of these records that change, by their number in the record.
+    const rowsNow = async () =>
+      of.child
+        ? await tx.query<{ id: string; of: string; n: number; v: unknown }>(sql`SELECT * FROM (
+            SELECT id, parent_id AS of, ${C} AS v,
+              (row_number() OVER (PARTITION BY parent_id ORDER BY idx))::int AS n
+            FROM ${T} WHERE parent_id = ANY(${ids}::uuid[])) x ORDER BY of, n`)
+        : [];
+    const were = await rowsNow();
     // Read before any of them runs: what one move writes is no old value of another.
     const hit: string[][] = [];
     for (const m of moves)
@@ -357,6 +366,14 @@ async function moveAll(
         WHERE ${id} = ANY(${hit[i]!}::uuid[]) AND ${hasSql(C, field, m.from)}`);
     }
     const after = await values();
+    const told = new Map<string, LineChange[]>();
+    for (const [i, r] of (await rowsNow()).entries()) {
+      const was = were[i]!.v;
+      if (JSON.stringify(was) === JSON.stringify(r.v)) continue;
+      const list = told.get(r.of) ?? [];
+      list.push({ n: r.n, was: { [field.name]: was }, is: { [field.name]: r.v } });
+      told.set(r.of, list);
+    }
     const docs = await tx.query<{ id: string; tenant_id: string; gone: boolean }>(
       sql`UPDATE ${main} SET version = version + 1, updated_at = now(), updated_by = ${userId ?? null}
         WHERE id = ANY(${ids}::uuid[]) RETURNING id, tenant_id, deleted_at IS NOT NULL AS gone`,
@@ -378,9 +395,9 @@ async function moveAll(
         object: of.object,
         recordId: d.id,
         action: 'update',
-        // A table says how many rows it has, as after any other change of a row (D-035).
+        // As after any other change of a row (D-035).
         changes: lines
-          ? { [of.table]: [n, n] }
+          ? { [of.table]: [n, n, keptLines(told.get(d.id) ?? [])] }
           : { [field.name]: [before.get(d.id) ?? null, after.get(d.id)], ...also.get(d.id) },
       });
     }

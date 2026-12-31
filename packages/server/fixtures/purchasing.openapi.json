@@ -19221,11 +19221,11 @@
           },
           "changes": {
             "type": "object",
-            "description": "field → [old, new]; hidden fields left out",
+            "description": "field → [old, new]; hidden fields left out; table fields → [old row count, new row count, rows]: of each row that changed {n, was, is}, `was` alone when it went and `is` alone when it came; {more} at the end when there were too many",
             "additionalProperties": {
               "type": "array",
               "minItems": 2,
-              "maxItems": 2
+              "maxItems": 3
             }
           },
           "body": {
@@ -19601,11 +19601,11 @@
           },
           "changes": {
             "type": "object",
-            "description": "field → [old, new]; table fields → [old row count, new row count]",
+            "description": "field → [old, new]; table fields → [old row count, new row count, rows]: of each row that changed {n, was, is}, `was` alone when it went and `is` alone when it came; {more} at the end when there were too many",
             "additionalProperties": {
               "type": "array",
               "minItems": 2,
-              "maxItems": 2
+              "maxItems": 3
             }
           }
         }

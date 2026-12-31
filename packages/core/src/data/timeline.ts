@@ -10,7 +10,7 @@ import {
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
-import type { Changes } from './audit.js';
+import type { Changes, LineChange } from './audit.js';
 import { auditMisfits, type AuditMisfit } from './audit-chain.js';
 import { DataError } from './errors.js';
 import { oldNames, type OldNames } from './old-names.js';
@@ -141,7 +141,28 @@ type Row = {
 /** Field changes a reader may see: fields of the current spec that are not hidden, and the number. */
 export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
   const shown = new Set(['record_name', ...def.fields.filter((f) => !f.hidden).map((f) => f.name)]);
-  return Object.fromEntries(Object.entries(changes).filter(([k]) => shown.has(k)));
+  const out: Changes = {};
+  for (const [k, c] of Object.entries(changes)) {
+    if (!shown.has(k)) continue;
+    const unseen = def.fields.find((f) => f.name === k)?.fields?.filter((f) => f.hidden) ?? [];
+    // Entries of a proposal are values, and those of before had the numbers of rows only.
+    if (!unseen.length || !Array.isArray(c) || !Array.isArray(c[2])) {
+      out[k] = c;
+      continue;
+    }
+    const seen = (r: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(r).filter(([n]) => !unseen.some((f) => f.name === n)));
+    const rows = c[2].flatMap((l): (LineChange | { more: number })[] => {
+      if ('more' in l) return [l];
+      const { n, was, is } = l;
+      const row = { n, ...(was ? { was: seen(was) } : {}), ...(is ? { is: seen(is) } : {}) };
+      return was && is && !Object.keys(row.is!).length ? [] : [row];
+    });
+    // Only what is not shown changed.
+    if (c[2].length && !rows.length) continue;
+    out[k] = [c[0], c[1], rows];
+  }
+  return out;
 }
 
 /**

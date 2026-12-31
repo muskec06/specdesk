@@ -115,7 +115,7 @@ export function personHistory(
     at: when(e.at),
     who: (e.user_id && names.get(e.user_id)) || t('activity.system', lang),
     what: Object.entries(e.changes)
-      .flatMap(([k, c]) => part(k, c, e.action === 'insert') ?? [])
+      .flatMap(([k, c]) => part(k, [c[0], c[1]], e.action === 'insert') ?? [])
       .join(' · '),
   }));
 }

@@ -4,7 +4,15 @@ import { humanize, type SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
 import { stepName, withOld } from './old-names.js';
-import type { DataSource, DocLike, OldNames, TimelineEvent, TimelinePage } from './source.js';
+import { lineTexts } from './lines.js';
+import type {
+  Changes,
+  DataSource,
+  DocLike,
+  OldNames,
+  TimelineEvent,
+  TimelinePage,
+} from './source.js';
 import { fieldOf, fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
 
 /** One event: when, who, what, and the field changes as `Label: old → new`. */
@@ -38,9 +46,8 @@ export async function valueText(
   o: ViewOptions,
 ) {
   const def = objectDef(model, object);
-  const scalar = def.fields.filter((f) => f.type !== 'table');
   const all = docs.map((d) => ({ id: '', version: 0, ...d }) as DocLike);
-  const titles = await loadTitles(source, model, linkTargets(def, all, scalar));
+  const titles = await loadTitles(source, model, linkTargets(def, all));
   const fmt = fmtOf(model, o, titles);
   return {
     fmt,
@@ -52,6 +59,20 @@ export async function valueText(
         return t('activity.rows', o.lang, { n: String(Array.isArray(v) ? v.length : v) });
       return (f ? formatValue(withOld(f, v, old), v, fmt, record) : String(v)) || '—';
     },
+    /** What changed in the rows of a table; undefined for other fields. */
+    lines: (
+      name: string,
+      change: Changes[string],
+      trail?: readonly [before?: object | undefined, after?: object | undefined],
+      old?: OldNames,
+    ) =>
+      lineTexts(
+        def.fields.find((x) => x.name === name),
+        change,
+        fmt,
+        trail,
+        old,
+      ),
     nameOf(name: string): string {
       const f =
         name === 'record_name'
@@ -96,7 +117,19 @@ export function proposedLines(
     ];
   return Object.entries(p.values)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v, record, old)}`);
+    .flatMap(([k, v]) => {
+      const rows =
+        Array.isArray(v) && v.length
+          ? text.lines(
+              k,
+              [0, v.length, v.map((r, i) => ({ n: i + 1, is: r as Record<string, unknown> }))],
+              [undefined, record],
+              old,
+            )
+          : undefined;
+      // The rows as they would stand there, each a line of its own under their number.
+      return [`${text.nameOf(k)}: ${text.value(k, v, record, old)}`, ...(rows ?? [])];
+    });
 }
 
 /**
@@ -106,7 +139,7 @@ export function proposedLines(
 export function currencyTrail(
   field: string | undefined,
   now: object | undefined,
-  changes: readonly (Record<string, readonly [unknown, unknown]> | undefined)[],
+  changes: readonly (Record<string, readonly [unknown, unknown, ...unknown[]]> | undefined)[],
 ): [before: object | undefined, after: object | undefined][] {
   if (!field) return changes.map(() => [undefined, undefined]);
   let doc = now;
@@ -154,10 +187,17 @@ export async function activityModels(
     ...[0, 1].map((i) =>
       Object.fromEntries(Object.entries(e.changes ?? {}).map(([k, v]) => [k, v[i]])),
     ),
+    // Rows of tables, for the titles of what they link to.
+    Object.fromEntries(
+      Object.entries(e.changes ?? {}).map(([k, v]) => [
+        k,
+        (v[2] ?? []).flatMap((l) => ('n' in l ? [l.was, l.is].filter((x) => x) : [])),
+      ]),
+    ),
     ...(e.proposal && e.proposal.operation !== 'comment' ? [e.proposal.values] : []),
   ]);
   const text = await valueText(source, model, object, docs, o);
-  const { fmt, value, nameOf } = text;
+  const { fmt, value, nameOf, lines } = text;
   const def = objectDef(model, object);
   const records = await currencyDocs(
     source,
@@ -250,9 +290,11 @@ export async function activityModels(
             ? []
             : e.kind === 'erase'
               ? Object.keys(e.changes ?? {}).map(nameOf)
-              : Object.entries(e.changes ?? {}).map(
-                  ([k, [a, b]]) =>
-                    `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0], e.names)} → ${value(k, b, trails.get(e.id)?.[1], e.names)}`,
+              : Object.entries(e.changes ?? {}).flatMap(
+                  ([k, change]) =>
+                    lines(k, change, trails.get(e.id), e.names) ?? [
+                      `${nameOf(k)}: ${value(k, change[0], trails.get(e.id)?.[0], e.names)} → ${value(k, change[1], trails.get(e.id)?.[1], e.names)}`,
+                    ],
                 ),
     ...(e.body !== undefined ? { body: e.body } : {}),
     ...(e.kind === 'proposed' &&

@@ -192,6 +192,26 @@ it('brings the rows of a table with their record', async () => {
   expect(no.stderr).toBe("dish.name DA002 'name' is no table of 'dish'\n  hint: tables: parts");
 }, 60_000);
 
+it('says in a dry run what would change in the rows of a table', async () => {
+  const values = JSON.stringify({ parts: [{ what: 'Bread', grams: 90 }, { what: 'Salt' }] });
+  const as = ['--user', 'ann@x.test', '--tenant', ctx.tenantId];
+  const r = await cli(
+    'data',
+    'update',
+    dir,
+    'dish',
+    'D-001',
+    '--values',
+    values,
+    ...as,
+    '--dry-run',
+  );
+  expect(r.stderr).toBe('');
+  expect(r.stdout).toContain(
+    '  parts[1]: grams 80 -> 90\n  parts[2]: what Oil -> Salt, grams 900 -> -',
+  );
+}, 60_000);
+
 it('counts the records in the way, and says what stops', async () => {
   write(AFTER);
   const plan = await cli('db', 'plan', dir);
