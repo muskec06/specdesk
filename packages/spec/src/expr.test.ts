@@ -244,6 +244,26 @@ describe('dates and days (faz-39/05)', () => {
     expect(checkExpr(long, s)).toBe('number');
   });
 
+  it('knows the day of the week, the month and the year', () => {
+    const on = (src: string, day: unknown) => value(src, 'number', { out: day });
+    expect(
+      ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map((d) => on('weekday(out)', d)),
+    ).toEqual(['5', '6', '7', '1']);
+    expect(on('year(out) * 100 + month(out)', '2027-03-28')).toBe('202703');
+    expect(on('weekday(out)', null)).toBeNull();
+    expect(on('if(weekday(out) >= 6, 5, 0)', '2027-01-02')).toBe('5');
+    expect(value('weekday(out + n)', 'number', { out: '2027-01-01', n: 2 })).toBe('7');
+    // A time is of the day it has in the app: late on Friday in London is Saturday in Istanbul.
+    const e = parseExpr('weekday(at)');
+    expect(checkExpr(e, s)).toBe('number');
+    const env = { get: () => '2027-01-01T22:30:00.000Z', rows: () => [], now: new Date() };
+    expect(plainValue(evaluate(e, { ...env, timezone: 'Europe/Istanbul' }))).toBe('6');
+    expect(plainValue(evaluate(e, env))).toBe('5');
+    expect(() => checkExpr(parseExpr('weekday(t)'), s)).toThrow(
+      'weekday() needs a date, got string',
+    );
+  });
+
   it('refuses what is no calculation', () => {
     const bad = (src: string) => () => checkExpr(parseExpr(src), s);
     expect(bad('due + out')).toThrow('date + date is not a calculation');

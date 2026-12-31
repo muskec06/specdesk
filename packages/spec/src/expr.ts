@@ -229,7 +229,18 @@ export function exprTypeOf(fieldType: string): ExprType | 'table' | undefined {
 }
 
 const AGGREGATES = new Set(['sum', 'min', 'max', 'avg', 'count']);
-const FUNCTIONS = [...AGGREGATES, 'round', 'coalesce', 'if', 'today', 'now', 'hours_between'];
+/** Numbers of a day: 1 is Monday. */
+const DAY_PARTS = new Set(['weekday', 'month', 'year']);
+const FUNCTIONS = [
+  ...AGGREGATES,
+  'round',
+  'coalesce',
+  'if',
+  'today',
+  'now',
+  'hours_between',
+  ...DAY_PARTS,
+];
 
 const fits = (a: ExprType, b: ExprType) =>
   a === b || a === 'null' || b === 'null' || a === 'any' || b === 'any';
@@ -405,6 +416,13 @@ function checkCall(e: Extract<Expr, { k: 'call' }>, scope: ExprScope, inTable?: 
       return 'number';
     }
     return t;
+  }
+  if (DAY_PARTS.has(e.fn)) {
+    arity(1);
+    const t = checkExpr(e.args[0]!, scope, inTable);
+    if (!isDate(t) && t !== 'null' && t !== 'any')
+      throw new ExprError('EX004', e.args[0]!.pos + 1, `${e.fn}() needs a date, got ${t}`);
+    return 'number';
   }
   switch (e.fn) {
     case 'round': {
@@ -781,6 +799,18 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
       else if (compare(e.fn === 'min' ? '<' : '>', v, best, env.timezone)) best = v;
     }
     return best;
+  }
+  if (DAY_PARTS.has(e.fn)) {
+    // A time counts as its day in the app.
+    const v = evaluate(a!, env);
+    const at = typeof v === 'string' && !DAY.test(v) ? new Date(v) : undefined;
+    if (typeof v !== 'string' || Number.isNaN(at?.getTime())) return null;
+    const day = at ? localDate(at, env.timezone) : v;
+    const n =
+      e.fn === 'weekday'
+        ? new Date(day).getUTCDay() || 7
+        : Number(e.fn === 'month' ? day.slice(5, 7) : day.slice(0, 4));
+    return { n: BigInt(n), s: 0 };
   }
   switch (e.fn) {
     case 'round': {

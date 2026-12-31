@@ -31,6 +31,10 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 40 (less code for the usual, being built):
+
+- Expressions know the week: `weekday(d)` (1 is Monday), `month(d)`, `year(d)`, of a day or of a time on the clock of the app.
+
 Phase 39 (told in time, being built):
 
 - `specdesk check` compiles the hooks against the fields of the spec and names what the app does not have, with its line (HK005, a

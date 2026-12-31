@@ -26,7 +26,8 @@ when the field is empty on save and stays as it is, as a price must when the cou
 
 Expressions count in days: `due - lent_on` is the days between two dates, `lent_on + tool_days` and `today() + 60` are dates. So
 no code is needed for `set: { due: lent_on + tool_days }` on a transition, or for the rule under `checks`
-`promised <= today() + 60`. Days are whole numbers: part of a day is left out. With an empty date the result is empty. Between
+`promised <= today() + 60`. Days are whole numbers: part of a day is left out. `weekday(back_on)` is 1 on a Monday and 7 on a Sunday, so
+`if(weekday(back_on) >= 6, 5, 0)` is what a weekend costs; `month(d)` and `year(d)` are numbers too. With an empty date the result is empty. Between
 two times (`datetime`) `hours_between(a, b)` counts.
 
 To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
