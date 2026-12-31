@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-what-only-a-screen-does
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-words-to-the-end
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-40-ara.md](reports/2026-12-31-faz-40-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39
 
@@ -62,11 +62,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-not-while-another-is-open](steps/faz-40/01b-not-while-another-is-open.md) | done | a77a072 |
 | [02a-worked-out-unless-typed](steps/faz-40/02a-worked-out-unless-typed.md) | done | cf433a1 |
 | [02b-worked-out-in-rows](steps/faz-40/02b-worked-out-in-rows.md) | done | d92f375 |
-| [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | pending | |
+| [03-what-only-a-screen-does](steps/faz-40/03-what-only-a-screen-does.md) | done | 4523c0a |
 | [04-words-to-the-end](steps/faz-40/04-words-to-the-end.md) | pending | |
 | [05-phase-40-close](steps/faz-40/05-phase-40-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-40/03 — done (4523c0a)
+
+- What there is: packages/cli/src/admin-settings.ts: `specdesk admin emails`, `keeping`, `organisation`, `sign-in` (`settingsArgs`, `settingsCommand`), `noticesOf` for `admin init`, which takes `--roles`; `emailsAt` in trial.ts counts what one email would send at the next look, and keeps nothing.
+- For the next step: nothing here touches the screens; the start package is at 239.4 of 240 KB, so 40/04 takes something out first.
+- Run: `npx vitest run packages/cli/src/admin-settings.test.ts`
+- Decision: D-384.
+- Open: deactivating a person and the search for personal data stay on the screen; `emails on` needs `SMTP_URL` in the shell of the command.
 
 ### faz-40/02b — done (d92f375)
 
@@ -83,14 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/worked.test.ts packages/ui/src/app/form-worked.test.tsx`
 - Decision: D-382.
 - Open: rows of tables are refused (02b); a renamed field in a formula is told by `check`, not rewritten, as for `computed`.
-
-### faz-40/01b — done (a77a072)
-
-- What there is: `checks.<name>: { none, where, on?, message, field? }`, in the model `ObjectDef.guards` (`canonicalGuards` in spec/src/checks.ts, `checkFilled` in load.ts, SD056); `askOthers` in core/src/data/records.ts asks it after the write, behind a lock on the values named with `=`; refused with DV029.
-- The studio shows such a rule and keeps it, also when a field is renamed (`others` of `RuleRow`, `ruleAsks`); it is written in the file.
-- Run: `npx vitest run packages/core/src/data/others.test.ts packages/ui/src/app/checks-editor.test.tsx`
-- Decision: D-381.
-- Open: a record that begins to meet the filter by a change of its own is not looked for; `tool-loans` keeps its hook, as its brief wants an error code of its own.
 
 ## Tried and dropped
 - (none)
