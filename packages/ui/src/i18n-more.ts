@@ -202,6 +202,8 @@ const en = {
   'import.field': 'Field',
   'import.unknown': 'not in this object',
   'import.skipped': 'skipped (not writable)',
+  'import.differs': 'These columns are not taken, and the records get something else:',
+  'import.differsAt': 'line {line} says {file}, the record {record}',
   'import.underWay': 'Take the state of the records from the file',
   'import.underWayHint': 'With what steps fill in otherwise. No step runs, and no emails go out.',
   'import.fieldOf': 'Field of {column}',
@@ -777,6 +779,8 @@ const tr: Record<MoreKey, string> = {
   'import.field': 'Alan',
   'import.unknown': 'bu nesnede yok',
   'import.skipped': 'atlanır (yazılamaz)',
+  'import.differs': 'Bu sütunlar alınmıyor ve kayıtlarda başka bir şey olacak:',
+  'import.differsAt': '{line}. satır {file}, kayıt {record}',
   'import.underWay': 'Kayıtların durumunu dosyadan al',
   'import.underWayHint':
     'Adımların doldurduğu alanlarla birlikte. Hiçbir adım çalışmaz, e-posta gitmez.',

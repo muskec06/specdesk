@@ -817,6 +817,12 @@ export interface ImportResult {
     left?: boolean;
     suggested?: string;
   }[];
+  /** Skipped columns whose cells say something else than the records have; absent from older servers. */
+  differs?: {
+    field: string;
+    rows: number;
+    first: { line: number; file: string; record: string }[];
+  }[];
   /** Texts of select cells that are no option. */
   unmatched?: { field: string; value: string }[];
   issues: ImportIssue[];

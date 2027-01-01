@@ -29,7 +29,7 @@ import { sayImport } from '@specdesk/ui/node';
 import { objectHint } from './object-hint.js';
 import type { ObjectDef } from '@specdesk/spec';
 import type { CliResult } from './index.js';
-import { actingUser } from './acting-user.js';
+import { actingUser, behindSpec } from './acting-user.js';
 import { RECORD_COMMANDS, RECORD_USAGE, recordCommand } from './data-record.js';
 import {
   badServer,
@@ -51,7 +51,8 @@ export const DATA_USAGE = [
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '  --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record',
-  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--dry-run]',
+  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--leave <column>] [--dry-run]',
+  '  --leave: a column of the file that no field has (again for each one)',
   '  --under-way (an admin): new records in the state the file says, with what steps fill in; no step runs',
   '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
@@ -107,6 +108,7 @@ export async function dataCommand(
         map: { type: 'string' },
         'dry-run': { type: 'boolean' },
         'under-way': { type: 'boolean' },
+        leave: { type: 'string', multiple: true },
         count: { type: 'string' },
         pool: { type: 'string' },
         server: { type: 'string' },
@@ -138,6 +140,9 @@ export async function dataCommand(
     return usage(
       '--under-way goes with data import of a file, for new records: no --upsert; --from-db takes states by itself',
     );
+  if (parsed.values.leave && (sub !== 'import' || moves))
+    return usage('--leave goes with data import of a file');
+  const columns = Object.fromEntries((parsed.values.leave ?? []).map((h) => [h, null]));
   const csvFile = sub === 'import' && !moves ? extra.shift() : undefined;
   if (
     dir === undefined ||
@@ -171,6 +176,8 @@ export async function dataCommand(
         dryRun: v['dry-run'] ?? false,
         ...(v.upsert ? { upsert: v.upsert } : {}),
         ...(v.sheet ? { sheet: v.sheet } : {}),
+        ...(v['under-way'] ? { underWay: true } : {}),
+        ...(v.leave ? { columns } : {}),
       });
     return exportFromServer(v.server, token!, object!, {
       filter: v.filter ?? '',
@@ -212,6 +219,8 @@ export async function dataCommand(
     await ensurePlatformSchema(db);
     const ctx = await actingUser(createPlatform(db), v.user, v.tenant);
     if (typeof ctx === 'string') return fail(ctx);
+    const behind = sub === 'export' ? undefined : await behindSpec(db, model, dir);
+    if (behind) return fail(behind);
     if (moves) {
       const hooks = await loadHooks(dir, model);
       const list = v.tables?.split(',').map((t) => t.trim());
@@ -272,6 +281,7 @@ export async function dataCommand(
           dryRun: v['dry-run'] ?? false,
           file: basename(csvFile!),
           ...(v['under-way'] ? { underWay: true } : {}),
+          ...(v.leave ? { columns } : {}),
           ...(v.upsert ? { key: v.upsert } : {}),
           ...(v.sheet ? { sheet: v.sheet } : {}),
         },

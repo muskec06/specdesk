@@ -118,7 +118,13 @@ export async function importAtServer(
   token: string,
   object: string,
   path: string,
-  v: { dryRun: boolean; upsert?: string; sheet?: string },
+  v: {
+    dryRun: boolean;
+    upsert?: string;
+    sheet?: string;
+    underWay?: boolean;
+    columns?: Record<string, null>;
+  },
 ): Promise<CliResult> {
   let bytes: Buffer;
   try {
@@ -130,13 +136,19 @@ export async function importAtServer(
   if (v.dryRun) q.set('dry_run', 'true');
   if (v.upsert) q.set('upsert', v.upsert);
   if (v.sheet) q.set('sheet', v.sheet);
+  if (v.underWay) q.set('under_way', 'true');
   const excel = bytes.subarray(0, 2).toString('latin1') === 'PK';
   try {
     const res = await ask(
       `${base(server)}/${encodeURIComponent(object)}/_import?${q.toString()}`,
       token,
-      new Uint8Array(bytes),
-      excel ? XLSX : 'text/csv',
+      v.columns
+        ? JSON.stringify({
+            ...(excel ? { xlsx: bytes.toString('base64') } : { csv: bytes.toString('utf8') }),
+            columns: v.columns,
+          })
+        : new Uint8Array(bytes),
+      v.columns ? 'application/json' : excel ? XLSX : 'text/csv',
     );
     const body = (await res.json().catch(() => ({}))) as Errors & {
       data?: { ok: boolean; text: string };

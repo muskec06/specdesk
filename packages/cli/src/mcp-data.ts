@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { objectHint } from './object-hint.js';
+import { behindSpec } from './acting-user.js';
 import { noticeWords } from './notice-words.js';
 import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -362,6 +363,8 @@ async function dataCall(
       const line = (u: (typeof list)[number]) => `${u.id} ${u.email} ${u.full_name ?? ''}`.trim();
       return ok([`${list.length} total`, ...list.map(line)].join('\n'));
     }
+    if (!propose && a.op !== 'list' && a.op !== 'get' && (await behindSpec(db, model, opts.dir)))
+      return fail('the database is behind the spec; nothing written', 'call db_apply');
     const hooks = await loadHooks(opts.dir, model, { fresh: true });
     const svc = createRecordService(db, model, { hooks });
     const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));

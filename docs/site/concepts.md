@@ -960,6 +960,9 @@ is approved or asked; hooks on saving do run. What every step into a state requi
   same window. The choices are remembered on the device for the next file.
 - Amounts may be written `1234.56` or `1.234,56`, days `2026-12-24` or `24.12.2026`. What may mean two
   things (`1.250` in an amount, `1.450` also in a `decimal` without `scale`, `5,000` in whole numbers of which none shows that they are in groups, `12/24/2026`) is a problem of its line, never a guess.
+- A column nobody can write (worked out, copied, a state) is skipped. Where its cells say something else than the records get, the check
+  says so with the first lines: a booking of another customer, a job that was done already. Counts of other records are not compared.
+- On the command line `--leave Agent` leaves out a column no field has. `data` commands that write refuse a database that is behind the spec.
 - Of an Excel file the first sheet is read, plain values only: a formula, a macro, a password or a link to
   another file is refused with its cell. 15 MB and 100 000 rows at most.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON

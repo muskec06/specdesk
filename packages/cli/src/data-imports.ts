@@ -14,7 +14,7 @@ import {
   type UndoResult,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
-import { actingUser } from './acting-user.js';
+import { actingUser, behindSpec } from './acting-user.js';
 import { originOf, Refused } from './data-record.js';
 import { badServer } from './data-server.js';
 import { oneLine } from './email-text.js';
@@ -149,6 +149,8 @@ export async function importsCommand(
       await ensurePlatformSchema(db);
       const ctx = await actingUser(createPlatform(db), v.user, v.tenant);
       if (typeof ctx === 'string') return fail(ctx);
+      const behind = sub === 'undo' ? await behindSpec(db, model, dir) : undefined;
+      if (behind) return fail(behind);
       const hooks = await loadHooks(dir, model);
       const imports = createImports(db, model, (tx) => createRecordService(tx, model, { hooks }));
       return await run(sub, object, which, {

@@ -33,6 +33,10 @@
 
 Phase 46 (nothing taken for what it is not):
 
+- An import says when a column it skips contradicts the record: the line, the cell and what the record has, in the command and in the dialog.
+  `data import --leave <column>` leaves out a column no field has, and `--under-way` works with `--server` too.
+- **Changed:** `data` commands that write refuse a database behind the spec; run `specdesk db apply` first.
+- An export shows `—` for a link its reader may not open; with `--names`, in JSON and for users it stays the id.
 - **Changed:** the export of an object whose records can be corrected has a last column "Replaced by"; an import skips it. Lists and related
   records leave out the parts of a replaced record, except under that record itself.
 - `_current=true` leaves out replaced records as well, not only their parts, and is refused (`QL004`) where nothing is ever replaced.

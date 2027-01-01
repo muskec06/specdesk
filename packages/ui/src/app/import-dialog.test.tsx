@@ -70,6 +70,22 @@ describe('import dialog', () => {
     expect(source.writes).toEqual(['import item dry']);
   });
 
+  it('says what a column that is not taken would have said', async () => {
+    const source = setup();
+    const plain = source.importFile!.bind(source);
+    source.importFile = async (...args) => ({
+      ...(await plain(...args)),
+      differs: [{ field: 'last_price', rows: 4, first: [{ line: 2, file: '3', record: '' }] }],
+    });
+    const dialog = within(await open());
+    await userEvent.upload(
+      dialog.getByLabelText('Excel or CSV file'),
+      csv('Code,Name,Last price\nNUT,Nut,3\n'),
+    );
+    await dialog.findByText('These columns are not taken, and the records get something else:');
+    expect(dialog.getByText('Last price (4): line 2 says 3, the record —')).toBeDefined();
+  });
+
   it('takes the state from the file when an admin says so, for new records only', async () => {
     const source = setup();
     const dialog = within(await open());

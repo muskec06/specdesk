@@ -235,7 +235,14 @@ export async function* exportRows(
         for (const f of fields)
           cells.push(
             csvCell(
-              csvText(f, r[f.name], titles, def.timezone, currencyOf(f, r, model.app.currency)),
+              csvText(
+                f,
+                r[f.name],
+                titles,
+                def.timezone,
+                currencyOf(f, r, model.app.currency),
+                opts.headers === 'names' ? String(r[f.name]) : undefined,
+              ),
               TEXT_TYPES.has(f.type),
             ),
           );
@@ -300,11 +307,13 @@ export function csvText(
   zone: string | undefined,
   /** Of the record; without it an amount goes out as it is stored. */
   currency?: string,
+  /** For a link the reader cannot open: a dash as on the screen, its id in a file for programs. */
+  unopened = f.to === 'user' ? String(v) : '—',
 ): string {
   if (v === null || v === undefined) return '';
   if (f.type === 'money') return moneyText(v, currency);
   if (f.type === 'datetime') return zonedIso(new Date(v as string), zone);
-  if (f.type === 'link') return titles.get(`${f.to}:${String(v)}`) ?? String(v);
+  if (f.type === 'link') return titles.get(`${f.to}:${String(v)}`) ?? unopened;
   if (f.type === 'attachment')
     return (Array.isArray(v) ? v : [v])
       .filter(isFileRef)
@@ -504,7 +513,14 @@ export async function exportXlsx(
             if (f.type === 'select') return options.get(f.name)!.get(v as string) ?? String(v);
             if (f.type === 'multiselect' && Array.isArray(v) && byLabel(f))
               return v.map((x) => options.get(f.name)!.get(x as string) ?? String(x)).join(', ');
-            const value = csvText(f, v, titles, def.timezone);
+            const value = csvText(
+              f,
+              v,
+              titles,
+              def.timezone,
+              undefined,
+              opts.headers === 'names' ? String(v) : undefined,
+            );
             const tone = marks[i] && markOf(marks[i], Number(v));
             return tone ? { value, tone } : value;
           }),

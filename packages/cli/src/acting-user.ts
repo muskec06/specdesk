@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Who `--user <email>` is for commands on data: their rights in one organisation. */
-import type { Ctx, createPlatform } from '@specdesk/core';
+import { planMigration, toPhysical, type Ctx, type Db, type createPlatform } from '@specdesk/core';
+import type { SpecModel } from '@specdesk/spec';
 
 export async function actingUser(
   pf: Pick<ReturnType<typeof createPlatform>, 'findUserByEmail' | 'tenantsOf' | 'userLang'>,
@@ -19,4 +20,17 @@ export async function actingUser(
   if (!tenant) return `user PL004 '${email}' is not a member of tenant '${tenantId ?? ''}'`;
   const lang = await pf.userLang(user.id);
   return { tenantId: tenant.id, userId: user.id, roles: tenant.roles, ...(lang ? { lang } : {}) };
+}
+
+/** Why nothing is written: the tables are not those of the spec yet; undefined when they are. */
+export async function behindSpec(
+  db: Db,
+  model: SpecModel,
+  dir: string,
+): Promise<string | undefined> {
+  const { ops, refused } = await planMigration(db, toPhysical(model));
+  const n = ops.length + refused.length;
+  return n
+    ? `the database is behind the spec (${n} change${n > 1 ? 's' : ''}); nothing written\n  hint: specdesk db apply ${dir} with the same database, then again`
+    : undefined;
 }

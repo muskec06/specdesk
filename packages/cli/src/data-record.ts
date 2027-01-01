@@ -38,7 +38,7 @@ import {
 import { SourceError } from '@specdesk/ui/node';
 import { objectHint } from './object-hint.js';
 import type { CliResult } from './index.js';
-import { actingUser } from './acting-user.js';
+import { actingUser, behindSpec } from './acting-user.js';
 import { plainLines } from './email-text.js';
 import { inWords } from './notice-words.js';
 import { fileStoreFor } from './serve.js';
@@ -510,6 +510,8 @@ async function onDatabase(
     if (!v.dryRun) await ensurePlatformSchema(db);
     const who = await actingUser(createPlatform(db), v.user!, v.tenant);
     if (typeof who === 'string') return fail(who);
+    const behind = await behindSpec(db, model, dir);
+    if (behind) return fail(behind);
     if (who.lang) asked.lang = who.lang;
     const ctx = who;
     const hooks = await loadHooks(dir, model);

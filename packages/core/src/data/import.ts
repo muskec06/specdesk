@@ -8,6 +8,7 @@ import {
   type Field,
   type ObjectDef,
   type SpecModel,
+  currencyOf,
 } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { faultOf } from '../db/faults.js';
@@ -25,7 +26,7 @@ import {
   type SlashOrder,
 } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
-import { RECORD_HEADING, REPLACED_COLUMN, TOTAL_LABELS } from './export.js';
+import { csvText, linkTitles, RECORD_HEADING, REPLACED_COLUMN, TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -154,12 +155,23 @@ export interface ImportResult {
     /** A field whose name or label is close to the header. */
     suggested?: string;
   }[];
+  /** Skipped columns whose cells say something else than the records got (faz-46/03). */
+  differs: ImportDifference[];
   /** Texts of select cells that are no option (50 at most), for `values`. */
   unmatched: { field: string; value: string }[];
   issues: ImportIssue[];
   /** The entry of the import, with which it can be taken back (faz-25/02b). */
   id?: string;
 }
+
+export interface ImportDifference {
+  field: string;
+  /** How many rows. */
+  rows: number;
+  /** The first of them: its line, the cell, and what the record has. */
+  first: { line: number; file: string; record: string }[];
+}
+const DIFFERS_SHOWN = 3;
 
 /** Issues kept before the import stops looking (the output stays short). */
 export const IMPORT_MAX_ISSUES = 50;
@@ -172,6 +184,15 @@ export function formatImport(r: ImportResult, file = 'import.csv'): string {
     lines.push(`  hint: ${DATA_CODES[first.code as keyof typeof DATA_CODES].hint}`);
   const skipped = r.columns.filter((c) => c.skipped).map((c) => c.field);
   if (skipped.length && r.ok) lines.push(`skipped (not writable): ${skipped.join(', ')}`);
+  if (r.ok)
+    for (const d of r.differs) {
+      for (const x of d.first)
+        lines.push(
+          `${file}:${x.line} ${d.field} not taken: the file says '${x.file}', the record ${x.record ? `has '${x.record}'` : 'has none'}`,
+        );
+      const more = d.rows - d.first.length;
+      if (more > 0) lines.push(`  and ${more} more row(s) of ${d.field}`);
+    }
   const n = r.issues.length;
   const same = r.unchanged ? `, ${r.unchanged} unchanged` : '';
   const none = r.unchanged > 0 && r.inserted + r.updated === 0;
@@ -316,6 +337,7 @@ export async function importRows(
     updated: 0,
     unchanged: 0,
     columns: [],
+    differs: [],
     unmatched: [],
     issues: [],
   };
@@ -338,6 +360,9 @@ export async function importRows(
   const taken = new Set(
     head.cells.map(fieldOf).flatMap((f) => (f ? [f === 'record_name' ? f : f.name] : [])),
   );
+  // Of the skipped ones those a cell can be held against; counts see other records, files none.
+  const counts = def.fields.some((f) => f.rollup);
+  const held: (Field | undefined)[] = [];
   const cols: (Field | 'record_name' | undefined)[] = head.cells.map((h, i) => {
     // An empty column between or after the others, as sheets often have.
     if (!h.trim() && data.every((r) => !r.cells[i]?.trim())) return undefined;
@@ -373,8 +398,13 @@ export async function importRows(
       ...(admin && !opts.underWay && typeof f === 'object' && along(f) ? { could: true } : {}),
       ...(suggested ? { suggested } : {}),
     });
+    if (skip && f.type !== 'attachment' && !f.rollup && !(f.computed !== undefined && counts))
+      held[i] = f;
     return skip ? undefined : f;
   });
+  for (const [h, to] of Object.entries(opts.columns ?? {}))
+    if (to === null && !head.cells.some((c) => norm(c) === norm(h)))
+      issue(1, h, 'IM001', `the file has no column '${h}' to leave out`);
   const seen = new Set<string>();
   cols.forEach((f, i) => {
     const n = f === 'record_name' ? f : f?.name;
@@ -396,7 +426,9 @@ export async function importRows(
   }
   if (result.issues.length) return result;
 
-  const commas = cols.map(
+  // How the numbers and days of a column are written, for those that are only compared too.
+  const shapes = cols.map((f, c) => f ?? held[c]);
+  const commas = shapes.map(
     (f, c) =>
       f !== undefined &&
       f !== 'record_name' &&
@@ -414,12 +446,12 @@ export async function importRows(
         /^\s*-?(\d*\.(\d{1,2}|\d{4,})|0\.\d+|\d{4,}\.\d+)\s*$/.test(r.cells[c] ?? ''),
       ),
   );
-  const groups = cols.map((f, c) =>
+  const groups = shapes.map((f, c) =>
     f !== undefined && f !== 'record_name' && f.type === 'int'
       ? groupSign(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? ''))))
       : undefined,
   );
-  const orders = cols.map((f, c) =>
+  const orders = shapes.map((f, c) =>
     f !== undefined && f !== 'record_name' && (f.type === 'date' || f.type === 'datetime')
       ? slashOrder(data.map((r) => r.cells[c] ?? ''))
       : undefined,
@@ -483,13 +515,8 @@ export async function importRows(
           );
           continue;
         }
-        const values: Record<string, unknown> = {};
-        let bad = false;
-        for (let c = 0; c < cols.length; c++) {
-          const f = cols[c];
-          const raw = row.cells[c]!;
-          if (!f || f === 'record_name' || raw.trim() === '') continue;
-          const v = await convert(svc, ctx, model, f, raw, links, {
+        const read = (f: Field, c: number, no: typeof unmatched) =>
+          convert(svc, ctx, model, f, row.cells[c]!, links, {
             comma: commas[c]! && !row.numbers?.has(c),
             dots: dots[c]!,
             group: groups[c],
@@ -498,9 +525,37 @@ export async function importRows(
             exact: opts.exact ?? false,
             zone: def.timezone,
             options: choices.get(f.name),
-            unmatched,
+            unmatched: no,
             currency: moneyOf(row, f),
           });
+        /** What the file says in skipped columns, held against the record as it is now. */
+        const compare = async (doc: Doc) => {
+          for (const [c, f] of held.entries()) {
+            const text = row.cells[c]!.trim();
+            if (!f || !text) continue;
+            const said = await read(f, c, () => undefined);
+            if (!(said instanceof DataError) && sameValue(f, said, doc[f.name])) continue;
+            let d = result.differs.find((x) => x.field === f.name);
+            if (!d) result.differs.push((d = { field: f.name, rows: 0, first: [] }));
+            if (++d.rows > DIFFERS_SHOWN) continue;
+            const titles = await linkTitles(svc, model, ctx, [f], [doc]);
+            const has = csvText(
+              f,
+              doc[f.name],
+              titles,
+              def.timezone,
+              currencyOf(f, doc, model.app.currency),
+            );
+            d.first.push({ line: row.line, file: text, record: has });
+          }
+        };
+        const values: Record<string, unknown> = {};
+        let bad = false;
+        for (let c = 0; c < cols.length; c++) {
+          const f = cols[c];
+          const raw = row.cells[c]!;
+          if (!f || f === 'record_name' || raw.trim() === '') continue;
+          const v = await read(f, c, unmatched);
           if (v instanceof DataError) {
             issue(row.line, f.name, v.code, v.detail);
             bad = true;
@@ -529,6 +584,7 @@ export async function importRows(
                   ...patch,
                   version: found[0].version,
                 });
+                await compare(now);
                 // A hook may have changed what the caller does not see: the history says it.
                 if (
                   same(found[0], now) &&
@@ -551,10 +607,12 @@ export async function importRows(
                     message: `'${n}' is required in state '${at!}'`,
                   })),
                 );
-              await svc.insert(writes, object, values, {
-                moved: { readonly: true, ...(at === undefined ? {} : { state: at }) },
-              });
-            } else await svc.insert(writes, object, values);
+              await compare(
+                await svc.insert(writes, object, values, {
+                  moved: { readonly: true, ...(at === undefined ? {} : { state: at }) },
+                }),
+              );
+            } else await compare(await svc.insert(writes, object, values));
             result.inserted++;
           });
         } catch (e) {
@@ -611,6 +669,7 @@ export async function importFile(
     updated: 0,
     unchanged: 0,
     columns: [],
+    differs: [],
     unmatched: [],
     issues: problems.map((p) => ({
       line: p.line,
@@ -619,6 +678,17 @@ export async function importFile(
       message: p.message,
     })),
   };
+}
+
+/** Whether a cell says what the record has: `12.5` is `12.5000`, a time is a moment. */
+function sameValue(f: Field, said: unknown, has: unknown): boolean {
+  if (has === null || has === undefined || has === '') return said === '' || said === null;
+  if (f.type === 'int' || f.type === 'decimal' || f.type === 'money')
+    return Number(said) === Number(has);
+  if (f.type === 'datetime') return Date.parse(String(said)) === Date.parse(String(has));
+  if (Array.isArray(has) && Array.isArray(said))
+    return has.length === said.length && has.every((x) => said.includes(x));
+  return String(said) === String(has);
 }
 
 /** Problems of one row's write, at field names. */

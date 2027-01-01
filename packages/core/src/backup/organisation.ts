@@ -289,7 +289,14 @@ export async function takeOrganisationOut(
               r.id,
               r.record_name,
               ...fields.map((f) =>
-                csvText(f, r[f.name], titles, def.timezone, currencyOf(f, r, model.app.currency)),
+                csvText(
+                  f,
+                  r[f.name],
+                  titles,
+                  def.timezone,
+                  currencyOf(f, r, model.app.currency),
+                  String(r[f.name]),
+                ),
               ),
             ],
             [true, true, ...fields.map((f) => TEXT_TYPES.has(f.type))],

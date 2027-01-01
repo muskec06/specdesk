@@ -364,6 +364,21 @@ function Check({
           ))}
         </fieldset>
       ) : null}
+      {result.ok && result.differs?.length ? (
+        <div role="status" className="flex flex-col gap-1">
+          <p className="font-medium text-warning">{t('import.differs', lang)}</p>
+          <ul className="max-h-40 overflow-auto text-xs">
+            {result.differs.map((d) => (
+              <li key={d.field}>
+                {fieldLabel(def, d.field, lang)} ({d.rows}):{' '}
+                {d.first
+                  .map((x) => t('import.differsAt', lang, { ...x, record: x.record || '—' }))
+                  .join('; ')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {result.ok ? (
         <p role="status" className={result.rows ? 'text-success' : 'text-warning'}>
           {result.rows
