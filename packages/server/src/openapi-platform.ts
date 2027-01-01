@@ -382,6 +382,18 @@ export const NOTIFICATION_PATHS: Json = {
       responses: { '204': { description: 'Stopped' }, ...ERRORS },
     },
   },
+  '/_report_mails/{id}/_send': {
+    parameters: [ID_PARAM],
+    post: {
+      operationId: 'send_report_mail',
+      tags: ['work'],
+      summary: 'Send yourself one of them now; `problem` says why it could not be made',
+      responses: {
+        '200': json({ type: 'object', properties: { problem: { type: 'string' } } }),
+        ...ERRORS,
+      },
+    },
+  },
   '/_stand_in': {
     get: {
       operationId: 'get_stand_in',

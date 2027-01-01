@@ -12,7 +12,8 @@ import {
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
-import type { Changes, LineChange } from './audit.js';
+import { knownKeys, type Changes, type LineChange } from './audit.js';
+import { ADMIN_ROLE } from '../platform/service.js';
 import { auditMisfits, type AuditMisfit } from './audit-chain.js';
 import { DataError } from './errors.js';
 import { oldNames, type OldNames } from './old-names.js';
@@ -170,11 +171,16 @@ export function seenLines(def: ObjectDef, changes: Changes): Changes {
 }
 
 /** Field changes a reader may see: fields of the current spec that are not hidden, and the number. */
-export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
+export function visibleChanges(
+  def: ObjectDef,
+  changes: Changes,
+  /** Whether a name is of a field that has gone, for who sees those. */
+  gone: (name: string) => boolean = () => false,
+): Changes {
   const shown = new Set(['record_name', ...def.fields.filter((f) => !f.hidden).map((f) => f.name)]);
   const out: Changes = {};
   for (const [k, c] of Object.entries(changes)) {
-    if (!shown.has(k)) continue;
+    if (!shown.has(k) && !gone(k)) continue;
     const inside = def.fields.find((f) => f.name === k)?.fields?.filter((f) => !f.hidden);
     // Entries of a proposal are values, and those of before had the numbers of rows only.
     if (!inside || !Array.isArray(c) || !Array.isArray(c[2])) {
@@ -333,7 +339,9 @@ export function createTimeline(db: Db, model: SpecModel) {
     const more = rows.length > limit;
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
-    const events = shown.flatMap((r) => event(seen, r, seesTo));
+    const known = new Set(knownKeys(def));
+    const gone = ctx.roles?.includes(ADMIN_ROLE) ? (k: string) => !known.has(k) : undefined;
+    const events = shown.flatMap((r) => event(seen, r, seesTo, gone));
     const names = await oldNames(
       db,
       app,
@@ -346,7 +354,12 @@ export function createTimeline(db: Db, model: SpecModel) {
     };
   }
 
-  function event(def: ObjectDef, r: Row, seesTo: (rule: string) => boolean): TimelineEvent[] {
+  function event(
+    def: ObjectDef,
+    r: Row,
+    seesTo: (rule: string) => boolean,
+    gone?: (name: string) => boolean,
+  ): TimelineEvent[] {
     const kind = KIND[r.kind] ?? (r.kind as TimelineKind);
     const user = (id: string | null, email: string | null, name: string | null) =>
       id && email ? { id, email, name } : null;
@@ -362,7 +375,7 @@ export function createTimeline(db: Db, model: SpecModel) {
     if (r.b_id && r.b_email) e.behalf_of = { id: r.b_id, email: r.b_email, name: r.b_name };
     if (kind === 'create' || kind === 'update' || kind === 'transition' || kind === 'amend') {
       const raw = typeof r.changes === 'string' ? (JSON.parse(r.changes) as Changes) : r.changes;
-      e.changes = kind === 'amend' ? (raw ?? {}) : visibleChanges(def, raw ?? {});
+      e.changes = kind === 'amend' ? (raw ?? {}) : visibleChanges(def, raw ?? {}, gone);
       // An update of hidden fields only tells the reader nothing.
       if (kind === 'update' && !Object.keys(e.changes).length) return [];
     }

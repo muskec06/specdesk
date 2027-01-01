@@ -241,6 +241,8 @@ export async function serveCommand(
       takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
       pdf: createPdfRenderer(served, dir, config.publicUrl),
       reportFile: reportFile(() => served, dir),
+      reportEmail: (ctx, mail, lang, now) =>
+        reportBuilder(db, () => served, dir)(ctx, mail, lang, now),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       queryTimeout: config.queryTimeout,

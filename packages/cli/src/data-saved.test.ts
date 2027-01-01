@@ -86,7 +86,14 @@ describe('data saved', () => {
   it('asks for a report by email and gives a calendar address', async () => {
     const mail = ['/rent/views/arrears?name=Ann', '--every', 'month', '--attach', 'pdf'];
     const made = await saved('ann', ...mail, '--skip-empty');
-    expect(made.stdout).toMatch(/^saved \S+ email every month, next \S+\n.*SMTP_URL/);
+    expect(made.stdout).toMatch(
+      /^saved \S+ email every month, next \S+; to see it: .*\n.*SMTP_URL/,
+    );
+    const show = (who: string) => saved(who, '--show', idOf(made.stdout));
+    expect((await show('ann')).stdout).toMatch(
+      /^Subject: .*Lets {2}\(empty: it would not go out\)\n/,
+    );
+    expect((await show('vic')).stderr).toMatch(/PL036 no report email of this person/);
     const feed = (await saved('ann', '/rent/views/month')).stdout;
     // The same question written another way is the same email.
     await saved('ann', '/rent/views/arrears?name%5Blike%5D=A', '--every', 'day');

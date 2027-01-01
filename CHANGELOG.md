@@ -43,6 +43,13 @@ Phase 44 (work under way):
 - `read` and `write` roles on a column of a table: a foreman writes hours and does not see what they cost. Such a column is missing from records, forms, prints,
   exports, history, reports and proposals, and keeps its values when somebody saves the rows who does not see it. `check` refuses what would show it another way.
 
+- A report email can be seen before its first day: "Send now" in its window and `data saved --show <id>`, for the period it will ask for then.
+- The history keeps what it says of a field that was removed from the spec, for administrators; erasing a person reaches it too.
+
+- A column of a table that code fills (`readonly`) stays when somebody saves the rows; it was emptied before. An approved proposal leaves what its rows do
+  not mention.
+- An import of finished records can be taken back although their state locks them.
+
 Phase 43 (moving in and moving on):
 
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.

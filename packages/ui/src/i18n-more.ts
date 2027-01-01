@@ -407,6 +407,8 @@ const en = {
   'reportMail.filtered': 'filtered',
   'reportMail.next': 'next on {date}',
   'reportMail.problem': 'The last one was not sent: {why}',
+  'reportMail.now': 'Send now',
+  'reportMail.sent': 'On its way to you: the period as on its next day, with the numbers of today.',
   'reportMail.stop': 'Stop {name}',
   'repeat.title': 'Repeating: {object}',
   'repeat.note':
@@ -975,6 +977,8 @@ const tr: Record<MoreKey, string> = {
   'reportMail.filtered': 'filtreli',
   'reportMail.next': 'sıradaki: {date}',
   'reportMail.problem': 'Sonuncusu gönderilemedi: {why}',
+  'reportMail.now': 'Şimdi gönder',
+  'reportMail.sent': 'Yola çıktı: dönemi sıradaki gününe göre, rakamları bugünkü.',
   'reportMail.stop': 'Durdur: {name}',
   'repeat.title': 'Tekrarlayanlar: {object}',
   'repeat.note': 'Bu günlerin başında, ayarlayan kişinin yetkisiyle bir kopya oluşturulur.',

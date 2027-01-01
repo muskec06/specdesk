@@ -93,7 +93,14 @@ export interface RecordService {
    * Deletes a record; it stays in the database with its files and can be restored. With
    * `version`, fails when the record changed meanwhile.
    */
-  remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
+  /** `unlock`: also in a locked state, to take back what made it. */
+  remove(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    version?: number,
+    opts?: { unlock?: boolean },
+  ): Promise<void>;
   /**
    * Brings a deleted record back as it was (D-227), for who may delete and read it. Every
    * clash is named at once: a unique value or name taken meanwhile (DV023), a linked record

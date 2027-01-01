@@ -599,6 +599,8 @@ export interface DataSource {
   reportMails?(): Promise<ReportMailItem[]>;
   saveReportMail?(input: ReportMailInput): Promise<ReportMailItem>;
   removeReportMail?(id: string): Promise<void>;
+  /** Sends one now; `problem` when it could not be made. */
+  sendReportMail?(id: string): Promise<{ problem?: string }>;
   /** The user's calendar addresses for other programs (faz-24/05); absent: not offered. */
   calendars?(): Promise<CalendarAddress[]>;
   /** `path` holds the key and is given only this once. */

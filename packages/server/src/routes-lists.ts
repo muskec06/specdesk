@@ -133,7 +133,8 @@ export function listRoutes(
       },
     });
 
-  if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app), report);
+  if (opts.emailOutbox)
+    reportMailRoutes(api, createReportMails(db, model.app), report, opts.reportEmail);
 
   api.get<{ Params: { object: string; view: string } }>(
     '/_reports/:object/:view',

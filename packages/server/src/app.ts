@@ -93,6 +93,7 @@ import { repeatRoutes } from './repeats.js';
 import { databaseRoom } from './room.js';
 import type { AppParts } from './route-parts.js';
 import type { ReportFile } from './route-parts.js';
+import type { BuildReport } from '@specdesk/core';
 import { everydayRoutes } from './routes-everyday.js';
 import { importRoutes } from './routes-imports.js';
 import { listRoutes } from './routes-lists.js';
@@ -155,6 +156,8 @@ export interface ServerOptions {
   pdf?: PdfRenderer;
   /** A report as a file; `GET /_reports/<object>/<view>?format=xlsx|pdf` is off when unset. */
   reportFile?: ReportFile;
+  /** A report as an email, for "Send now" (faz-44/04); only with `emailOutbox`. */
+  reportEmail?: BuildReport;
   /** The app's `assets/` folder (company logo, D-111), served at /_app-assets/; off when unset. */
   assetsDir?: string;
   /** assets/ folders of used packages, served at /_pkg-assets/<name>/ (faz-10/05). */

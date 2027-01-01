@@ -4,6 +4,7 @@ import { join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import type { OldNames } from './old-names.js';
 import { uuidv7 } from './uuid.js';
+import { ADMIN_ROLE } from '../platform/service.js';
 
 export type AuditAction =
   'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval' | 'erase';
@@ -156,6 +157,23 @@ export function diffRecords(
     if (a !== b) out['replaced_by'] = [a, b];
   }
   return out;
+}
+
+/** What the history may call something of today's spec: its fields, also by the name before. */
+export const knownKeys = (def: ObjectDef): string[] => [
+  'record_name',
+  'replaced_by',
+  ...def.fields.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]),
+];
+
+/**
+ * Changes without the fields the spec does not have any more. Who could read those is not known
+ * now, so only administrators see them, and code that asks without roles.
+ */
+export function withoutGone(def: ObjectDef, roles: readonly string[] | undefined, c: Changes) {
+  if (!roles || roles.includes(ADMIN_ROLE)) return c;
+  const known = new Set(knownKeys(def));
+  return Object.fromEntries(Object.entries(c).filter(([k]) => known.has(k)));
 }
 
 /** Child row values without their position and id (ids change when rows are not re-sent). */

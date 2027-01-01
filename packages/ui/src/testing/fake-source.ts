@@ -828,6 +828,10 @@ export function fakeSource(o: FakeOptions): FakeSource {
       else list.push(m);
       return Promise.resolve(m);
     },
+    sendReportMail(id) {
+      src.writes.push(`email now ${id}`);
+      return Promise.resolve({});
+    },
     removeReportMail(id) {
       src.writes.push(`no email ${id}`);
       o.reportMails = o.reportMails!.filter((m) => m.id !== id);

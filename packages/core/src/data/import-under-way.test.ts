@@ -22,6 +22,7 @@ fields:
   days: { type: int, computed: "finished_on - started_on" }
 workflow:
   field: status
+  locked: [finished]
   transitions:
     start: { from: planned, to: running, roles: [office], require: [foreman] }
     finish: { from: running, to: finished, roles: [office], require: [finished_on] }

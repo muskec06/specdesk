@@ -50,6 +50,9 @@ export type ReportMail = ReportMailInput & {
 
 const following = (every: ReportEvery, now: Date, zone?: string) =>
   nextRun(parseCron(CRON[every]), now, zone).toISOString();
+/** The day it goes out next: what `$month-1` in its filter counts from. */
+export const dayOf = (m: Pick<ReportMail, 'next_run_at'>, now: Date): Date =>
+  new Date(Math.max(new Date(m.next_run_at).getTime(), now.getTime()));
 const COLS = sql`id, object, view, query, every, skip_empty, attach, format, next_run_at,
   last_sent_at, problem`;
 
@@ -102,6 +105,33 @@ export function createReportMails(
         return r!;
       }),
 
+    /**
+     * Sends one of them now, also an empty one, as it will ask on its day (`$month-1`) with the
+     * numbers of today (faz-44/04). When it goes by itself stays; a second click within a minute
+     * sends nothing.
+     */
+    async sendNow(ctx: Ctx, id: string, build: BuildReport): Promise<{ problem?: string }> {
+      const now = clock();
+      const [r] = isUuid(id)
+        ? await db.query<
+            Pick<Due, 'email' | 'lang' | keyof ReportMail>
+          >(sql`SELECT r.*, u.email, u.lang
+            FROM sd_core.report_mails r JOIN sd_core.users u ON u.id = r.user_id
+            WHERE r.id = ${id} AND r.tenant_id = ${ctx.tenantId}
+              AND r.user_id = ${ctx.userId ?? null} AND r.app = ${app}`)
+        : [];
+      if (!r) throw new PlatformError('report', 'PL036', `report email ${id} not found`);
+      const built = await build(ctx, r, r.lang, dayOf(r, now));
+      if ('problem' in built) return { problem: built.problem };
+      await db.transaction(async (tx) => {
+        const [mine] = await tx.query(sql`UPDATE sd_core.report_mails
+          SET last_sent_at = ${now.toISOString()} WHERE id = ${r.id} AND (last_sent_at IS NULL
+            OR last_sent_at < ${new Date(now.getTime() - 60_000).toISOString()}) RETURNING id`);
+        if (mine) await queueMail(tx, ctx.tenantId, r, built);
+      });
+      return {};
+    },
+
     async remove(ctx: Ctx, id: string): Promise<void> {
       const gone = isUuid(id)
         ? await db.query(
@@ -132,6 +162,21 @@ export type BuildReport = (
   lang: string | null,
   now: Date,
 ) => Promise<BuiltReport>;
+
+/** Puts a built report into the outbox for its person. */
+async function queueMail(
+  tx: Db,
+  tenantId: string,
+  r: Pick<Due, 'object' | 'view' | 'query' | 'email' | 'lang'>,
+  mail: Exclude<BuiltReport, { problem: string }>,
+): Promise<void> {
+  const query = mail.query ?? r.query;
+  const link = `/${r.object}/views/${r.view}${query ? `?${query}` : ''}`;
+  await tx.query(sql`INSERT INTO sd_core.outbox
+    (id, tenant_id, channel, recipient, subject, body, html, link, lang, file, file_name)
+    VALUES (${uuidv7()}, ${tenantId}, 'email', ${r.email}, ${mail.subject}, ${mail.text},
+      ${mail.html}, ${link}, ${r.lang}, ${mail.file?.content ?? null}, ${mail.file?.name ?? null})`);
+}
 
 /**
  * Moves report emails that wait to the clock of the app's time zone, for when it changed
@@ -190,13 +235,7 @@ export async function queueReportMails(
             last_sent_at = ${mail ? now.toISOString() : r.last_sent_at}
           WHERE id = ${r.id} AND next_run_at <= ${now.toISOString()} RETURNING id`);
         if (!mine || !mail) return;
-        const query = mail.query ?? r.query;
-        const link = `/${r.object}/views/${r.view}${query ? `?${query}` : ''}`;
-        await tx.query(sql`INSERT INTO sd_core.outbox
-          (id, tenant_id, channel, recipient, subject, body, html, link, lang, file, file_name)
-          VALUES (${uuidv7()}, ${r.tenant_id}, 'email', ${r.email}, ${mail.subject}, ${mail.text},
-            ${mail.html}, ${link}, ${r.lang}, ${mail.file?.content ?? null},
-            ${mail.file?.name ?? null})`);
+        await queueMail(tx, r.tenant_id, r, mail);
         queued++;
       });
     } catch (e) {

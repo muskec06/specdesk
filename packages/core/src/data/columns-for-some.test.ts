@@ -3,6 +3,7 @@
 import { loadSpec, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { testDb } from '../db/testing.js';
+import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
@@ -13,6 +14,11 @@ import { createProposals } from './proposals.js';
 import { createRecordService, type Ctx, type Doc } from './records.js';
 import { createTimeline } from './timeline.js';
 
+const RATE = `object: rate
+title_field: name
+fields: { name: { type: text, required: true }, wage: { type: decimal, scale: 2, read: [boss] } }
+permissions: { boss: all, foreman: all }
+`;
 const SHEET = `object: sheet
 title_field: name
 fields:
@@ -28,6 +34,11 @@ fields:
       paid_at: { type: datetime, read: [boss] }
       cost: { type: decimal, scale: 2, computed: hours * wage, read: [boss] }
       rank: { type: text, write: [boss] }
+      rate: { type: link, to: rate }
+      fee: { type: decimal, scale: 2, fetch: rate.wage, read: [boss] }
+      base: { type: link, to: rate, read: [boss] }
+      code: { type: text, read: [boss] }
+      auto: { type: text, readonly: true }
   cost: { type: decimal, scale: 2, computed: "sum(lines.cost)", read: [boss] }
 workflow:
   field: state
@@ -75,6 +86,7 @@ beforeAll(async () => {
   const r = loadSpec([
     { path: 'app.yaml', text: 'app: days\nroles: [boss, foreman]\n' },
     { path: 'objects/sheet.yaml', text: SHEET },
+    { path: 'objects/rate.yaml', text: RATE },
     { path: 'views/sheet.yaml', text: VIEWS },
   ]);
   expect(r.diagnostics).toEqual([]);
@@ -95,13 +107,15 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 it('gives the app without them', () => {
-  const def = modelFor(model, ['foreman']).objects[0]!;
+  const def = modelFor(model, ['foreman']).objects.find((o) => o.name === 'sheet')!;
   const t = def.fields.find((f) => f.name === 'lines')!;
   expect(t.fields!.map((f) => `${f.name}${f.readonly ? ' (ro)' : ''}`)).toEqual([
     'worker',
     'hours',
     'on',
     'rank (ro)',
+    'rate',
+    'auto (ro)',
   ]);
   const views = modelFor(model, ['foreman']).views!;
   expect(views.map((v) => v.name)).toEqual(['hours', 'paper']);
@@ -260,4 +274,98 @@ it('takes them along into a correction', async () => {
     ['Ada', 30, 30, 'A'],
     ['Bo', 20, 20, 'B'],
   ]);
+});
+
+it('keeps them when a proposal of somebody who does not see them is approved', async () => {
+  const s = svc();
+  const p = createProposals(db, model, {
+    records: (tx: Db) => createRecordService(tx, model),
+  } as never);
+  const d = await sheet();
+  const own = lines((await s.get(foreman, 'sheet', d.id))!);
+  const values = {
+    lines: [
+      { id: own[1]!['id'], worker: 'Bo', hours: '9' },
+      { worker: 'Ada', hours: '8', on: '2026-10-01' },
+    ],
+  };
+  const made = await p.propose(foreman, {
+    object: 'sheet',
+    operation: 'update',
+    id: d.id,
+    version: 1,
+    values,
+    reason: 'r',
+  });
+  await p.approve(boss, made.id);
+  expect(await wages(d.id)).toEqual([
+    ['Bo', 20, 180, 'B'],
+    ['Ada', 30, 240, 'A'],
+  ]);
+});
+
+it('fetches again what came over a link that changed', async () => {
+  const s = svc();
+  const rate = (name: string, wage: string) => s.insert(boss, 'rate', { name, wage });
+  const [a, b] = [await rate('A', '30'), await rate('B', '20')];
+  const d = await s.insert(foreman, 'sheet', { name: 'F', lines: [{ worker: 'X', rate: a.id }] });
+  const [row] = lines((await s.get(foreman, 'sheet', d.id))!);
+  await s.update(foreman, 'sheet', d.id, {
+    lines: [{ id: String(row!['id']).toUpperCase(), worker: 'X', rate: b.id }],
+    version: 1,
+  });
+  const fee = async () => Number(lines((await s.get(boss, 'sheet', d.id))!)[0]!['fee']);
+  expect(await fee()).toBe(20);
+  // One the boss wrote himself stays while the link does.
+  await s.update(boss, 'sheet', d.id, {
+    lines: [{ id: row!['id'], worker: 'X', rate: b.id, fee: '25' }],
+    version: 2,
+  });
+  await s.update(foreman, 'sheet', d.id, {
+    lines: [{ id: row!['id'], worker: 'Y', rate: b.id }],
+    version: 3,
+  });
+  expect(await fee()).toBe(25);
+});
+
+it('leaves alone what does not fit any more, and what code wrote', async () => {
+  const s = svc();
+  const base = await s.insert(boss, 'rate', { name: 'Old', wage: '1' });
+  const d = await s.insert(boss, 'sheet', {
+    name: 'K',
+    lines: [{ worker: 'X', base: base.id, code: 'abc' }],
+  });
+  await db.query(sql`UPDATE app_days.sheet__lines SET auto = 'by code' WHERE parent_id = ${d.id}`);
+  await s.remove(boss, 'rate', base.id);
+  const stricter = structuredClone(model);
+  const table = stricter.objects
+    .find((o) => o.name === 'sheet')!
+    .fields.find((f) => f.name === 'lines')!;
+  table.fields!.find((f) => f.name === 'code')!.pattern = '[0-9]+';
+  const [row] = lines((await s.get(foreman, 'sheet', d.id))!);
+  await createRecordService(db, stricter).update(foreman, 'sheet', d.id, {
+    lines: [{ id: row!['id'], worker: 'Y' }],
+    version: 1,
+  });
+  expect(lines((await s.get(boss, 'sheet', d.id))!)).toMatchObject([
+    { worker: 'Y', base: base.id, code: 'abc', auto: 'by code' },
+  ]);
+});
+
+it('says only to administrators what the history holds of fields that have gone', async () => {
+  const s = svc();
+  const d = await s.insert(boss, 'sheet', { name: 'G', note: 'secret' });
+  await s.update(boss, 'sheet', d.id, { note: 'other', version: 1 });
+  const less = structuredClone(model);
+  const def = less.objects.find((o) => o.name === 'sheet')!;
+  def.fields = def.fields.filter((f) => f.name !== 'note');
+  def.permissions = { ...def.permissions, admin: def.permissions!['boss']! } as never;
+  const admin: Ctx = { ...boss, roles: ['admin'] };
+  const both = async (ctx: Ctx) =>
+    JSON.stringify([
+      await createRecordService(db, less).history(ctx, 'sheet', d.id),
+      (await createTimeline(db, less).record(ctx, 'sheet', d.id)).data,
+    ]);
+  expect(await both(boss)).not.toMatch(/secret|other/);
+  expect((await both(admin)).match(/"note":\["secret","other"\]/g)).toHaveLength(2);
 });

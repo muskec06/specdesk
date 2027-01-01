@@ -13,6 +13,7 @@ import {
   createReportMails,
   createSavedFilters,
   DataError,
+  dayOf,
   ensurePlatformSchema,
   formatQueryIssue,
   parseQuery,
@@ -27,6 +28,7 @@ import {
   type SavedFilter,
 } from '@specdesk/core';
 import { can, formatDiagnostic, loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
+import { reportBuilder } from './report-mails.js';
 import { actingUser } from './acting-user.js';
 import { oneLine, plainLines } from './email-text.js';
 import type { CliResult } from './index.js';
@@ -38,7 +40,7 @@ export const SAVED_USAGE = [
   '         "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it',
   '         "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email',
   '         "/<object>/views/<calendar>?<filter>"   an address for other calendar programs, shown once',
-  '         --remove <id>',
+  '         --show <id>   a report email as on its next day, with the numbers of today; --remove <id>',
 ];
 
 const usage = (message: string): CliResult => ({
@@ -91,6 +93,7 @@ export async function savedCommand(
         attach: { type: 'string' },
         'skip-empty': { type: 'boolean' },
         remove: { type: 'string' },
+        show: { type: 'string' },
       },
     });
   } catch (e) {
@@ -109,7 +112,8 @@ export async function savedCommand(
     return usage(`'${address!}' is no address like "/rent?status=open" or "/rent/views/arrears"`);
   const list = [v.name, v.shared, v.default, v.columns].some((x) => x !== undefined);
   const mail = [v.every, v.attach, v['skip-empty']].some((x) => x !== undefined);
-  if (v.remove !== undefined && (at || list || mail)) return usage('--remove <id> goes alone');
+  if ((v.remove ?? v.show) !== undefined && (at || list || mail || (v.remove && v.show)))
+    return usage('--remove <id> and --show <id> go alone');
   if (!at && (list || mail)) return usage('say the address first: "/<object>?<filter>"');
   if (at && at[2] === undefined && v.name === undefined) return usage('a saved list needs --name');
   if (at?.[2] === undefined ? mail : list)
@@ -137,6 +141,7 @@ export async function savedCommand(
     await ensurePlatformSchema(db);
     const ctx = await actingUser(createPlatform(db), v.user, v.tenant);
     if (typeof ctx === 'string') return fail(ctx);
+    if (v.show !== undefined) return await show(db, model, dir, ctx, v.show);
     if (v.remove !== undefined) return await remove(db, model, ctx, v.remove);
     if (!at) return await all(db, model, ctx);
     const [, object, view, query = ''] = at;
@@ -187,6 +192,37 @@ async function all(db: Db, model: SpecModel, ctx: Ctx): Promise<CliResult> {
       `${c.id} calendar ${asked(`/${c.object}/views/${c.view}`, c.query)}; ${c.last_read_at ? `last asked for ${new Date(c.last_read_at).toISOString()}` : 'nobody asked for it yet'}`,
     );
   return done(...(lines.length ? lines : ['nothing saved']));
+}
+
+/** The email of a report as on its next day, with the numbers of today. */
+async function show(
+  db: Db,
+  model: SpecModel,
+  dir: string,
+  ctx: Ctx,
+  id: string,
+): Promise<CliResult> {
+  const m = (await createReportMails(db, model.app).list(ctx)).find((x) => x.id === id);
+  if (!m)
+    return fail(
+      `${id} PL036 no report email of this person\n  hint: data saved <dir> --user <email> lists the ids`,
+    );
+  const built = await reportBuilder(db, () => model, dir)(
+    ctx,
+    m,
+    ctx.lang ?? null,
+    dayOf(m, new Date()),
+  );
+  if ('problem' in built) return fail(`${m.object}.${m.view} not sent: ${oneLine(built.problem)}`);
+  const more = [
+    ...(built.file ? [`with ${built.file.name}`] : []),
+    ...(built.empty ? [m.skip_empty ? 'empty: it would not go out' : 'empty'] : []),
+  ];
+  return done(
+    `Subject: ${oneLine(built.subject)}${more.length ? `  (${more.join('; ')})` : ''}`,
+    '',
+    built.text,
+  );
 }
 
 /** An id is of one of the three; only what is the person's own goes. */
@@ -247,7 +283,7 @@ async function ofView(
       ...(v.attach ? { format: v.attach as ReportFormat } : {}),
     });
     return done(
-      `saved ${m.id} email every ${m.every}, next ${new Date(m.next_run_at).toISOString()}`,
+      `saved ${m.id} email every ${m.every}, next ${new Date(m.next_run_at).toISOString()}; to see it: data saved <dir> --show ${m.id} --user <email>`,
       ...(env['SMTP_URL'] ? [] : ['the server sends it when it has a mail server (SMTP_URL)']),
     );
   }

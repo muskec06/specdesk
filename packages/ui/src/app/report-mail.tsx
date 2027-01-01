@@ -53,7 +53,8 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
     mutationFn: (id: string) => source.removeReportMail!(id),
     onSuccess: done,
   });
-  const error = save.error ?? remove.error ?? q.error;
+  const send = useMutation({ mutationFn: (id: string) => source.sendReportMail!(id) });
+  const error = save.error ?? remove.error ?? send.error ?? q.error;
   const day = (iso: string) =>
     formatValue(DAY, localDate(new Date(iso), model.app.timezone), { lang });
 
@@ -69,6 +70,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
           setDraft({});
           save.reset();
           remove.reset();
+          send.reset();
         }}
         title={t('reportMail.title', lang)}
         description={t(p.query ? 'reportMail.textFiltered' : 'reportMail.text', lang)}
@@ -131,6 +133,13 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
               {sayProblem(error, lang, model)}
             </p>
           ) : null}
+          {send.data ? (
+            <p role="status" className={send.data.problem ? 'text-danger' : 'text-success'}>
+              {send.data.problem
+                ? t('reportMail.problem', lang, { why: send.data.problem })
+                : t('reportMail.sent', lang)}
+            </p>
+          ) : null}
           {q.data?.length ? (
             <section aria-label={t('reportMail.mine', lang)}>
               <h3 className="font-medium">{t('reportMail.mine', lang)}</h3>
@@ -160,6 +169,17 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
                         </p>
                       ) : null}
                     </div>
+                    {source.sendReportMail ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        loading={send.isPending && send.variables === m.id}
+                        aria-label={`${t('reportMail.now', lang)}: ${titleOf(model, m, lang)}`}
+                        onClick={() => send.mutate(m.id)}
+                      >
+                        {t('reportMail.now', lang)}
+                      </Button>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="ghost"

@@ -57,7 +57,13 @@ export async function valueText(
       if (v === null || v === undefined || v === '') return '—';
       if (f?.type === 'table')
         return t('activity.rows', o.lang, { n: String(Array.isArray(v) ? v.length : v) });
-      return (f ? formatValue(withOld(f, v, old), v, fmt, record) : String(v)) || '—';
+      return (
+        (f
+          ? formatValue(withOld(f, v, old), v, fmt, record)
+          : typeof v === 'object'
+            ? JSON.stringify(v)
+            : String(v)) || '—'
+      );
     },
     /** What changed in the rows of a table; undefined for other fields. */
     lines: (

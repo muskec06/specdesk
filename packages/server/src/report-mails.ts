@@ -3,6 +3,7 @@
 import {
   REPORT_EVERY,
   REPORT_FORMATS,
+  type BuildReport,
   type Ctx,
   type ReportEvery,
   type ReportFormat,
@@ -18,6 +19,8 @@ export function reportMailRoutes(
   mails: ReportMails,
   /** Runs the report for the caller, so that a wrong one is refused at once. */
   run: (ctx: Ctx, object: string, view: string, query: URLSearchParams) => Promise<unknown>,
+  /** Makes the email; without it nobody sends one now. */
+  build?: BuildReport,
 ): void {
   /** A leaked key must not set up emails that go on after it is revoked. */
   const person = (req: FastifyRequest): Ctx => {
@@ -53,6 +56,10 @@ export function reportMailRoutes(
     await run(ctx, input.object, input.view, new URLSearchParams(input.query));
     return { data: await mails.save(ctx, input) };
   });
+  if (build)
+    api.post<{ Params: { id: string } }>('/_report_mails/:id/_send', async (req) => ({
+      data: await mails.sendNow(person(req), req.params.id, build),
+    }));
   api.delete<{ Params: { id: string } }>('/_report_mails/:id', async (req, reply) => {
     await mails.remove(person(req), req.params.id);
     return reply.code(204).send();

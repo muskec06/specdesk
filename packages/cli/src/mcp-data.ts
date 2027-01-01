@@ -133,7 +133,15 @@ export function recordText(model: SpecModel, object: string, doc: Record<string,
   const lines = [`${head} ${fieldsLine(o.fields, doc)}`.trim()];
   for (const t of o.fields.filter((f) => f.type === 'table')) {
     const rows = Array.isArray(doc[t.name]) ? (doc[t.name] as Record<string, unknown>[]) : [];
-    rows.forEach((r, i) => lines.push(`  ${t.name}[${i}] ${fieldsLine(t.fields ?? [], r)}`));
+    // Whoever does not see all of a row sends its id back, or what they do not see is lost.
+    const ids = t.fields?.some(
+      (c) => c.read ?? c.write ?? (c.readonly && c.computed === undefined && c.fetch === undefined),
+    );
+    rows.forEach((r, i) =>
+      lines.push(
+        `  ${t.name}[${i}] ${ids ? `id=${show(r['id'])} ` : ''}${fieldsLine(t.fields ?? [], r)}`,
+      ),
+    );
   }
   return lines.join('\n');
 }

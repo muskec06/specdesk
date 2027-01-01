@@ -10,11 +10,19 @@ import {
 } from '@specdesk/spec';
 import { ident, sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
-import { readAudit, type AuditEntry } from './audit.js';
+import { readAudit, withoutGone, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { oldNames } from './old-names.js';
 import { seesHistory } from './permissions.js';
-import { createRecordBase, guard, missingOrConflict, physicalOf, visible } from './record-base.js';
+import {
+  createRecordBase,
+  guard,
+  leaveKept,
+  missingOrConflict,
+  physicalOf,
+  visible,
+  type Kept,
+} from './record-base.js';
 import { createHookRuns } from './record-hooks.js';
 import { createLinks } from './record-links.js';
 import { createLists } from './record-lists.js';
@@ -169,13 +177,13 @@ export function createRecordService(
       const { version, ...rest } = patch;
       const denied = fieldIssues(ctx, o.def, rest);
       const keyed = await resolveKeys(ctx, object, o.def, rest);
-      const check = (input: Input, more: FieldIssue[], kept?: ReadonlySet<string>) => {
+      const check = (input: Input, more: FieldIssue[], kept?: Kept) => {
         const checked = validateRecord(o.def, input, 'update', opts);
+        if (kept) leaveKept(checked, kept);
         // A key that did not resolve reports itself, not as a wrong id.
         const keyTargets = new Set(keyed.issues.map((i) => i.target));
         checked.issues = [
-          // What they cannot set is there already, and not theirs to mend.
-          ...checked.issues.filter((i) => !keyTargets.has(i.target) && !kept?.has(i.target)),
+          ...checked.issues.filter((i) => !keyTargets.has(i.target)),
           ...keyed.issues,
           ...denied,
           ...more,
@@ -216,7 +224,7 @@ export function createRecordService(
       });
     },
 
-    async remove(ctx, object, id, version) {
+    async remove(ctx, object, id, version, { unlock } = {}) {
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'delete'));
       checkId(object, id);
@@ -235,7 +243,7 @@ export function createRecordService(
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
-        refuseLocked(ctx, o, done[0]!);
+        if (!unlock) refuseLocked(ctx, o, done[0]!);
         await recounts(tx, ctx, object, done[0], undefined);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         // The record this one corrected counts again.
@@ -288,7 +296,15 @@ export function createRecordService(
         const names = await oldNames(db, app, o.def, list);
         return list.map((e, i) => (names[i] ? { ...e, names: names[i] } : e));
       };
-      const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
+      const found = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
+      const all = found.flatMap((e) => {
+        const left = withoutGone(o.def, ctx.roles, e.changes);
+        // Another object: it had columns that have gone.
+        const changes = left === e.changes ? left : seenLines(o.def, left);
+        // Nothing but a field that has gone.
+        const none = e.action === 'update' && !Object.keys(changes).length;
+        return none && Object.keys(e.changes).length ? [] : [{ ...e, changes }];
+      });
       if (await seesHistory(db, o.def, ctx, row)) {
         if (!seesLess(o.def, ctx.roles)) return named(all);
         const seen = seenBy(ctx, o.def);

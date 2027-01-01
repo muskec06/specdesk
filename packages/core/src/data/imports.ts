@@ -192,7 +192,8 @@ export function createImports(db: Db, model: SpecModel, service: (tx: Db) => Rec
             // One that somebody deleted by hand is not in the way.
             if (later.get(record) !== 'delete')
               await each(record, async (version) => {
-                await svc.remove(under, object, record, version);
+                // Nobody touched it since: a state that locks it came with the file too.
+                await svc.remove(under, object, record, version, { unlock: true });
                 result.deleted++;
               });
           if (result.problems.length) throw new Rollback();

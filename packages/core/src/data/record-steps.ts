@@ -27,7 +27,7 @@ import { ruleTitle } from './notices.js';
 import { checkLimits } from './permissions.js';
 import { memberView } from './record-access.js';
 import type { RecordBase } from './record-base.js';
-import { missingOrConflict } from './record-base.js';
+import { leaveKept, missingOrConflict } from './record-base.js';
 import type { RecordHooks } from './record-hooks.js';
 import type { RecordLinks } from './record-links.js';
 import { someRows } from './record-lists.js';
@@ -304,9 +304,10 @@ export function createSteps(
           'insert',
           aopts.now ? { now: aopts.now } : {},
         );
+        leaveKept(checked, rows.kept);
         const keyTargets = new Set(keyed.issues.map((i) => i.target));
         checked.issues = [
-          ...checked.issues.filter((i) => !keyTargets.has(i.target) && !rows.kept.has(i.target)),
+          ...checked.issues.filter((i) => !keyTargets.has(i.target)),
           ...keyed.issues,
           ...denied,
           ...rows.issues,

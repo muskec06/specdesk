@@ -58,6 +58,102 @@ export function visible(row: Row, extra: readonly string[] = []): Row {
 
 /** A column nobody gives a value for. */
 const setByApp = (c: Field): boolean => c.readonly || c.computed !== undefined;
+/** One that code gave a value: nobody sends it along, and it would be lost. */
+const setByCode = (c: Field): boolean =>
+  c.readonly && c.computed === undefined && c.fetch === undefined && c.rollup === undefined;
+
+const plain = (v: unknown): string =>
+  v === null || v === undefined || v === '' ? '' : v instanceof Date ? v.toISOString() : String(v);
+/** Whether a caller's value of a column is the stored one, however it is written. */
+export const alike = (c: Field, a: unknown, b: unknown): boolean =>
+  plain(a) === plain(b) ||
+  (/^(int|decimal|money)$/.test(c.type) &&
+    plain(a) !== '' &&
+    plain(b) !== '' &&
+    Number(a) === Number(b)) ||
+  (Array.isArray(a) && JSON.stringify(a) === JSON.stringify(b));
+/** A stored value as a caller writes it. */
+const written = (c: Field, v: unknown): unknown => {
+  const iso = v instanceof Date ? v.toISOString() : undefined;
+  return iso === undefined ? (v ?? null) : c.type === 'date' ? iso.slice(0, 10) : iso;
+};
+/** The id a row was sent with; none when it is empty. */
+export const rowId = (r: Row): string | undefined =>
+  typeof r['id'] === 'string' && r['id'] !== '' ? r['id'].toLowerCase() : undefined;
+/** A copy through a link that now leads elsewhere is fetched again, not taken along. */
+const followed = (c: Field, fields: readonly Field[], was: Row, now: Row): boolean => {
+  const link = c.fetch?.split('.')[0];
+  const f = link === undefined ? undefined : fields.find((x) => x.name === link);
+  return f !== undefined && !alike(f, was[f.name], now[f.name]);
+};
+
+/**
+ * The values of a proposal with what its rows leave out as the record has it: who decides sees
+ * what is listed, and the proposer may not have seen the rest (faz-44/03).
+ */
+export function withLeftOut(def: ObjectDef, values: Input, doc: Doc): Input {
+  const out: Input = { ...values };
+  for (const f of def.fields) {
+    const given = values[f.name];
+    if (!f.fields || !Array.isArray(given) || !Array.isArray(doc[f.name])) continue;
+    const left = [...(doc[f.name] as Row[])];
+    const take = (fits: (x: Row) => boolean) => {
+      const i = left.findIndex(fits);
+      return i < 0 ? undefined : left.splice(i, 1)[0];
+    };
+    const rows = (given as unknown[]).map((r) =>
+      typeof r === 'object' && r !== null ? (r as Row) : {},
+    );
+    const own = rows.map((r) =>
+      rowId(r) === undefined ? undefined : take((x) => x['id'] === rowId(r)),
+    );
+    out[f.name] = rows.map((r, i) => {
+      const told = f.fields!.filter((c) => Object.hasOwn(r, c.name));
+      const was =
+        own[i] ??
+        (rowId(r) === undefined && told.length
+          ? take((x) => told.every((c) => alike(c, x[c.name], r[c.name])))
+          : undefined);
+      if (!was) return r;
+      const row: Row = { ...r };
+      const rest = f.fields!.filter((c) => !told.includes(c) && !setByApp(c));
+      const now = { ...was, ...r };
+      for (const c of rest)
+        if (Object.hasOwn(was, c.name) && !followed(c, f.fields!, was, now))
+          row[c.name] = written(c, was[c.name]);
+      return row;
+    });
+  }
+  return out;
+}
+
+/** What `wholeRows` took from the stored rows, by the target of its issues. */
+export type Kept = Map<string, { field: string; row: number; column: string; value: unknown }>;
+
+/**
+ * What the caller cannot set is there already and not theirs to mend: no issue and no look at
+ * its link, and a value that does not fit any more stays.
+ */
+export function leaveKept(
+  checked: {
+    issues: FieldIssue[];
+    values: Record<string, unknown>;
+    links: { target: string }[];
+  },
+  kept: Kept,
+): void {
+  if (!kept.size) return;
+  checked.issues = checked.issues.filter(({ target }) => {
+    const k = kept.get(target.replace(/(\.\w+)\[\d+\]$/, '$1'));
+    if (!k) return true;
+    const rows = checked.values[k.field];
+    const row = Array.isArray(rows) ? (rows[k.row] as Row | undefined) : undefined;
+    if (row) row[k.column] = k.value;
+    return false;
+  });
+  const links = checked.links.filter((l) => !kept.has(l.target));
+  checked.links.splice(0, checked.links.length, ...links);
+}
 
 export const unseen =
   (ctx: Ctx, def: ObjectDef) =>
@@ -320,7 +416,7 @@ export function createRecordBase(
     def.fields.filter(
       (f) =>
         Array.isArray(input[f.name]) &&
-        f.fields?.some((c) => !mayWriteField(c, ctx.roles) && !setByApp(c)),
+        f.fields?.some((c) => setByCode(c) || (!mayWriteField(c, ctx.roles) && !setByApp(c))),
     );
 
   /**
@@ -333,10 +429,10 @@ export function createRecordBase(
     def: ObjectDef,
     input: Input,
     before: Doc | undefined,
-  ): { input: Input; issues: FieldIssue[]; kept: Set<string> } {
+  ): { input: Input; issues: FieldIssue[]; kept: Kept } {
     const out: Input = { ...input };
     const issues: FieldIssue[] = [];
-    const kept = new Set<string>();
+    const kept: Kept = new Map();
     for (const f of partRows(ctx, def, input)) {
       const closed = f.fields!.filter((c) => !mayWriteField(c, ctx.roles) && !setByApp(c));
       const open = f.fields!.filter((c) => !closed.includes(c) && !setByApp(c));
@@ -355,28 +451,21 @@ export function createRecordBase(
       );
       // Those with an id first: another row may look the same.
       const own = given.map((r) =>
-        r['id'] === undefined ? undefined : take((x) => x['id'] === r['id']),
+        rowId(r) === undefined ? undefined : take((x) => x['id'] === rowId(r)),
       );
-      const text = (v: unknown) =>
-        v === null || v === undefined || v === ''
-          ? ''
-          : v instanceof Date
-            ? v.toISOString()
-            : String(v);
-      const alike = (c: Field, a: unknown, b: unknown) =>
-        text(a) === text(b) ||
-        (/^(int|decimal|money)$/.test(c.type) &&
-          text(a) !== '' &&
-          text(b) !== '' &&
-          Number(a) === Number(b)) ||
-        (Array.isArray(a) && JSON.stringify(a) === JSON.stringify(b));
       out[f.name] = given.map((r, i) => {
         const was =
           own[i] ??
-          (r['id'] === undefined
+          (rowId(r) === undefined
             ? take((x) => open.every((c) => alike(c, x[c.name], r[c.name])))
             : undefined);
         const row: Row = { ...r };
+        const keep = (c: Field, from: Row) => {
+          const value = written(c, from[c.name]);
+          row[c.name] = value;
+          const target = `${def.name}.${f.name}[${i}].${c.name}`;
+          kept.set(target, { field: f.name, row: i, column: c.name, value });
+        };
         for (const c of closed) {
           const target = `${def.name}.${f.name}[${i}].${c.name}`;
           if (Object.hasOwn(r, c.name)) {
@@ -388,12 +477,11 @@ export function createRecordBase(
               });
             Reflect.deleteProperty(row, c.name);
           }
-          if (!was) continue;
-          const v = was.bare[c.name] ?? null;
-          const iso = v instanceof Date ? v.toISOString() : undefined;
-          row[c.name] = iso === undefined ? v : c.type === 'date' ? iso.slice(0, 10) : iso;
-          kept.add(target);
+          if (was && !followed(c, f.fields!, was.full, r)) keep(c, was.bare);
         }
+        for (const c of f.fields!.filter(setByCode))
+          if (was && (!Object.hasOwn(r, c.name) || alike(c, was.full[c.name], r[c.name])))
+            keep(c, was.full);
         return row;
       });
     }

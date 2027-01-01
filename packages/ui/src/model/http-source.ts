@@ -578,6 +578,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async removeReportMail(id) {
       await call('DELETE', `/_report_mails/${enc(id)}`);
     },
+    sendReportMail: async (id) =>
+      (await call<{ data: { problem?: string } }>('POST', `/_report_mails/${enc(id)}/_send`, {}))
+        .data,
     repeats: async (object) =>
       (await call<{ data: RepeatItem[] }>('GET', `/${enc(object)}/_repeats`)).data,
     repeat: async (object, id) =>

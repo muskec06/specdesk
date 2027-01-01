@@ -83,3 +83,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-402 | 2027-01-01 | faz-44/03 | `read` and `write` roles on columns of a table. Rows are saved whole: a column somebody may not set stays as stored, the row known by its id, else by being the same in all the caller may set; a fetched one follows its link. An approved proposal leaves what its rows do not mention. History of fields that have gone: administrators only | Refusing the save would close tables to whoever lacks one column; nobody knows any more who could read a field that has gone |

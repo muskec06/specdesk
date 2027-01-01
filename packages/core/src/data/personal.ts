@@ -8,7 +8,7 @@
 import { personalFields, type PersonalField, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
-import { lineSides, writeAudit } from './audit.js';
+import { knownKeys, lineSides, writeAudit } from './audit.js';
 import { recordTitle } from './record-access.js';
 import { physicalOf, type Doc } from './records.js';
 import { isUuid } from './uuid.js';
@@ -122,7 +122,8 @@ export function createPersonalData(db: Db, model: SpecModel) {
                 .map((m) => holds(sql`c.${ident(m.row!)}::text`, like)),
             )}))`);
         const inRecord = own.length ? sql`(${any(own)})` : sql`false`;
-        // Old values of the marked fields; other changes may name somebody by chance.
+        // Old values of the marked fields, and of fields that have gone: nobody knows any more
+        // whether those were marked. Other changes may name somebody by chance.
         const keys = personalKeys(def);
         const rows = await db.query<
           Doc & {
@@ -137,8 +138,11 @@ export function createPersonalData(db: Db, model: SpecModel) {
           SELECT * FROM (SELECT d.*, d.deleted_at IS NOT NULL AS p_deleted,
             ${inRecord} AS p_record,
             d.id IN (SELECT a.record_id FROM sd_core.audit a, jsonb_each(a.changes) e
-              WHERE ${of} AND jsonb_exists_any(a.changes, ${personalKeys(def, false)}::text[])
-                AND e.key = ANY(${personalKeys(def, false)}::text[]) AND ${holds(sql`e.value::text`, like)})
+              WHERE ${of} AND (jsonb_exists_any(a.changes, ${personalKeys(def, false)}::text[])
+                  OR a.changes - ${knownKeys(def)}::text[] <> '{}')
+                AND (e.key = ANY(${personalKeys(def, false)}::text[])
+                  OR NOT e.key = ANY(${knownKeys(def)}::text[]))
+                AND ${holds(sql`e.value::text`, like)})
               OR d.id IN (SELECT a.record_id
                 FROM sd_core.audit a, jsonb_each(a.changes) e, ${lineSides(sql`e.value`)}
                 WHERE ${of} AND a.action <> 'erase' AND ${inLines(

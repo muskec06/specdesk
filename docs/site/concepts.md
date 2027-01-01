@@ -918,7 +918,7 @@ is approved or asked; hooks on saving do run. What every step into a state requi
   another file is refused with its cell. 15 MB and 100 000 rows at most.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON
   `{ csv, columns: { "Shelf": null, "What": "item_name" }, values: { "unit": { "boxes": "pcs" } } }`;
-  `?dry_run=true` only checks. A record that is as the file says already is not written, and counted as unchanged. An Excel file goes into `xlsx` as base64 in place of `csv`.
+  `?dry_run=true`, `?under_way=true` only checks. A record that is as the file says already is not written, and counted as unchanged. An Excel file goes into `xlsx` as base64 in place of `csv`.
 - The window lists the earlier imports of the object, and "Take back" undoes one as a whole: what it added
   is deleted (and can be restored), what it updated gets its values from before. Rights and hooks hold as
   for a form. If a record was changed since, nothing is written and the record is named. Over the API:

@@ -73,6 +73,7 @@ beforeAll(async () => {
     model,
     emailOutbox: true,
     reportFile: reportFile(() => model, '.'),
+    reportEmail: reportBuilder(db, () => model, '.'),
     logLevel: 'silent',
   });
   for (const who of ['boss', 'rep']) {
@@ -319,6 +320,18 @@ it('lists, changes and stops one over the API', async () => {
   expect((await call('DELETE', `/_report_mails/${id}`, tokens['rep'])).statusCode).toBe(404);
   const key = await call('POST', '/_auth/keys', tokens['boss'], { name: 'k' });
   const secret = (key.json() as { data: { token: string } }).data.token;
+  // To look at now: the next day stays, and a second click sends no second one.
+  const now = async (token: string) => await call('POST', `/_report_mails/${id}/_send`, token);
+  expect([(await now(tokens['rep']!)).statusCode, (await now(secret)).statusCode]).toEqual([
+    404, 403,
+  ]);
+  await sent();
+  const before = (await list('boss'))[0] as { next_run_at: string };
+  for (let i = 0; i < 2; i++) expect((await now(tokens['boss']!)).json()).toEqual({ data: {} });
+  expect((await sent()).map((m) => [m.to, m.subject])).toEqual([
+    ['boss@x.io', 'By region · Sales'],
+  ]);
+  expect(await list('boss')).toMatchObject([{ next_run_at: before.next_run_at }]);
   expect((await call('POST', '/_report_mails', secret, daily)).statusCode).toBe(403);
   expect((await call('DELETE', `/_report_mails/${id}`, tokens['boss'])).statusCode).toBe(204);
   for (let i = 0; i < 20; i++) await mails().save(boss, { ...daily, query: `amount=${i}` });

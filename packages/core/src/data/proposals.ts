@@ -23,6 +23,7 @@ import { checkLimits, demand, seesHistory, withinLimits } from './permissions.js
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
 import { proposedMessage, type Sendings } from '../notify/sendings.js';
+import { withLeftOut } from './record-base.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { checkInput, validateRecord } from './validate.js';
@@ -445,6 +446,11 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         const r = await openOne(tx, ctx, id);
         const actx: Ctx = { ...ctx, proposal: r.id };
         const records = services.records(tx);
+        const doc =
+          r.record_id && ['update', 'transition', 'amend'].includes(r.operation)
+            ? await records.get(actx, r.object, r.record_id)
+            : undefined;
+        const values = doc ? withLeftOut(objectOf(r.object), r.values, doc) : r.values;
         let record: Doc | undefined;
         let comment: Comment | undefined;
         try {
@@ -454,7 +460,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
               break;
             case 'update':
               record = await records.update(actx, r.object, r.record_id!, {
-                ...r.values,
+                ...values,
                 version: r.base_version!,
               });
               break;
@@ -465,7 +471,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
                 r.record_id!,
                 r.transition!,
                 r.base_version ?? undefined,
-                { values: r.values },
+                { values },
               );
               break;
             case 'amend':
@@ -474,7 +480,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
                 r.object,
                 r.record_id!,
                 r.base_version ?? undefined,
-                { values: r.values },
+                { values },
               );
               break;
             case 'comment':

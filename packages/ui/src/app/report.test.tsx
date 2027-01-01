@@ -93,11 +93,16 @@ describe('reports by email (faz-21/03)', () => {
     await within(mine).findByText(/On the first of every month/);
     expect((await source.reportMails!())[0]).toMatchObject({ attach: true, format: 'pdf' });
     expect(within(mine).getAllByRole('listitem')).toHaveLength(1);
+    await userEvent.click(
+      within(mine).getByRole('button', { name: 'Send now: Spend by supplier' }),
+    );
+    await within(box).findByText(/^On its way to you/);
     await userEvent.click(within(mine).getByRole('button', { name: 'Stop Spend by supplier' }));
     await waitFor(() => expect(within(box).queryByRole('region')).toBeNull());
     expect(source.writes).toEqual([
       'email purchase_order.spend?supplier=s1 day',
       'email purchase_order.spend?supplier=s1 month',
+      'email now m1',
       'no email m1',
     ]);
   });
