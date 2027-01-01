@@ -161,11 +161,16 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   each object whole or not at all; a row that was moved before is not moved again
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
+       specdesk data saved <dir> [<address>] --user <email> [--pglite <path>]   (without an address: what the person has)
+         "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it
+         "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email
+         "/<object>/views/<calendar>?<filter>"   an address for other calendar programs, shown once
+         --remove <id>
        specdesk data insert <dir> <object> --values <json> --user <email>
        specdesk data update <dir> <object> <record> --values <json> --user <email>
        specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
        specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)
-  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027
+  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027, an amount as 1.250,50
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
@@ -193,6 +198,7 @@ usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>] [--at <time>] [
   run reminders | run watches: who would hear what, in their language; --apply tells them
   --at <2026-10-05T07:00>: as if it were then; tried and taken back, as with --dry-run (kept with --apply, --pglite only)
   --since <2026-12-01>: reminders, also those since that day that came too late to go by themselves
+  --only <object>[.<rule>], --tenant <id>: reminders of one object or rule, of one organisation
 ```
 
 ## mcp

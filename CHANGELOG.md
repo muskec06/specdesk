@@ -45,6 +45,10 @@ Phase 43 (moving in and moving on):
   `jobs run <dir> reminders --since <day> --apply` sends them, each once.
 - `lang` in `emails` names a field that says the language of somebody who is no member. `admin outbox` also shows automatic emails that wait.
 - `specdesk data saved`: saved lists, reports by email and calendar addresses by command, with the rights of `--user`.
+- `data` reads `1.250,50` and `10,5` as numbers and asks what `1.250` is; before, it was 1.25 without a word. The preview of an email is in the language it goes
+  out in.
+- Security review of the phase: two runs of the reminders at once sent a dated email twice; the refusal of a limit told its numbers through a hook to somebody who may
+  not read them. Both are mended.
 
 Phase 42 (what the clinic missed):
 

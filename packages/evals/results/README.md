@@ -1043,3 +1043,28 @@ start and end, the monthly rent, the fee. Left open:
 
 These are steps 01 to 03 of phase 43. Mended after it: names of people in calendar addresses, the end of an entry over midnight, the notes of
 `serve` about emails and the clock of jobs, how the address of a week or a day is written.
+
+## 2027-01-01 — Moving in and moving on (faz-43/05)
+
+File: `2027-01-01-subagent-moving-in.jsonl`; `seconds` has the wait before scoring in it, both tasks took 99 together.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, pass | 17/17 | 7 | the fewest calls so far; not tried before it stopped |
+| hook-rule | Haiku, pass | 4/4 | 8 | tried the refusal by itself; a data call before `db_apply` cost one |
+
+**Acceptance run: a building contractor.** Sonnet got the words of a customer, the command line and the docs: sites with workers, day sheets
+with hours and materials, extra orders two people approve, bills in parts with money held back, all of it under way since September; then a
+field and a state with other names and a field that goes. About 190 commands in 9 minutes. Eight bills were due weeks ago: it saw who would
+have been reminded, sent the reminders from a day it chose, and set up a shared list, a monthly report and a calendar address by command.
+Code: what a worker costs a day, and the job that closes a paid bill. Left open:
+
+- A column of a table cannot be read by some roles only: a foreman who fills in hours may not see the wage.
+- Records that are under way come in as new: six sites had to be started and finished by hand, each as of its day.
+- "Reload the page" on a command line; the label of a step is not taken; a dry run says "added"; an import says "skipped (not writable)" to a
+  Turkish reader; a calendar of another role "is not there".
+- A field that goes takes its lines of the history along, and `db plan` does not say how many records have a value in it; a report email
+  cannot be seen before its first day.
+
+These are steps 01 to 04 of phase 44. Mended after it: `data` took `1.250` for 1.25 without a word, where an import asks; the preview of an
+email was not in the language it goes out in.
