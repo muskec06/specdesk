@@ -36,6 +36,7 @@ import {
   VALIDATION_CODES,
   FolderInUse,
   NewerDatabaseError,
+  ValidationError,
   faultOf,
   missingInDatabase,
 } from '@specdesk/core';
@@ -155,6 +156,13 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     const fault = faultOf(e);
     if (fault === 'connection' || fault === 'time')
       return { code: 1, stdout: '', stderr: (e as Error).message };
+    // A rule of the app refused a record the command made itself: the samples of a screen.
+    if (e instanceof ValidationError)
+      return {
+        code: 1,
+        stdout: '',
+        stderr: `${e.message}\n  hint: no sample record meets this; show your own with --pglite <path> --user <email>`,
+      };
     const missing = missingInDatabase(e);
     if (missing !== undefined)
       return {

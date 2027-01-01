@@ -421,12 +421,15 @@ function meeting(
   let doc = make();
   if (!def.checks) return doc;
   const broken = (d: Record<string, unknown>) => {
-    const whole = { ...d };
+    // As it is inserted: in its first state, with nothing counted yet.
+    const whole = { ...d, ...(def.workflow ? { [def.workflow.field]: def.workflow.initial } : {}) };
+    for (const f of def.fields) if (f.rollup) whole[f.name] = f.rollup.field ? null : 0;
     for (const f of def.fields)
       if (f.type === 'table')
         computeRows(def, f.name, (whole[f.name] as Record<string, unknown>[]) ?? [], now, whole);
     return brokenChecks(def, { ...whole, ...computeTop(def, whole, now) }, undefined, now);
   };
+  let best = doc;
   for (let tries = 0; tries < 20; tries++) {
     for (const rule of broken(doc)) {
       const names = readsOf(rule.must).filter((n) => doc[n] !== undefined && doc[n] !== null);
@@ -444,9 +447,10 @@ function meeting(
       doc = [...turns, ...without].find((d) => broken(d).length < count) ?? doc;
     }
     if (!broken(doc).length) return doc;
+    if (broken(doc).length < broken(best).length) best = doc;
     doc = make();
   }
-  return doc;
+  return best;
 }
 
 export async function sampleData(
@@ -509,7 +513,8 @@ export async function sampleData(
           if (o.unique && docs.length && e instanceof DataError && e.code === 'DA014')
             return undefined;
           // Or when a rule about other records has no room for more.
-          if (o.guards && docs.length && e instanceof ValidationError) return undefined;
+          if ((o.guards || o.checks) && docs.length && e instanceof ValidationError)
+            return undefined;
           throw e;
         });
       if (!doc) break;
