@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-rules-from-afar
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-46-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-46-ara.md](reports/2027-01-01-faz-46-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
 
@@ -65,13 +65,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | done | 6aaab68 |
-| [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
+| [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | done | 1699bf9 |
 | [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | done | 453e148 |
 | [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
 | [05-release-0-3](steps/faz-46/05-release-0-3.md) | done | 1e9e060 |
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-rules-from-afar — done (1699bf9)
+- What exists: `walkRule`, `ruleTooFar`, `LinkedField.via` (spec/src/linked.ts), `ruleTerms` (filter.ts); SQL and single records in core/src/data/linked.ts.
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/rules-from-afar.test.ts`
+- Open: the studio edits such a path as text, its pickers offer links only.
 
 ### 05-release-0-3 — done (1e9e060)
 - What exists: `publish` of release.yml (image to GHCR, then the release, then docs.yml for Pages), `scripts/release-notes.mjs`, issue forms, SECURITY.md, the data of 0.3.0 in `RELEASES` (upgrade-data.test.ts).
@@ -85,12 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts packages/cli/src/data-behind.test.ts`
 - Open: links to users go out as ids in every export.
-
-### 04-words-at-the-limit — done (bf87686)
-- What exists: `refuseOwnLimit` (core/src/data/record-save.ts) with `limitWords` (rollups.ts): DV028 before the database refuses; `DAY` (ui/src/model/format.ts).
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/core/src/data/checks.test.ts`
-- Open: a deleted or restored record still gets DA013 when a count breaks a limit, now without the name of the rule.
 
 ## Tried and dropped
 - (none)
