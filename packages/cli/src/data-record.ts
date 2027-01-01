@@ -373,15 +373,23 @@ export async function recordCommand(
     }
     const flow = sub === 'transition' ? def.workflow : undefined;
     const state = flow && String(doc[flow.field]);
-    const step = flow?.transitions.find((t) => t.name === what);
+    const step = flow && stepOf(flow, what);
+    if (flow && !step) {
+      const on = flow.transitions.filter((t) => t.from.includes(state!)).map((t) => t.name);
+      return fail(
+        `${object}.${flow.field} DA007 no step '${clean(what)}'\n  hint: from ${state!}: ${on.join(', ') || 'none'}; steps: ${flow.transitions.map((t) => t.name).join(', ')}`,
+      );
+    }
     if (flow && step && !step.from.includes(state!)) {
       const now = flow.transitions.filter((t) => t.from.includes(state!)).map((t) => t.name);
       return fail(
-        `${object}.${flow.field} DV015 '${what}' runs from ${step.from.join(', ')}, not ${state!}\n  hint: from ${state!}: ${now.join(', ') || 'none'}`,
+        `${object}.${flow.field} DV015 '${step.name}' runs from ${step.from.join(', ')}, not ${state!}\n  hint: from ${state!}: ${now.join(', ') || 'none'}`,
       );
     }
     const now =
-      sub === 'attach' ? await at.attach(doc, what, file!) : await at.transition(doc, what, values);
+      sub === 'attach'
+        ? await at.attach(doc, what, file!)
+        : await at.transition(doc, step?.name ?? what, values);
     const line = said(def, now);
     return {
       code: 0,
@@ -409,6 +417,17 @@ export async function recordCommand(
     if (e instanceof Refused) return fail(e.message);
     throw e;
   }
+}
+
+/** A step by its name, or by a label that is of one step only, as people read it on the button. */
+function stepOf(flow: NonNullable<ObjectDef['workflow']>, what: string) {
+  const same = (s: string) => s.trim().toLocaleLowerCase('en');
+  const named = flow.transitions.filter((t) =>
+    Object.values(t.label).some((l) => same(l) === same(what)),
+  );
+  return (
+    flow.transitions.find((t) => t.name === what) ?? (named.length === 1 ? named[0] : undefined)
+  );
 }
 
 async function onDatabase(
@@ -452,7 +471,7 @@ async function onDatabase(
     const { value, lines } = await trial(db, model, dir, work, v.publicUrl);
     if (value.code !== 0) return value;
     const zone = model.app.timezone;
-    const head = `${value.stdout}${at ? ` as of ${saidAt(at, zone)}` : ''}`;
+    const head = `dry run: ${value.stdout}${at ? ` as of ${saidAt(at, zone)}` : ''}`;
     return { ...value, stdout: [head, ...lines].join('\n') };
 
     function where(records: ReturnType<typeof createRecordService>): Where {

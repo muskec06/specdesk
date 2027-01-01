@@ -91,3 +91,39 @@ function askedFalse(model: SpecModel): Set<string> {
   walk(model.pages);
   return out;
 }
+
+export interface LostValues {
+  /** `<table>.<column>`, or a table alone. */
+  path: string;
+  /** Records or rows with a value there, deleted ones too. */
+  count: number;
+}
+
+/** What goes with the columns and tables the spec does not have any more (faz-44/01). */
+export async function countLost(db: Db, next: PhysicalSchema): Promise<LostValues[]> {
+  const old = await readSnapshot(db, next.schema);
+  const out: LostValues[] = [];
+  const count = async (path: string, table: string, column?: string) => {
+    const [r] = await db.query<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM ${ident(next.schema, table)}
+        ${column === undefined ? sql`` : sql`WHERE ${ident(column)} IS NOT NULL`}`,
+    );
+    if (r?.n) out.push({ path, count: r.n });
+  };
+  for (const was of old?.tables ?? []) {
+    const now =
+      next.tables.find((t) => t.name === was.name) ??
+      next.tables.find((t) => t.renamedFrom === was.name);
+    if (!now) {
+      await count(was.name, was.name);
+      continue;
+    }
+    for (const c of was.columns) {
+      // What a formula made can be made again.
+      if (c.system || c.computed !== undefined) continue;
+      if (now.columns.some((x) => x.name === c.name || x.renamedFrom === c.name)) continue;
+      await count(`${was.name}.${c.name}`, was.name, c.name);
+    }
+  }
+  return out;
+}

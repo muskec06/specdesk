@@ -3,7 +3,7 @@
 export { createRecordSource } from './record-source.js';
 export { createHttpSource } from '../model/http-source.js';
 export { loadRepeats } from '../model/repeats.js';
-export { sayIssue, sayIssueAt } from '../model/say-error.js';
+export { sayAgain, sayIssue, sayIssueAt } from '../model/say-error.js';
 export { sayImport } from '../model/import-words.js';
 export { noticeTitle } from '../model/inbox.js';
 export { activityModels } from '../model/activity.js';

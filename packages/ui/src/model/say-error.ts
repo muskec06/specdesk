@@ -685,3 +685,6 @@ export const sayStored = (text: string, lang: Lang, spec: Spec = []): string =>
     .filter((l) => !/^\s+hint: /.test(l))
     .map((l) => sayError(sayErrorLine(l, spec, lang), lang, spec))
     .join(' ');
+
+/** What is said when nothing better is known; it speaks of a page. */
+export const sayAgain = (lang: Lang): string => t('say.again', lang);

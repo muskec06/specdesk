@@ -27,6 +27,7 @@ import {
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { sayImport } from '@specdesk/ui/node';
 import { objectHint } from './object-hint.js';
+import type { ObjectDef } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 import { actingUser } from './acting-user.js';
 import { RECORD_COMMANDS, RECORD_USAGE, recordCommand } from './data-record.js';
@@ -281,11 +282,10 @@ export async function dataCommand(
             return oneLine(at ? `${l} (${at.target} ${at.code})` : l);
           })
         : [];
+      const out = plainLines(said.length ? said.join('\n') : formatImport(r, name));
       return {
         code: r.ok ? 0 : 1,
-        stdout: [plainLines(said.length ? said.join('\n') : formatImport(r, name)), ...late].join(
-          '\n',
-        ),
+        stdout: [out, ...skippedHint(r, def, lang, dir!), ...late].join('\n'),
         stderr: '',
       };
     }
@@ -332,4 +332,23 @@ export async function dataCommand(
   } finally {
     await db.close();
   }
+}
+
+/** Where the values are set that an import left out, for the person in their language. */
+function skippedHint(
+  r: Awaited<ReturnType<typeof importFile>>,
+  def: ObjectDef,
+  lang: 'en' | 'tr',
+  dir: string,
+): string[] {
+  const left = new Set(r.columns.filter((c) => c.skipped).map((c) => c.field));
+  if (!r.ok || !left.size) return [];
+  const flow = def.workflow;
+  const moves = flow && left.has(flow.field) ? `specdesk data transition ${dir} ${def.name}` : '';
+  const tr = [
+    `  yazılamayan sütunlar atlandı: ${[...left].join(', ')}`,
+    ...(moves ? [`  ${flow!.field}, bir adımla değişir: ${moves} <kayıt> <adım>`] : []),
+  ];
+  const en = moves ? [`  hint: a step moves ${flow!.field}: ${moves} <record> <step>`] : [];
+  return lang === 'tr' ? tr : en;
 }

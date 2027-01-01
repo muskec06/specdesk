@@ -65,7 +65,9 @@ describe('specdesk data transition and attach', () => {
     );
     const none = await dataCommand(['transition', APP, 'fault', '@2', 'finish', ...chief], {});
     expect(none.stderr).toBe('fault DA003 record @2 not found');
-    expect((await step('begin', ...chief)).stderr).toMatch(/transitions: /);
+    expect((await step('begin', ...chief)).stderr).toMatch(
+      /DA007 no step .begin.\n  hint: from repair: finish; steps: start, finish/,
+    );
   }, 60_000);
 
   it('takes an option by its label, in any language', async () => {
@@ -97,7 +99,7 @@ describe('specdesk data transition and attach', () => {
     const values = JSON.stringify({ name: 'Lathe 2' });
     const made = await copy('Lathe', '--values', values, '--dry-run');
     expect(made.stderr).toBe('');
-    expect(made.stdout).toMatch(/^added machine Lathe 2 \(\S+\), a copy of Lathe \(\S+\)/);
+    expect(made.stdout).toMatch(/^dry run: added machine Lathe 2 \(\S+\), a copy of Lathe \(\S+\)/);
     expect(made.stdout).toContain('  name: Lathe 2');
     expect(made.stdout).toContain('  hall: ');
     expect((await copy('Nothing')).stderr).toMatch(/DA003|no machine/);

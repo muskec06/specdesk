@@ -31,6 +31,7 @@ import { actingUser } from './acting-user.js';
 import { oneLine, plainLines } from './email-text.js';
 import type { CliResult } from './index.js';
 import { objectHint } from './object-hint.js';
+import { rolesOf } from './notice-words.js';
 
 export const SAVED_USAGE = [
   '       specdesk data saved <dir> [<address>] --user <email> [--pglite <path>]   (without an address: what the person has)',
@@ -220,6 +221,9 @@ async function ofView(
     (x) => x.object === i.object && (x.type === 'report' || x.type === 'calendar'),
   );
   const view = fits.find((x) => x.name === i.view);
+  const hidden = model.views?.find((x) => x.object === i.object && x.name === i.view);
+  if (!view && hidden && (hidden.type === 'report' || hidden.type === 'calendar'))
+    return fail(`${where} PE001 ${i.view} is for ${rolesOf(hidden)}`);
   if (!view)
     return fail(
       `${where} AP003 no report or calendar '${i.view}' on ${i.object}\n  hint: ${fits.map((x) => x.name).join(', ') || 'it has none'}`,

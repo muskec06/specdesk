@@ -29,7 +29,7 @@ beforeAll(async () => {
   put('objects/note.yaml', 'object: note\nfields:\n  text: text\npermissions: { office: all }\n');
   put(
     'views/rent.yaml',
-    'object: rent\nviews:\n  arrears: { type: report, group_by: name, measures: ["sum:open"] }\n  month: { type: calendar, date_field: due_on }\n  all: { type: list, columns: [name] }\n',
+    'object: rent\nviews:\n  arrears: { type: report, group_by: name, measures: ["sum:open"] }\n  month: { type: calendar, date_field: due_on }\n  all: { type: list, columns: [name] }\n  boss: { type: report, group_by: name, measures: [count], roles: [office] }\n',
   );
   const apply = await run(['db', 'apply', APP, ...db]);
   expect(apply).toMatchObject({ code: 0, stderr: '' });
@@ -135,6 +135,8 @@ describe('data saved', () => {
     ]);
     expect((await no('/rent/views/month', '--every', 'day'))[1]).toMatch(/not a calendar$/);
     expect((await no('/rent', '--every', 'day', '--name', 'x'))[1]).toMatch(/go with a report/);
+    const vic = await saved('vic', '/rent/views/boss', '--every', 'month');
+    expect(vic.stderr).toBe('rent.boss PE001 boss is for office');
     expect((await no('/rent/views/all'))[1]).toBe(
       "rent.all AP003 no report or calendar 'all' on rent",
     );

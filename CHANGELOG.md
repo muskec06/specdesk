@@ -31,6 +31,12 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 44 (work under way):
+
+- On a command line: `data transition` takes a step by its label and lists the steps there are; no more "Reload the page"; a dry run says so first; an import
+  says where a value it left out is set; a view for other roles is refused as that.
+- `db plan` and `db apply` say how many records have a value in a column or table that goes.
+
 Phase 43 (moving in and moving on):
 
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.

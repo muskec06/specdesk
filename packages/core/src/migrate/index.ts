@@ -13,7 +13,7 @@ export {
 } from './diff.js';
 export { planSearchIndexes, searchIndexText, type SearchIndexChange } from './search-index.js';
 export { countBrokenChecks, type BrokenCheck } from './broken-checks.js';
-export { countEmpty, type EmptyValues } from './empty.js';
+export { countEmpty, countLost, type EmptyValues, type LostValues } from './empty.js';
 export { moveValues, type MovedValues, type ValueMove } from './move-values.js';
 export { countUnasked, type Unasked } from './limits.js';
 export { stoppedRules, strandedSaved, type StoppedRule, type StrandedSaved } from './names.js';

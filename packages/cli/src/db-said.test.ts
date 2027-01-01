@@ -216,7 +216,7 @@ it('copies the rows of a table too', async () => {
   const as = ['--user', 'ann@x.test', '--tenant', ctx.tenantId];
   const r = await cli('data', 'copy', dir, 'dish', 'D-001', ...as, '--dry-run');
   expect(r.stderr).toBe('');
-  expect(r.stdout).toMatch(/^added dish \S+, a copy of D-001/);
+  expect(r.stdout).toMatch(/^dry run: added dish \S+, a copy of D-001/);
   expect(r.stdout).toContain('  parts: 0 -> 2');
 }, 60_000);
 

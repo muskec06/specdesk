@@ -139,6 +139,7 @@ import {
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
 import { find } from './data-record.js';
+import { rolesOf } from './notice-words.js';
 import { emailLang, emailWords, writtenEmail } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
@@ -711,7 +712,16 @@ export async function renderCommand(
     }
     if (viewName) {
       const view = findView(model, object, viewName);
-      if (!view) return usage(`unknown view '${viewName}' of ${object}`);
+      // Who reads the database may know that it is there; at a server nobody tells.
+      const hidden = server ? undefined : findView(spec, object, viewName);
+      if (!view && hidden)
+        return usage(`view '${viewName}' of ${object} is for ${rolesOf(hidden)}`);
+      if (!view) {
+        const names = (model.views ?? []).filter((x) => x.object === object).map((x) => x.name);
+        return usage(
+          `unknown view '${viewName}' of ${object}; views: ${names.join(', ') || 'none'}`,
+        );
+      }
       if (view.type === 'calendar') {
         const vm = await loadCalendarView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderCalendar(vm, lang), stderr: '' };

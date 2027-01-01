@@ -151,3 +151,16 @@ it('shows an email in the language asked for, and what it would do without a mai
   const r = await run(['admin', 'emails', dir, 'on', 'visit.welcome', ...by]);
   expect(r.stdout).toMatch(/Subject: Visit of \{animal\}[^]*nothing is changed; no mail server/);
 }, 60_000);
+
+it('takes a step by its label, and says what there is to whoever types a wrong one', async () => {
+  expect((await add({ animal: 'Ute' })).code).toBe(0);
+  const step = (name: string, ...more: string[]) =>
+    run(['data', 'transition', dir, 'visit', 'Ute', name, ...more, ...by]);
+  const wrong = await step('fnish');
+  expect(wrong.stderr).toMatch(
+    /^visit\.\w+ DA007 no step 'fnish'\n {2}hint: from \w+: finish; steps: finish$/,
+  );
+  const dry = await step('FINISH', '--dry-run');
+  expect(dry.stdout).toMatch(/^dry run: visit /);
+  expect((await step('Finish')).code).toBe(0);
+}, 60_000);

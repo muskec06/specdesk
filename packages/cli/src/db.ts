@@ -20,10 +20,12 @@ import {
   type StoppedRule,
   type StrandedSaved,
   countEmpty,
+  countLost,
   countUnnumbered,
   createPlatform,
   moveValues,
   type EmptyValues,
+  type LostValues,
   type FieldMoves,
   type MovedValues,
   numberRecords,
@@ -237,6 +239,7 @@ export async function dbCommand(
       if (user !== undefined && !by)
         return { code: 1, stdout: '', stderr: `user PL004 no active user '${user}'` };
       const empty = await countEmpty(db, model, physical);
+      const lost = lostLines(await countLost(db, physical));
       const stopped = await stoppedRules(db, model, physical);
       const { plan, moved, stranded } = await applyChange(db, model, physical, changes, {
         ...opts,
@@ -247,6 +250,7 @@ export async function dbCommand(
         code: 0,
         stdout: [
           ...(sub === 'plan' ? planLines(plan, parsed.values.sql === true) : planText(plan)),
+          ...lost,
           ...(plan.search ? searchIndexText(plan.search) : []),
           ...moved.flatMap((m) => movedLines(m.path, m.done)),
           ...(sub === 'plan' ? [] : await brokenLines(db, model, physical)),
@@ -263,6 +267,7 @@ export async function dbCommand(
       const search = await planSearchIndexes(db, model, physical);
       const lines = [
         ...planLines(plan, parsed.values.sql === true),
+        ...lostLines(await countLost(db, physical)),
         ...searchIndexText({ created: search.create.map((w) => w.object), dropped: search.drop }),
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(await countEmpty(db, model, physical), dir),
@@ -280,12 +285,14 @@ export async function dbCommand(
     }
     // Asked before: afterwards nothing tells that a default is new.
     const empty = await countEmpty(db, model, physical);
+    const lost = lostLines(await countLost(db, physical));
     const stopped = await stoppedRules(db, model, physical);
     const plan = await applyMigration(db, physical, { ...opts, model });
     return {
       code: 0,
       stdout: [
         ...planText(plan),
+        ...lost,
         ...(plan.search ? searchIndexText(plan.search) : []),
         ...(await brokenLines(db, model, physical)),
         ...emptyLines(empty, dir),
@@ -304,6 +311,8 @@ export async function dbCommand(
   } catch (e) {
     if (!(e instanceof MigrationError)) throw e;
     const lines = e.issues.map(formatMigrationIssue);
+    if (e.issues.some((i) => i.code === 'MG001' || i.code === 'MG002'))
+      lines.push(...lostLines(await countLost(db, physical)));
     lines.push('nothing applied');
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   } finally {
@@ -416,6 +425,14 @@ async function userOf(db: Db, email: string): Promise<string | undefined> {
   const user = await createPlatform(db).findUserByEmail(email);
   return user?.active ? user.id : undefined;
 }
+
+/** What a column or table that goes takes along. */
+const lostLines = (found: readonly LostValues[]): string[] =>
+  found.map((l) =>
+    l.path.includes('.')
+      ? `! ${l.path}: ${l.count} record${l.count === 1 ? ' has' : 's have'} a value there, and it goes with the column`
+      : `! ${l.path}: ${l.count} record${l.count === 1 ? ' goes' : 's go'} with the table`,
+  );
 
 /** Records a new default does not reach, or that `=false` does not find. */
 export function emptyLines(found: readonly EmptyValues[], dir: string): string[] {

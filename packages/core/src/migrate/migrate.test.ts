@@ -6,6 +6,7 @@ import { ident, join, sql } from '../db/sql.js';
 import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
 import { toPhysical, type PhysicalSchema } from '../schema/physical.js';
+import { countLost } from './empty.js';
 import { isWidening, planText } from './diff.js';
 import { MigrationError, applyMigration, planMigration, readSnapshot } from './store.js';
 
@@ -189,6 +190,11 @@ describe('migrations of an existing schema', () => {
       /item\.qty MG002 column 'qty' is not in the spec/,
     );
     expect(await items('qty')).toEqual([{ v: null }]);
+    // Empty ones lose nothing.
+    expect(await countLost(db, next)).toEqual([]);
+    await db.query(sql`UPDATE ${ident('app_shop', 'item')} SET qty = 2`);
+    expect(await countLost(db, next)).toEqual([{ path: 'item.qty', count: 1 }]);
+    expect(await countLost(db, schema({}))).toEqual([{ path: 'item', count: 1 }]);
 
     const done = await applyMigration(db, next, { allowDestructive: true });
     expect(planText(done)).toEqual(['- column item.qty']);
