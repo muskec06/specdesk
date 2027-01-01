@@ -42,6 +42,17 @@ fields:
 permissions: { desk: all, guide: [read] }
 `,
   },
+  {
+    path: 'objects/visit.yaml',
+    text: `object: visit
+fields:
+  code: { type: text, unique: true }
+  customer: { type: link, to: customer }
+  shown: { type: link, to: customer, readonly: true }
+  note: text
+permissions: { desk: all, guide: [read, create, update] }
+`,
+  },
 ]);
 let db: Db;
 let svc: RecordService;
@@ -136,4 +147,43 @@ it('an export has a dash for a link its reader cannot open, a file for programs 
   };
   expect(await file('labels')).toBe('—');
   expect(await file('names')).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it('a link its reader cannot open says nothing, and is no mistake of the file', async () => {
+  const guide = { ...as('guide'), roles: ['guide', 'admin'] };
+  const [b1] = (await svc.list(as('desk'), 'booking', { filter: { code: 'B1' } })).rows;
+  const back = (text: string, opts: ImportOptions = {}) =>
+    importRows(
+      db,
+      model!,
+      (tx) => createRecordService(tx, model!),
+      guide,
+      'visit',
+      parseCsv(text) as CsvRow[],
+      opts,
+    );
+  await svc.insert(as('desk'), 'visit', { code: 'V1', customer: b1!['customer'] });
+  // Their own export comes back, and the link stays.
+  const r = await back('code,customer,note\nV1,—,seen\n', { key: 'code' });
+  expect([r.issues, r.updated, r.differs]).toEqual([[], 1, []]);
+  const [v] = (await svc.list(as('desk'), 'visit', { filter: { code: 'V1' } })).rows;
+  expect([v!['customer'], v!['note']]).toEqual([b1!['customer'], 'seen']);
+  // A new record goes without it, which is said; a name nobody told them is a problem of its line.
+  const fresh = await back('code,customer\nV2,—\n', { dryRun: true });
+  expect([fresh.ok, fresh.differs.map((d) => [d.field, d.rows])]).toEqual([
+    true,
+    [['customer', 1]],
+  ]);
+  const named = await back('code,customer\nV3,Ann\n', { dryRun: true });
+  expect(named.issues.map((i) => [i.line, i.code])).toEqual([[2, 'IM004']]);
+  // A skipped column of such a link stops nothing.
+  const skipped = await back('code,shown\nV4,Ann\n', { dryRun: true });
+  expect(skipped.issues).toEqual([]);
+});
+
+it('two records of one name are no difference to somebody who reads the name', async () => {
+  await svc.insert(as('desk'), 'customer', { name: 'Ann' });
+  const b1 = (await svc.list(as('desk'), 'booking', { filter: { code: 'B1' } })).rows[0]!.id;
+  const r = await read('guest', `name,booking,customer\nTwin,${b1},Ann\n`, { dryRun: true });
+  expect([r.ok, r.differs]).toEqual([true, []]);
 });

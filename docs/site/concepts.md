@@ -401,7 +401,8 @@ object that belongs to it), `translator.user=$user` at the line.
 
 The rows may also hang on a linked record: `where: tour.tour_guide.guide.user=$user` at a traveller shows the guides of a
 tour its travellers. A path has at most three steps before its field, and asks the rows of one table; longer ones, or two
-tables at once, need a value copied nearer with `fetch`. The role has to read every field on the way.
+tables at once, need a value copied nearer with `fetch`. The role has to read every field on the way. A rule about
+the very records of its object (`tour.tour_guide.guide.user` at `tour_guide`) is for reading only: who could add one would let themselves in.
 
 The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles

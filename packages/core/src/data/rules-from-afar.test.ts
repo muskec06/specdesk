@@ -12,7 +12,7 @@ import { createRecordService, type Ctx, type RecordService } from './records.js'
 import { searchApp } from './search.js';
 
 const WHERE = 'tour.tour_guide.guide.user=$user';
-const load = (where = WHERE, guide = '{ type: link, to: guide }') =>
+const load = (where = WHERE, guide = '{ type: link, to: guide }', ofGuides = '[read]') =>
   loadSpec([
     { path: 'app.yaml', text: 'app: tours\nroles: [desk, guide]\n' },
     {
@@ -41,7 +41,7 @@ permissions:
 fields:
   tour: { type: link, to: tour, belongs: true }
   guide: ${guide}
-permissions: { desk: all, guide: [read] }
+permissions: { desk: all, guide: ${ofGuides} }
 `,
     },
     {
@@ -195,6 +195,13 @@ it('check says how far a rule goes, and repeats no word it refuses', () => {
   expect(said('tour.tour_guide.guide.user[ne]=$user')[0]![1]).toBe(
     "a rule about the rows of 'tour_guide' cannot use [ne]",
   );
+  // Nobody lets themselves in by a row of their own.
+  const own = (ops: string) =>
+    load(WHERE, undefined, `{ ops: [${ops}], where: ${WHERE} }`).diagnostics.map((d) => d.message);
+  expect(own('read, create')).toEqual([
+    "the rule asks the 'tour_guide' records themselves: whoever may create one lets themselves in",
+  ]);
+  expect(own('read')).toEqual([]);
   // Who sees the rows would learn what the role may not read.
   expect(said(WHERE, '{ type: link, to: guide, read: [desk] }').map((d) => d[0])).toContain(
     'SD048',

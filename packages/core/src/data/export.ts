@@ -138,6 +138,9 @@ const ID_COLUMN: Field = {
   index: false,
 };
 
+/** What stands for a link whose record the reader may not open. */
+export const UNOPENED = '—';
+
 /** Which record took the place of a corrected one: without it both would count. An import skips it. */
 export const REPLACED_COLUMN: Field = {
   ...ID_COLUMN,
@@ -308,7 +311,7 @@ export function csvText(
   /** Of the record; without it an amount goes out as it is stored. */
   currency?: string,
   /** For a link the reader cannot open: a dash as on the screen, its id in a file for programs. */
-  unopened = f.to === 'user' ? String(v) : '—',
+  unopened = f.to === 'user' ? String(v) : UNOPENED,
 ): string {
   if (v === null || v === undefined) return '';
   if (f.type === 'money') return moneyText(v, currency);

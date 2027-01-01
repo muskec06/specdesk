@@ -26,7 +26,15 @@ import {
   type SlashOrder,
 } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
-import { csvText, linkTitles, RECORD_HEADING, REPLACED_COLUMN, TOTAL_LABELS } from './export.js';
+import { sql } from '../db/sql.js';
+import {
+  csvText,
+  linkTitles,
+  RECORD_HEADING,
+  REPLACED_COLUMN,
+  TOTAL_LABELS,
+  UNOPENED,
+} from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -532,29 +540,47 @@ export async function importRows(
         const compare = async (doc: Doc) => {
           for (const [c, f] of held.entries()) {
             const text = row.cells[c]!.trim();
-            if (!f || !text) continue;
+            if (!f || !text || unsaid(f, text)) continue;
             const said = await read(f, c, () => undefined);
             if (!(said instanceof DataError) && sameValue(f, said, doc[f.name])) continue;
-            let d = result.differs.find((x) => x.field === f.name);
-            if (!d) result.differs.push((d = { field: f.name, rows: 0, first: [] }));
-            if (++d.rows > DIFFERS_SHOWN) continue;
-            const titles = await linkTitles(svc, model, ctx, [f], [doc]);
-            const has = csvText(
-              f,
-              doc[f.name],
-              titles,
-              def.timezone,
-              currencyOf(f, doc, model.app.currency),
-            );
-            d.first.push({ line: row.line, file: text, record: has });
+            await differs(f, text, doc);
           }
+        };
+        /** Counts a cell that is not what the record has; the first ones are shown. */
+        const differs = async (f: Field, text: string, doc: Doc) => {
+          const titles = await linkTitles(svc, model, ctx, [f], [doc]);
+          const has = csvText(
+            f,
+            doc[f.name],
+            titles,
+            def.timezone,
+            currencyOf(f, doc, model.app.currency),
+          );
+          // Two records of one name, or a person by their email: what people read is the same.
+          if (f.type === 'link' && norm(has) === norm(text)) return;
+          if (f.to === 'user' && text.includes('@') && doc[f.name]) {
+            const [u] = await tx.query(
+              sql`SELECT 1 FROM sd_core.users WHERE id = ${String(doc[f.name])} AND lower(email) = lower(${text})`,
+            );
+            if (u) return;
+          }
+          let d = result.differs.find((x) => x.field === f.name);
+          if (!d) result.differs.push((d = { field: f.name, rows: 0, first: [] }));
+          if (++d.rows <= DIFFERS_SHOWN) d.first.push({ line: row.line, file: text, record: has });
+        };
+        /** A new record, and the links of the file it does without as nobody could tell them. */
+        const added = async (doc: Doc) => {
+          await compare(doc);
+          for (const [c, f] of cols.entries())
+            if (typeof f === 'object' && unsaid(f, row.cells[c]!) && !doc[f.name])
+              await differs(f, UNOPENED, doc);
         };
         const values: Record<string, unknown> = {};
         let bad = false;
         for (let c = 0; c < cols.length; c++) {
           const f = cols[c];
           const raw = row.cells[c]!;
-          if (!f || f === 'record_name' || raw.trim() === '') continue;
+          if (!f || f === 'record_name' || raw.trim() === '' || unsaid(f, raw)) continue;
           const v = await read(f, c, unmatched);
           if (v instanceof DataError) {
             issue(row.line, f.name, v.code, v.detail);
@@ -607,12 +633,12 @@ export async function importRows(
                     message: `'${n}' is required in state '${at!}'`,
                   })),
                 );
-              await compare(
+              await added(
                 await svc.insert(writes, object, values, {
                   moved: { readonly: true, ...(at === undefined ? {} : { state: at }) },
                 }),
               );
-            } else await compare(await svc.insert(writes, object, values));
+            } else await added(await svc.insert(writes, object, values));
             result.inserted++;
           });
         } catch (e) {
@@ -679,6 +705,9 @@ export async function importFile(
     })),
   };
 }
+
+/** A link the writer of the file could not open (as an export has it): it says nothing. */
+const unsaid = (f: Field, text: string): boolean => f.type === 'link' && text.trim() === UNOPENED;
 
 /** Whether a cell says what the record has: `12.5` is `12.5000`, a time is a moment. */
 function sameValue(f: Field, said: unknown, has: unknown): boolean {
@@ -839,7 +868,14 @@ async function resolveLink(
     byTitle = new Map();
     const target = model.objects.find((o) => o.name === to);
     for (let offset = 0; ; offset += LIST_LIMIT.max) {
-      const { rows } = await svc.list(ctx, to, { limit: LIST_LIMIT.max, offset });
+      // Of records the caller may not read they know no name: none is found.
+      const rows = await svc.list(ctx, to, { limit: LIST_LIMIT.max, offset }).then(
+        (r) => r.rows,
+        (e: unknown) => {
+          if (e instanceof DataError && e.code === 'PE001') return [];
+          throw e;
+        },
+      );
       for (const d of rows as Doc[]) {
         const keys = new Set([norm(d.record_name)]);
         // Title and unique fields (faz-10/03) name a record too.

@@ -97,10 +97,15 @@ jobs:
           v=${GITHUB_REF_NAME#v}
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -t "$image:$v" -t "$image:latest" --build-arg VERSION=$v \
+          docker build -t "$image:$v" --build-arg VERSION=$v \
             --build-arg REVISION=$GITHUB_SHA --build-arg SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY .
           docker push "$image:$v"
-          docker push "$image:latest"
+          # A later fix of an older version does not become the newest one.
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*/v||' | sort -V | tail -1)
+          if [ "$v" = "$newest" ]; then
+            docker tag "$image:$v" "$image:latest"
+            docker push "$image:latest"
+          fi
       - name: GitHub release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |

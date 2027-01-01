@@ -515,7 +515,14 @@ export function checkObjects(objects: ParsedObject[], app: AppInput | undefined)
       }
       const where = o.permissions[role]?.where;
       if (where !== undefined)
-        checkRowRule(permSrc, [...path, 'where'], where, fieldMap.get(o.def.object)!, fieldMap);
+        checkRowRule(
+          permSrc,
+          [...path, 'where'],
+          where,
+          fieldMap.get(o.def.object)!,
+          fieldMap,
+          o.permissions[role]!.ops.filter((op) => op === 'create' || op === 'update'),
+        );
     }
   }
   checkFieldRules(objects, app?.roles);
@@ -884,6 +891,8 @@ export function checkRowRule(
   fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
   /** With it the rule may go over links (`trainer.user`, D-278). */
   all?: ReturnType<typeof objectFields>,
+  /** What the role may do besides that decides which records are its own. */
+  writes: readonly string[] = [],
 ): void {
   type Place = typeof fields;
   const ways: RuleWays<Place, Place extends Map<string, infer F> ? F : never> = {
@@ -964,6 +973,13 @@ export function checkRowRule(
     }
     if (way?.rows) {
       const table = way.rows.name;
+      if (writes.length && !way.rows.of.has(table) && all?.get(table) === fields) {
+        bad(
+          `the rule asks the '${table}' records themselves: whoever may ${writes.join(' and ')} one lets themselves in`,
+          'give the role read only, or limit it by a field of the record',
+        );
+        continue;
+      }
       if (!['eq', 'in'].includes(op)) {
         bad(
           `a rule about the rows of '${table}' cannot use [${op}]`,
