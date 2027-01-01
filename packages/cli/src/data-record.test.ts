@@ -66,7 +66,7 @@ describe('specdesk data transition and attach', () => {
     const none = await dataCommand(['transition', APP, 'fault', '@2', 'finish', ...chief], {});
     expect(none.stderr).toBe('fault DA003 record @2 not found');
     expect((await step('begin', ...chief)).stderr).toMatch(
-      /DA007 no step .begin.\n  hint: from repair: finish; steps: start, finish/,
+      /DA007 no step .begin.\n {2}hint: from repair: finish; steps: start, finish/,
     );
   }, 60_000);
 
