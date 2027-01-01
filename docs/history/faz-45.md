@@ -16,3 +16,8 @@
 - For the next step: a typed value stays only when it came with the link.
 - Run: `npx vitest run --project node packages/core/src/data/refetch.test.ts`
 - Also: the review of 01 found eight faults (one: a record with limited totals could not be deleted); all are mended in 5c9a673.
+
+### 01c-corrected-with-its-parts — done (09e4058)
+- What exists: `copyParts` (core/src/data/record-save.ts), `partValues` (spec/src/copy.ts), `partOfCurrent` (record-base.ts) for reports, `_current=true` for lists, which `currentOnly` adds for parts (`revisable`, set by the loader).
+- For the next step: whoever asks for what counts goes through `currentOnly`.
+- Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`

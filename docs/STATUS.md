@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-moved-in-by-command
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07-phase-45-close (06 waits for the user)
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-45-ara.md](reports/2027-01-01-faz-45-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44
 
@@ -67,13 +67,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-seen-as-one](steps/faz-45/01b-seen-as-one.md) | done | aa53a3e |
 | [01c-corrected-with-its-parts](steps/faz-45/01c-corrected-with-its-parts.md) | done | 09e4058 |
 | [02-copies-that-know-their-link](steps/faz-45/02-copies-that-know-their-link.md) | done | 5a94c49 |
-| [03-whose-rows](steps/faz-45/03-whose-rows.md) | done | 02bdd4d |
+| [03-whose-rows](steps/faz-45/03-whose-rows.md) | done | b571606 |
 | [04-in-their-language](steps/faz-45/04-in-their-language.md) | done | 02bdd4d |
-| [05-moved-in-by-command](steps/faz-45/05-moved-in-by-command.md) | pending | |
+| [05-moved-in-by-command](steps/faz-45/05-moved-in-by-command.md) | done | 6e598da |
 | [06-release-0-3](steps/faz-45/06-release-0-3.md) | waits for the user | |
 | [07-phase-45-close](steps/faz-45/07-phase-45-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-moved-in-by-command — done (6e598da)
+- What exists: `data imports|undo` (cli/src/data-imports.ts), `data remove` (data-record.ts), `sameWord` and whole numbers in groups (core/src/data/import.ts), `ID_COLUMN` (export.ts), `passedToday` (ui/src/app/report-mail.tsx).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/cli/src/data-record.test.ts`
+- Open: a CSV amount like `1.250` stays a question, as it may be 1.25; only whole numbers are taken with groups.
 
 ### 04-in-their-language — done (02bdd4d)
 - What exists: `writesIn` (cli/src/emails.ts), `FormatOptions.locale` (ui/src/model/format.ts), `emailLanguages` and `screenLanguages` (spec/src/email-check.ts, IN003).
@@ -87,11 +93,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/data/whose-rows.test.ts`
 - Decision: D-404: own rows only = parts with a rule of their own, no masking of table rows.
 - Open: a report grouped by links one may not read has several groups named `—`.
-
-### 01c-corrected-with-its-parts — done (09e4058)
-- What exists: `copyParts` (core/src/data/record-save.ts), `partValues` (spec/src/copy.ts), `partOfCurrent` (record-base.ts) for reports, `_current=true` for lists, which `currentOnly` adds for parts (`revisable`, set by the loader).
-- For the next step: whoever asks for what counts goes through `currentOnly`.
-- Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`
 
 ## Tried and dropped
 - (none)
