@@ -63,6 +63,7 @@ function askOf(
   params.append(`${r.date}[gte]`, from);
   params.append(`${r.date}[lte]`, to);
   if (def.workflow?.amend) params.append(`${AMEND_FIELDS[1]}[null]`, 'true');
+  if (def.fields.some((f) => f.revisable)) params.append('_current', 'true');
   return params;
 }
 

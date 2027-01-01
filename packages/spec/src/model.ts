@@ -75,6 +75,8 @@ export interface Field {
   filter?: string;
   /** The record is a part of the linked one: closed, deleted and restored with it (D-403). */
   belongs?: true;
+  /** With `belongs`, set by the loader: that record may be replaced by a corrected one. */
+  revisable?: true;
   /**
    * The `parent` of a tree view (faz-22/04, set by the loader): no record may stand under itself,
    * whoever writes it (DV025).

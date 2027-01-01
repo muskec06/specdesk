@@ -35,6 +35,8 @@ Phase 45 (what belongs together):
 
 - `belongs: true` on a link: the record is a part of the linked one. It is locked, deleted and restored with it, and keeps its `live` copies while
   that one is locked. Its form says with what it is closed, and the question before a delete counts what goes along.
+- Correcting a record takes its parts along as copies; reports, tiles, boards, calendars, counts and reminders leave out those of the
+  record that was replaced.
 - `refetch: true` beside `fetch`: the copied value is taken again when the link leads to another record, and only then.
 - **Changed:** a record that others have a required link to is no longer deleted (`409 DA025`, with how many and which). Hooks still can.
 - Changing a record one may read but not write says so (`PE004`) and no longer "not found".

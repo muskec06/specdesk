@@ -172,6 +172,7 @@ export {
   REPEAT_EVERY,
   alongWith,
   amendValues,
+  partValues,
   copyValues,
   moveDate,
   nextRepeat,

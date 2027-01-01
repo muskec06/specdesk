@@ -124,7 +124,8 @@ export function rowCondition(
     if (r.own) parts.push(sql`${colOf('created_by')} = ${ctx.userId ?? null}`);
     if (r.where !== undefined) {
       const q = parseQuery(def, new URLSearchParams(r.where), ctx, 'rule');
-      if (Array.isArray(q) || !q.where?.length || q.sort || q.assignedToMe) return sql`false`;
+      if (Array.isArray(q) || !q.where?.length || q.sort || q.assignedToMe || q.current)
+        return sql`false`;
       for (const c of q.where) {
         const l = def.linked?.[c.field];
         if (l) {

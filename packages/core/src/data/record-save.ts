@@ -5,6 +5,7 @@ import {
   isLocked,
   isReplaced,
   mayReadField,
+  partValues,
   rollupsOf,
   type Field,
   type ObjectDef,
@@ -380,6 +381,13 @@ export function createSaves(
     if (!row) return false;
     // Only one of the two counts.
     await recounts(tx, ctx, object, to ? row : undefined, to ? undefined : row);
+    // Its parts count elsewhere as long as it does.
+    for (const p of await partsOf(tx, ctx, o, id)) {
+      const [part] = await tx.query(
+        sql`SELECT * FROM ${ref(info(p.object).table)} WHERE id = ${p.id}`,
+      );
+      await recounts(tx, ctx, p.object, part, undefined, { object, id });
+    }
     await audit(tx, ctx, object, id, 'amend', { ...row, replaced_by: from }, visible(row));
     if (o.def.repeat)
       await tx.query(sql`UPDATE sd_core.repeats SET record_id = ${to ?? id}
@@ -480,7 +488,7 @@ export function createSaves(
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
     // A thousand imported rows are no thousand new customers to write to.
-    if (o.def.emails && !old && !ctx.import)
+    if (o.def.emails && !old && !ctx.import && !asItIs)
       await queueEmails(
         tx,
         model,
@@ -595,7 +603,50 @@ export function createSaves(
     return own;
   };
 
+  /** The parts of a corrected record go along with it as copies; whether there were any. */
+  async function copyParts(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    from: string,
+    to: string,
+    at: Date | undefined,
+  ): Promise<boolean> {
+    const own = trusted(ctx);
+    const inner = base.createRecordService(tx, model, { ...opts, asker: opts.asker ?? ctx });
+    const open: { def: ObjectDef; was: Doc }[] = [];
+    for (const p of await partsOf(tx, ctx, o, from)) {
+      const was = (await read(tx, own, p.object, p.id))!;
+      if (!isReplaced(was)) open.push({ def: info(p.object).def, was });
+    }
+    const made = new Map<string, string>();
+    const waits = new Set(open.map((p) => p.was.id));
+    const linksOf = (p: (typeof open)[number]) =>
+      p.def.fields.filter((f) => f.type === 'link' && typeof p.was[f.name] === 'string');
+    while (open.length) {
+      // One that links to another part comes after it, and links to its copy.
+      const free = open.findIndex(
+        (p) => !linksOf(p).some((f) => waits.has(p.was[f.name] as string)),
+      );
+      const [p] = open.splice(Math.max(free, 0), 1) as [(typeof open)[number]];
+      const values = partValues(p.def, p.was);
+      for (const f of linksOf(p))
+        values[f.name] = f.belongs ? to : (made.get(p.was[f.name] as string) ?? p.was[f.name]);
+      const state = p.def.workflow && p.was[p.def.workflow.field];
+      const copy = await inner.insert(own, p.def.name, values, {
+        system: true,
+        transition: true,
+        moved: typeof state === 'string' ? { state } : {},
+        ...(at ? { now: at } : {}),
+      });
+      made.set(p.was.id, copy.id);
+      waits.delete(p.was.id);
+    }
+    return made.size > 0;
+  }
+
   return {
+    copyParts,
     refuseLockedPart,
     trusted,
     askOwner,

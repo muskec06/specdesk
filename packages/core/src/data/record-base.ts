@@ -571,6 +571,18 @@ export function createRecordBase(
   /** Records of the object may be replaced by corrected ones: it has the columns of D-250. */
   const amends = (o: ObjectInfo): boolean => o.def.workflow?.amend !== undefined;
 
+  /** For parts of records that may be corrected: not a part of one that was replaced. */
+  const partOfCurrent = (
+    o: ObjectInfo,
+    col: (f: string) => Sql = (f) => sql`${ident(f)}`,
+  ): { link: string; met: Sql } | undefined => {
+    const f = o.def.fields.find((x) => x.revisable);
+    if (!f) return undefined;
+    const met = sql`NOT EXISTS (SELECT 1 FROM ${ref(info(f.to!).table)} sd_w
+      WHERE sd_w.id = ${col(f.name)} AND sd_w.replaced_by IS NOT NULL)`;
+    return { link: f.name, met };
+  };
+
   async function read(
     tx: Db,
     ctx: Ctx,
@@ -621,6 +633,7 @@ export function createRecordBase(
     split,
     writeChildren,
     amends,
+    partOfCurrent,
     read,
   };
 }

@@ -51,6 +51,7 @@ async function addTotals(
       ...(query.where ?? []),
     ],
     ...(query.assignedToMe ? { assignedToMe: true } : {}),
+    ...(query.current ? { current: true } : {}),
     measures: fields.map((field) => ({ fn: 'sum' as const, field })),
   };
   const named = (values: readonly (string | number | null)[] = []): Totals =>
@@ -90,7 +91,20 @@ function searchRank(c: Condition & { op: 'search' }): Sql {
 }
 
 export function createLists(base: RecordBase, derived: RecordValues) {
-  const { db, model, may, readOf, app, info, ref, seenBy, shownTo, checkId, amends } = base;
+  const {
+    db,
+    model,
+    may,
+    readOf,
+    app,
+    info,
+    ref,
+    seenBy,
+    shownTo,
+    checkId,
+    amends,
+    partOfCurrent,
+  } = base;
 
   const { loopsOf } = derived;
 
@@ -230,6 +244,7 @@ export function createLists(base: RecordBase, derived: RecordValues) {
         if (mine) where.push(mine);
       }
       if (query.assignedToMe) where.push(assignedTo(ctx, object, sql`id`));
+      if (query.current) where.push(partOfCurrent(o)?.met ?? sql`true`);
       const conds: Condition[] = [
         ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
@@ -461,6 +476,9 @@ export function createLists(base: RecordBase, derived: RecordValues) {
       // Only the record that counts, unless the question is about the others (D-250).
       if (amends(o) && !named.includes('replaced_by'))
         where.push(sql`${col('replaced_by')} IS NULL`);
+      const part = partOfCurrent(o, col);
+      if (part && !query.where?.some((c) => c.op === 'eq' && c.field === part.link))
+        where.push(part.met);
       if (query.assignedToMe) where.push(assignedTo(ctx, object, col('id')));
       const seen = historyOf(ctx, o, col);
       const history = { tenantId: ctx.tenantId, app, object, seen };

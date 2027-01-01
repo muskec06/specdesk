@@ -60,11 +60,18 @@ export async function countsOf(
         ? sql`(count(*)${some})::int AS ${ident(f.name)}`
         : sql`coalesce(sum(${col(field)})${some}, 0)::${type} AS ${ident(f.name)}`;
     };
+    // Parts of a replaced record count there only.
+    const part = counted.fields.find((f) => f.revisable);
+    const current =
+      part && part.name !== link
+        ? sql` AND NOT EXISTS (SELECT 1 FROM ${ident(physical.schema, part.to!)} w
+            WHERE w.id = ${col(part.name)} AND w.replaced_by IS NOT NULL)`
+        : sql``;
     const rows = await tx.query(sql`SELECT ${col(link)} AS sd_id, ${join(group.map(value))}
       FROM ${ident(physical.schema, object)} c
       WHERE ${col(link)} = ANY(${ids}::uuid[]) AND c.deleted_at IS NULL${
         counted.workflow?.amend ? sql` AND c.replaced_by IS NULL` : sql``
-      } GROUP BY 1`);
+      }${current} GROUP BY 1`);
     for (const { sd_id, ...values } of rows) Object.assign(out.get(sd_id as string)!, values);
   }
   return out;

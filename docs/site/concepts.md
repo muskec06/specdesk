@@ -356,7 +356,9 @@ job: { type: link, to: job, required: true, belongs: true }
 - An object has one such link, to an object that is no part itself (SD063).
 - The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
   what goes along.
-- Correcting the job does not copy its lines yet: add them to the corrected one.
+- [Correcting](#correcting-a-closed-record) the job copies its lines to the corrected one, in the state they are in, without files
+  and `unique` values. Those of the old job stay with it; reports, tiles, boards, calendars and counts leave them out
+  (a list does with `_current=true`).
 
 A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
 table, the answer is `409 DA025` with how many and three of their names. An optional link is no such need; it goes on

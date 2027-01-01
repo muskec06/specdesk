@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Records that are a part of another one (`belongs`, D-403), and deletion of what is needed. */
-import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { currentOnly, loadSpec, type SpecModel } from '@specdesk/spec';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { createPlatform } from '../platform/service.js';
 import { toPhysical } from '../schema/physical.js';
+import { parseAggregate } from './aggregate.js';
+import { parseQuery } from './query.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
 
 const files: Record<string, string> = {
@@ -14,6 +16,7 @@ const files: Record<string, string> = {
   'objects/person.yaml': `object: person
 fields:
   name: { type: text, required: true }
+  words: { type: int, sum: line.words }
 title_field: name
 permissions: { clerk: all, worker: [read] }
 `,
@@ -113,6 +116,8 @@ beforeAll(async () => {
   seller = { ...seller, roles: ['seller', 'reader'] };
   svc = createRecordService(db, model);
 }, 60_000);
+
+const trustedClerk = (): Ctx => ({ tenantId: clerk.tenantId, userId: clerk.userId! });
 
 async function job(name: string) {
   const who = await svc.insert(clerk, 'person', { name: `P ${name}` });
@@ -273,6 +278,53 @@ describe('what goes along, seen closely (review of faz-45/01)', () => {
   });
 });
 
+it('a corrected record takes its parts along, and everything counts them once (faz-45/01c)', async () => {
+  const { j, a, who } = await job('L1');
+  const t = await svc.insert(clerk, 'tag', { job: j.id, line: a.id });
+  const fee = await svc.insert(clerk, 'fee', { job: j.id, code: 'L', amount: 4 });
+  const done = await svc.transition(clerk, 'fee', fee.id, 'finish', fee.version);
+  expect(done['state']).toBe('done');
+  const words = async () => {
+    const r = await svc.aggregate(clerk, 'line', {
+      measures: [{ fn: 'sum', field: 'words' }],
+      where: [{ field: 'who', op: 'eq', value: who.id }],
+    });
+    return [Number(r[0]?.values[0] ?? 0), (await svc.get(clerk, 'person', who.id))!['words']];
+  };
+  expect(await words()).toEqual([15, 15]);
+  const paid = await svc.transition(clerk, 'job', j.id, 'pay', j.version);
+  const next = await svc.amend(clerk, 'job', j.id, paid.version);
+  expect(next).toMatchObject({ words: 15, charged: 4, state: 'open' });
+  expect(await words()).toEqual([15, 15]);
+  const of = async (object: string, id: string) =>
+    (await svc.list(clerk, object, { where: [{ field: 'job', op: 'eq', value: id }] })).rows;
+  const lines = await of('line', next.id);
+  expect(lines.map((l) => l['text']).sort()).toEqual(['L1 a', 'L1 b']);
+  // The state stays, a value only one may have does not, and a part that links to a part follows.
+  expect(await of('fee', next.id)).toMatchObject([{ amount: 4, state: 'done', code: null }]);
+  const [tag] = await of('tag', next.id);
+  expect(tag!['line']).toBe(lines.find((l) => l['text'] === 'L1 a')!.id);
+  expect(await of('tag', j.id)).toMatchObject([{ id: t.id }]);
+  expect(await svc.get(clerk, 'job', j.id)).toMatchObject({ words: 15, charged: 4 });
+  // Boards and tiles ask for what counts.
+  const now = await svc.list(clerk, 'line', {
+    where: [{ field: 'who', op: 'eq', value: who.id }],
+    current: true,
+  });
+  expect(now.rows.map((l) => l['job'])).toEqual([next.id, next.id]);
+  // Back to the one before.
+  await svc.remove(trustedClerk(), 'job', next.id);
+  expect(await words()).toEqual([15, 15]);
+  await svc.restore(clerk, 'job', next.id);
+  expect(await words()).toEqual([15, 15]);
+  expect(
+    currentOnly(
+      model.objects.find((o) => o.name === 'line')!,
+      '',
+    ),
+  ).toBe('_current=true');
+});
+
 it('a record outside the rows one may write is not "not found"', async () => {
   const { j } = await job('J9');
   await fails(
@@ -309,4 +361,13 @@ it('check says where belongs does not fit', () => {
   expect(
     said(note('  t: { type: table, fields: { j: { type: link, to: job, belongs: true } } }\n')),
   ).toEqual(['a row of a table belongs to its record already']);
+});
+
+it('the word for what counts is taken by lists and reports', () => {
+  const line = model.objects.find((o) => o.name === 'line')!;
+  const asked = (q: string) => parseQuery(line, new URLSearchParams(q));
+  expect(asked('_current=true&words[gt]=1')).toMatchObject({ current: true });
+  expect(asked('_current=no')).toMatchObject([{ code: 'QL004', target: '_current' }]);
+  const r = parseAggregate(line, new URLSearchParams('_current=true&count'));
+  expect(r).toMatchObject({ measures: [{ fn: 'count' }] });
 });

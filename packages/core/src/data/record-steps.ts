@@ -86,7 +86,7 @@ export function createSteps(
   } = base;
   const { resolveKeys, checkLinks } = links;
 
-  const { sees, refuseLocked, replacedError, moved, setReplaced, create, save } = saves;
+  const { sees, refuseLocked, replacedError, moved, setReplaced, create, copyParts, save } = saves;
 
   const service: Pick<RecordService, 'transition' | 'amend' | 'transitions'> = {
     async transition(caller, object, id, name, version, topts = {}) {
@@ -320,7 +320,9 @@ export function createSteps(
           if (now && isReplaced(now)) throw await replacedError(tx, ctx, o, now['replaced_by']);
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version ?? old.version, scope);
         }
-        return shownTo(ctx, o.def)(await create(tx, ctx, o, next, checked, aopts.now, old));
+        const doc = await create(tx, ctx, o, next, checked, aopts.now, old);
+        if (!(await copyParts(tx, ctx, o, id, next, aopts.now))) return shownTo(ctx, o.def)(doc);
+        return shownTo(ctx, o.def)((await read(tx, ctx, object, next))!);
       });
     },
 

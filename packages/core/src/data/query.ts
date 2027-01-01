@@ -67,6 +67,8 @@ export interface ListQuery {
   offset?: number;
   /** Only records with an open assignment of the caller (`_assigned=me`, faz-15/02a). */
   assignedToMe?: boolean;
+  /** Without the parts of records a corrected one replaced (`_current=true`, faz-45/01c). */
+  current?: boolean;
   /** Deleted records instead, last deleted first, for who may delete them (faz-21/02a). */
   deleted?: boolean;
   /**
@@ -203,6 +205,11 @@ export function parseQuery(
       else if (words.some((w) => w.length > SEARCH_WORD_MAX))
         issue(key, 'QL004', `a word in q is longer than ${SEARCH_WORD_MAX} characters`);
       else where.push({ field: SEARCH_FIELD, op: 'search', value: words, fields });
+      continue;
+    }
+    if (key === '_current') {
+      if (raw === 'true') query.current = true;
+      else issue(key, 'QL004', `'${raw}' is not valid for _current`, 'use _current=true');
       continue;
     }
     if (key === '_assigned') {

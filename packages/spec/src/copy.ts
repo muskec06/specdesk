@@ -91,6 +91,31 @@ export function amendValues(def: ObjectDef, doc: Record<string, unknown>): Recor
   return take(def.fields, bareDoc(def, doc));
 }
 
+/**
+ * What a part of a corrected record hands on to its copy there (faz-45/01c): all that is stored,
+ * its state and readonly values too, for it stays as far as it was. Not files, and not a value
+ * only one record may have.
+ */
+export function partValues(def: ObjectDef, doc: Record<string, unknown>): Record<string, unknown> {
+  const own = (f: Field) =>
+    f.computed === undefined && !f.rollup && !f.live && f.type !== 'attachment' && !f.unique;
+  const take = (fields: readonly Field[], from: Record<string, unknown>) =>
+    Object.fromEntries(
+      fields.filter(own).map((f): [string, unknown] => {
+        const v = from[f.name];
+        return f.type === 'table'
+          ? [
+              f.name,
+              ((v as Record<string, unknown>[] | undefined) ?? []).map((r) =>
+                take(f.fields ?? [], r),
+              ),
+            ]
+          : [f.name, v ?? null];
+      }),
+    );
+  return take(def.fields, doc);
+}
+
 export const REPEAT_EVERY = ['day', 'week', 'month', 'year'] as const;
 export type RepeatEvery = (typeof REPEAT_EVERY)[number];
 
