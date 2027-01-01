@@ -485,7 +485,7 @@ export function FormPage({
       const id = after[linkName];
       const empty = after[f.name] === null || after[f.name] === undefined || after[f.name] === '';
       if (id === before[linkName] || !(empty || f.live || f.refetch)) continue;
-      if (f.live || (f.refetch && !empty)) set(f.name, null, linkName);
+      if (f.live || (f.refetch && !empty)) set(f.name, null);
       if (typeof id !== 'string' || !id) continue;
       // A copied link has no title here yet; it is there after the save.
       if (f.live && f.type === 'link') continue;
