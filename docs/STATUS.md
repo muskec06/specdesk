@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-what-was-replaced (05 waits for the user)
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-rules-from-afar (05 waits for the user)
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-45-faz-sonu.md](reports/2027-01-01-faz-45-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
 
@@ -64,7 +64,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | pending | |
+| [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | done | 6aaab68 |
 | [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
 | [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | pending | |
 | [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | pending | |
@@ -72,6 +72,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-what-was-replaced — done (6aaab68)
+- What exists: `currentParts` (spec/src/filter.ts) in `listQuery` and related lists, `REPLACED_COLUMN` (core/src/data/export.ts), `_current=true` at the corrected object as well.
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
+- Open: `data export` of parts holds those of replaced records unless `_current=true` is said; the docs say so.
 
 ### 07-phase-45-close — done (7fcf6a1)
 - What exists: `copyParts` copies rows as they stand (core/src/data/record-save.ts), `COPY_OF` (audit.ts), `checkCopies` (spec/src/load-fields.ts, SD063), `data restore` (cli/src/data-record.ts); evals and the acceptance run in packages/evals/results/README.md.
@@ -85,12 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/cli/src/data-record.test.ts`
 - Open: a CSV amount like `1.250` stays a question, as it may be 1.25; only whole numbers are taken with groups.
-
-### 04-in-their-language — done (02bdd4d)
-- What exists: `writesIn` (cli/src/emails.ts), `FormatOptions.locale` (ui/src/model/format.ts), `emailLanguages` and `screenLanguages` (spec/src/email-check.ts, IN003).
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/cli/src/emails.test.ts`
-- Decision: D-405: the words of the platform and the PDF are in English for a language no screen is in.
 
 ## Tried and dropped
 - (none)
