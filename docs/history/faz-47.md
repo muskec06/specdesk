@@ -12,3 +12,10 @@
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/core/src/data/rules-from-afar.test.ts`
 - Open: the studio edits such a path as text, its pickers offer links only.
+
+### 06-phase-46-close — done (23b1534)
+- What exists: `UNOPENED` (core/src/data/export.ts) and `unsaid` (import.ts); `checkRowRule` knows what the role writes (spec/src/load-fields.ts); evals in packages/evals/results/README.md.
+- For the next step: three of the mended faults are in 0.3.0, so 47/02 ends well with a 0.3.1.
+- Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts`
+- Decision: D-408. No acceptance run: D-407 puts the pilot in its place.
+- Open: `docs.yml` after a fix of an older version would put its docs online again.
