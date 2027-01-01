@@ -32,6 +32,7 @@ fields:
   stock: {type: decimal, scale: 3}
   price: {type: money}
   code: {type: text}
+  tongue: {type: select, options: [en, tr]}
   state: {type: select, options: [open, done], default: open, readonly: true}
 workflow:
   field: state
@@ -44,6 +45,7 @@ emails:
     to: address
     subject: {en: "Visit of {animal}", tr: "{animal} randevusu"}
     text: {en: "Hello", tr: "Merhaba"}
+    lang: tongue
 permissions: {vet: all}
 `,
   );
@@ -108,6 +110,23 @@ it('says numbers in a dry run as people do', async () => {
   expect(t.stdout).toContain('  code: 7.000 -> 8.000');
 }, 60_000);
 
+it('reads a number as people write it, and asks when it may be two', async () => {
+  const price = async (v: string, field = 'price') =>
+    add({ animal: 'Num', [field]: v }, '--dry-run').then(
+      (r) => r.stderr.split('\n')[0] || / {2}(?:price|stock): (\S+)/.exec(r.stdout)![1],
+    );
+  expect(await price('1.250,50')).toBe('1250.50');
+  expect(await price('1,250.50')).toBe('1250.50');
+  expect(await price('10,5')).toBe('10.50');
+  expect(await price('1.250.000')).toBe('1250000.00');
+  expect(await price('12.5')).toBe('12.50');
+  expect(await price('1.250')).toBe("visit.price IM003 '1.250' may be 1250 or 1.25");
+  expect(await price('1,250')).toBe("visit.price IM003 '1,250' may be 1250 or 1.25");
+  // Three places are what the field has.
+  expect(await price('1.250', 'stock')).toBe('1.25');
+  expect(await price('much')).toMatch(/DV/);
+}, 60_000);
+
 it('corrects a closed record as the button does', async () => {
   expect((await add({ animal: 'Tom', code: 'A' })).code).toBe(0);
   const amend = (...more: string[]) => run(['data', 'amend', dir, 'visit', 'Tom', ...more, ...by]);
@@ -124,6 +143,11 @@ it('shows an email in the language asked for, and what it would do without a mai
     run(['render', '--text', dir, '/visit/Fox/email/welcome', ...more, ...by]);
   expect((await show()).stdout).toContain('Visit of Fox');
   expect((await show('--lang', 'tr')).stdout).toMatch(/Fox randevusu[^]*Merhaba/);
+  // As it goes out: in the language the record says.
+  await add({ animal: 'Kurt', address: 'x@y.test', tongue: 'tr' });
+  const kurt = ['render', '--text', dir, '/visit/Kurt/email/welcome', ...by];
+  expect((await run(kurt)).stdout).toContain('Kurt randevusu');
+  expect((await run([...kurt, '--lang', 'en'])).stdout).toContain('Visit of Kurt');
   const r = await run(['admin', 'emails', dir, 'on', 'visit.welcome', ...by]);
   expect(r.stdout).toMatch(/Subject: Visit of \{animal\}[^]*nothing is changed; no mail server/);
 }, 60_000);

@@ -139,7 +139,7 @@ import {
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
 import { find } from './data-record.js';
-import { emailLang, emailWords } from './emails.js';
+import { emailLang, emailWords, writtenEmail } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
@@ -657,13 +657,16 @@ export async function renderCommand(
           );
         // In the language it goes out in, whoever looks; another one when asked for and there.
         const first = emailLang(model);
-        const lang = v.lang !== undefined && emailSpeaks(e, v.lang) ? v.lang : first;
-        const m = recordId
-          ? await fillMessage(source, model, object, recordId, emailWords(e, lang, first), {
-              ...o,
-              lang,
-            })
-          : undefined;
+        const ask = v.lang !== undefined && emailSpeaks(e, v.lang) ? v.lang : undefined;
+        const fill = (words: ReturnType<typeof emailWords>, to: 'en' | 'tr') =>
+          fillMessage(source, model, object, recordId!, words, { ...o, lang: to });
+        // At a server nobody tells who reads what.
+        const own = !ask && db && ctx.tenantId;
+        const written =
+          recordId && own ? await writtenEmail(db!, ctx.tenantId, model, e, fill) : undefined;
+        const lang = written?.lang ?? ask ?? first;
+        const m =
+          written ?? (recordId && !own ? await fill(emailWords(e, lang, first), lang) : undefined);
         if (!m) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
         const on =
           e.on ??

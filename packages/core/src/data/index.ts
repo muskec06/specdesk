@@ -127,7 +127,7 @@ export {
   type ImportOptions,
   type ImportResult,
 } from './import.js';
-export { readDay } from './cells.js';
+export { placesOfCurrency, readDay } from './cells.js';
 export { nameOf } from './rollups.js';
 export {
   COMMENT_MAX,

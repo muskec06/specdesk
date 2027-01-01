@@ -245,7 +245,7 @@ describe('purchasing over HTTP', () => {
     const seedMs = performance.now() - t0;
 
     const url =
-      '/purchase_order?status=approved&order_date[gte]=2026-06-01&sort=-order_date,record_name&limit=50';
+      '/purchase_order?status=approved&order_date[gte]=2026-06-01&order_date[lte]=2026-12-31&sort=-order_date,record_name&limit=50';
     await call('bob', 'GET', url); // warm-up
     const t1 = performance.now();
     const r = await call('bob', 'GET', url);

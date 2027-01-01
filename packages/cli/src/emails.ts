@@ -35,29 +35,43 @@ async function readerLang(
   return one!.lang === 'tr' || one!.lang === 'en' ? one!.lang : undefined;
 }
 
+type Said = NonNullable<Awaited<ReturnType<typeof fillMessage>>> & { lang: 'en' | 'tr' };
+
+/**
+ * An email in the language it goes out in: that of its reader when they are a member, else the one
+ * `lang` names, else the first of the app. One text for everybody stays in its language, with its
+ * numbers and dates (D-371).
+ */
+export async function writtenEmail(
+  db: Db,
+  tenantId: string,
+  model: SpecModel,
+  rule: EmailRule,
+  fill: (rule: ReturnType<typeof emailWords>, lang: 'en' | 'tr') => ReturnType<typeof fillMessage>,
+): Promise<Said | undefined> {
+  const first = emailLang(model);
+  const m = await fill(emailWords(rule, first, first), first);
+  if (!m) return undefined;
+  const says = langSaid(m.lang);
+  const reads =
+    (await readerLang(db, tenantId, m.to)) ?? (says === 'tr' || says === 'en' ? says : undefined);
+  const other =
+    reads && reads !== first && emailSpeaks(rule, reads)
+      ? await fill(emailWords(rule, reads, first), reads)
+      : undefined;
+  return other ? { ...other, lang: reads! } : { ...m, lang: first };
+}
+
 export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): WriteEmail {
   const pdf = createPdfRenderer(model, dir, publicUrl);
-  const first = emailLang(model);
   return async (db, tenantId, object, id, rule) => {
     const ctx = { tenantId };
     const source = createRecordSource(db, model, ctx);
-    const say = (lang: 'en' | 'tr') =>
-      fillMessage(source, model, object, id, emailWords(rule, lang, first), {
-        lang,
-        roles: model.app.roles,
-        userId: '',
-      });
-    let lang = first;
-    let m = await say(first);
+    const m = await writtenEmail(db, tenantId, model, rule, (words, lang) =>
+      fillMessage(source, model, object, id, words, { lang, roles: model.app.roles, userId: '' }),
+    );
     if (!m) return undefined;
-    // One text for everybody stays in its language, with its numbers and dates (D-371).
-    const says = langSaid(m.lang);
-    const reads =
-      (await readerLang(db, tenantId, m.to)) ?? (says === 'tr' || says === 'en' ? says : undefined);
-    if (reads && reads !== first && emailSpeaks(rule, reads)) {
-      lang = reads;
-      m = (await say(reads)) ?? m;
-    }
+    const { lang } = m;
     const mail = { to: m.to, subject: m.subject, text: m.text, lang } as const;
     if (rule.print === undefined || !m.to.length) return mail;
     const content = await pdf(db, ctx, object, id, {
