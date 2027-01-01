@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-rules-from-afar (05 waits for the user)
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-release-0-3: prepare it with the recommended answers (D-407); the tag waits for the user's word. Then 02, 06
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-45-faz-sonu.md](reports/2027-01-01-faz-45-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
 
@@ -66,12 +66,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | done | 6aaab68 |
 | [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
-| [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | pending | |
+| [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | done | 453e148 |
 | [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
-| [05-release-0-3](steps/faz-46/05-release-0-3.md) | waits for the user | |
+| [05-release-0-3](steps/faz-46/05-release-0-3.md) | pending (the tag waits for the user) | |
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 03-nothing-left-out-in-silence — done (453e148)
+- What exists: `ImportResult.differs` (core/src/data/import.ts, shown by `formatImport` and the import dialog), `--leave` (cli/src/data.ts), `behindSpec` (cli/src/acting-user.ts), `unopened` in `csvText` (export.ts).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts packages/cli/src/data-behind.test.ts`
+- Open: links to users go out as ids in every export.
 
 ### 04-words-at-the-limit — done (bf87686)
 - What exists: `refuseOwnLimit` (core/src/data/record-save.ts) with `limitWords` (rollups.ts): DV028 before the database refuses; `DAY` (ui/src/model/format.ts).
@@ -84,13 +90,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
 - Open: `data export` of parts holds those of replaced records unless `_current=true` is said; the docs say so.
-
-### 07-phase-45-close — done (7fcf6a1)
-- What exists: `copyParts` copies rows as they stand (core/src/data/record-save.ts), `COPY_OF` (audit.ts), `checkCopies` (spec/src/load-fields.ts, SD063), `data restore` (cli/src/data-record.ts); evals and the acceptance run in packages/evals/results/README.md.
-- For the next step: `partOfCurrent` (record-base.ts) is where a part of a replaced record is left out (`_current`).
-- Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
-- Decision: D-406.
-- Open: a correction is made at today's prices when its price is `live`; nobody asked for another way yet.
 
 ## Tried and dropped
 - (none)

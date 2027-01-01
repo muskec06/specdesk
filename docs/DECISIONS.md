@@ -87,3 +87,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-407 | 2027-01-01 | 46/03 | The user took the five recommended answers for 0.3.0: AGPL stays, image at GHCR, the tarball and no npm, docs on GitHub Pages, number v0.3.0; the tag only on their word. After it a pilot with real work decides what comes, not another acceptance run | 0.3.0 waited since phase 41, and what the runs still find gets smaller |

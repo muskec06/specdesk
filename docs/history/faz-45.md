@@ -52,3 +52,10 @@
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/cli/src/data-record.test.ts`
 - Open: a CSV amount like `1.250` stays a question, as it may be 1.25; only whole numbers are taken with groups.
+
+### 07-phase-45-close — done (7fcf6a1)
+- What exists: `copyParts` copies rows as they stand (core/src/data/record-save.ts), `COPY_OF` (audit.ts), `checkCopies` (spec/src/load-fields.ts, SD063), `data restore` (cli/src/data-record.ts); evals and the acceptance run in packages/evals/results/README.md.
+- For the next step: `partOfCurrent` (record-base.ts) is where a part of a replaced record is left out (`_current`).
+- Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
+- Decision: D-406.
+- Open: a correction is made at today's prices when its price is `live`; nobody asked for another way yet.

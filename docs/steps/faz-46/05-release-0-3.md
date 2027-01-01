@@ -1,6 +1,6 @@
 # Phase 46 / 05 — Release 0.3.0
 
-**Goal:** 0.3.0 is out. **Waits for the user:** the five answers in docs/RELEASE.md; without them this step is passed over.
+**Goal:** 0.3.0 is out. The five answers of docs/RELEASE.md are given, as recommended there (D-407). **Waits for the user:** the tag.
 
 **Tasks**
 
