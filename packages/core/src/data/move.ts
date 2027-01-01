@@ -21,6 +21,8 @@ import { DataError } from './errors.js';
 import { objectsOf, type SourceObject } from './from-tables.js';
 import { rowIssues } from './import.js';
 import { finishImport, startImport } from './imports.js';
+import { ADMIN_ROLE } from '../platform/service.js';
+import { broughtAlong } from './validate.js';
 import type { Ctx, RecordService } from './records.js';
 
 /** Rows read at a time. */
@@ -183,6 +185,7 @@ function planOf(
   all: SourceTable[],
   model: SpecModel,
   names: Readonly<Record<string, string>>,
+  admin: boolean,
 ): { plans: Plan[]; left: MoveResult['left'] } {
   const left: MoveResult['left'] = [];
   const objects = new Map(model.objects.map((o) => [o.name, o]));
@@ -228,7 +231,10 @@ function planOf(
         continue;
       }
       const state = objects.get(objectOfTable.get(o.table) ?? '')?.workflow?.field === field.name;
-      if (field.computed !== undefined || (field.readonly && !state)) {
+      if (
+        field.computed !== undefined ||
+        (field.readonly && !state && !(admin && broughtAlong(field)))
+      ) {
         nothing(f.column, `'${field.name}' is ${field.readonly ? 'readonly' : 'computed'}`);
         continue;
       }
@@ -341,7 +347,12 @@ export async function moveRows(
 ): Promise<MoveResult> {
   const schema = opts.schema ?? 'public';
   const clock = opts.now ?? (() => performance.now());
-  const { plans, left } = planOf(tables, model, opts.names ?? {});
+  const { plans, left } = planOf(
+    tables,
+    model,
+    opts.names ?? {},
+    !ctx.roles || ctx.roles.includes(ADMIN_ROLE),
+  );
   const [here] = await from.query<Row & { name: string }>(
     sql`SELECT current_database()::text AS name`,
   );
@@ -539,7 +550,11 @@ export async function moveRows(
               try {
                 // The insert has a savepoint of its own.
                 await svc.insert(writes, p.def.name, values, {
-                  moved: { id, ...(inState === undefined ? {} : { state: inState }) },
+                  moved: {
+                    id,
+                    readonly: true,
+                    ...(inState === undefined ? {} : { state: inState }),
+                  },
                 });
                 r.inserted++;
               } catch (e) {

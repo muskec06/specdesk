@@ -318,6 +318,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.dryRun) q.set('dry_run', 'true');
       if (o.upsert) q.set('upsert', o.upsert);
       if (o.file) q.set('file', o.file);
+      if (o.underWay) q.set('under_way', 'true');
       if (o.sheet) q.set('sheet', o.sheet);
       const mapped = o.columns || o.values;
       return sendFile<ImportResult>(

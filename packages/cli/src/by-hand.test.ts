@@ -164,3 +164,16 @@ it('takes a step by its label, and says what there is to whoever types a wrong o
   expect(dry.stdout).toMatch(/^dry run: visit /);
   expect((await step('Finish')).code).toBe(0);
 }, 60_000);
+
+it('brings records in the state they are in, and says so to whoever did not ask', async () => {
+  const file = join(root, 'visits.csv');
+  writeFileSync(file, 'animal,state\nOld,done\nNew,open\n');
+  const load = (...more: string[]) => run(['data', 'import', dir, 'visit', file, ...more, ...by]);
+  expect((await load('--dry-run')).stdout).toContain(
+    `  hint: --under-way brings them along for records under way (an admin)\n  hint: a step moves state: specdesk data transition ${dir} visit <record> <step>`,
+  );
+  expect((await load('--under-way', '--upsert', 'record_name')).code).toBe(2);
+  expect((await load('--under-way')).stdout).toMatch(/^ok: 2 row\(s\), 2 inserted/);
+  const out = await run(['data', 'export', dir, 'visit', '--columns', 'animal,state', ...by]);
+  expect(out.stdout).toMatch(/Old,done/);
+}, 60_000);

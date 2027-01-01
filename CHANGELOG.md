@@ -37,6 +37,9 @@ Phase 44 (work under way):
   says where a value it left out is set; a view for other roles is refused as that.
 - `db plan` and `db apply` say how many records have a value in a column or table that goes.
 
+- Records under way come in as they are: an admin imports a file with the state and the fields that steps fill in (`data import --under-way`, a box in the
+  import dialog). No step runs; what every step into a state requires has to be there. `--from-db` brings such fields too.
+
 Phase 43 (moving in and moving on):
 
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.

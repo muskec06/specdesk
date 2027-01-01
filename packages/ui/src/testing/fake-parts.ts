@@ -343,7 +343,7 @@ export function fakeImport(
   records: Record<string, DocLike[]>,
   object: string,
   csv: string,
-  x: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
+  x: { dryRun: boolean; upsert?: string; file?: string; underWay?: boolean } & ImportChoices,
   next: () => number,
 ): ImportResult {
   const def = model.objects.find((d) => d.name === object)!;
@@ -366,10 +366,17 @@ export function fakeImport(
           );
     if (!f)
       issues.push({ line: 1, target: h, code: 'IM001', message: `no field '${h}' in ${object}` });
-    const skip = f && 'type' in f && (f.readonly || f.type === 'attachment');
+    const set = f && 'type' in f && f.readonly && !f.computed;
+    const skip =
+      f && 'type' in f && (f.readonly || f.type === 'attachment') && !(set && x.underWay);
     const close = def.fields.find((f) => k.startsWith(f.name));
     if (!f && close) return { header: h, suggested: close.name };
-    return { header: h, ...(f ? { field: f.name } : {}), ...(skip ? { skipped: true } : {}) };
+    return {
+      header: h,
+      ...(f ? { field: f.name } : {}),
+      ...(skip ? { skipped: true } : {}),
+      ...(set && !x.underWay ? { could: true } : {}),
+    };
   });
   const list = (records[object] ??= []);
   let inserted = 0;

@@ -889,6 +889,10 @@ On those days that person may run workflow transitions for them:
 "Import" on a list reads an Excel file or a CSV with commas, semicolons or tabs and checks every row before anything
 is written: rules, hooks and rights hold as for a form.
 
+Work under way comes in as it is: an admin ticks "Take the state of the records from the file" (`specdesk data import … --under-way`),
+and the state and the readonly fields that steps fill in, such as `finished_on`, are taken for new records. No step runs, so nothing
+is approved or asked; hooks on saving do run. What every step into a state requires must be in the file.
+
 - A column goes to the field with its name or label. A name that is close is taken over and shown; for the
   others people choose a field or "Leave out". Texts that are no option of a select are matched in the
   same window. The choices are remembered on the device for the next file.

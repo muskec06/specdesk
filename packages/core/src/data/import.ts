@@ -31,7 +31,8 @@ import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { Same, changedSince, same } from './same.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { ValidationError } from './validate.js';
+import { ADMIN_ROLE } from '../platform/service.js';
+import { ValidationError, broughtAlong } from './validate.js';
 
 /** One CSV record with the line it starts on (1 = header). */
 export interface CsvRow {
@@ -115,6 +116,11 @@ export interface ImportOptions {
   values?: Record<string, Record<string, string>>;
   /** The rows come from an Excel file: a quote before a text is part of it. */
   exact?: boolean;
+  /**
+   * New records come as they are (faz-44/02): in the state the file says and with the fields that
+   * steps and hooks set. For admins; no step runs.
+   */
+  underWay?: boolean;
   /** Of an Excel file: the name of the sheet (default the first). */
   sheet?: string;
 }
@@ -141,6 +147,8 @@ export interface ImportResult {
     header: string;
     field?: string;
     skipped?: boolean;
+    /** A state, or what steps fill in: `underWay` takes it; said to admins. */
+    could?: boolean;
     /** Left out on purpose (`columns: { header: null }`). */
     left?: boolean;
     /** A field whose name or label is close to the header. */
@@ -208,6 +216,13 @@ function closeField(def: ObjectDef, header: string, taken: Set<string>): string 
   )?.name;
 }
 
+/** What every step into a state asks for: a record that is there has it. */
+function needsOf(def: ObjectDef, state: string | undefined): string[] {
+  const into = (def.workflow?.transitions ?? []).filter((t) => t.to === state);
+  if (state === undefined || state === def.workflow?.initial || !into.length) return [];
+  return (into[0]!.require ?? []).filter((n) => into.every((t) => t.require?.includes(n)));
+}
+
 const writable = (f: Field) => f.computed === undefined && !f.readonly;
 
 /** Header cell → field: the field name, else a label in any language (case ignored). */
@@ -239,6 +254,22 @@ export async function importRows(
   const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
   const mode = opts.mode ?? (opts.key ? 'upsert' : 'insert');
+  const admin = !ctx.roles || ctx.roles.includes(ADMIN_ROLE);
+  if (opts.underWay && !admin)
+    throw new DataError(object, 'PE001', 'records in the state they are in come from an admin');
+  if (opts.underWay && mode === 'upsert')
+    throw new DataError(
+      object,
+      'IM007',
+      'records in the state they are in are new ones: no key; those there move by their steps',
+    );
+  // `def` has what the caller may not write as readonly too.
+  const own = model.objects.find((o) => o.name === object)!;
+  const state = own.workflow?.field;
+  const along = (f: Field) => {
+    const x = own.fields.find((y) => y.name === f.name)!;
+    return x.name === state || broughtAlong(x);
+  };
   const [head, ...data] = table;
   const result: ImportResult = {
     ok: false,
@@ -290,11 +321,14 @@ export async function importRows(
     const skip =
       f !== undefined &&
       f !== 'record_name' &&
-      (f.computed !== undefined || f.readonly || f.type === 'attachment');
+      (f.computed !== undefined ||
+        f.type === 'attachment' ||
+        (f.readonly && !(opts.underWay && along(f))));
     result.columns.push({
       header: h,
       ...(f ? { field: f === 'record_name' ? f : f.name } : {}),
       ...(skip ? { skipped: true } : {}),
+      ...(admin && !opts.underWay && typeof f === 'object' && along(f) ? { could: true } : {}),
       ...(suggested ? { suggested } : {}),
     });
     return skip ? undefined : f;
@@ -445,7 +479,22 @@ export async function importRows(
                 return;
               }
             }
-            await svc.insert(writes, object, values);
+            if (opts.underWay) {
+              const at = state === undefined ? undefined : (values[state] as string | undefined);
+              if (at !== undefined) Reflect.deleteProperty(values, state!);
+              const empty = needsOf(own, at).filter((n) => (values[n] ?? '') === '');
+              if (empty.length)
+                throw new ValidationError(
+                  empty.map((n) => ({
+                    target: `${object}.${n}`,
+                    code: 'DV017',
+                    message: `'${n}' is required in state '${at!}'`,
+                  })),
+                );
+              await svc.insert(writes, object, values, {
+                moved: { readonly: true, ...(at === undefined ? {} : { state: at }) },
+              });
+            } else await svc.insert(writes, object, values);
             result.inserted++;
           });
         } catch (e) {

@@ -55,13 +55,20 @@ export function importRoutes(
     );
     csv.post<{
       Params: { object: string };
-      Querystring: { dry_run?: string; upsert?: string; file?: string; sheet?: string };
+      Querystring: {
+        dry_run?: string;
+        upsert?: string;
+        file?: string;
+        sheet?: string;
+        under_way?: string;
+      };
     }>('/:object/_import', async (req) => {
       const def = object(req.params.object);
       const { data, ...choices } = importBody(req.body);
       const result = await importFile(db, model, writing, req.ctx, def.name, data, {
         dryRun: req.query.dry_run === 'true',
         ...(req.query.upsert ? { key: req.query.upsert } : {}),
+        ...(req.query.under_way === 'true' ? { underWay: true } : {}),
         ...(req.query.file ? { file: req.query.file } : {}),
         ...(req.query.sheet ? { sheet: req.query.sheet } : {}),
         ...choices,

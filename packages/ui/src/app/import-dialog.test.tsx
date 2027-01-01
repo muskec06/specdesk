@@ -70,6 +70,23 @@ describe('import dialog', () => {
     expect(source.writes).toEqual(['import item dry']);
   });
 
+  it('takes the state from the file when an admin says so, for new records only', async () => {
+    const source = setup();
+    const dialog = within(await open());
+    await userEvent.upload(
+      dialog.getByLabelText('Excel or CSV file'),
+      csv('Code,Name,Last price\nNUT,Nut,3\n'),
+    );
+    const box = await dialog.findByRole('checkbox', { name: /Take the state/ });
+    expect(dialog.getByText('skipped (not writable)')).toBeDefined();
+    await userEvent.click(box);
+    await waitFor(() => expect(dialog.queryByText('skipped (not writable)')).toBeNull());
+    expect(source.writes.at(-1)).toBe('import item dry under way');
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: /records/i }), 'item_code');
+    await waitFor(() => expect(source.writes.at(-1)).toBe('import item dry by item_code'));
+    expect(dialog.queryByRole('checkbox', { name: /Take the state/ })).toBeNull();
+  });
+
   it('imports after a clean dry run, upserting by a unique field, and reloads the list', async () => {
     const source = setup();
     const dialog = await open();

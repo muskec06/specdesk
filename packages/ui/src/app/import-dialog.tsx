@@ -73,6 +73,7 @@ export function ImportDialog({
   const client = useQueryClient();
   const [file, setFile] = useState<ImportedFile | undefined>();
   const [key, setKey] = useState('');
+  const [underWay, setUnderWay] = useState(false);
   const [choices, setChoices] = useState<Choices>(NONE);
   const [check, setCheck] = useState<ImportResult | undefined>();
   const [done, setDone] = useState<ImportResult | undefined>();
@@ -86,6 +87,7 @@ export function ImportDialog({
     dryRun: boolean,
     using: Choices = choices,
     propose = false,
+    along = underWay,
   ): Promise<void> => {
     const mine = ++turn.current;
     setBusy(true);
@@ -95,6 +97,7 @@ export function ImportDialog({
         dryRun,
         file: f.name,
         ...(k ? { upsert: k } : {}),
+        ...(along && !k ? { underWay: true } : {}),
         ...(Object.keys(using.columns).length ? { columns: using.columns } : {}),
         ...(Object.keys(using.values).length ? { values: using.values } : {}),
       });
@@ -105,7 +108,7 @@ export function ImportDialog({
         // Close names are taken over at once, to be seen and changed before anything is written.
         const next = { ...using, columns: { ...using.columns, ...Object.fromEntries(close) } };
         setChoices(next);
-        return await run(f, k, dryRun, next);
+        return await run(f, k, dryRun, next, false, along);
       }
       if (dryRun || !r.ok) {
         setCheck(r);
@@ -160,6 +163,7 @@ export function ImportDialog({
       setCheck(undefined);
       setDone(undefined);
       setError([]);
+      setUnderWay(false);
     }
     onOpenChange(o);
   };
@@ -227,6 +231,23 @@ export function ImportDialog({
             onColumn={(h, f) => void chooseColumn(h, f)}
             onValue={(f, v, o) => void chooseValue(f, v, o)}
           />
+        ) : null}
+        {check && !key && (underWay || check.columns.some((c) => c.could)) ? (
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={underWay}
+              onChange={(e) => {
+                setUnderWay(e.target.checked);
+                if (file) void run(file, key, true, choices, false, e.target.checked);
+              }}
+            />
+            <span>
+              {t('import.underWay', lang)}
+              <span className="block text-muted">{t('import.underWayHint', lang)}</span>
+            </span>
+          </label>
         ) : null}
         {done ? (
           <p role="status" className="text-success">

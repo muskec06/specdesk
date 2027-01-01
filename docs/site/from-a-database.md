@@ -48,7 +48,7 @@ not taken: customers.prefs: jsonb has no match
   between two runs.
 - Give the same `--schema` and `--tables` as for `scaffold`. When you gave an object or a field another name, say
   so: `--map customers=client,customers.kind=type`; `--map customers.fax=` leaves a column out.
-- A field with a workflow keeps the state its row had. A time without a zone is read on the app's clock.
+- A field with a workflow keeps the state its row had; readonly fields, such as the day a step sets, come along when an admin moves the rows. A time without a zone is read on the app's clock.
 - Emails to customers are not sent for moved rows; webhooks are, so switch them on afterwards.
 - Each object is one entry under "Imports" and can be taken back there; its records are then in the trash, and
   another run leaves them there.

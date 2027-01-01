@@ -978,7 +978,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       // An Excel file is read by the server only.
       const csv = typeof file === 'string' ? file : '';
       src.writes.push(
-        `import ${object}${x.dryRun ? ' dry' : ''}${x.upsert ? ` by ${x.upsert}` : ''}`,
+        `import ${object}${x.dryRun ? ' dry' : ''}${x.upsert ? ` by ${x.upsert}` : ''}${x.underWay ? ' under way' : ''}`,
       );
       return Promise.resolve(fakeImport(o.model, records, object, csv, x, () => ++seq));
     },

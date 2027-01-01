@@ -50,7 +50,8 @@ export const DATA_USAGE = [
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '  --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record',
-  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
+  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--dry-run]',
+  '  --under-way (an admin): new records in the state the file says, with what steps fill in; no step runs',
   '         or --server <url> in place of --user, with an API key in SPECDESK_TOKEN',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
   '       specdesk data import <dir> --from-db <postgresql://...|VARIABLE> --user <email>',
@@ -101,6 +102,7 @@ export async function dataCommand(
         tables: { type: 'string' },
         map: { type: 'string' },
         'dry-run': { type: 'boolean' },
+        'under-way': { type: 'boolean' },
         count: { type: 'string' },
         pool: { type: 'string' },
         server: { type: 'string' },
@@ -128,6 +130,10 @@ export async function dataCommand(
     return usage('--schema, --tables and --map go with data import --from-db');
   if (moves && (object !== undefined || parsed.values.upsert || parsed.values.sheet))
     return usage('--from-db moves all tables: no object, file, --upsert or --sheet');
+  if (parsed.values['under-way'] && (sub !== 'import' || moves || parsed.values.upsert))
+    return usage(
+      '--under-way goes with data import of a file, for new records: no --upsert; --from-db takes states by itself',
+    );
   const csvFile = sub === 'import' && !moves ? extra.shift() : undefined;
   if (
     dir === undefined ||
@@ -261,6 +267,7 @@ export async function dataCommand(
         {
           dryRun: v['dry-run'] ?? false,
           file: basename(csvFile!),
+          ...(v['under-way'] ? { underWay: true } : {}),
           ...(v.upsert ? { key: v.upsert } : {}),
           ...(v.sheet ? { sheet: v.sheet } : {}),
         },
@@ -345,10 +352,15 @@ function skippedHint(
   if (!r.ok || !left.size) return [];
   const flow = def.workflow;
   const moves = flow && left.has(flow.field) ? `specdesk data transition ${dir} ${def.name}` : '';
+  const along = r.columns.some((c) => c.could);
   const tr = [
     `  yazılamayan sütunlar atlandı: ${[...left].join(', ')}`,
+    ...(along ? ['  --under-way: süren kayıtlar bunlarla birlikte gelir (yönetici)'] : []),
     ...(moves ? [`  ${flow!.field}, bir adımla değişir: ${moves} <kayıt> <adım>`] : []),
   ];
-  const en = moves ? [`  hint: a step moves ${flow!.field}: ${moves} <record> <step>`] : [];
+  const en = [
+    ...(along ? ['  hint: --under-way brings them along for records under way (an admin)'] : []),
+    ...(moves ? [`  hint: a step moves ${flow!.field}: ${moves} <record> <step>`] : []),
+  ];
   return lang === 'tr' ? tr : en;
 }

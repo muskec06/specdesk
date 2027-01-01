@@ -810,6 +810,8 @@ export interface ImportResult {
     header: string;
     field?: string;
     skipped?: boolean;
+    /** `underWay` takes it. */
+    could?: boolean;
     left?: boolean;
     suggested?: string;
   }[];
@@ -829,7 +831,14 @@ export interface AppSource extends DataSource {
   importFile?(
     object: string,
     file: string | Blob,
-    opts: { dryRun: boolean; upsert?: string; file?: string; sheet?: string } & ImportChoices,
+    opts: {
+      dryRun: boolean;
+      upsert?: string;
+      file?: string;
+      sheet?: string;
+      /** New records in the state the file says (admins, faz-44/02). */
+      underWay?: boolean;
+    } & ImportChoices,
   ): Promise<ImportResult>;
   /** The latest imports into an object (GET /<object>/_imports, faz-25/02b); absent: not offered. */
   imports?(object: string): Promise<ImportEntry[]>;

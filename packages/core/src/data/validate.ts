@@ -164,7 +164,12 @@ export interface WriteOptions {
    * Insert of a row from an old database (faz-31/02): the id computed for it, which the caller
    * knows to be free, and the state it was in, which no transition can give it.
    */
-  moved?: { id: string; state?: string };
+  moved?: {
+    id?: string;
+    state?: string;
+    /** Fields only the platform sets may be given, as an admin brings them along (faz-44/02). */
+    readonly?: boolean;
+  };
   /** Set by the file service: the only writer of attachment fields besides `system` (D-103). */
   files?: boolean;
 }
@@ -317,6 +322,16 @@ export function checkValue(f: Field, v: unknown, target: string): [unknown, Fiel
 /** What the record service fills when it is empty, and asks for afterwards. */
 const later = (f: Field): boolean => f.fetch !== undefined || f.worked !== undefined;
 
+/** A field nobody writes by hand that a record under way has all the same: when it was finished. */
+export const broughtAlong = (f: Field): boolean =>
+  f.readonly &&
+  f.computed === undefined &&
+  !f.rollup &&
+  !f.live &&
+  f.worked === undefined &&
+  f.type !== 'attachment' &&
+  f.type !== 'table';
+
 function checkFields(
   fields: readonly Field[],
   input: Record<string, unknown>,
@@ -332,7 +347,11 @@ function checkFields(
     const target = `${prefix}.${f.name}`;
     const given = Object.hasOwn(input, f.name);
     let v = input[f.name];
-    if (given && (f.computed !== undefined || (f.readonly && !opts.system))) {
+    if (
+      given &&
+      (f.computed !== undefined ||
+        (f.readonly && !opts.system && !(opts.moved?.readonly && broughtAlong(f))))
+    ) {
       out.issues.push({
         target,
         code: 'DV009',

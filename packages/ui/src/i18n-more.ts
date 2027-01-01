@@ -199,6 +199,8 @@ const en = {
   'import.field': 'Field',
   'import.unknown': 'not in this object',
   'import.skipped': 'skipped (not writable)',
+  'import.underWay': 'Take the state of the records from the file',
+  'import.underWayHint': 'With what steps fill in otherwise. No step runs, and no emails go out.',
   'import.fieldOf': 'Field of {column}',
   'import.leave': 'Leave out',
   'import.values': 'Values that are not in the list',
@@ -766,6 +768,9 @@ const tr: Record<MoreKey, string> = {
   'import.field': 'Alan',
   'import.unknown': 'bu nesnede yok',
   'import.skipped': 'atlanır (yazılamaz)',
+  'import.underWay': 'Kayıtların durumunu dosyadan al',
+  'import.underWayHint':
+    'Adımların doldurduğu alanlarla birlikte. Hiçbir adım çalışmaz, e-posta gitmez.',
   'import.fieldOf': '{column} sütununun alanı',
   'import.leave': 'Alma',
   'import.values': 'Listede olmayan değerler',
