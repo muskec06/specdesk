@@ -230,6 +230,8 @@ export {
   REMINDERS_CRON,
   REMINDERS_JOB,
   reminderDays,
+  lateReminders,
+  type LateRule,
   remindersJob,
   sendReminders,
 } from './reminders.js';

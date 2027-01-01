@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Checks of `emails` in an object file (faz-28/01). */
 import { SEND_REF } from './company-text.js';
-import { EMAIL_ON_CREATE } from './emails.js';
+import { EMAIL_ON_CREATE, langSaid } from './emails.js';
 import type { ParsedObject } from './load-fields.js';
 import type { ViewDef } from './model.js';
 import type { PathSeg } from './source.js';
@@ -64,6 +64,24 @@ export function checkEmails(
           hint: 'use a field of type text, or one of a link: customer.email',
         });
     });
+    if (e.lang !== undefined) {
+      const p = [...path, 'lang'];
+      const info = farRef(o.src, p, e.lang, fields, objects);
+      if (info && info.type !== 'select' && info.type !== 'text')
+        o.src.diag(
+          'SD054',
+          p,
+          `'${e.lang}' is ${info.type}; a language comes from a select or text field`,
+        );
+      else if (info?.options && !info.options.some(langSaid))
+        o.src.diag('SD054', p, `no option of '${e.lang}' is a language`, {
+          hint: 'options: [en, tr]; label them as people read them',
+        });
+      if (typeof e.subject === 'string' || typeof e.text === 'string')
+        o.src.diag('SD054', p, 'lang needs subject and text in each language', {
+          hint: 'subject: { en: ..., tr: ... }, text: { en: ..., tr: ... }',
+        });
+    }
     for (const key of ['subject', 'text'] as const)
       for (const [lang, text] of typeof e[key] === 'string'
         ? [['', e[key]] as const]

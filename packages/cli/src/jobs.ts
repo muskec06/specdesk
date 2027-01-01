@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { lateLines } from './late.js';
 import { parseArgs } from 'node:util';
 import {
   createJobRunner,
@@ -38,6 +39,7 @@ export const JOBS_USAGE = [
   '  run <name>: run a job now for every tenant (database: --pglite <path> or DATABASE_URL)',
   '  run reminders | run watches: who would hear what, in their language; --apply tells them',
   '  --at <2026-10-05T07:00>: as if it were then; tried and taken back, as with --dry-run (kept with --apply, --pglite only)',
+  '  --since <2026-12-01>: reminders, also those since that day that came too late to go by themselves',
 ].join('\n');
 
 const usage = (message: string): CliResult => ({
@@ -89,6 +91,7 @@ export async function jobsCommand(
       options: {
         pglite: { type: 'string' },
         at: { type: 'string' },
+        since: { type: 'string' },
         'dry-run': { type: 'boolean' },
         apply: { type: 'boolean' },
       },
@@ -104,6 +107,9 @@ export async function jobsCommand(
   const { apply, at: atText, 'dry-run': dryRun } = parsed.values;
   if (sub === 'list' && (apply || dryRun || atText !== undefined))
     return usage('--at, --dry-run and --apply go with jobs run');
+  const { since } = parsed.values;
+  if (since !== undefined && (sub === 'list' || name !== 'reminders'))
+    return usage('--since goes with jobs run <dir> reminders');
   if (apply && dryRun) return usage('--dry-run or --apply, not both');
   // A server's own clock goes on: what runs there as of another day stays a trial (D-378).
   if (apply && atText !== undefined && parsed.values.pglite === undefined)
@@ -123,6 +129,11 @@ export async function jobsCommand(
   const zone = model.app.timezone;
   const at = atText === undefined ? now() : parseAt(atText, zone);
   if (!at) return usage(`--at takes a time like 2026-10-05T07:00, not '${atText!}'`);
+  if (since !== undefined) {
+    const day = parseAt(since, zone);
+    if (!day || since.length !== 10 || since > zonedIso(at, zone).slice(0, 10))
+      return usage(`--since takes a day that passed, like 2026-12-01, not '${since}'`);
+  }
   const platform = platformJobs(model);
   const db: Db | undefined = !hasDb
     ? undefined
@@ -171,11 +182,14 @@ export async function jobsCommand(
     if (!own) {
       const look = (on: Db, notifier?: Notifier) =>
         name === 'reminders'
-          ? sendReminders(on, model, at, notifier)
+          ? sendReminders(on, model, at, notifier, since)
           : lookAtWatches(on, model, at, {
               ...(notifier ? { notifier } : {}),
               say: watchWords(() => model),
             });
+      /** What stays unsaid: older than the platform goes back by itself. */
+      const late = async () =>
+        name === 'reminders' && since === undefined ? lateLines(db!, model, dir, at) : [];
       if (apply) {
         // As the server does it: by email too where emails go out.
         const channels = [
@@ -183,12 +197,16 @@ export async function jobsCommand(
           ...(env['SMTP_URL'] ? [emailChannel(noticeWords(model))] : []),
         ];
         const n = await look(db!, createNotifier(channels));
-        return { code: 0, stdout: `${name}: ${n} told about`, stderr: '' };
+        return {
+          code: 0,
+          stdout: [`${name}: ${n} told about`, ...(await late())].join('\n'),
+          stderr: '',
+        };
       }
       const { lines } = await trial(db!, model, dir, look, publicUrl);
       return {
         code: 0,
-        stdout: [`${name} as of ${saidAt(at, zone)}`, ...lines].join('\n'),
+        stdout: [`${name} as of ${saidAt(at, zone)}`, ...lines, ...(await late())].join('\n'),
         stderr: '',
       };
     }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { lateLines } from './late.js';
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
@@ -267,6 +268,12 @@ export async function dbCommand(
         ...emptyLines(await countEmpty(db, model, physical), dir),
         ...stoppedLines(await stoppedRules(db, model, physical), dir),
         ...strandedLines(await strandedSaved(db, model, physical)),
+        // A table that is not there yet has nothing that waited.
+        ...(planText(plan).length ||
+        plan.refused.length ||
+        (await platformSchemaVersion(db)) !== PLATFORM_SCHEMA_VERSION
+          ? []
+          : await lateLines(db, model, dir, new Date())),
         countLine(plan, 'planned'),
       ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
@@ -289,6 +296,7 @@ export async function dbCommand(
           dir,
         ),
         ...(await unnumbered(db, model, dir)),
+        ...(await lateLines(db, model, dir, new Date())),
         countLine(plan, 'applied'),
       ].join('\n'),
       stderr: '',

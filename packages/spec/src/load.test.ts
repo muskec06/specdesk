@@ -158,6 +158,32 @@ describe('a formula without quotes in { }', () => {
   });
 });
 
+describe('the language of an email (faz-43/03a)', () => {
+  const told = (lang: string, words = '{ en: Hi, tr: Selam }') =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/lessee.yaml',
+        text: 'object: lessee\nfields:\n  mail: text\n  tongue: { type: select, options: [en, tr] }\n  kind: { type: select, options: [person, firm] }\n  born: date\n',
+      },
+      {
+        path: 'objects/rent.yaml',
+        text: `object: rent\nfields:\n  lessee: { type: link, to: lessee }\nemails:\n  due: { on: create, to: lessee.mail, lang: ${lang}, subject: ${words}, text: ${words} }\n`,
+      },
+    ]).diagnostics.map((d) => `${d.code} ${d.message}`);
+  it('comes from a field that says one', () => {
+    expect(told('lessee.tongue')).toEqual([]);
+    expect(told('lessee.kind')).toEqual(["SD054 no option of 'lessee.kind' is a language"]);
+    expect(told('lessee.born')).toEqual([
+      "SD054 'lessee.born' is date; a language comes from a select or text field",
+    ]);
+    expect(told('lessee.tongue', 'Hi')).toEqual([
+      'SD054 lang needs subject and text in each language',
+    ]);
+    expect(told('lessee.gone')).toHaveLength(1);
+  });
+});
+
 describe('permission forms', () => {
   it('reports bad map-form permissions at their position', () => {
     const r = loadSpec([

@@ -192,6 +192,7 @@ usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>] [--at <time>] [
   run <name>: run a job now for every tenant (database: --pglite <path> or DATABASE_URL)
   run reminders | run watches: who would hear what, in their language; --apply tells them
   --at <2026-10-05T07:00>: as if it were then; tried and taken back, as with --dry-run (kept with --apply, --pglite only)
+  --since <2026-12-01>: reminders, also those since that day that came too late to go by themselves
 ```
 
 ## mcp

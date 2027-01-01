@@ -10,7 +10,7 @@ import { createNotifier, type Notifier } from '../notify/notify.js';
 import { createPlatform } from '../platform/service.js';
 import { toPhysical } from '../schema/physical.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
-import { reminderDays, sendReminders } from './reminders.js';
+import { lateReminders, reminderDays, sendReminders } from './reminders.js';
 
 const { model: loaded, diagnostics } = loadSpec([
   {
@@ -94,6 +94,13 @@ it('knows the days a rule speaks up for', () => {
   expect(reminderDays({ before: 30 }, '2027-03-01')).toEqual(['2027-03-01', '2027-03-31']);
   expect(reminderDays({ before: 0 }, '2027-03-01')).toEqual(['2027-02-22', '2027-03-01']);
   expect(reminderDays({ after: 1 }, '2027-03-01')).toEqual(['2027-02-21', '2027-02-28']);
+  // From a day on, when the data came late; "ends in 30 days" is not said afterwards.
+  expect(reminderDays({ after: 1 }, '2027-03-01', '2027-02-01')).toEqual([
+    '2027-01-31',
+    '2027-02-28',
+  ]);
+  expect(reminderDays({ before: 30 }, '2027-03-01', '2027-02-01')[0]).toBe('2027-03-01');
+  expect(reminderDays({ after: 1 }, '2027-03-01', '2027-02-27')[0]).toBe('2027-02-21');
 });
 
 it('tells each person once, in what they may read, and again when the date moves', async () => {
@@ -162,4 +169,29 @@ it('leaves out records the rule does not name, deleted and replaced ones', async
     WHERE user_id = ${keeper} AND tenant_id = ${tenant}`);
   await sendReminders(db, model, at('2030-01-10'));
   expect(await heard()).toEqual(['boss: Alone () ends']);
+});
+
+it('counts what came too late and sends it from a day on, once', async () => {
+  const now = at('2028-03-01');
+  const names = async () => (await heard()).map((x) => x.split(': ')[1]);
+  await sendReminders(db, model, now);
+  await heard();
+  // Paid on the evening of the 9th in UTC: the 10th here.
+  await lease('Late', { paid_at: '2028-02-09T22:30:00Z' });
+  await lease('Older', { paid_at: '2028-01-05T09:00:00Z' });
+  await lease('Years ago', { paid_at: '2026-01-05T09:00:00Z' });
+  await lease('In time', { paid_at: '2028-02-27T09:00:00Z' });
+  const gone = await lease('Gone', { paid_at: '2028-02-10T09:00:00Z' });
+  await svc.remove(agent, 'lease', gone.id, gone.version);
+  const late = { tenantId: tenant, object: 'lease', name: 'paid', email: false };
+  expect(await lateReminders(db, model, now)).toEqual([{ ...late, n: 2, first: '2028-01-06' }]);
+  expect(await lateReminders(db, model, now, () => false)).toEqual([]);
+  expect(await sendReminders(db, model, now)).toBe(1);
+  expect(await names()).toEqual(['In time was paid']);
+  expect(await sendReminders(db, model, now, undefined, '2028-02-11')).toBe(1);
+  expect(await names()).toEqual(['Late was paid']);
+  expect(await lateReminders(db, model, now)).toEqual([{ ...late, n: 1, first: '2028-01-06' }]);
+  expect(await sendReminders(db, model, now, undefined, '2028-01-06')).toBe(1);
+  expect(await sendReminders(db, model, now, undefined, '2028-01-06')).toBe(0);
+  expect(await lateReminders(db, model, now)).toEqual([]);
 });

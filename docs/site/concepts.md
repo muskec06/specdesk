@@ -1175,6 +1175,9 @@ reminders:
 - `before` speaks up until the day itself, so a contract entered ten days before its end is announced
   at once. `after` and `before: 0` are caught up for a week when the server was down; older dates stay
   quiet, also when the reminder is new.
+- Data that came late, such as leases loaded in the middle of a month, leaves days nobody was reminded of. `data import`,
+  `db plan`, `db apply` and `jobs run <dir> reminders` count those of the last three months; `specdesk jobs run <dir> reminders
+  --since 2026-12-01` shows them, and with `--apply` sends each once, dated emails that are on too.
 - `title` is one text, or one for each [language](#languages).
 - `to` is a role, a field that links to a user, or `$creator`, as in the `notify` of a transition. Only
   people who may read the record are told, and a field they may not read stays empty in the text.

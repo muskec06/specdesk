@@ -41,6 +41,9 @@ Phase 43 (moving in and moving on):
 - A limit that is passed (DV028) says what there is now and what it would be. A field that is not for somebody says so, in place of "Reload the page".
 - `data` takes a day as an import does (`05.01.2027 15:00`), and `--columns record_name`. A dry run names records by their title and links by what they lead to;
   records without a number are called by their title, with the id beside it.
+- Reminders of data that came late: `data import`, `db plan` and `jobs run <dir> reminders` say how many are too old to go by themselves, and
+  `jobs run <dir> reminders --since <day> --apply` sends them, each once.
+- `lang` in `emails` names a field that says the language of somebody who is no member. `admin outbox` also shows automatic emails that wait.
 
 Phase 42 (what the clinic missed):
 

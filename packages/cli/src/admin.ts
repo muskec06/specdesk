@@ -16,6 +16,7 @@ import {
   backupDb,
   listBackups,
   restoreDb,
+  listDueEmails,
   listOutbox,
   retryOutbox,
   createIntegrations,
@@ -401,11 +402,17 @@ export async function adminCommand(
           channel: 'email',
           ...(status ? { status: status as OutboxStatus } : {}),
         });
-        if (!rows.length) return { code: 0, stdout: 'outbox: empty', stderr: '' };
+        // Dated ones and those of a step wait to be written from their record.
+        const due = status && status !== 'queued' ? [] : await listDueEmails(db);
+        if (!rows.length && !due.length) return { code: 0, stdout: 'outbox: empty', stderr: '' };
         const lines = rows.map((r) => {
           const err = r.last_error ? `  ${r.last_error.split('\n')[0]}` : '';
           return `${r.id} ${r.status} ${r.attempts}x ${r.recipient} "${r.subject}"${err}`;
         });
+        for (const d of due)
+          lines.push(
+            `${d.id} waiting ${d.object}.${d.rule} of ${d.record_id} since ${d.created_at}: written by the server when its turn comes`,
+          );
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
       case 'integration': {

@@ -275,3 +275,33 @@ describe('parseAt', () => {
     ]);
   });
 });
+
+describe('reminders of data that came late (faz-43/03a)', () => {
+  it('says what came too late, and sends it from a day on', async () => {
+    const yaml = readFileSync(join(APP, 'objects/hire.yaml'), 'utf8');
+    put(
+      'objects/hire.yaml',
+      yaml.replace(
+        'emails:\n',
+        "  overdue: { date: back, after: 2, where: status=out, notify: [{ to: desk, title: '{tool} is overdue' }] }\nemails:\n",
+      ),
+    );
+    const file = join(tmp, 'hires.csv');
+    writeFileSync(file, 'tool,mail,back\nSaw,saw@x.test,2026-10-01\nAxe,axe@x.test,2026-10-02\n');
+    await dataCommand(['import', APP, 'hire', file, '--user', 'bob@x.test', ...db], {});
+    const at = ['--at', '2026-10-20T07:00'];
+    const run = await jobs('run', APP, 'reminders', ...at);
+    expect(run.stdout).toContain(
+      `! hire.overdue: 2 reminder(s) of 2026-10-03 and later are too old to go by themselves\n  send them: specdesk jobs run ${APP} reminders --since 2026-10-03 --apply`,
+    );
+    const from = (...more: string[]) => jobs('run', APP, 'reminders', ...at, '--since', ...more);
+    expect((await from('2026-10-04')).stdout).toMatch(/Axe is overdue/);
+    expect((await from('2026-10-04')).stdout).not.toMatch(/Saw/);
+    expect((await from('2026-10-03', '--apply')).stdout).toBe('reminders: 2 told about');
+    expect((await from('2026-10-03', '--apply')).stdout).toBe('reminders: 0 told about');
+    expect((await from('soon')).stderr).toMatch(/^jobs: --since takes a day that passed/);
+    expect((await jobs('run', APP, 'sweep', '--since', '2026-10-01')).stderr).toMatch(
+      /^jobs: --since goes with jobs run <dir> reminders/,
+    );
+  }, 60_000);
+});

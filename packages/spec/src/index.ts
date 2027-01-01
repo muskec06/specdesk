@@ -134,6 +134,7 @@ export {
   emailIn,
   emailRefs,
   emailSpeaks,
+  langSaid,
   emailTexts,
   type EmailRule,
   type EmailText,

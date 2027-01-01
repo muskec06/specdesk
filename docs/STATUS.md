@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-after-moving-in
+**Next step:** 03a-after-moving-in
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-31-faz-42-faz-sonu.md](reports/2026-12-31-faz-42-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
@@ -63,7 +63,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-code-that-moves-a-workflow](steps/faz-43/01-code-that-moves-a-workflow.md) | done | 8d2010f |
 | [02-said-where-it-is-asked](steps/faz-43/02-said-where-it-is-asked.md) | done | 6ea20a0 |
-| [03-after-moving-in](steps/faz-43/03-after-moving-in.md) | pending | |
+| [03a-after-moving-in](steps/faz-43/03a-after-moving-in.md) | pending | |
+| [03b-saved-from-the-command-line](steps/faz-43/03b-saved-from-the-command-line.md) | pending | |
 | [04-release-0-3](steps/faz-43/04-release-0-3.md) | waits for the user | |
 | [05-phase-43-close](steps/faz-43/05-phase-43-close.md) | pending | |
 

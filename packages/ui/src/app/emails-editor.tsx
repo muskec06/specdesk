@@ -10,6 +10,7 @@ import {
   emailNameOps,
   emailOps,
   emailsOf,
+  languageFields,
   newEmail,
   type EmailRow,
 } from '../model/email-editor.js';
@@ -36,6 +37,7 @@ export function EmailsEditor({
   const dates = fields.filter((f) => f.type === 'date' || f.type === 'datetime').map((f) => f.name);
   const steps = workflowOf(d.text ?? '')?.transitions.map((x) => x.name) ?? [];
   const addresses = addressFields(fields, model);
+  const tongues = languageFields(fields, model);
   const prints = (model.views ?? [])
     .filter((v) => v.type === 'print' && v.object === object)
     .map((v) => v.name);
@@ -169,6 +171,18 @@ export function EmailsEditor({
                     onChange={(x) => set({ to: x.split(', ') })}
                   />
                 </label>
+                {tongues.length || e.lang ? (
+                  <label className={STACK}>
+                    {t('studio.emails.lang', lang)}
+                    <Choice
+                      name={of(t('studio.emails.lang', lang))}
+                      value={e.lang}
+                      options={tongues}
+                      empty={t('studio.emails.noLang', lang)}
+                      onChange={(x) => set({ lang: x })}
+                    />
+                  </label>
+                ) : null}
                 {prints.length || e.print ? (
                   <label className={STACK}>
                     {t('studio.emails.print', lang)}

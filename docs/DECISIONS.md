@@ -62,7 +62,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 ## Screens
 
 - View models without a framework; React draws them, the text form prints them; data by a `DataSource` (D-042, D-045). List state is the query string in the address (D-048).
-- Budget: 240 KB gzip at the start, 20 KB a later screen, 90 KB the studio; what is seldom needed is a `lazyPage` part, fetched `ahead()` where a click must not wait (D-247, D-291, D-323, D-335).
+- Budget: 250 KB gzip at the start, 20 KB a later screen, 90 KB the studio; what is seldom needed is a `lazyPage` part, fetched `ahead()` where a click must not wait (D-247, D-291, D-323, D-335, D-400).
 - The look: tokens from `theme`, 36 px controls and 44 on touch, colours by meaning only with a word beside them; green and red for a change only with `better` (D-146, D-203, D-224, D-226). Icons are a fixed list copied from Lucide (D-203).
 - Phones get their layout without spec keys (D-204). Motion only on entering, none when asked not to (D-155).
 - Open forms are never redrawn under somebody's hands (D-182). No timer takes "Undo" away (D-228).
@@ -84,3 +84,5 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
 | D-399 | 2026-12-31 | faz-43/01 | Code runs a step with `ctx.records.transition`: states, `if` and `require` hold; roles, approvals and `not_by` are not asked; hooks stop 50 deep | `ctx.transition` is the name of the step in a hook already; code is nobody (D-318), a state that is refused is a mistake in it |
+| D-400 | 2027-01-01 | faz-43/03a | The budget of the start bundle goes from 240 to 250 KB gzip; screen and studio stay | 239.7 KB were used: the next sentence would have stopped a step. The user agreed to a small rise |
+| D-401 | 2027-01-01 | faz-43/03a | Notices of `after` and `before: 0` whose day passed more than a week before the record came do not go by themselves; the commands count those of 90 days, and `jobs run reminders --since` sends them. Of `before` nothing is caught up. An email takes the language of a member first, then of its `lang` field, then of the app | An import must not write to hundreds of people unasked, and silence would hide it; "ends in 30 days" is false afterwards |

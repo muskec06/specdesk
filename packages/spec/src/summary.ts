@@ -81,7 +81,7 @@ export function schemaSummary(): string {
     "text pattern: '[A-Z]{2}-\\d{4}' (the whole text), pattern_message*: 'Like AB-1234'; no hook",
     'object unique: [[room, starts_at]]: together only once; one field alone: unique: true at the field',
     'object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed',
-    'object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, once an admin turns it on; read one: render /<object>/@1/email/<name>',
+    'object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, lang: <field: en|tr>, subject, text: "Dear {name}", print: <print view>}}: to people outside, once an admin turns it on; read one: render /<object>/@1/email/<name>',
     'object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on',
     'the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}',
     'app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks, offer: {<link asked>: {where: "status=open&left[gt]=0", show*: [<its fields, or course.name>]}} = a public list to pick from}}; no tables, unique',

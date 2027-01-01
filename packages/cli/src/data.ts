@@ -38,6 +38,7 @@ import {
   silenceCommand,
 } from './data-server.js';
 import { oneLine, plainLines } from './email-text.js';
+import { lateLines } from './late.js';
 import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
@@ -260,6 +261,14 @@ export async function dataCommand(
           ...(v.sheet ? { sheet: v.sheet } : {}),
         },
       );
+      // Nobody hears by itself of what was due before the rows came.
+      const late =
+        r.ok && !v['dry-run']
+          ? await lateLines(db, model, dir, new Date(), {
+              object: def.name,
+              tenantId: ctx.tenantId,
+            })
+          : [];
       const name = basename(csvFile!);
       const lang = ctx.lang === 'tr' ? 'tr' : 'en';
       // For the person of `--user` in the language they chose, with the code at the end.
@@ -271,7 +280,9 @@ export async function dataCommand(
         : [];
       return {
         code: r.ok ? 0 : 1,
-        stdout: plainLines(said.length ? said.join('\n') : formatImport(r, name)),
+        stdout: [plainLines(said.length ? said.join('\n') : formatImport(r, name)), ...late].join(
+          '\n',
+        ),
         stderr: '',
       };
     }

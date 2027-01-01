@@ -4,10 +4,11 @@
  * platform, with the PDF of a print view.
  */
 import { sql, type Db, type WriteEmail } from '@specdesk/core';
-import { emailIn, emailSpeaks, type EmailRule, type SpecModel } from '@specdesk/spec';
+import { emailIn, emailSpeaks, langSaid, type EmailRule, type SpecModel } from '@specdesk/spec';
 import { createPdfRenderer, createRecordSource, fillMessage } from '@specdesk/ui/node';
 
-/** They go out in the first language of the app, unless a member with this address reads another. */
+/** They go out in the first language of the app, unless a member with this address reads
+ * another, or `lang` of the email names a field that says one. */
 export const emailLang = (model: SpecModel): 'en' | 'tr' =>
   model.app.languages?.[0] === 'tr' ? 'tr' : 'en';
 
@@ -50,7 +51,9 @@ export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): 
     let m = await say(first);
     if (!m) return undefined;
     // One text for everybody stays in its language, with its numbers and dates (D-371).
-    const reads = await readerLang(db, tenantId, m.to);
+    const says = langSaid(m.lang);
+    const reads =
+      (await readerLang(db, tenantId, m.to)) ?? (says === 'tr' || says === 'en' ? says : undefined);
     if (reads && reads !== first && emailSpeaks(rule, reads)) {
       lang = reads;
       m = (await say(reads)) ?? m;

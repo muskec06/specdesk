@@ -70,16 +70,31 @@ export async function fillMessage(
   model: SpecModel,
   object: string,
   id: string,
-  send: { to: string[]; subject?: string | undefined; text?: string | undefined },
+  send: {
+    to: string[];
+    subject?: string | undefined;
+    text?: string | undefined;
+    lang?: string | undefined;
+  },
   o: ViewOptions,
 ): Promise<
-  { recordName: string; to: string[]; subject: string; text: string; version: number } | undefined
+  | {
+      recordName: string;
+      to: string[];
+      subject: string;
+      text: string;
+      version: number;
+      /** What the field for the language says. */
+      lang?: unknown;
+    }
+  | undefined
 > {
   const def = objectDef(model, object);
   const doc = await source.get(object, id);
   if (!doc) return undefined;
   const refs = [
     ...send.to,
+    ...(send.lang ? [send.lang] : []),
     ...[send.subject, send.text].flatMap((x) =>
       x ? [...x.matchAll(SEND_REF)].map((m) => m[1]!) : [],
     ),
@@ -109,5 +124,6 @@ export async function fillMessage(
       .trim(),
     text: fill(send.text ?? '').trim(),
     version: Number(doc['version']),
+    ...(send.lang ? { lang: full[send.lang] } : {}),
   };
 }

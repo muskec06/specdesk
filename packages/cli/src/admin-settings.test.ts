@@ -139,9 +139,16 @@ permissions:
     } finally {
       await db.close();
     }
+    // Dan's day is years ago: nobody's reminder any more.
+    expect((await admin(['emails', app, ...data])).stdout).not.toContain('too old');
     expect((await admin(['emails', app, 'on', 'visit.soon', ...ann])).stdout).toBe(
       'desk: visit.soon is on already',
     );
+    // Not in the outbox until it is written, but it waits.
+    await run(['jobs', 'run', app, 'reminders', '--apply', ...data]);
+    const waits = /^\S+ waiting visit\.soon of \S+ since /m;
+    expect((await admin(['outbox', ...data])).stdout).toMatch(waits);
+    expect((await admin(['outbox', '--status', 'sent', ...data])).stdout).toBe('outbox: empty');
     expect((await admin(['emails', app, 'off', 'visit.soon', ...ann], {})).stdout).toMatch(
       /^desk: visit\.soon is off;/,
     );

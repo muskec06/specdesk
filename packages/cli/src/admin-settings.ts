@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import {
   ADMIN_ROLE,
   createEmailRules,
+  lateReminders,
   createKeeping,
   createOrganisations,
   createPlatform,
@@ -32,6 +33,7 @@ import {
 import { actingUser } from './acting-user.js';
 import { oneLine } from './email-text.js';
 import type { CliResult } from './index.js';
+import { sinceHint } from './late.js';
 import { emailsAt, platformFits, saidAt } from './trial.js';
 
 export const SETTINGS_USAGE = [
@@ -131,22 +133,29 @@ const stateOf = (r: { on: boolean; changed: boolean }, what: string) =>
 async function emails(
   db: Db,
   model: SpecModel,
-  [, sub, name]: readonly string[],
+  pos: readonly string[],
   v: SettingsValues,
   env: Env,
   now: Date,
 ): Promise<CliResult> {
+  const [, sub, name] = pos;
   const mail = !!env['SMTP_URL'];
   const rules = createEmailRules(db, model, mail);
   const noServer =
     'no mail server: set SMTP_URL and MAIL_FROM as the server has them (SMTP_URL=file:./mails writes files)';
   if (sub === undefined) {
     const lines: string[] = [];
+    const late = await lateReminders(db, model, now);
     for (const t of await tenantsOf(db, v.tenant))
-      for (const r of (await rules.list(t.id)).rules)
-        lines.push(
-          `${t.name}: ${r.object}.${r.rule.name} ${emailWhen(r.rule)}, to ${r.rule.to.join(', ')}: ${stateOf(r, 'email')}; 30 days: ${r.sent} sent, ${r.waiting} waiting, ${r.failed} not delivered`,
+      for (const r of (await rules.list(t.id)).rules) {
+        const old = late.find(
+          (l) => l.email && l.tenantId === t.id && l.object === r.object && l.name === r.rule.name,
         );
+        lines.push(
+          `${t.name}: ${r.object}.${r.rule.name} ${emailWhen(r.rule)}, to ${r.rule.to.join(', ')}: ${stateOf(r, 'email')}; 30 days: ${r.sent} sent, ${r.waiting} waiting, ${r.failed} not delivered${old ? `; ${old.n} since ${old.first} too old to go by themselves` : ''}`,
+          ...(old && r.on ? [sinceHint([old], pos[0]!)] : []),
+        );
+      }
     if (!lines.length) return done('no automatic emails (emails in an object file)');
     if (!mail) lines.push(noServer);
     lines.push(

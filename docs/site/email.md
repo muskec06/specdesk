@@ -98,6 +98,8 @@ emails:
 - **In two languages:** `subject: { en: 'Booking {record_name}', tr: 'Rezervasyon {record_name}' }`, and the same for
   `text`. A member of your organisation with this address gets it in the language they have chosen, with its numbers,
   dates and PDF. Everybody else gets the first of the app's `languages`; so does everybody when one of the two is a plain text.
+- **A language for somebody who is no member:** `lang: lessee.language` names a select (or text) field whose value is `en` or
+  `tr`, of the record or over a link as in `to`. Empty means the first of the app's `languages`.
 - It is written a few seconds after the change. Answers go to the
   email of [your organisation](people.md#your-organisation).
 - **Limit:** `EMAILS_PER_HOUR` (100) for each organisation. The others wait for the next hour, and the
@@ -140,6 +142,7 @@ attempt is retried after 1, 2, 4, 8 minutes; after 5 attempts the email is `fail
 keeps its last error.
 
 ```bash
+specdesk admin outbox --pglite data/app                   # also automatic emails that wait to be written
 specdesk admin outbox --status failed --pglite data/app   # newest 50, with the last error
 specdesk admin outbox --show <id> --pglite data/app        # one email as it reads
 specdesk admin outbox-retry failed --pglite data/app      # or one email id

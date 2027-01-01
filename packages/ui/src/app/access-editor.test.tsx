@@ -475,12 +475,13 @@ describe('permission and workflow screen', () => {
       days: 1,
       where: 'day[gte]=2030-01-01&daybreak=1',
       to: ['mail', 'day.mail'],
+      lang: 'day.tongue',
       subject: { en: '{day} {daybreak}', tr: '{day} günü' },
       text: 'On {day.name}',
       print: '',
       ...over,
     });
-    const all = [email('a', {}), email('b', { when: 'create', date: '', to: ['mail'] })];
+    const all = [email('a', {}), email('b', { when: 'create', date: '', to: ['mail'], lang: '' })];
     const rename = followEmails(all, [{ at: 'fields.day', rename: 'date' }]);
     expect(rename).toHaveLength(2);
     expect(rename[0]).toMatchObject({
@@ -489,6 +490,7 @@ describe('permission and workflow screen', () => {
         date: 'date',
         where: 'date[gte]=2030-01-01&daybreak=1',
         to: ['mail', 'date.mail'],
+        lang: 'date.tongue',
         subject: { en: '{date} {daybreak}', tr: '{date} günü' },
         text: 'On {date.name}',
       },

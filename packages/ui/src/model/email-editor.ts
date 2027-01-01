@@ -20,6 +20,8 @@ export interface EmailRow {
   days: number;
   where: string;
   to: string[];
+  /** The field that says the language; '' when none does. */
+  lang: string;
   subject: NoticeText;
   text: NoticeText;
   print: string;
@@ -31,6 +33,7 @@ export const EMAIL_SETTINGS = [
   'after',
   'where',
   'to',
+  'lang',
   'subject',
   'text',
   'print',
@@ -59,6 +62,7 @@ export function emailsOf(text: string): EmailRow[] {
         days: Number(e?.['after'] ?? e?.['before'] ?? 0),
         where: str(e?.['where']),
         to: [e?.['to'] ?? []].flat().map(str).filter(Boolean),
+        lang: str(e?.['lang']),
         subject: readNoticeText(e?.['subject']),
         text: readNoticeText(e?.['text']),
         print: str(e?.['print']),
@@ -79,6 +83,7 @@ export function emailOps(all: EmailRow[], name: string, next?: EmailRow): PatchO
       : { on: next.when === 'create' ? 'create' : next.on }),
     ...(next.where.trim() ? { where: next.where.trim() } : {}),
     to: next.to.length === 1 ? next.to[0]! : next.to,
+    ...(next.lang ? { lang: next.lang } : {}),
     subject: trimmed(next.subject),
     text: trimmed(next.text),
     ...(next.print ? { print: next.print } : {}),
@@ -111,6 +116,7 @@ export function newEmail(
     days: 0,
     where: '',
     to: [to],
+    lang: '',
     print: '',
     ...words,
   };
@@ -132,6 +138,28 @@ export function addressFields(
     .filter((f) => f.field.type === 'text')
     .map((f) => f.ref);
   return [...own, ...linked].sort((a, b) => Number(/mail/.test(b)) - Number(/mail/.test(a)));
+}
+
+/** Fields that can say the language of the reader: a select with `en` or `tr` among its options. */
+export function languageFields(
+  rows: Pick<FieldRow, 'name' | 'type' | 'settings'>[],
+  model: SpecModel,
+): string[] {
+  const says = (options: readonly string[]) => options.some((x) => x === 'en' || x === 'tr');
+  return [
+    ...rows
+      .filter((r) => r.type === 'select' && says((r.settings['options'] ?? '').split('|')))
+      .map((r) => r.name),
+    ...farRows(
+      rows
+        .filter((r) => r.type === 'link')
+        .map((r) => ({ name: r.name, to: r.settings['to'] ?? '', text: '' })),
+      model.objects,
+      'en',
+    )
+      .filter((f) => says(f.field.options?.map((o) => o.value) ?? []))
+      .map((f) => f.ref),
+  ];
 }
 
 /** The emails follow a field that is renamed; one that loses its address or date goes. */
@@ -162,6 +190,7 @@ function renamed(e: EmailRow, field: string, to: string): EmailRow {
     ...e,
     date: ref(e.date),
     to: e.to.map(ref),
+    lang: ref(e.lang),
     subject: text(e.subject),
     text: text(e.text),
     where: e.where
@@ -175,6 +204,6 @@ function renamed(e: EmailRow, field: string, to: string): EmailRow {
 function without(e: EmailRow, field: string): EmailRow | undefined {
   const to = e.to.filter((r) => r.split('.')[0] !== field);
   return to.length && !(e.date === field && (e.when === 'before' || e.when === 'after'))
-    ? { ...e, to }
+    ? { ...e, to, lang: e.lang.split('.')[0] === field ? '' : e.lang }
     : undefined;
 }

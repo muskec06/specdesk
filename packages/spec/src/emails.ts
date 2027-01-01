@@ -27,6 +27,8 @@ export const emailSchema = z.strictObject({
   where: z.string().optional(),
   /** Text fields with the addresses: `email`, or `customer.email` through a link. */
   to: z.union([ref, z.array(ref).min(1).max(SEND_TO_MAX)]),
+  /** A field that says `en` or `tr`: the language of somebody who is no member (D-401). */
+  lang: z.string().optional(),
   /** Templates: `{field}`, `{link.field}`, `{company.name}`. */
   subject: words(200),
   text: words(5000),
@@ -46,6 +48,12 @@ export const emailIn = (x: EmailText, lang: string, first = 'en'): string =>
 export const emailSpeaks = (e: Pick<EmailRule, 'subject' | 'text'>, lang: string): boolean =>
   [e.subject, e.text].every((x) => typeof x !== 'string' && Object.hasOwn(x, lang));
 
+/** The language a field of a record says: `tr`, `tr-TR`, `EN`. */
+export const langSaid = (v: unknown): string | undefined =>
+  typeof v === 'string'
+    ? /^([a-z]{2})(?:[-_][a-z]{2})?$/i.exec(v.trim())?.[1]!.toLowerCase()
+    : undefined;
+
 export interface EmailRule {
   name: string;
   on?: string;
@@ -54,7 +62,8 @@ export interface EmailRule {
   after?: number;
   where?: string;
   to: string[];
-  /** One text for everybody, or by language: that of the member with this address. */
+  lang?: string;
+  /** One text for everybody, or by language: that of the member with this address, or of `lang`. */
   subject: EmailText;
   text: EmailText;
   print?: string;
@@ -79,6 +88,7 @@ export function canonicalEmails(raw: Record<string, EmailInput>): EmailRule[] {
     ...(e.after !== undefined ? { after: e.after } : {}),
     ...(e.where !== undefined ? { where: e.where } : {}),
     to: [e.to].flat(),
+    ...(e.lang !== undefined ? { lang: e.lang } : {}),
     subject: e.subject,
     text: e.text,
     ...(e.print !== undefined ? { print: e.print } : {}),

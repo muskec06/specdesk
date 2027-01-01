@@ -40,6 +40,7 @@ fields:
   session: { type: link, to: session, required: true }
   attendee_name: { type: text, required: true, personal: true }
   attendee_email: { type: text, format: email, required: true, personal: true }
+  tongue: { type: select, options: [{ value: en, label: English }, { value: tr, label: Türkçe }] }
   price: { type: money, read: [office] }
   status: { type: select, options: [requested, confirmed], default: requested, readonly: true }
 permissions: { office: all, trainer: [read] }
@@ -57,6 +58,12 @@ emails:
       {session.starts_at} günü sizi bekliyoruz. Ücret: {price}.
       {company.name}
     print: confirmation
+  greeting:
+    on: create
+    to: attendee_email
+    lang: tongue
+    subject: { tr: "Merhaba {attendee_name}", en: "Hello {attendee_name}" }
+    text: { tr: "{price}", en: "{price}" }
 `,
   },
   {
@@ -177,4 +184,34 @@ it('a confirmed booking writes to the attendee, once', async () => {
     status: 'sent',
     rule: 'confirmed',
   });
+});
+
+it('writes in the language a field of the record says, unless a member chose one (faz-43/03a)', async () => {
+  const write = emailWriter(model!, process.cwd());
+  const def = model!.objects.find((o) => o.name === 'booking')!;
+  const rule = def.emails!.find((e) => e.name === 'greeting')!;
+  const [session] = (await call('GET', '/session')).data;
+  const [t] = await db.query<{ id: string }>({
+    text: 'SELECT id FROM sd_core.tenants',
+    values: [],
+  });
+  const said = async (more: object) => {
+    const made = await call('POST', '/booking', {
+      session: session.id,
+      attendee_name: 'Bo',
+      attendee_email: 'bo@out.test',
+      price: '1250.5',
+      ...more,
+    });
+    const m = await write(db, t!.id, 'booking', made.data.id, rule);
+    return [m!.subject, m!.text, m!.lang];
+  };
+  expect(await said({ tongue: 'en' })).toEqual(['Hello Bo', '€1,250.50', 'en']);
+  expect(await said({ tongue: 'tr' })).toEqual(['Merhaba Bo', '€1.250,50', 'tr']);
+  expect(await said({})).toEqual(['Merhaba Bo', '€1.250,50', 'tr']);
+  await db.query({
+    text: "UPDATE sd_core.users SET lang = 'tr' WHERE email = 'tom@centre.test'",
+    values: [],
+  });
+  expect((await said({ tongue: 'en', attendee_email: 'tom@centre.test' }))[2]).toBe('tr');
 });

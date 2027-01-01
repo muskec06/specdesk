@@ -245,6 +245,25 @@ export async function listOutbox(
     ORDER BY created_at DESC, id DESC LIMIT ${limit}`);
 }
 
+/** Automatic emails that wait to be written, oldest first: the outbox has them only after that. */
+export async function listDueEmails(
+  db: Db,
+  limit = 50,
+): Promise<
+  {
+    id: string;
+    tenant_id: string;
+    app: string;
+    object: string;
+    record_id: string;
+    rule: string;
+    created_at: string;
+  }[]
+> {
+  return db.query(sql`SELECT id, tenant_id, app, object, record_id, rule, created_at::text
+    FROM sd_core.sendings WHERE status = 'due' ORDER BY created_at, id LIMIT ${limit}`);
+}
+
 /** Queues failed rows again (one id, or all failed): attempts start over. Returns the count. */
 export async function retryOutbox(db: Db, id?: string): Promise<number> {
   const rows = await db.query<{ id: string }>(sql`UPDATE sd_core.outbox
