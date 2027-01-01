@@ -37,7 +37,9 @@ an answer whether public forms get a captcha (an outside service).
 3. In `CHANGELOG.md`, replace `— release candidate (not tagged yet)` with `— <YYYY-MM-DD>`;
    versions in `packages/*/package.json` and `ARG VERSION` in the Dockerfile already match
    (`packages/cli/src/release.test.ts`), and docs/site/install.md names the version. A tag without the date is refused.
-4. Tag and push: `git tag v<version> && git push origin v<version>`.
+4. Tag and push: `git tag v<version> && git push origin v<version>`. Or in the browser: Releases → Draft a new release →
+   Choose a tag → write `v<version>` → Create new tag → target `main` → Publish; the workflow fills in text and files.
+   Cloud sessions of agents may not push tags (403).
 5. The workflow's `publish` job pushes the image, makes the GitHub release (the short part of the CHANGELOG section,
    `node scripts/release-notes.mjs`; the docs site, the CLI package, the SBOM) and starts the workflow that puts the docs online.
 6. The data of the release for the upgrade test: `node scripts/release-fixture.mjs`, with the version in `RELEASES` of

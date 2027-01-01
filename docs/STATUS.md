@@ -79,7 +79,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/release-notes.mjs 0.3.0 https://github.com/muskec06/specdesk`
 - Decision: D-407.
 - Open: two switches on GitHub only the owner has (Pages, private vulnerability reports; docs/RELEASE.md).
-- Remaining: the date in CHANGELOG.md, the tag, a look whether the package is public, the docs online.
+- Remaining: the tag (approved by the user; the session may not push tags, so the user makes it in the browser), a look whether the package is public, the docs online.
 
 ### 03-nothing-left-out-in-silence — done (453e148)
 - What exists: `ImportResult.differs` (core/src/data/import.ts, shown by `formatImport` and the import dialog), `--leave` (cli/src/data.ts), `behindSpec` (cli/src/acting-user.ts), `unopened` in `csvText` (export.ts).

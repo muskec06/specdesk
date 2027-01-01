@@ -104,8 +104,14 @@ jobs:
       - name: GitHub release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "$GITHUB_REF_NAME" docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json \
-            --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+          # A tag made on the page of releases comes with an empty release: that one is filled.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json
       - name: Docs site to GitHub Pages
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh workflow run docs.yml --ref main -f tag="$GITHUB_REF_NAME"
