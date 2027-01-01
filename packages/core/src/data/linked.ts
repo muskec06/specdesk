@@ -31,7 +31,11 @@ export function linkedCondition(
   for (let i = l.links.length - 1; i >= 0; i--)
     met = sql`${i || l.rows ? ident(names[i]!) : colOf(names[0]!)} IN (SELECT id FROM ${ident(appSchema(l.app), l.links[i]!)} WHERE ${join([met, ...only(l.links[i]!)], ' AND ')})`;
   if (l.rows)
-    met = sql`${colOf('id')} IN (SELECT ${ident(l.rows.by)} FROM ${ident(appSchema(l.app), l.rows.table)} WHERE ${met}${l.rows.parts ? sql` AND deleted_at IS NULL` : sql``})`;
+    met = l.rows.parts
+      ? // Deleted along with its record it still says who may bring both back.
+        sql`(${colOf('id')}, coalesce(${colOf('deleted_at')}, 'infinity')) IN (SELECT ${ident(l.rows.by)}, coalesce(deleted_at, 'infinity')
+          FROM ${ident(appSchema(l.app), l.rows.table)} WHERE ${met}${l.rows.parts.amend ? sql` AND replaced_by IS NULL` : sql``})`
+      : sql`${colOf('id')} IN (SELECT ${ident(l.rows.by)} FROM ${ident(appSchema(l.app), l.rows.table)} WHERE ${met})`;
   return not ? sql`(${met}) IS NOT TRUE` : met;
 }
 
@@ -53,9 +57,14 @@ async function rowsIn(
   const ids = docs.flatMap((d) => (!Array.isArray(d[name]) && isUuid(d['id']) ? [d['id']] : []));
   const by = ident(l.rows.by);
   const stored = ids.length
-    ? await tx.query<{ of: string; v: unknown }>(sql`SELECT ${by} AS of, ${ident(column)} AS v
-        FROM ${ident(appSchema(l.app), l.rows.table)}
-        WHERE ${by} = ANY(${ids}::uuid[])${l.rows.parts ? sql` AND deleted_at IS NULL` : sql``}`)
+    ? await tx.query<{ of: string; v: unknown }>(sql`SELECT p.${by} AS of, p.${ident(column)} AS v
+        FROM ${ident(appSchema(l.app), l.rows.table)} p${
+          l.rows.parts
+            ? sql` JOIN ${ident(appSchema(l.app), l.rows.parts.of)} o ON o.id = p.${by}
+                AND o.deleted_at IS NOT DISTINCT FROM p.deleted_at`
+            : sql``
+        }
+        WHERE p.${by} = ANY(${ids}::uuid[])${l.rows.parts?.amend ? sql` AND p.replaced_by IS NULL` : sql``}`)
     : [];
   return docs.flatMap((d, of) => {
     const own = d[name];

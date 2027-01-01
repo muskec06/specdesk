@@ -30,7 +30,7 @@ export interface Pass {
 }
 
 export function createValues(base: RecordBase) {
-  const { db, model, opts, physical, app, info, ref, amends } = base;
+  const { db, model, opts, physical, app, info, ref, amends, partOfCurrent } = base;
 
   const worked = new WeakMap<Record<string, unknown>, Pass>();
 
@@ -232,7 +232,8 @@ export function createValues(base: RecordBase) {
           AND ${met} LIMIT 1`);
       if (self && !(await there(sql`id = ${doc.id}`)).length) continue;
       // A corrected record counts no more, its correction does.
-      const current = amends(t) ? sql` AND replaced_by IS NULL` : sql``;
+      const part = partOfCurrent(t);
+      const current = sql`${amends(t) ? sql` AND replaced_by IS NULL` : sql``}${part ? sql` AND ${part.met}` : sql``}`;
       const [r] = await there(sql`id <> ${doc.id}${current}`);
       if (!r) continue;
       const f = def.fields.find((x) => x.name === g.field);

@@ -216,6 +216,25 @@ function closeField(def: ObjectDef, header: string, taken: Set<string>): string 
   )?.name;
 }
 
+/** `4.200`, `4,200`, `1 234 567`: a whole number in groups of three, which no zero begins. */
+const GROUPED = /^-?[1-9]\d{0,2}([.,' \u00a0\u202f])\d{3}(?:\1\d{3})*$/;
+
+/**
+ * The sign between the groups of a column of whole numbers. `5,000` alone may be 5 with three
+ * places; `4.200` or `1.234.567` in the column can be no whole number but one in groups.
+ */
+function groupSign(cells: readonly string[]): string | undefined {
+  const signs = new Set<string>();
+  let sure = false;
+  for (const c of cells) {
+    const sign = GROUPED.exec(c.trim())?.[1];
+    if (!sign) continue;
+    signs.add(sign);
+    sure ||= !/[.,]/.test(sign) || !/^-?\d+[.,]000$/.test(c.trim());
+  }
+  return sure && signs.size === 1 ? [...signs][0] : undefined;
+}
+
 /** What every step into a state asks for: a record that is there has it. */
 function needsOf(def: ObjectDef, state: string | undefined): string[] {
   const into = (def.workflow?.transitions ?? []).filter((t) => t.to === state);
@@ -376,6 +395,11 @@ export async function importRows(
       (f.type === 'money' || f.type === 'decimal') &&
       commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
   );
+  const groups = cols.map((f, c) =>
+    f !== undefined && f !== 'record_name' && f.type === 'int'
+      ? groupSign(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? ''))))
+      : undefined,
+  );
   const orders = cols.map((f, c) =>
     f !== undefined && f !== 'record_name' && (f.type === 'date' || f.type === 'datetime')
       ? slashOrder(data.map((r) => r.cells[c] ?? ''))
@@ -448,6 +472,7 @@ export async function importRows(
           if (!f || f === 'record_name' || raw.trim() === '') continue;
           const v = await convert(svc, ctx, model, f, raw, links, {
             comma: commas[c]! && !row.numbers?.has(c),
+            group: groups[c],
             number: row.numbers?.has(c) ?? false,
             order: orders[c],
             exact: opts.exact ?? false,
@@ -603,6 +628,8 @@ async function convert(
   how: {
     /** 1.234,56 */
     comma: boolean;
+    /** How a column of whole numbers writes its groups, when it shows that it does. */
+    group: string | undefined;
     /** The cell is a number, not the text of one. */
     number: boolean;
     /** How the column writes days with slashes. */
@@ -627,9 +654,15 @@ async function convert(
       return TRUE.has(b) ? true : FALSE.has(b) ? false : bad('true or false');
     }
     case 'int': {
-      // 4.200 and 4,200 in groups: a whole number has no other use for a dot.
-      const whole = !how.number && /^-?\d{1,3}([.,' \u00a0\u202f])\d{3}(\1\d{3})*$/.test(v.trim());
-      const digits = whole ? v.replace(/[^\d-]/g, '') : v.trim();
+      const s = v.trim();
+      const grouped = !how.number && GROUPED.exec(s);
+      if (grouped && how.group !== grouped[1])
+        return new DataError(
+          f.name,
+          'IM003',
+          `'${v}' may be ${s.replace(/[^\d-]/g, '')} or ${Number(s.replace(',', '.').replace(/[^\d.-]/g, ''))}`,
+        );
+      const digits = grouped ? s.replace(/[^\d-]/g, '') : s;
       return /^-?\d+$/.test(digits)
         ? Number(digits)
         : bad(/\d/.test(v) ? 'a whole number' : 'a number');

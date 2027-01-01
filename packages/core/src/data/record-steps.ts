@@ -83,6 +83,7 @@ export function createSteps(
     checkId,
     amends,
     read,
+    checkRowRule,
   } = base;
   const { resolveKeys, checkLinks } = links;
 
@@ -321,7 +322,9 @@ export function createSteps(
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version ?? old.version, scope);
         }
         const doc = await create(tx, ctx, o, next, checked, aopts.now, old);
-        if (!(await copyParts(tx, ctx, o, id, next, aopts.now))) return shownTo(ctx, o.def)(doc);
+        const along = await copyParts(tx, ctx, o, id, next, aopts.now);
+        await checkRowRule(tx, ctx, o, next, 'create');
+        if (!along) return shownTo(ctx, o.def)(doc);
         return shownTo(ctx, o.def)((await read(tx, ctx, object, next))!);
       });
     },

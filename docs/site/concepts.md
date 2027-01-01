@@ -357,7 +357,8 @@ job: { type: link, to: job, required: true, belongs: true }
 - The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
   what goes along.
 - [Correcting](#correcting-a-closed-record) the job copies its lines to the corrected one, in the state they are in, without files
-  and `unique` values. Those of the old job stay with it; reports, tiles, boards, calendars and counts leave them out
+  and `unique` values. Whose they are and who ran which step on them stays; no hook, rule or email runs for the copies. A `unique`
+  that the copies would break is an error of `check`: write it with the link, `unique: [[job, number]]`. Those of the old job stay with it; reports, tiles, boards, calendars and counts leave them out
   (a list does with `_current=true`).
 
 A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
@@ -958,7 +959,7 @@ is approved or asked; hooks on saving do run. What every step into a state requi
   others people choose a field or "Leave out". Texts that are no option of a select are matched in the
   same window. The choices are remembered on the device for the next file.
 - Amounts may be written `1234.56` or `1.234,56`, days `2026-12-24` or `24.12.2026`. What may mean two
-  things (`1,234`, `1.250` in an amount, `12/24/2026`) is a problem of its line, never a guess.
+  things (`1.250` in an amount, `5,000` in whole numbers of which none shows that they are in groups, `12/24/2026`) is a problem of its line, never a guess.
 - Of an Excel file the first sheet is read, plain values only: a formula, a macro, a password or a link to
   another file is refused with its cell. 15 MB and 100 000 rows at most.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON

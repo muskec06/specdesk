@@ -19,7 +19,7 @@ import { publishLive, rowOf } from '../live/live.js';
 import { createNotifier } from '../notify/notify.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
-import { diffRecords, writeAudit, type AuditAction } from './audit.js';
+import { COPY_OF, diffRecords, writeAudit, type AuditAction } from './audit.js';
 import { rowCondition } from './conditions.js';
 import { DataError } from './errors.js';
 import { access, checkLimits, demand, withinLimits, type Access } from './permissions.js';
@@ -304,6 +304,8 @@ export function createRecordBase(
     transition?: string,
     /** The row of a delete, which the audit entry does not carry. */
     gone?: Row,
+    /** The part of the corrected record this one is a copy of. */
+    from?: string,
   ): Promise<void> => {
     await writeAudit(tx, {
       tenantId: ctx.tenantId,
@@ -316,7 +318,10 @@ export function createRecordBase(
       ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
       ...(ctx.behalf ? { behalfOf: ctx.behalf } : {}),
       ...(ctx.import ? { importId: ctx.import } : {}),
-      changes: diffRecords(info(object).def, before, after),
+      changes: {
+        ...diffRecords(info(object).def, before, after),
+        ...(from ? { [COPY_OF]: [null, from] as [unknown, unknown] } : {}),
+      },
     });
     // An approval is not the transition it is for.
     const event = action === 'approval' ? action : (transition ?? action);
@@ -578,8 +583,8 @@ export function createRecordBase(
   ): { link: string; met: Sql } | undefined => {
     const f = o.def.fields.find((x) => x.revisable);
     if (!f) return undefined;
-    const met = sql`NOT EXISTS (SELECT 1 FROM ${ref(info(f.to!).table)} sd_w
-      WHERE sd_w.id = ${col(f.name)} AND sd_w.replaced_by IS NOT NULL)`;
+    const met = sql`(${col(f.name)} IN (SELECT id FROM ${ref(info(f.to!).table)}
+      WHERE replaced_by IS NOT NULL)) IS NOT TRUE`;
     return { link: f.name, met };
   };
 

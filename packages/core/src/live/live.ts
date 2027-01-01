@@ -30,6 +30,8 @@ export interface LiveEvent {
 
 /** Longest value an event carries for a row rule; a longer one matches no rule. */
 const RULE_VALUE_MAX = 200;
+/** Most bytes of all of them, so that the event fits into a notice of the database. */
+const ROWS_MAX = 6_000;
 
 /** `owner` and `rows` of an event, from the record's states (the newest first). */
 export async function rowOf(
@@ -51,15 +53,23 @@ async function readersOf(
 ): Promise<Record<string, unknown>[] | undefined> {
   const names = readRuleFields(def);
   if (!names.length) return undefined;
-  return (await withLinked(tx, def, docs)).map((d) =>
+  const all = (await withLinked(tx, def, docs)).map((d) =>
     Object.fromEntries(
       names
         .filter((n) => !(n.includes('.') && !Object.hasOwn(d, n)))
         .filter((n) => !(typeof d[n] === 'string' && d[n].length > RULE_VALUE_MAX))
-        .filter((n) => !(Array.isArray(d[n]) && JSON.stringify(d[n]).length > 2_000))
         .map((n) => [n, d[n] ?? null]),
     ),
   );
+  // A notice holds 8000 bytes: of longer ones those hear who the shorter lists name.
+  const size = () => Buffer.byteLength(JSON.stringify(all));
+  while (size() > ROWS_MAX) {
+    const lists = all.flatMap((r) => Object.values(r).filter(Array.isArray) as unknown[][]);
+    const longest = lists.sort((a, b) => b.length - a.length)[0];
+    if (!longest?.length) break;
+    longest.splice(Math.floor(longest.length / 2));
+  }
+  return all;
 }
 
 /** Announces a change inside the writing transaction: PostgreSQL sends it on commit. */

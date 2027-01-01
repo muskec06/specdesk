@@ -327,9 +327,10 @@ export function createRecordService(
         if (!within) await askOwner(tx, ctx, o, undefined, doc);
         await askOthers(tx, ctx, o.def, doc, undefined, clock());
         await recounts(tx, ctx, object, undefined, doc, within);
-        await audit(tx, ctx, object, id, 'restore', doc, doc);
         for (const p of parts)
           await along(tx, ctx).restore(trusted(ctx), p.object, p.id, { within: { object, id } });
+        // After its parts: who hears of it may depend on them.
+        await audit(tx, ctx, object, id, 'restore', doc, doc);
         // Once, with all of them back: a limit holds for the whole.
         if (counted(o.def))
           await guard(o.table, object, () =>

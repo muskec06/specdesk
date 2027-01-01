@@ -171,9 +171,11 @@ export const knownKeys = (def: ObjectDef): string[] => [
  * now, so only administrators see them, and code that asks without roles.
  */
 export function withoutGone(def: ObjectDef, roles: readonly string[] | undefined, c: Changes) {
-  if (!roles || roles.includes(ADMIN_ROLE)) return c;
-  const known = new Set(knownKeys(def));
-  return Object.fromEntries(Object.entries(c).filter(([k]) => known.has(k)));
+  const all = !roles || roles.includes(ADMIN_ROLE);
+  const known = new Set(all ? [] : knownKeys(def));
+  return Object.fromEntries(
+    Object.entries(c).filter(([k]) => (all ? k !== COPY_OF : known.has(k))),
+  );
 }
 
 /** Child row values without their position and id (ids change when rows are not re-sent). */
@@ -189,6 +191,9 @@ function stable(v: unknown): string {
       : x,
   );
 }
+
+/** In the history of a part of a correction: the one it is a copy of, for who did what there. */
+export const COPY_OF = '_copy_of';
 
 export async function writeAudit(
   tx: Db,
@@ -234,20 +239,27 @@ export async function whoRan(
   fields: readonly string[] = [],
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
+  const at = sql`a.tenant_id = ${q.tenantId} AND a.app = ${q.app} AND a.object = ${q.object}`;
+  // A part that came along with a correction was prepared by whoever prepared the first one.
+  const ids = (
+    await db.query<{ id: string }>(sql`WITH RECURSIVE same(id) AS (SELECT ${q.recordId}::uuid
+      UNION SELECT (a.changes -> ${COPY_OF} ->> 1)::uuid FROM sd_core.audit a
+        JOIN same ON a.record_id = same.id
+        WHERE ${at} AND a.action = 'insert' AND a.changes ? ${COPY_OF})
+      SELECT id FROM same`)
+  ).map((r) => r.id);
   if (fields.length)
     for (const r of await db.query<{ field: string; id: string }>(sql`
       SELECT DISTINCT f.name AS field, p.id FROM sd_core.audit a,
         unnest(${[...fields]}::text[]) f(name), LATERAL (VALUES (a.user_id), (a.behalf_of)) p(id)
-      WHERE a.tenant_id = ${q.tenantId} AND a.app = ${q.app} AND a.object = ${q.object}
-        AND a.record_id = ${q.recordId} AND a.action <> 'insert'
+      WHERE ${at} AND a.record_id = ANY(${ids}::uuid[]) AND a.action <> 'insert'
         AND a.changes -> f.name ->> 0 = p.id::text`))
       out.set(r.field, [...(out.get(r.field) ?? []), r.id]);
   if (!names.length) return out;
   const rows = await db.query<{ transition: string; id: string }>(sql`
     SELECT DISTINCT a.transition, p.id FROM sd_core.audit a,
       LATERAL (VALUES (a.user_id), (a.behalf_of)) p(id)
-    WHERE a.tenant_id = ${q.tenantId} AND a.app = ${q.app} AND a.object = ${q.object}
-      AND a.record_id = ${q.recordId} AND a.action IN ('transition', 'approval')
+    WHERE ${at} AND a.record_id = ANY(${ids}::uuid[]) AND a.action IN ('transition', 'approval')
       AND a.transition IN (${join(names.map((n) => sql`${n}`))}) AND p.id IS NOT NULL`);
   for (const r of rows) out.set(r.transition, [...(out.get(r.transition) ?? []), r.id]);
   return out;

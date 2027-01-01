@@ -16,7 +16,7 @@ export interface LinkedField extends FilterField {
    * The path starts in a table, or in the records that belong to this one (`line.translator.user`):
    * one row of `table` whose `by` is the record is enough (faz-45/03).
    */
-  rows?: { table: string; by: string; parts?: true };
+  rows?: { table: string; by: string; parts?: { of: string; amend?: true } };
 }
 
 export interface Walk<F> {
@@ -79,7 +79,17 @@ function rowsAt(
       : undefined;
   const part = objects.find((o) => o.name === name);
   const by = part?.fields.find((x) => x.belongs && x.to === def.name);
-  return part && by && { of: part, rows: { table: name, by: by.name, parts: true } };
+  return (
+    part &&
+    by && {
+      of: part,
+      rows: {
+        table: name,
+        by: by.name,
+        parts: { of: def.name, ...(part.workflow?.amend ? { amend: true as const } : {}) },
+      },
+    }
+  );
 }
 
 /** The paths the `where` rules of an object name, resolved; undefined without any. */

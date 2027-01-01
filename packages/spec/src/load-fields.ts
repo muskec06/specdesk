@@ -175,12 +175,37 @@ function checkBelongs(o: ParsedObject, objects: readonly ParsedObject[]): void {
           `'${to}' belongs to another record itself`,
           `link to ${(over.def as { to: string }).to} with belongs, or remove it there`,
         );
+      else if (owner?.def.workflow?.amend) checkCopies(o, f, bad);
     }
   });
   for (const t of o.fields)
     for (const f of t.children)
       if (f.def.type === 'link' && f.def.belongs === true)
         bad(f, 'a row of a table belongs to its record already', 'remove belongs');
+}
+
+/** A correction takes copies of its parts along: what only one record may have must not be needed. */
+function checkCopies(
+  o: ParsedObject,
+  link: ParsedField,
+  bad: (f: ParsedField, message: string, hint: string) => void,
+): void {
+  const to = (link.def as { to: string }).to;
+  const why = `'${to}' can be corrected, and its copy of '${o.def.object}' would`;
+  for (const f of o.fields) {
+    const unique = (f.def as { unique?: boolean }).unique === true;
+    if (f.def.required && (unique || f.def.type === 'attachment'))
+      bad(
+        link,
+        `${why} need ${unique ? 'the same' : 'the files of'} '${f.name}'`,
+        unique
+          ? `unique: [[${link.name}, ${f.name}]] in place of unique at the field`
+          : 'require it at a step, not always',
+      );
+  }
+  for (const set of o.def.unique ?? [])
+    if (!set.includes(link.name))
+      bad(link, `${why} have the same ${set.join(', ')}`, `add ${link.name} to that unique`);
 }
 
 /** A filter whose values may be `{field}` of the record it stands on. */

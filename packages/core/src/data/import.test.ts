@@ -75,13 +75,19 @@ describe('files of other programs (faz-25/02a)', () => {
     const all = { ...ctx, roles: ['all'] };
     const read = (text: string) =>
       importRows(own, app, (tx) => createRecordService(tx, app), all, 'c', csv(text));
-    const r = await read('ID;E-mail;Words\n7;a@x.test;4.200\n8;b@x.test;1,234,567\n9;c;-12\n');
+    const r = await read('ID;E-mail;Words\n7;a@x.test;4.200\n8;b@x.test;1.234.567\n9;c;-12\n');
     expect(r.issues).toEqual([]);
     expect(r.columns[0]).toEqual({ header: 'ID', skipped: true });
     const rows = (await createRecordService(own, app).list(all, 'c', {})).rows;
     expect(rows.map((x) => x['words']).sort()).toEqual([-12, 1234567, 4200]);
     expect(rows.map((x) => x['email'])).toContain('a@x.test');
-    for (const bad of ['4.2', '4.20', '1.2345', '1.234,567'])
+    // 5,000 alone may be five with three places; beside 1,200 it is not.
+    for (const sure of ['5,000;x\n1,200;y', '5 000;x', '1.000.000;x'])
+      expect((await read(`words;email\n${sure}\n`)).issues).toEqual([]);
+    expect((await read('words;email\n5,000;x\n')).issues[0]!.message).toBe(
+      "'5,000' may be 5000 or 5",
+    );
+    for (const bad of ['4.2', '4.20', '1.2345', '1.234,567', '0.500', '0,000', '5.000'])
       expect((await read(`words;email\n${bad};x\n`)).issues[0]?.code).toBe('IM003');
     await own.close();
   });

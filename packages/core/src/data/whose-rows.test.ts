@@ -156,6 +156,26 @@ describe('a rule about the rows of a table', () => {
   });
 });
 
+it('an event of a record with very many rows still fits into a notice', async () => {
+  const pf = createPlatform(db);
+  const people = [];
+  for (let i = 0; i < 130; i++) {
+    people.push(await pf.createUser({ email: `p${i}@x.test` }));
+    await pf.addMember(clerk.tenantId, people[i]!.id, ['translator']);
+  }
+  const lines = [];
+  for (const p of people)
+    lines.push({
+      translator: (await svc.insert(clerk, 'translator', { name: p.id, user: p.id })).id,
+    });
+  const j = await svc.insert(clerk, 'job', { name: 'Crowd', lines });
+  await svc.update(clerk, 'job', j.id, { lines: lines.slice(1), version: j.version });
+  const def = model.objects.find((o) => o.name === 'job')!;
+  const { rows } = await rowOf(db, def, [j, { ...j, lines: lines.slice(1) }]);
+  expect(Buffer.byteLength(JSON.stringify(rows))).toBeLessThanOrEqual(6000);
+  expect((rows![0]!['lines.translator.user'] as unknown[]).length).toBeGreaterThan(30);
+}, 60_000);
+
 it('asks the records that belong to it, each with a rule of its own', async () => {
   const o = await svc.insert(clerk, 'order', { name: 'O' });
   const mine = await svc.insert(clerk, 'line', { order: o.id, translator: ta });

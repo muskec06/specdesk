@@ -18,7 +18,7 @@ import { hasComputed } from './compute.js';
 import { rowCondition } from './conditions.js';
 import { follow, reopened } from './copies.js';
 import { DataError } from './errors.js';
-import { isUuid } from './uuid.js';
+import { isUuid, uuidv7 } from './uuid.js';
 import { correctedName, recordName } from './naming.js';
 import { access } from './permissions.js';
 import { recordTitle } from './record-access.js';
@@ -480,7 +480,8 @@ export function createSaves(
       unseen(ctx, o.def),
     );
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
-    await checkRowRule(tx, ctx, o, id, 'create');
+    // A correction gets its parts first, which a rule may ask for.
+    if (!old) await checkRowRule(tx, ctx, o, id, 'create');
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, undefined, now);
     await askOthers(tx, ctx, o.def, doc, undefined, now);
@@ -488,7 +489,7 @@ export function createSaves(
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
     // A thousand imported rows are no thousand new customers to write to.
-    if (o.def.emails && !old && !ctx.import && !asItIs)
+    if (o.def.emails && !old && !ctx.import)
       await queueEmails(
         tx,
         model,
@@ -603,7 +604,11 @@ export function createSaves(
     return own;
   };
 
-  /** The parts of a corrected record go along with it as copies; whether there were any. */
+  /**
+   * The parts of a corrected record go along with it as copies; whether there were any. They are
+   * the rows as they stand, whoever made them: nothing is asked or run again (no rule, hook or
+   * email), for nothing new happened to them.
+   */
   async function copyParts(
     tx: Db,
     ctx: Ctx,
@@ -613,36 +618,60 @@ export function createSaves(
     at: Date | undefined,
   ): Promise<boolean> {
     const own = trusted(ctx);
-    const inner = base.createRecordService(tx, model, { ...opts, asker: opts.asker ?? ctx });
-    const open: { def: ObjectDef; was: Doc }[] = [];
+    const now = at ?? clock();
+    const all: { t: ObjectInfo; was: Doc; id: string }[] = [];
     for (const p of await partsOf(tx, ctx, o, from)) {
       const was = (await read(tx, own, p.object, p.id))!;
-      if (!isReplaced(was)) open.push({ def: info(p.object).def, was });
+      if (!isReplaced(was)) all.push({ t: info(p.object), was, id: uuidv7() });
     }
-    const made = new Map<string, string>();
-    const waits = new Set(open.map((p) => p.was.id));
-    const linksOf = (p: (typeof open)[number]) =>
-      p.def.fields.filter((f) => f.type === 'link' && typeof p.was[f.name] === 'string');
-    while (open.length) {
-      // One that links to another part comes after it, and links to its copy.
-      const free = open.findIndex(
-        (p) => !linksOf(p).some((f) => waits.has(p.was[f.name] as string)),
+    const copies = new Map(all.map((p) => [p.was.id, p.id]));
+    const links: (() => Promise<unknown>)[] = [];
+    for (const { t, was, id } of all) {
+      const values = partValues(t.def, was);
+      for (const f of t.def.fields) {
+        const copy = f.type === 'link' ? copies.get(was[f.name] as string) : undefined;
+        if (f.belongs) values[f.name] = to;
+        // One that links to another part goes on to its copy, once that is there.
+        else if (copy) {
+          values[f.name] = copy;
+          links.push(() =>
+            tx.query(sql`UPDATE ${ref(t.table)} SET ${ident(f.name)} = ${copy} WHERE id = ${id}`),
+          );
+        }
+      }
+      for (const f of rollupsOf(t.def)) values[f.name] = 0;
+      if (hasComputed(t.def)) withComputed(own, t.def, values, undefined, now);
+      const { cols, children } = split(t.def.name, t, values);
+      const later = new Set(
+        t.def.fields
+          .filter((f) => !f.belongs && copies.has(was[f.name] as string))
+          .map((f) => f.name),
       );
-      const [p] = open.splice(Math.max(free, 0), 1) as [(typeof open)[number]];
-      const values = partValues(p.def, p.was);
-      for (const f of linksOf(p))
-        values[f.name] = f.belongs ? to : (made.get(p.was[f.name] as string) ?? p.was[f.name]);
-      const state = p.def.workflow && p.was[p.def.workflow.field];
-      const copy = await inner.insert(own, p.def.name, values, {
-        system: true,
-        transition: true,
-        moved: typeof state === 'string' ? { state } : {},
-        ...(at ? { now: at } : {}),
-      });
-      made.set(p.was.id, copy.id);
-      waits.delete(p.was.id);
+      const row: [string, unknown][] = [
+        ['id', id],
+        ['tenant_id', ctx.tenantId],
+        ['record_name', await recordName(tx, ctx.tenantId, t.def, values, id, now)],
+        ['created_by', was['created_by'] ?? null],
+        ['updated_by', ctx.userId ?? null],
+        ...cols.map(([k, v]): [string, unknown] => [k, later.has(k) ? was[k] : stored(v)]),
+      ];
+      await guard(
+        t.table,
+        t.def.name,
+        () =>
+          tx.query(sql`INSERT INTO ${ref(t.table)} (${join(row.map(([k]) => ident(k)))})
+            VALUES (${join(row.map(([, v]) => v))})`),
+        unseen(ctx, t.def),
+      );
+      for (const [c, rows] of children) await writeChildren(tx, ctx, t.def.name, id, c, rows);
     }
-    return made.size > 0;
+    for (const link of links) await link();
+    for (const { t, was, id } of all) {
+      const doc = (await read(tx, own, t.def.name, id))!;
+      await recounts(tx, ctx, t.def.name, undefined, doc);
+      await audit(tx, ctx, t.def.name, id, 'insert', undefined, doc, undefined, undefined, was.id);
+    }
+    return all.length > 0;
   }
 
   return {
