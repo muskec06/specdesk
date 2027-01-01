@@ -268,18 +268,27 @@ export async function recount(
   /** Counted once by whoever deletes or restores it with its parts. */
   except?: { object: string; id: string },
 ): Promise<void> {
-  const parents = new Map<ObjectDef, { ids: Set<string>; link: string }>();
+  const parents = new Map<ObjectDef, { ids: Set<string>; at: string }>();
+  const own = model.objects.find((o) => o.name === object);
   for (const g of rollupsOver(model, object))
     for (const { before, after } of changes) {
       if (before && after && [g.link, ...g.reads].every((f) => same(before[f], after[f]))) continue;
+      // The field that was changed: the link, or one the count looks at.
+      const moved =
+        before && after && same(before[g.link], after[g.link])
+          ? g.reads.find((n) => {
+              const f = own?.fields.find((x) => x.name === n);
+              return f && !same(before[n], after[n]) && mayReadField(f, who?.roles);
+            })
+          : undefined;
       for (const row of [before, after]) {
         const id = row?.[g.link];
         if (typeof id !== 'string') continue;
         if (except && id === except.id && g.parent.name === except.object) continue;
-        if (!parents.has(g.parent)) parents.set(g.parent, { ids: new Set(), link: g.link });
+        if (!parents.has(g.parent)) parents.set(g.parent, { ids: new Set(), at: moved ?? g.link });
         parents.get(g.parent)!.ids.add(id);
       }
     }
-  for (const [def, { ids, link }] of parents)
-    await recountRecords(tx, model, physical, tenantId, def, [...ids], `${object}.${link}`, who);
+  for (const [def, { ids, at }] of parents)
+    await recountRecords(tx, model, physical, tenantId, def, [...ids], `${object}.${at}`, who);
 }

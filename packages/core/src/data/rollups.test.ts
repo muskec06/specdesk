@@ -134,7 +134,7 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     const [a, b] = [await book(s), await book(s)];
     await go(a, 'confirm');
     expect(await issue(go(b, 'confirm'))).toBe(
-      `booking.session DV028 S does not allow it: 'left' must be at least 0, not -1 (now 0)`,
+      `booking.status DV028 S does not allow it: 'left' must be at least 0, not -1 (now 0)`,
     );
     expect((await svc.get(ctx, 'booking', b.id))!['status']).toBe('asked');
     expect(await at(s)).toEqual([1, 0, 2, 10]);
@@ -146,7 +146,7 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     await go(a, 'confirm');
     const narrow: Ctx = { ...ctx, roles: ['desk'] };
     const no = svc.transition(narrow, 'booking', b.id, 'confirm', undefined);
-    expect(await issue(no)).toBe('booking.session DV028 a linked record does not allow it');
+    expect(await issue(no)).toBe('booking.status DV028 a linked record does not allow it');
   });
 
   it('gives the last seat to one of those who take it at once', async () => {

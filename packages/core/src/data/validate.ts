@@ -85,7 +85,7 @@ export const VALIDATION_CODES = {
   },
   DV028: {
     title: 'over a limit of a linked record',
-    hint: 'take less, change the record that sets the limit, or link to another one',
+    hint: 'the message names the record and its limit or rule: change that one first, or give this one another value',
   },
   DV029: {
     title: 'a rule of the object is broken',
