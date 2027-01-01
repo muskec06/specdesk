@@ -40,3 +40,9 @@
 - Run: `npx vitest run --project node packages/core/src/data/whose-rows.test.ts`
 - Decision: D-404: own rows only = parts with a rule of their own, no masking of table rows.
 - Open: a report grouped by links one may not read has several groups named `—`.
+
+### 04-in-their-language — done (02bdd4d)
+- What exists: `writesIn` (cli/src/emails.ts), `FormatOptions.locale` (ui/src/model/format.ts), `emailLanguages` and `screenLanguages` (spec/src/email-check.ts, IN003).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/cli/src/emails.test.ts`
+- Decision: D-405: the words of the platform and the PDF are in English for a language no screen is in.
