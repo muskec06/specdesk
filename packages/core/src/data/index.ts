@@ -88,6 +88,7 @@ export {
   type AuditEntry,
   type Changes,
   type LineChange,
+  COPY_OF,
 } from './audit.js';
 export { auditMisfits, sealAudit, type AuditFault, type AuditMisfit } from './audit-chain.js';
 export {

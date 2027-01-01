@@ -58,7 +58,8 @@ async function readersOf(
       names
         .filter((n) => !(n.includes('.') && !Object.hasOwn(d, n)))
         .filter((n) => !(typeof d[n] === 'string' && d[n].length > RULE_VALUE_MAX))
-        .map((n) => [n, d[n] ?? null]),
+        // Lists are cut below: never those of the record itself.
+        .map((n) => [n, Array.isArray(d[n]) ? [...(d[n] as unknown[])] : (d[n] ?? null)]),
     ),
   );
   // A notice holds 8000 bytes: of longer ones those hear who the shorter lists name.

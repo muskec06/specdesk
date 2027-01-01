@@ -76,7 +76,9 @@ function chosen(
   const { objects } = modelFor(model, ctx.roles);
   const def = objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
-  const all = exportFields(def);
+  const all = def.workflow?.amend
+    ? [...exportFields(def), { ...REPLACED_COLUMN, to: def.name }]
+    : exportFields(def);
   const tables = def.fields.filter((f) => f.type === 'table' && !f.hidden);
   const of = tables.find((f) => f.name === table);
   if (table !== undefined && !of)
@@ -134,6 +136,15 @@ const ID_COLUMN: Field = {
   hidden: false,
   unique: true,
   index: false,
+};
+
+/** Which record took the place of a corrected one: without it both would count. An import skips it. */
+export const REPLACED_COLUMN: Field = {
+  ...ID_COLUMN,
+  name: 'replaced_by',
+  type: 'link',
+  label: { en: 'Replaced by', tr: 'Yerine geçen kayıt' },
+  unique: false,
 };
 
 /** `Lines: Quantity`, in each language that has both. */

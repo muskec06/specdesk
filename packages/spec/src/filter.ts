@@ -139,6 +139,13 @@ export const systemFilterFields = (
       }
     : SYSTEM_FILTER_FIELDS;
 
+/** A filter without the parts of records a corrected one replaced, unless it asks for those of one. */
+export function currentParts(def: Partial<Pick<ObjectDef, 'fields'>>, filter: string): string {
+  const part = def.fields?.find((f) => f.revisable)?.name;
+  if (!part || new RegExp(`(^|&)(${part}=|_current=)`).test(filter)) return filter;
+  return [filter, '_current=true'].filter(Boolean).join('&');
+}
+
 /**
  * A filter without the records a corrected one replaced, unless it asks about them itself: what
  * reports, tiles and boards show (D-250).
@@ -147,10 +154,7 @@ export function currentOnly(
   def: Pick<ObjectDef, 'workflow'> & Partial<Pick<ObjectDef, 'fields'>>,
   filter: string,
 ): string {
-  // Parts of replaced records neither, unless it asks for those of one record.
-  const part = def.fields?.find((f) => f.revisable)?.name;
-  if (part && !new RegExp(`(^|&)(${part}=|_current=)`).test(filter))
-    filter = [filter, '_current=true'].filter(Boolean).join('&');
+  filter = currentParts(def, filter);
   if (!def.workflow?.amend || /(^|&)replaced_by(\[|=|%5B)/i.test(filter)) return filter;
   return [filter, 'replaced_by[null]=true'].filter(Boolean).join('&');
 }

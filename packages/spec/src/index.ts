@@ -42,6 +42,7 @@ export {
   SYSTEM_FILTER_FIELDS,
   systemFilterFields,
   currentOnly,
+  currentParts,
   timeParts,
   type FilterContext,
   type FilterField,

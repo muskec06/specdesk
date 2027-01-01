@@ -1286,6 +1286,9 @@ a record is still open). `roles` need `create`; the default is every role that m
   Records that linked to it still do.
 - Reports, tiles, charts, boards and calendars leave replaced records out, unless a filter names
   `replaced_by`: `replaced_by[null]=false` counts what was corrected.
+- A list shows a replaced record as Replaced, and an export has a column **Replaced by** (`replaced_by`): leave its rows out before you add up.
+  Lists, related records and their counts leave out the parts of replaced records, except under that record itself. Programs and
+  `data export` say `_current=true` for only what counts, of the record and of its parts; where nothing is ever replaced that is refused.
 - Of two people who correct it at the same time, the second is sent to the record of the first.
 - Deleting the corrected record brings the old one back into force.
 - Hooks run for the new record as for any other and see `doc.amends`. What they did for the old one

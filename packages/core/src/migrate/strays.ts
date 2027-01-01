@@ -4,6 +4,7 @@
  * has gone, or that got another name before migrations took it along. Which one, only a person can
  * say; where the records are, the database can.
  */
+import { COPY_OF } from '../data/audit.js';
 import type { SpecModel } from '@specdesk/spec';
 import { ident, sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -22,7 +23,7 @@ export interface Stray {
 }
 
 /** Entries may say these beside the fields. */
-const PLATFORM_WORDS = new Set(['record_name', 'replaced_by']);
+const PLATFORM_WORDS = new Set(['record_name', 'replaced_by', COPY_OF]);
 
 /** `fields: false` leaves those out: it reads every entry of the history to find them. */
 export async function findStrays(

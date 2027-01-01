@@ -12,7 +12,7 @@ import {
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
-import { knownKeys, type Changes, type LineChange } from './audit.js';
+import { COPY_OF, knownKeys, type Changes, type LineChange } from './audit.js';
 import { ADMIN_ROLE } from '../platform/service.js';
 import { auditMisfits, type AuditMisfit } from './audit-chain.js';
 import { DataError } from './errors.js';
@@ -180,7 +180,7 @@ export function visibleChanges(
   const shown = new Set(['record_name', ...def.fields.filter((f) => !f.hidden).map((f) => f.name)]);
   const out: Changes = {};
   for (const [k, c] of Object.entries(changes)) {
-    if (!shown.has(k) && !gone(k)) continue;
+    if (k === COPY_OF || (!shown.has(k) && !gone(k))) continue;
     const inside = def.fields.find((f) => f.name === k)?.fields?.filter((f) => !f.hidden);
     // Entries of a proposal are values, and those of before had the numbers of rows only.
     if (!inside || !Array.isArray(c) || !Array.isArray(c[2])) {

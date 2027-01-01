@@ -24,7 +24,7 @@ import { discard, noteGoing } from '../files/journal.js';
 import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { queueWebhooks } from '../notify/webhook.js';
-import { knownKeys, lineSides, writeAudit, type Changes } from './audit.js';
+import { COPY_OF, knownKeys, lineSides, writeAudit, type Changes } from './audit.js';
 import { rewriteAudit } from './audit-chain.js';
 import {
   PERSONAL_AUDIT,
@@ -331,7 +331,7 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
       // Whether a field that has gone was marked nobody knows any more: it goes with them.
       const past = await tx.query<{ key: string }>(sql`SELECT DISTINCT e.key
         FROM sd_core.audit a, jsonb_object_keys(a.changes) e(key)
-        WHERE ${of} AND a.action <> 'erase' AND NOT e.key = ANY(${knownKeys(def)}::text[])`);
+        WHERE ${of} AND a.action <> 'erase' AND NOT e.key = ANY(${[...knownKeys(def), COPY_OF]}::text[])`);
       const own = top.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
       const names = async (keys: string[]) =>
         keys.length

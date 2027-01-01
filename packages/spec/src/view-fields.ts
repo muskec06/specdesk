@@ -141,7 +141,12 @@ export function checkQuery(
     if (term.key === undefined) {
       const path = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+/.exec(term.text)?.[0] ?? '';
       const links = path.split('.').length - 1;
-      if (links > FAR_LINKS) bad(`'${path}' goes over ${links} links`, `at most ${FAR_LINKS}`);
+      if (term.text.startsWith('_current'))
+        bad(
+          `'${term.text}' is not for the spec`,
+          'views leave out what was replaced by themselves',
+        );
+      else if (links > FAR_LINKS) bad(`'${path}' goes over ${links} links`, `at most ${FAR_LINKS}`);
       else bad(`'${term.text}' is not field=value or field[op]=value`);
       continue;
     }

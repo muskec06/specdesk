@@ -25,7 +25,7 @@ import {
   type SlashOrder,
 } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
-import { RECORD_HEADING, TOTAL_LABELS } from './export.js';
+import { RECORD_HEADING, REPLACED_COLUMN, TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -216,8 +216,16 @@ function closeField(def: ObjectDef, header: string, taken: Set<string>): string 
   )?.name;
 }
 
-/** `4.200`, `4,200`, `1 234 567`: a whole number in groups of three, which no zero begins. */
-const GROUPED = /^-?[1-9]\d{0,2}([.,' \u00a0\u202f])\d{3}(?:\1\d{3})*$/;
+/** A column an export writes that no record takes: its id, and what took its place. */
+const isPlatformColumn = (def: ObjectDef, name: string): boolean =>
+  name === 'id' ||
+  (!!def.workflow?.amend &&
+    [REPLACED_COLUMN.name, ...Object.values(REPLACED_COLUMN.label)].some((x) => norm(x) === name));
+
+/** `4.200`, `4,200`, `1.234.567`: a whole number in groups of three, which no zero begins. */
+const GROUPED = /^-?[1-9]\d{0,2}([.,'])\d{3}(?:\1\d{3})*$/;
+/** `1 234 567`, with any kind of space: nothing else can be meant. */
+const SPACED = /^-?[1-9]\d{0,2}(?:\s\d{3})+$/;
 
 /**
  * The sign between the groups of a column of whole numbers. `5,000` alone may be 5 with three
@@ -230,7 +238,7 @@ function groupSign(cells: readonly string[]): string | undefined {
     const sign = GROUPED.exec(c.trim())?.[1];
     if (!sign) continue;
     signs.add(sign);
-    sure ||= !/[.,]/.test(sign) || !/^-?\d+[.,]000$/.test(c.trim());
+    sure ||= sign === "'" || !/^-?\d+[.,]000$/.test(c.trim());
   }
   return sure && signs.size === 1 ? [...signs][0] : undefined;
 }
@@ -339,7 +347,7 @@ export async function importRows(
     }
     const f = fieldOf(h);
     // An export with the ids: a record keeps its own.
-    if (!f && norm(h) === 'id' && !chosen.has('id')) {
+    if (!f && isPlatformColumn(def, norm(h)) && !chosen.has(norm(h))) {
       result.columns.push({ header: h, skipped: true });
       return undefined;
     }
@@ -395,8 +403,16 @@ export async function importRows(
       (f.type === 'money' || f.type === 'decimal') &&
       commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
   );
-  const dots = cols.map((_, c) =>
-    data.some((r) => /^\s*-?(\d*\.(\d{1,2}|\d{4,})|0\.\d+|\d{4,}\.\d+)\s*$/.test(r.cells[c] ?? '')),
+  // A file the export wrote has a dot before decimals only.
+  const ours = [...Object.values(RECORD_HEADING), 'record_name'].includes(
+    head.cells[0]?.trim() ?? '',
+  );
+  const dots = cols.map(
+    (_, c) =>
+      ours ||
+      data.some((r) =>
+        /^\s*-?(\d*\.(\d{1,2}|\d{4,})|0\.\d+|\d{4,}\.\d+)\s*$/.test(r.cells[c] ?? ''),
+      ),
   );
   const groups = cols.map((f, c) =>
     f !== undefined && f !== 'record_name' && f.type === 'int'
@@ -660,14 +676,16 @@ async function convert(
       return TRUE.has(b) ? true : FALSE.has(b) ? false : bad('true or false');
     }
     case 'int': {
-      const s = v.trim();
+      const s = SPACED.test(v.trim()) ? v.replace(/\s/g, '') : v.trim();
       const grouped = !how.number && GROUPED.exec(s);
-      if (grouped && how.group !== grouped[1])
+      if (grouped && how.group !== grouped[1]) {
+        const other = Number(s.replace(',', '.'));
         return new DataError(
           f.name,
           'IM003',
-          `'${v}' may be ${s.replace(/[^\d-]/g, '')} or ${Number(s.replace(',', '.').replace(/[^\d.-]/g, ''))}`,
+          `'${v}' may be ${s.replace(/[^\d-]/g, '')}${Number.isNaN(other) ? ', but others in the column are written in another way' : ` or ${other}`}`,
         );
+      }
       const digits = grouped ? s.replace(/[^\d-]/g, '') : s;
       return /^-?\d+$/.test(digits)
         ? Number(digits)

@@ -244,7 +244,11 @@ export function createLists(base: RecordBase, derived: RecordValues) {
         if (mine) where.push(mine);
       }
       if (query.assignedToMe) where.push(assignedTo(ctx, object, sql`id`));
-      if (query.current) where.push(partOfCurrent(o)?.met ?? sql`true`);
+      if (query.current) {
+        const part = partOfCurrent(o);
+        if (part) where.push(part.met);
+        if (amends(o)) where.push(sql`replaced_by IS NULL`);
+      }
       const conds: Condition[] = [
         ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },

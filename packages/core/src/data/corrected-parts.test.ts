@@ -8,6 +8,12 @@ import { applyMigration } from '../migrate/store.js';
 import { createPlatform } from '../platform/service.js';
 import { toPhysical } from '../schema/physical.js';
 import type { Hooks } from '../hooks/types.js';
+import { exportRows } from './export.js';
+import { importRows, parseCsv, type CsvRow } from './import.js';
+import { createEraser } from './erase.js';
+import { createTimeline } from './timeline.js';
+import { findStrays } from '../migrate/strays.js';
+import { parseQuery } from './query.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
 
 const files = (task = '') => [
@@ -35,6 +41,7 @@ fields:
   job: { type: link, to: job, belongs: true }
   worker: { type: link, to: user }
   room: text
+  phone: { type: text, personal: true }
   after: { type: link, to: task }
   before: { type: link, to: task }
   code: { type: text, unique: true }
@@ -96,6 +103,7 @@ it('keeps whose they are and who did what, and asks no rule or hook again', asyn
     job: j.id,
     worker: wil.userId,
     room: 'A1',
+    phone: '555',
     code: 'X',
   });
   const b = await svc.insert(lead, 'task', { job: j.id, after: a.id });
@@ -120,6 +128,14 @@ it('keeps whose they are and who did what, and asks no rule or hook again', asyn
   await expect(svc.transition(lead, 'task', last.id, 'pay', undefined)).rejects.toThrow(/DV031/);
   const [entry] = await svc.history(lead, 'task', last.id);
   expect(Object.keys(entry!.changes).filter((k) => k.startsWith('_'))).toEqual([]);
+  // Erasing what a copy says of a person does not free whoever checked it, and no tool shows the link.
+  expect(await findStrays(db, model)).toEqual([]);
+  const admin = { ...lead, roles: ['lead', 'admin'] };
+  const told = await createTimeline(db, model).record(admin, 'task', last.id);
+  expect(JSON.stringify(told)).toContain(last.id);
+  expect(JSON.stringify(told)).not.toContain('_copy_of');
+  await createEraser(db, model).eraseRecord(lead.tenantId, 'task', last.id, async () => true);
+  await expect(svc.transition(lead, 'task', last.id, 'pay', undefined)).rejects.toThrow(/DV031/);
   expect((await svc.transition(boss, 'task', last.id, 'pay', undefined))['stage']).toBe('paid');
   // The room is asked of those that count: free once the one that counts has left it.
   const late = (await svc.get(lead, 'task', last.id))!;
@@ -138,6 +154,38 @@ it('is seen in the trash by those whose part went along, and brought back by the
   expect([await seen(false), await seen(true)]).toEqual([false, true]);
   await svc.restore(wil, 'job', j.id);
   expect(await seen(false)).toBe(true);
+});
+
+it('an export says what was replaced, and only what counts can be asked for', async () => {
+  const j = await svc.insert(lead, 'job', { job: 'Roof' });
+  await svc.insert(lead, 'task', { job: j.id, room: 'R1' });
+  const closed = await svc.transition(lead, 'job', j.id, 'close', undefined);
+  const next = await svc.amend(lead, 'job', j.id, closed.version);
+  const file = async (object: string, q: string) => {
+    const def = model.objects.find((o) => o.name === object)!;
+    const r = parseQuery(def, new URLSearchParams(q));
+    if (Array.isArray(r)) throw new Error(r[0]!.message);
+    let out = '';
+    for await (const c of exportRows(svc, model, lead, object, r, { format: 'csv' })) out += c;
+    return out.trim().split('\r\n');
+  };
+  const both = await file('job', 'job=Roof');
+  expect(both[0]).toMatch(/,Replaced by$/);
+  expect(both.slice(1).filter((l) => l.endsWith(`,${next.record_name}`))).toHaveLength(1);
+  expect(await file('job', 'job=Roof&_current=true')).toHaveLength(2);
+  expect(await file('task', 'room=R1')).toHaveLength(3);
+  expect(await file('task', 'room=R1&_current=true')).toHaveLength(2);
+  // What an export wrote is read again.
+  const back = await importRows(
+    db,
+    model,
+    (tx) => createRecordService(tx, model),
+    lead,
+    'job',
+    parseCsv(both.join('\n')) as CsvRow[],
+    { dryRun: true },
+  );
+  expect(back.issues).toEqual([]);
 });
 
 it('check refuses a part whose copy could not stand beside it', () => {

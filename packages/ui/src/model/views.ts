@@ -3,6 +3,7 @@ import {
   can,
   farField,
   fillFar,
+  currentParts,
   isReplaced,
   nearOrFar,
   type DateUnit,
@@ -353,9 +354,10 @@ export function listQuery(model: SpecModel, object: string, query: string, view 
     ...(v?.page_size ? { limit: v.page_size } : {}),
   });
   const p = new URLSearchParams(q);
-  if (!p.has(AS)) return [v?.filter, q].filter(Boolean).join('&');
+  const as = p.has(AS);
   p.delete(AS);
-  return [v?.filter, p.toString()].filter(Boolean).join('&');
+  const all = [v?.filter, as ? p.toString() : q].filter(Boolean).join('&');
+  return currentParts(objectDef(model, object), all);
 }
 
 /** Linked records to look up for titles: object → ids. */

@@ -31,12 +31,20 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 46 (nothing taken for what it is not):
+
+- **Changed:** the export of an object whose records can be corrected has a last column "Replaced by"; an import skips it. Lists and related
+  records leave out the parts of a replaced record, except under that record itself.
+- `_current=true` leaves out replaced records as well, not only their parts, and is refused (`QL004`) where nothing is ever replaced.
+
 Phase 45 (what belongs together):
 
 - `belongs: true` on a link: the record is a part of the linked one. It is locked, deleted and restored with it, and keeps its `live` copies while
   that one is locked. Its form says with what it is closed, and the question before a delete counts what goes along.
-- `specdesk data imports`, `undo` and `remove`: the files read into an object, one of them taken back, a record deleted; all also at a
+- `specdesk data imports`, `undo`, `remove` and `restore`: the files read into an object, one of them taken back, a record deleted and brought
+  back; all also at a
   running server.
+- An import asks about `1.450` in a `decimal` without `scale`, and about `5,000` in whole numbers of which none shows that they are in groups.
 - An import reads `E-mail` as `email` and `4.200` as a whole number, and skips an `ID` column, which an export writes when asked
   (`--columns id,name`).
 - Emails go out in any language that `lang` says and the texts have, with its dates, numbers and option names; `check` warns of

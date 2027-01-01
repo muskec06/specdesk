@@ -950,7 +950,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                       (n) =>
                         n.includes('.') ||
                         def.fields.some((f) => f.name === n && f.type !== 'table'),
-                    ),
+                    )
+                    .concat(def.workflow?.amend ? ['replaced_by'] : []),
                   lang,
                   // An Excel file shows the marks and totals of the list.
                   ...(format === 'xlsx' &&

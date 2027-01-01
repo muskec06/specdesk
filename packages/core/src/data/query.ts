@@ -208,7 +208,9 @@ export function parseQuery(
       continue;
     }
     if (key === '_current') {
-      if (raw === 'true') query.current = true;
+      if (!object.workflow?.amend && !object.fields.some((f) => f.revisable))
+        issue(key, 'QL004', `no record of ${object.name} is ever replaced`, 'leave it out');
+      else if (raw === 'true') query.current = true;
       else issue(key, 'QL004', `'${raw}' is not valid for _current`, 'use _current=true');
       continue;
     }

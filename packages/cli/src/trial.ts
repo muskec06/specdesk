@@ -4,6 +4,7 @@
  * and which records would change. `--at` says what time it is meanwhile.
  */
 import {
+  COPY_OF,
   createNotifier,
   createRecordService,
   emailRuleKey,
@@ -278,6 +279,7 @@ async function happened(
     lines.push(`${of(c.tenant_id)}${c.object} ${name} ${c.transition ?? c.action}`);
     const { fields } = def;
     for (const [field, [was, is, rows]] of Object.entries(c.changes)) {
+      if (field === COPY_OF) continue;
       const f = fields.find((x) => x.name === field);
       if (rows) lines.push(...rowLines(field, rows, f, short).map((l) => `  ${l}`));
       else lines.push(`  ${field}: ${was === null ? '' : `${short(was, f)} -> `}${short(is, f)}`);

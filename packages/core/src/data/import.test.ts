@@ -82,7 +82,7 @@ describe('files of other programs (faz-25/02a)', () => {
     expect(rows.map((x) => x['words']).sort()).toEqual([-12, 1234567, 4200]);
     expect(rows.map((x) => x['email'])).toContain('a@x.test');
     // 5,000 alone may be five with three places; beside 1,200 it is not.
-    for (const sure of ['5,000;x\n1,200;y', '5 000;x', '1.000.000;x'])
+    for (const sure of ['5,000;x\n1,200;y', '5 000;x\n2\u00a0000;y\n1 000 000;z', '1.000.000;x'])
       expect((await read(`words;email\n${sure}\n`)).issues).toEqual([]);
     expect((await read('words;email\n5,000;x\n')).issues[0]!.message).toBe(
       "'5,000' may be 5000 or 5",
@@ -94,6 +94,11 @@ describe('files of other programs (faz-25/02a)', () => {
     );
     for (const sure of ['1.450;1\n2.5;2', '0.125;1', '1450.125;1\n1.450;2', '1.450,5;1\n2.300;2'])
       expect((await read(`km;words\n${sure}\n`)).issues).toEqual([]);
+    expect((await read('Record;km\n;1.125\n;2.375\n')).issues).toEqual([]);
+    expect((await read('words;km\n1.234.567;1\n1,500;2\n')).issues.map((i) => i.message)).toEqual([
+      "'1.234.567' may be 1234567, but others in the column are written in another way",
+      "'1,500' may be 1500 or 1.5",
+    ]);
     await own.close();
   });
 

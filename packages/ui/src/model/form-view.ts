@@ -13,6 +13,7 @@ import {
   defaultValue,
   hasComputed,
   isLocked,
+  currentParts,
   isReplaced,
   localDate,
   readsOf,
@@ -870,7 +871,12 @@ export async function loadRelated(
     if (typeof key !== 'string') continue;
     const by = `${r.link_field}=${encodeURIComponent(key)}`;
     const others = r.match !== undefined && r.object === object ? `id[ne]=${id}` : '';
-    const q = [by, others, r.sort ? `sort=${r.sort}` : '', `limit=${RELATED_LIMIT}`]
+    const q = [
+      currentParts(def, by),
+      others,
+      r.sort ? `sort=${r.sort}` : '',
+      `limit=${RELATED_LIMIT}`,
+    ]
       .filter(Boolean)
       .join('&');
     const page = await source.list(r.object, q);

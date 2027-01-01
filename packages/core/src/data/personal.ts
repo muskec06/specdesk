@@ -8,7 +8,7 @@
 import { personalFields, type PersonalField, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
-import { knownKeys, lineSides, writeAudit } from './audit.js';
+import { COPY_OF, knownKeys, lineSides, writeAudit } from './audit.js';
 import { recordTitle } from './record-access.js';
 import { physicalOf, type Doc } from './records.js';
 import { isUuid } from './uuid.js';
@@ -256,7 +256,8 @@ export function createPersonalData(db: Db, model: SpecModel) {
         records.push({
           object,
           record: row.doc,
-          history: await db.query(sql`SELECT at, action, changes FROM sd_core.audit
+          history:
+            await db.query(sql`SELECT at, action, changes - ${COPY_OF}::text AS changes FROM sd_core.audit
             WHERE ${of} ORDER BY at, id`),
           comments: await db.query(sql`SELECT created_at, body FROM sd_core.comments
             WHERE ${of} AND ${holds(sql`body`, like)} ORDER BY created_at, id`),
