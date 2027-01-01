@@ -1112,3 +1112,14 @@ their tours, and the rule goes over the tour into its guides. Left open:
 - Lowering the seats under those taken is told with the name of a database rule.
 
 These are steps 01 to 04 of phase 46. Mended after it: `1.450` of a `decimal` was read as 1.45, and is asked about now; `data restore`; two hints.
+
+## 2027-01-01 — phase 46 (faz-46/06)
+
+Two tasks again with Haiku, in `2027-01-01-subagent-released.jsonl`:
+
+| task | result | calls | remarks |
+| --- | --- | --- | --- |
+| tool-loans | 17 of 17 | 9 of 10 | HK001 for a hook that is not written yet reads as a failure, though the patch is in |
+| hook-rule | 4 of 4 | 11 of 12 | `hook_write` wants `hooks/<name>.ts`, a bare name is refused; `explain` does not know codes of the app |
+
+No acceptance run: a pilot with real work takes its place (D-407).

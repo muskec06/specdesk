@@ -10,3 +10,5 @@
 **Done when:** the report is pushed and the next plan is in docs/steps.
 
 **Out of scope:** new features.
+
+**Done:** without the acceptance run, which D-407 replaced by the pilot.

@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-46-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-01-faz-46-ara.md](reports/2027-01-01-faz-46-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
+**Next step:** 02-quick-to-mend (01 waits for the user: which work, who, where)
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-01-faz-46-faz-sonu.md](reports/2027-01-01-faz-46-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
 ## Phases
 
@@ -58,20 +58,27 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 43 | Moving in and moving on | done |
 | 44 | Work taken over halfway | done |
 | 45 | What belongs together | done |
-| 46 | Nothing taken for what it is not | active |
+| 46 | Nothing taken for what it is not | done |
+| 47 | A pilot | active |
 
-## Phase 46 — Nothing taken for what it is not
+## Phase 47 — A pilot
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | done | 6aaab68 |
-| [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | done | 1699bf9 |
-| [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | done | 453e148 |
-| [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
-| [05-release-0-3](steps/faz-46/05-release-0-3.md) | done | 1e9e060 |
-| [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
+| [01-the-work](steps/faz-47/01-the-work.md) | waits for the user | |
+| [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | pending | |
+| [03-moved-in](steps/faz-47/03-moved-in.md) | pending | |
+| [04-the-month](steps/faz-47/04-the-month.md) | pending | |
+| [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 06-phase-46-close — done (23b1534)
+- What exists: `UNOPENED` (core/src/data/export.ts) and `unsaid` (import.ts); `checkRowRule` knows what the role writes (spec/src/load-fields.ts); evals in packages/evals/results/README.md.
+- For the next step: three of the mended faults are in 0.3.0, so 47/02 ends well with a 0.3.1.
+- Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts`
+- Decision: D-408. No acceptance run: D-407 puts the pilot in its place.
+- Open: `docs.yml` after a fix of an older version would put its docs online again.
 
 ### 02-rules-from-afar — done (1699bf9)
 - What exists: `walkRule`, `ruleTooFar`, `LinkedField.via` (spec/src/linked.ts), `ruleTerms` (filter.ts); SQL and single records in core/src/data/linked.ts.
@@ -85,12 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/release-notes.mjs 0.3.0 https://github.com/muskec06/specdesk`
 - Decision: D-407.
 - Open: private vulnerability reports are still off on GitHub (only the owner can turn them on; SECURITY.md speaks of them).
-
-### 03-nothing-left-out-in-silence — done (453e148)
-- What exists: `ImportResult.differs` (core/src/data/import.ts, shown by `formatImport` and the import dialog), `--leave` (cli/src/data.ts), `behindSpec` (cli/src/acting-user.ts), `unopened` in `csvText` (export.ts).
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts packages/cli/src/data-behind.test.ts`
-- Open: links to users go out as ids in every export.
 
 ## Tried and dropped
 - (none)

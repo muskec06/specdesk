@@ -13,7 +13,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 - The spec is YAML, checked with Zod; screens read it at run time, nothing is generated. Logic is in TypeScript hooks named by the spec (D-002, D-005, D-064).
 - AGPL-3.0-or-later, outside help by CLA. New dependencies: permissive or MPL-2.0 only, `scripts/licenses.mjs` checks it. What is small we write ourselves: OIDC, metrics, tracing, xlsx, QR, time codes (D-007, D-159, D-161, D-162, D-171, D-261, D-266, D-312).
 - Everything in the repository is English, chat with the user Turkish; screens TR and EN (D-012). No runbrief (D-009). Tests run here or on GitHub (D-011); `pnpm test:changed` picks those a change can touch by a graph of its own, all of them run before a push (D-366).
-- Taken for 0.3.0: AGPL, image on GHCR, tarball and no npm, docs on GitHub Pages (D-407). Hosting, paid services and every `v*` tag stay the user's decisions (D-132, D-168, D-174).
+- Taken for 0.3.0: AGPL, image on GHCR, tarball and no npm, docs on GitHub Pages (D-407). Hosting, paid services and every `v*` tag stay the user's decisions (D-132, D-168, D-174). What comes after 0.3.0 is decided by a pilot with real work, no further acceptance run (D-407).
 - Agents never change real data by themselves: they propose, a person approves (D-176, D-183, D-193). Own PGlite databases are free.
 
 ## Spec and check
@@ -44,7 +44,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 - Roles add up; `only: own` and `where` narrow a role; one function makes the SQL (`rowCondition`), one decides in memory (`allows`), a test compares them (D-030, D-034, D-195). A record out of sight looks not found.
 - `read`/`write` on fields: `modelFor(model, roles)` is the app as a caller sees it; an unreadable field answers as unknown. Leaks through formulas, titles, notices are spec errors, not run-time rules (D-196, D-231, D-313). `roles` of a page or view hide it, not its data: look views up in that model (D-350).
 - The same on columns of a table: rows are saved whole, a column somebody may not set stays as stored (row by id, else the same in all they may set), a proposal keeps what it does not mention of such columns. History of fields that have gone: administrators only (D-402).
-- A row rule may start in a table or in the parts of the record, one row is enough; "their own rows only" is a part with a rule of its own, table rows are not masked (D-404).
+- A row rule may start in a table or in the parts of the record, one row is enough; "their own rows only" is a part with a rule of its own, table rows are not masked (D-404). The rows may hang on a linked record, three steps at most; a rule about the records of its own object is for reading only (D-408).
 - API keys: `withinLimits` decides their object limits everywhere; nothing that outlives or widens a key can be done with one (AU014) (D-141, D-230). A new key way in needs its rate counted (D-142, D-334).
 - Everything to do with who gets in needs a session confirmed in the last ten minutes (D-273). The second step needs `SECRET_KEY` (D-266).
 - Every route stands in the OpenAPI description and is asked by a stranger, a member without rights and an admin of another organisation (D-275).
@@ -87,4 +87,3 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
-| D-407 | 2027-01-01 | 46/03 | The user took the five recommended answers for 0.3.0: AGPL stays, image at GHCR, the tarball and no npm, docs on GitHub Pages, number v0.3.0; the tag only on their word. After it a pilot with real work decides what comes, not another acceptance run | 0.3.0 waited since phase 41, and what the runs still find gets smaller |
