@@ -152,7 +152,8 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
   --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record
-       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--dry-run]
+       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--leave <column>] [--dry-run]
+  --leave: a column of the file that no field has (again for each one)
   --under-way (an admin): new records in the state the file says, with what steps fill in; no step runs
          or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   import: columns by field name or label; all rows or none (problems as file:line field CODE)
