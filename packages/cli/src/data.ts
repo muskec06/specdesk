@@ -38,6 +38,7 @@ import {
   silenceCommand,
 } from './data-server.js';
 import { oneLine, plainLines } from './email-text.js';
+import { SAVED_USAGE, savedCommand } from './data-saved.js';
 import { lateLines } from './late.js';
 import { withSource } from './scaffold-db.js';
 
@@ -57,6 +58,7 @@ export const DATA_USAGE = [
   '  each object whole or not at all; a row that was moved before is not moved again',
   '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
   '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
+  ...SAVED_USAGE,
   ...RECORD_USAGE,
 ].join('\n');
 
@@ -74,6 +76,7 @@ export async function dataCommand(
 ): Promise<CliResult> {
   const one = RECORD_COMMANDS.find((c) => c === args[0]);
   if (one) return recordCommand(one, args.slice(1), env);
+  if (args[0] === 'saved') return savedCommand(args.slice(1), env);
   let parsed;
   try {
     parsed = parseArgs({

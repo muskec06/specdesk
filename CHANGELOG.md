@@ -44,6 +44,7 @@ Phase 43 (moving in and moving on):
 - Reminders of data that came late: `data import`, `db plan` and `jobs run <dir> reminders` say how many are too old to go by themselves, and
   `jobs run <dir> reminders --since <day> --apply` sends them, each once.
 - `lang` in `emails` names a field that says the language of somebody who is no member. `admin outbox` also shows automatic emails that wait.
+- `specdesk data saved`: saved lists, reports by email and calendar addresses by command, with the rights of `--user`.
 
 Phase 42 (what the clinic missed):
 

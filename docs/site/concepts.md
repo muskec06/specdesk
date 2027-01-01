@@ -318,6 +318,11 @@ the fallback. A column the spec no longer has is left out and the list says so.
 On the list page, "Columns" picks, orders and sizes the columns and the density; the
 changes stay on screen until saved as a new view or into the view in use.
 
+By command, for somebody who sets an app up for others: `specdesk data saved <dir> "/rent?open[gt]=0" --name Arrears --shared
+--default --user <email>`. The same name again changes the list, `"/rent/views/arrears" --every month` asks for a report by
+email, `"/viewing/views/week"` gives a calendar address; without an address the command lists what the person has. All of it
+belongs to the person of `--user` and is checked with their rights.
+
 **Copy** on a form, on one selected list row or with the key C opens a new, unsaved form with the
 values and table rows of a record. The record number, the workflow state and readonly, `unique` and
 file fields stay behind, and so does what says `copy: false`: a measured value, a note about one day; the form says which filled ones did.
