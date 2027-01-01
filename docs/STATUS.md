@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-lines-in-one-go (the tag `v0.3.1` and 03a wait for the user)
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-01-faz-46-faz-sonu.md](reports/2027-01-01-faz-46-faz-sonu.md)
+**Next step:** 02c-narrowed-picks (03a waits for the user)
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-01-faz-47-ara.md](reports/2027-01-01-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
 ## Phases
@@ -68,7 +68,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-a-role-where-it-holds](steps/faz-47/01a-a-role-where-it-holds.md) | done | fa3ed86 |
 | [01b-side-by-side](steps/faz-47/01b-side-by-side.md) | done | 8ded81b |
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | done | ec65cd5 |
-| [02b-lines-in-one-go](steps/faz-47/02b-lines-in-one-go.md) | pending | |
+| [02b-lines-in-one-go](steps/faz-47/02b-lines-in-one-go.md) | done | 99b3c53 |
 | [02c-narrowed-picks](steps/faz-47/02c-narrowed-picks.md) | pending | |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
@@ -76,6 +76,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02b-lines-in-one-go — done (99b3c53)
+- What exists: packages/core/src/data/parts.ts (`createPartSaves`: `insert`/`update` with rows, all or none, errors at `line[2].text`); `_parts` in POST and PATCH (route-parts.ts `splitParts`, at most 500 rows) and in OpenAPI; ui model/part-rows.ts (`withParts`: a `related` with `belongs` is a table field `_<object>`; `loadParts`, `partChanges`, `partIssues`), model/paste.ts, keys and paste in app/table-editor.tsx
+- For next step: 02c asks what a picker of a row may filter by; the cells are the widgets of every table
+- Run: npx vitest run packages/ui/src/app/part-rows.test.tsx packages/core/src/data/parts.test.ts
+- Decision: D-411 (no key in the spec: the link already says it)
+- Measured in the pilot app: request with five lines 1 save, before 6; a missing quantity stands at its cell
+- Open: above 100 lines, with an own currency or without the right to change the record they stay a list; a copy of a record leaves its lines behind
 
 ### 01b-side-by-side — done (8ded81b)
 - What exists: the list "What came out" in docs/steps/faz-47/01b-side-by-side.md; `adds` in packages/spec/src/load-fields.ts: the hint of `SD055` no longer suggests sums that give another figure.
@@ -90,13 +98,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/release-notes.mjs 0.3.1 https://github.com/muskec06/specdesk --dated`
 - Decision: D-410.
 - Open: `publish` with the new actions runs for the first time with that tag; when it fails, mend it on main and run the job again or release 0.3.2.
-
-### 01a-a-role-where-it-holds — done (fa3ed86)
-- What exists: `rolesOn` (spec/src/permissions.ts), `rolesHere`, `Actor.linked` and `assumeLinked` (transitions.ts), `onRecord` (core/src/data/record-steps.ts), `elsewhere` of a form (ui/src/model/form-view.ts).
-- For the next step: who calls `transitionBlockers` or `amendBlocker` on the server gives `linked`; without it a rule over links is not met.
-- Run: `npx vitest run --project node packages/core/src/data/roles-here.test.ts`
-- Decision: D-409.
-- Open: it is in 0.3.0 too, so 0.3.1 (47/02) should go out soon; `read` and `write` of a field do not look at the record.
 
 ## Tried and dropped
 - (none)

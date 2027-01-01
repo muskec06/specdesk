@@ -19,3 +19,10 @@
 - Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts`
 - Decision: D-408. No acceptance run: D-407 puts the pilot in its place.
 - Open: `docs.yml` after a fix of an older version would put its docs online again.
+
+### 01a-a-role-where-it-holds — done (fa3ed86)
+- What exists: `rolesOn` (spec/src/permissions.ts), `rolesHere`, `Actor.linked` and `assumeLinked` (transitions.ts), `onRecord` (core/src/data/record-steps.ts), `elsewhere` of a form (ui/src/model/form-view.ts).
+- For the next step: who calls `transitionBlockers` or `amendBlocker` on the server gives `linked`; without it a rule over links is not met.
+- Run: `npx vitest run --project node packages/core/src/data/roles-here.test.ts`
+- Decision: D-409.
+- Open: it is in 0.3.0 too, so 0.3.1 (47/02) should go out soon; `read` and `write` of a field do not look at the record.
