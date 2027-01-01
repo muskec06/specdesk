@@ -50,6 +50,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD060 | pattern cannot work | pattern: '[A-Z]{2}-\d{4}', pattern_message: {en: .., tr: ..} |
 | SD061 | code cannot be used | sku: { type: text, code: qr } |
 | SD062 | default cannot be worked out here | due: { type: date, default: = lent_on + 14 } |
+| SD063 | belongs does not fit | one link of an object may say belongs: true, to an object that belongs to nothing itself |
 
 ## EX — Expressions
 
@@ -182,7 +183,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV025 | record under itself | pick a parent that is not below this record (a tree view uses the field) |
 | DV026 | another correction since | delete the corrected record that took its place first |
 | DV027 | waits for others | somebody else has to approve it, see _transitions |
-| DV028 | over a limit of a linked record | take less, change the record that sets the limit, or link to another one |
+| DV028 | over a limit of a linked record | the message names the record and its limit or rule: change that one first, or give this one another value |
 | DV029 | a rule of the object is broken | change one of the values it compares, see checks in the object file |
 | DV030 | text does not fit the pattern | see pattern of the field in the object file |
 | DV031 | needs a second person | somebody who did not prepare the record runs it, see not_by of the transition |
@@ -212,6 +213,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA022 | too many rows for one file | filter the list, or export it as CSV |
 | DA023 | signal value not taken | the message says what is wrong with it; specdesk schema signals |
 | DA024 | code too fine for the label printer | its bars or squares would be under what a reader takes: a printer of 300 dpi, a larger label, or a shorter text |
+| DA025 | other records need it | delete or relink those first; with belongs: true on their link they go along |
 
 ## IM — Import
 
