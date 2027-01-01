@@ -389,9 +389,29 @@ const RULES: Record<string, Rule[]> = {
         return s ? t('say.locked', at.lang, s) : t('say.lockedNow', at.lang);
       },
     ],
+    [
+      /^locked with (\w+) ([^]+?)(?: in state '([^']*)')?$/,
+      ([object = '', name = '', state], at) =>
+        // Of one the reader does not see, the server says "a job".
+        t('say.lockedWith', at.lang, {
+          name: object === 'a' ? objectName(name, at) : `${objectName(object, at)} ${name}`,
+          state:
+            state === undefined
+              ? ''
+              : ` (${stateOf(state, { ...at, target: object })?.state ?? state})`,
+        }),
+    ],
     [/^/, say('say.lockedNow')],
   ],
   DA020: always('say.madeBefore'),
+  DA025: [
+    [
+      /^needed by (\d+) (\w+): ([^]+)$/,
+      ([n = '', object = '', names = ''], at) =>
+        t('say.neededBy', at.lang, { n, object: objectName(object, at), names }),
+    ],
+    [/^/, say('say.needed')],
+  ],
   DA021: [
     [/changed after the import/, say('say.changed')],
     [/^/, say('say.takenBack')],

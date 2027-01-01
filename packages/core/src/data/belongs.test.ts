@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Records that are a part of another one (`belongs`, D-403), and deletion of what is needed. */
+import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { testDb } from '../db/testing.js';
+import type { Db } from '../db/types.js';
+import { applyMigration } from '../migrate/store.js';
+import { createPlatform } from '../platform/service.js';
+import { toPhysical } from '../schema/physical.js';
+import { createRecordService, type Ctx, type RecordService } from './records.js';
+
+const files: Record<string, string> = {
+  'app.yaml': 'app: bureau\n',
+  'objects/person.yaml': `object: person
+fields:
+  name: { type: text, required: true }
+title_field: name
+permissions: { clerk: all, worker: [read] }
+`,
+  'objects/job.yaml': `object: job
+fields:
+  name: { type: text, required: true }
+  state: { type: select, options: [open, paid], default: open, readonly: true }
+  words: { type: int, sum: line.words }
+title_field: name
+permissions:
+  clerk: all
+  worker: { ops: [read], where: name=Shared }
+  seller: { ops: [read, update], where: name=Mine }
+  reader: [read]
+workflow:
+  field: state
+  locked: [paid]
+  transitions:
+    pay: { from: open, to: paid, roles: [clerk] }
+    reopen: { from: paid, to: open, roles: [clerk] }
+  amend: { from: [paid] }
+`,
+  'objects/line.yaml': `object: line
+fields:
+  text: { type: text, required: true }
+  words: { type: int, default: 0 }
+  job: { type: link, to: job, required: true, belongs: true }
+  who: { type: link, to: person, required: true }
+  who_name: { type: text, fetch: who.name, live: true }
+  job_state: { type: text, fetch: job.state, live: true }
+title_field: text
+permissions: { clerk: all, worker: all }
+`,
+  'objects/note.yaml': `object: note
+fields:
+  text: { type: text, required: true }
+  line: { type: link, to: line }
+  rows:
+    type: table
+    fields:
+      person: { type: link, to: person, required: true }
+permissions: { clerk: all }
+`,
+};
+const load = (over: Record<string, string> = {}) =>
+  loadSpec(Object.entries({ ...files, ...over }).map(([path, text]) => ({ path, text })));
+
+let db: Db;
+let model: SpecModel;
+let svc: RecordService;
+let clerk: Ctx;
+let worker: Ctx;
+let seller: Ctx;
+
+beforeAll(async () => {
+  const loaded = load();
+  if (!loaded.model) throw new Error(JSON.stringify(loaded.diagnostics));
+  model = loaded.model!;
+  db = await testDb();
+  await applyMigration(db, toPhysical(model));
+  const pf = createPlatform(db);
+  const t = await pf.createTenant('T');
+  const as = async (role: string): Promise<Ctx> => {
+    const u = await pf.createUser({ email: `${role}@x.test` });
+    await pf.addMember(t.id, u.id, [role]);
+    return { tenantId: t.id, userId: u.id, roles: [role] };
+  };
+  [clerk, worker, seller] = [await as('clerk'), await as('worker'), await as('seller')];
+  seller = { ...seller, roles: ['seller', 'reader'] };
+  svc = createRecordService(db, model);
+}, 60_000);
+
+async function job(name: string) {
+  const who = await svc.insert(clerk, 'person', { name: `P ${name}` });
+  const j = await svc.insert(clerk, 'job', { name });
+  const line = (text: string, words: number) =>
+    svc.insert(clerk, 'line', { text, words, job: j.id, who: who.id });
+  return { who, j, a: await line(`${name} a`, 10), b: await line(`${name} b`, 5), line };
+}
+const fails = (p: Promise<unknown>, code: string, message?: string) =>
+  expect(p).rejects.toMatchObject({ code, ...(message ? { message } : {}) });
+
+describe('a record that belongs to another one', () => {
+  it('is closed with it, by name and state, and open again with it', async () => {
+    const { j, a, line } = await job('J1');
+    const other = await svc.insert(clerk, 'job', { name: 'Free' });
+    const paid = await svc.transition(clerk, 'job', j.id, 'pay', j.version);
+    const why = "line DA019 locked with job J1 in state 'paid'";
+    await fails(svc.update(clerk, 'line', a.id, { words: 99, version: a.version }), 'DA019', why);
+    await fails(svc.update(clerk, 'line', a.id, { job: other.id, version: a.version }), 'DA019');
+    await fails(svc.remove(clerk, 'line', a.id), 'DA019', why);
+    await fails(line('late', 1), 'DA019', why);
+    // Who may not read the job is not told which one it is.
+    await fails(
+      svc.update(worker, 'line', a.id, { words: 99, version: a.version }),
+      'DA019',
+      'line DA019 locked with a job',
+    );
+    // Code of the app still writes.
+    const { roles: _, ...code } = clerk;
+    void _;
+    const auto = await svc.update(code, 'line', a.id, { words: 11, version: a.version });
+    await svc.transition(clerk, 'job', j.id, 'reopen', paid.version);
+    expect(
+      await svc.update(clerk, 'line', a.id, { words: 12, version: auto.version }),
+    ).toMatchObject({ words: 12 });
+  });
+
+  it('does not come into a closed record from an open one', async () => {
+    const x = await job('J2');
+    const y = await job('J3');
+    await svc.transition(clerk, 'job', x.j.id, 'pay', x.j.version);
+    await fails(
+      svc.update(clerk, 'line', y.a.id, { job: x.j.id, version: y.a.version }),
+      'DA019',
+      "line DA019 locked with job J2 in state 'paid'",
+    );
+  });
+
+  it('keeps its copies while closed, but for those of the record itself, and catches up', async () => {
+    const { j, a, who } = await job('J4');
+    const paid = await svc.transition(clerk, 'job', j.id, 'pay', j.version);
+    await svc.update(clerk, 'person', who.id, { name: 'New name', version: who.version });
+    expect(await svc.get(clerk, 'line', a.id)).toMatchObject({
+      who_name: 'P J4',
+      job_state: 'paid',
+    });
+    await svc.transition(clerk, 'job', j.id, 'reopen', paid.version);
+    expect(await svc.get(clerk, 'line', a.id)).toMatchObject({
+      who_name: 'New name',
+      job_state: 'open',
+    });
+  });
+
+  it('is deleted and restored with it, and what was deleted before stays so', async () => {
+    const { j, a, b } = await job('J5');
+    await svc.remove(clerk, 'line', b.id);
+    await svc.remove(clerk, 'job', j.id);
+    expect(await svc.get(clerk, 'line', a.id)).toBeUndefined();
+    await expect(svc.restore(clerk, 'line', a.id)).rejects.toMatchObject({
+      issues: [{ code: 'DV024', target: 'line.job' }],
+    });
+    expect(await svc.restore(clerk, 'job', j.id)).toMatchObject({ words: 10 });
+    expect(await svc.get(clerk, 'line', a.id)).toMatchObject({ text: 'J5 a' });
+    expect(await svc.get(clerk, 'line', b.id)).toBeUndefined();
+  });
+
+  it('a corrected record closes what belonged to the one before', async () => {
+    const { j, a } = await job('J6');
+    const paid = await svc.transition(clerk, 'job', j.id, 'pay', j.version);
+    await svc.amend(clerk, 'job', j.id, paid.version);
+    await fails(svc.remove(clerk, 'line', a.id), 'DA019', 'line DA019 locked with job J6');
+  });
+});
+
+describe('deleting what others need', () => {
+  it('is refused for required links, with how many and which', async () => {
+    const { who } = await job('J7');
+    await fails(
+      svc.remove(clerk, 'person', who.id),
+      'DA025',
+      'person DA025 needed by 2 line: J7 a, J7 b',
+    );
+    const p = await svc.insert(clerk, 'person', { name: 'Q' });
+    const n = await svc.insert(clerk, 'note', { text: 'N', rows: [{ person: p.id }] });
+    await fails(svc.remove(clerk, 'person', p.id), 'DA025');
+    await svc.remove(clerk, 'note', n.id);
+    await svc.remove(clerk, 'person', p.id);
+  });
+
+  it('is fine where the link may be empty', async () => {
+    const { a } = await job('J8');
+    await svc.insert(clerk, 'note', { text: 'N', line: a.id });
+    await svc.remove(clerk, 'line', a.id);
+  });
+});
+
+it('a record outside the rows one may write is not "not found"', async () => {
+  const { j } = await job('J9');
+  await fails(
+    svc.update(seller, 'job', j.id, { name: 'X', version: j.version }),
+    'PE004',
+    'job PE004 the record is outside the rows you may update',
+  );
+  // What they do not read stays unknown.
+  await fails(svc.update(worker, 'person', j.id, { name: 'X', version: 1 }), 'PE001');
+});
+
+it('check says where belongs does not fit', () => {
+  const said = (over: Record<string, string>) =>
+    load(over)
+      .diagnostics.filter((d) => d.code === 'SD063')
+      .map((d) => d.message);
+  const note = (rest: string) => ({
+    'objects/note.yaml': `object: note\nfields:\n  text: text\n${rest}permissions: { clerk: all }\n`,
+  });
+  expect(said({})).toEqual([]);
+  expect(said(note('  line: { type: link, to: line, belongs: true }\n'))).toEqual([
+    "'line' belongs to another record itself",
+  ]);
+  expect(said(note('  up: { type: link, to: note, belongs: true }\n'))).toEqual([
+    'a record cannot belong to one of its own kind',
+  ]);
+  expect(
+    said(
+      note(
+        '  a: { type: link, to: job, belongs: true }\n  b: { type: link, to: person, belongs: true }\n',
+      ),
+    ),
+  ).toEqual(["'note' belongs to one record only"]);
+  expect(
+    said(note('  t: { type: table, fields: { j: { type: link, to: job, belongs: true } } }\n')),
+  ).toEqual(['a row of a table belongs to its record already']);
+});

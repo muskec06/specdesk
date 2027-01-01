@@ -93,13 +93,16 @@ export interface RecordService {
    * Deletes a record; it stays in the database with its files and can be restored. With
    * `version`, fails when the record changed meanwhile.
    */
-  /** `unlock`: also in a locked state, to take back what made it. */
+  /**
+   * `unlock`: also in a locked state, to take back what made it. `alone`: refused when records
+   * belong to it, which go along otherwise.
+   */
   remove(
     ctx: Ctx,
     object: string,
     id: string,
     version?: number,
-    opts?: { unlock?: boolean },
+    opts?: { unlock?: boolean; alone?: boolean },
   ): Promise<void>;
   /**
    * Brings a deleted record back as it was (D-227), for who may delete and read it. Every

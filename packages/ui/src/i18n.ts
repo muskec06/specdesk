@@ -89,6 +89,9 @@ const en = {
   'say.fixed': 'This record cannot be corrected.',
   'say.locked': 'This record can no longer be changed. {field}: {state}.',
   'say.lockedNow': 'This record can no longer be changed.',
+  'say.lockedWith': 'This belongs to {name}{state} and can no longer be changed.',
+  'say.neededBy': 'Other records need this one. {object} ({n}): {names}.',
+  'say.needed': 'Other records need this one.',
   'say.madeBefore': 'This was saved before.',
   'say.takenBack': 'This import was taken back before.',
   'say.codeTooFine':
@@ -555,6 +558,9 @@ const tr: Record<MessageKey, string> = {
   'say.fixed': 'Bu kayıt düzeltilemez.',
   'say.locked': 'Bu kayıt artık değiştirilemez. {field}: {state}.',
   'say.lockedNow': 'Bu kayıt artık değiştirilemez.',
+  'say.lockedWith': 'Bu kayıt şuna ait: {name}{state}. Artık değiştirilemez.',
+  'say.neededBy': 'Başka kayıtların buna ihtiyacı var. {object} ({n}): {names}.',
+  'say.needed': 'Başka kayıtların buna ihtiyacı var.',
   'say.madeBefore': 'Bu daha önce kaydedildi.',
   'say.takenBack': 'Bu aktarım daha önce geri alındı.',
   'say.codeTooFine':

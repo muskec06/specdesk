@@ -176,6 +176,8 @@ export async function missingOrConflict(
   id: string,
   version: number | undefined,
   scope: Sql,
+  /** Said of a record the caller reads and may not write. */
+  outside?: { read: Sql; op: string; rule: readonly string[] },
 ): Promise<never> {
   const [cur] = await db.query<{ version: number }>(
     sql`SELECT version FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`,
@@ -186,6 +188,15 @@ export async function missingOrConflict(
       'DA004',
       `record ${id} is at version ${cur.version}, not ${version}`,
     );
+  }
+  if (!cur && outside?.rule.length) {
+    const [seen] = await db.query(
+      sql`SELECT id FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${outside.read}`,
+    );
+    if (seen)
+      throw new DataError(object, 'PE004', `the record is outside the rows you may ${outside.op}`, {
+        hint: `your rule: ${outside.rule.join(' or ')}`,
+      });
   }
   throw new DataError(object, 'DA003', `record ${id} not found`);
 }

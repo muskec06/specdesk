@@ -65,3 +65,30 @@ it('names the field and the row in the box above a form', () => {
     'order DA016 no rate for USD',
   );
 });
+
+it('names what a record belongs to and what needs it (faz-45/01a)', () => {
+  const job = {
+    name: 'job',
+    label: l('Job', 'İş'),
+    workflow: { field: 'state' },
+    fields: [
+      {
+        name: 'state',
+        label: l('State'),
+        options: [{ value: 'paid', label: l('Paid', 'Ödendi') }],
+      },
+    ],
+  } as unknown as ObjectDef;
+  const line = { name: 'line', label: l('Line', 'Satır'), fields: [] } as unknown as ObjectDef;
+  const as = (text: string, lang: 'en' | 'tr') => sayError(text, lang, [job, line], 'line');
+  expect(as("DA019 locked with job J (1) in state 'paid'", 'en')).toBe(
+    'This belongs to Job J (1) (Paid) and can no longer be changed.',
+  );
+  expect(as('DA019 locked with a job', 'en')).toBe(
+    'This belongs to Job and can no longer be changed.',
+  );
+  expect(as('DA025 needed by 5 line: A, B, C, …', 'tr')).toBe(
+    'Başka kayıtların buna ihtiyacı var. Satır (5): A, B, C, ….',
+  );
+  expect(as('DA025 needed by records you do not see', 'en')).toBe('Other records need this one.');
+});

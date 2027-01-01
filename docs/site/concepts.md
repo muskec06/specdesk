@@ -87,7 +87,8 @@ A new name of the course, or another course on the session, reaches the bookings
 formulas and sums that read it. Nobody types such a field, so it takes no `required`, `default` or limits: the
 source has the rules. Some points:
 
-- A record in a [locked state](#workflows) keeps what it says; it catches up when a transition opens it again.
+- A record in a [locked state](#workflows) keeps what it says; it catches up when a transition opens it again. So
+  does a [part](#parts-of-a-record) of a locked record, but for what it copies from that record itself.
 - Whoever reads the record reads its copies, also when they may not open the source. `check` refuses a copy that
   shows a field to a role that cannot read it there (SD048).
 - The copying records get no new version, history entry, webhook or hook call; open screens show the new value.
@@ -99,6 +100,26 @@ source has the rules. Some points:
 An `int` can count the records that link here and an `int`, `decimal` or `money` can sum one of their fields:
 
 ```yaml
+### Parts of a record
+
+Rows of a `table` belong to their record. When they need more, such as a page of their own, comments, or rules
+about who sees them, they are an object with a link that says whose part they are:
+
+```yaml
+# objects/job_line.yaml
+job: { type: link, to: job, required: true, belongs: true }
+```
+
+- While the state of the job is [locked](#locked-states), or a corrected one took its place, its lines are
+  not changed, added, moved there or deleted: `409 DA019`, `locked with job J-101 in state 'paid'`. Transitions of a line go on.
+- Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
+  the lines run. No right to delete single lines is needed.
+- An object has one such link, to an object that is no part itself (SD063).
+
+A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
+table, the answer is `409 DA025` with how many and three of their names. An optional link is no such need; it goes on
+showing the name. Hooks are not asked. Taking an import back is refused also for parts that came since.
+
 # objects/session.yaml, where booking has a link `session`
 seats_taken: { type: int, count: booking, where: status=confirmed }
 seats_left: { type: int, computed: seats - seats_taken, min: 0 }
@@ -837,6 +858,8 @@ workflow:
 Transitions go on (one that asks for a field with `require` may bring its value), and so do corrections
 (`amend`) and comments. The API answers `409 DA019`. Hooks and other code of the app still write, for
 example the open amount of an invoice.
+
+What is a part of such a record is closed with it when its link says so ([Parts of a record](#parts-of-a-record)).
 
 ### Approval by several people
 

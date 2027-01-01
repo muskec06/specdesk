@@ -71,6 +71,8 @@ export interface Field {
   to?: string;
   /** Link fields: filter on the target; `{field}` is a value of this record (D-058, D-194). */
   filter?: string;
+  /** The record is a part of the linked one: closed, deleted and restored with it (D-403). */
+  belongs?: true;
   /**
    * The `parent` of a tree view (faz-22/04, set by the loader): no record may stand under itself,
    * whoever writes it (DV025).

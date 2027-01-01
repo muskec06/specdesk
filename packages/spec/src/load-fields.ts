@@ -149,6 +149,38 @@ function checkLinkFilter(
   else checkFilled(o, { src, path, to, filter, code: 'SD044', link }, siblings, objects);
 }
 
+/** A link with `belongs`: one of an object, to another that belongs to nothing itself (SD063). */
+function checkBelongs(o: ParsedObject, objects: readonly ParsedObject[]): void {
+  const part = (x: ParsedObject) =>
+    x.fields.filter((f) => f.def.type === 'link' && f.def.belongs === true);
+  const bad = (f: ParsedField, message: string, hint: string) =>
+    (f.src ?? o.src).diag('SD063', [...f.path, 'belongs'], message, { hint });
+  part(o).forEach((f, i) => {
+    const to = (f.def as { to: string }).to;
+    if (i > 0) bad(f, `'${o.def.object}' belongs to one record only`, 'keep it on one link');
+    else if (to === 'user' || to === o.def.object)
+      bad(
+        f,
+        `a record cannot belong to ${to === 'user' ? 'a user' : 'one of its own kind'}`,
+        'remove belongs',
+      );
+    else {
+      const owner = objects.find((x) => x.def.object === to);
+      const over = owner && part(owner)[0];
+      if (over)
+        bad(
+          f,
+          `'${to}' belongs to another record itself`,
+          `link to ${(over.def as { to: string }).to} with belongs, or remove it there`,
+        );
+    }
+  });
+  for (const t of o.fields)
+    for (const f of t.children)
+      if (f.def.type === 'link' && f.def.belongs === true)
+        bad(f, 'a row of a table belongs to its record already', 'remove belongs');
+}
+
 /** A filter whose values may be `{field}` of the record it stands on. */
 function checkFilled(
   o: ParsedObject,
@@ -397,6 +429,7 @@ export function checkObjects(objects: ParsedObject[], app: AppInput | undefined)
       }
     };
     visit(o.fields);
+    checkBelongs(o, objects);
     const scope = checkComputed(o);
     checkWorkflow(o, scope, fieldMap);
     checkChecks(o, scope, (at, none, where) => {

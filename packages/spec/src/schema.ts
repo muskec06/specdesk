@@ -226,6 +226,8 @@ export const FIELD_SCHEMAS = {
     to: name,
     /** Query-language filter on the target object; limits what the picker offers. */
     filter: z.string().optional(),
+    /** The record is a part of that one: closed, deleted and restored with it (faz-45/01). */
+    belongs: z.boolean().optional(),
   }),
   table: z.strictObject({
     type: z.literal('table'),

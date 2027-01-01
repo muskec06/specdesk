@@ -84,6 +84,11 @@ export function createRecordService(
   const {
     restoreIssues,
     refuseLocked,
+    askOwner,
+    refuseNeeded,
+    partsOf,
+    trusted,
+    outside,
     madeBefore,
     replacedError,
     moved,
@@ -138,7 +143,17 @@ export function createRecordService(
       return db.transaction(async (tx) => {
         const made = key === undefined ? undefined : await madeBefore(tx, ctx, o, key);
         const doc =
-          made ?? (await create(tx, ctx, o, key ?? opts.moved?.id ?? uuidv7(), checked, opts.now));
+          made ??
+          (await create(
+            tx,
+            ctx,
+            o,
+            key ?? opts.moved?.id ?? uuidv7(),
+            checked,
+            opts.now,
+            undefined,
+            opts.moved !== undefined,
+          ));
         return shownTo(ctx, o.def)(doc);
       });
     },
@@ -224,7 +239,7 @@ export function createRecordService(
       });
     },
 
-    async remove(ctx, object, id, version, { unlock } = {}) {
+    async remove(ctx, object, id, version, { unlock, alone = false } = {}) {
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'delete'));
       checkId(object, id);
@@ -241,9 +256,28 @@ export function createRecordService(
             updated_at = now(), updated_by = ${ctx.userId ?? null}
           WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING *`);
         if (done.length === 0)
-          await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+          await missingOrConflict(
+            tx,
+            ctx,
+            ref(o.table),
+            object,
+            id,
+            version,
+            scope,
+            outside(ctx, o, 'delete'),
+          );
         if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
-        if (!unlock) refuseLocked(ctx, o, done[0]!);
+        if (!unlock) {
+          refuseLocked(ctx, o, done[0]!);
+          await askOwner(tx, ctx, o, done[0]);
+        }
+        await refuseNeeded(tx, ctx, o, id, alone);
+        // What belongs to it goes along, whoever may delete one alone.
+        const own = trusted(ctx);
+        for (const p of await partsOf(tx, ctx, o, id)) {
+          await refuseNeeded(tx, ctx, info(p.object), p.id, alone);
+          await createRecordService(tx, model, setup).remove(own, p.object, p.id);
+        }
         await recounts(tx, ctx, object, done[0], undefined);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         // The record this one corrected counts again.
@@ -269,17 +303,23 @@ export function createRecordService(
           ...(await restoreIssues(tx, ctx, o, id)),
         ];
         if (issues.length) throw new ValidationError(issues);
+        const parts = await partsOf(tx, ctx, o, id, row['deleted_at']);
         await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = NULL, version = version + 1,
               updated_at = now(), updated_by = ${ctx.userId ?? null} WHERE id = ${id}`),
         );
         const doc = (await read(tx, ctx, object, id))!;
         // It comes back like a new one: the room may be taken by now.
+        await askOwner(tx, ctx, o, doc);
         await askOthers(tx, ctx, o.def, doc, undefined, clock());
         await recounts(tx, ctx, object, undefined, doc);
         await audit(tx, ctx, object, id, 'restore', doc, doc);
-        await runHooks(tx, ctx, object, 'after_restore', structuredClone(doc));
-        return shownTo(ctx, o.def)(doc);
+        const own = trusted(ctx);
+        for (const p of parts)
+          await createRecordService(tx, model, setup).restore(own, p.object, p.id);
+        const whole = parts.length ? (await read(tx, ctx, object, id))! : doc; // its totals count them
+        await runHooks(tx, ctx, object, 'after_restore', structuredClone(whole));
+        return shownTo(ctx, o.def)(whole);
       });
     },
 

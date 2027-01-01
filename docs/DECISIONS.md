@@ -84,3 +84,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-403 | 2027-01-01 | faz-45/01a | `belongs: true` on one link of an object: the record is a part of that one, locked, deleted and restored with it (trusted code still writes). A record live records have a required link to is not deleted (DA025); optional links do not count | The lines of a paid job could be changed, and a job with lines deleted without a word; roles and hooks were needed for both |

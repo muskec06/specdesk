@@ -3,20 +3,24 @@
 import {
   EMAIL_ON_CREATE,
   isLocked,
+  isReplaced,
   mayReadField,
   rollupsOf,
   type Field,
   type ObjectDef,
+  type Operation,
 } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { queueEmails } from '../notify/emails.js';
 import { hasComputed } from './compute.js';
 import { rowCondition } from './conditions.js';
-import { follow } from './copies.js';
+import { follow, reopened } from './copies.js';
 import { DataError } from './errors.js';
+import { isUuid } from './uuid.js';
 import { correctedName, recordName } from './naming.js';
 import { access } from './permissions.js';
+import { recordTitle } from './record-access.js';
 import type { RecordBase } from './record-base.js';
 import {
   guard,
@@ -111,7 +115,7 @@ export function createSaves(
       const gone = await tx.query<{ name: string; seen: boolean }>(
         sql`SELECT record_name AS name, (${readable(t)}) AS seen FROM ${ref(t.table)}
           WHERE tenant_id = ${ctx.tenantId} AND id IN (${ids})
-            AND deleted_at > (SELECT x.deleted_at FROM ${ref(o.table)} x WHERE x.id = ${id})
+            AND deleted_at ${link.belongs ? sql`>=` : sql`>`} (SELECT x.deleted_at FROM ${ref(o.table)} x WHERE x.id = ${id})
           ORDER BY record_name`,
       );
       for (const r of gone)
@@ -145,6 +149,120 @@ export function createSaves(
         'DA019',
         `locked in state '${String(doc[o.def.workflow!.field])}'`,
       );
+  }
+
+  /**
+   * DA019 when the record this one is a part of (`belongs`) is in a state that locks it, now or
+   * where it goes. Whoever saves that record meanwhile is waited for, as by a recount.
+   */
+  async function askOwner(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    ...versions: (Row | undefined)[]
+  ): Promise<void> {
+    const f = o.def.fields.find((x) => x.belongs);
+    const t = f && objects.get(f.to!);
+    if (!f || !t || !ctx.roles) return;
+    const ids = [...new Set(versions.map((v) => v?.[f.name]).filter(isUuid))].sort();
+    if (!ids.length) return;
+    const readable =
+      rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }) ?? sql`true`;
+    const rows = await tx.query<Row>(sql`SELECT *, (${readable}) AS sd_seen FROM ${ref(t.table)}
+      WHERE id = ANY(${ids}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+      ORDER BY id FOR NO KEY UPDATE`);
+    for (const r of rows) {
+      const name = r['sd_seen']
+        ? `${t.def.name} ${recordTitle(t.def, r, String(r['record_name']))}`
+        : `a ${t.def.name}`;
+      if (isLocked(t.def, r) || isReplaced(r))
+        throw new DataError(
+          o.def.name,
+          'DA019',
+          `locked with ${name}${r['sd_seen'] && !isReplaced(r) ? ` in state '${String(r[t.def.workflow!.field])}'` : ''}`,
+          {
+            hint: 'it belongs to that record: run a transition out of the state there, or correct it',
+          },
+        );
+    }
+  }
+
+  /** For `missingOrConflict`: which rows the caller reads, and the rule for the others. */
+  const outside = (ctx: Ctx, o: ObjectInfo, op: Operation) => {
+    const a = access(o.def, ctx.roles, op);
+    return {
+      read: rowScope(ctx, o, readOf(ctx, o.def)),
+      op,
+      rule: typeof a === 'string' ? [] : a.flatMap((x) => x.where ?? []),
+    };
+  };
+
+  /** Records with a link to objects of `o`, their own or in a row of a table. */
+  const linksTo = (o: ObjectInfo) =>
+    [...objects.values()].flatMap((from) =>
+      from.def.fields.flatMap((f) => [
+        ...(f.type === 'link' && f.to === o.def.name ? [{ from, link: f, table: undefined }] : []),
+        ...(f.fields ?? [])
+          .filter((c) => c.type === 'link' && c.to === o.def.name)
+          .map((c) => ({ from, link: c, table: f.name as string | undefined })),
+      ]),
+    );
+
+  /** DA025: live records have a required link to this one; `alone`: also those that belong to it. */
+  async function refuseNeeded(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    alone: boolean,
+  ): Promise<void> {
+    if (!ctx.roles) return;
+    for (const { from, link, table } of linksTo(o)) {
+      if (link.belongs ? !alone : !link.required) continue;
+      const child = table === undefined ? undefined : from.children.get(table)!;
+      const readable =
+        rowCondition(from.def, from.table, readOf(ctx, from.def), { userId: ctx.userId }) ??
+        sql`true`;
+      const has = child
+        ? sql`id IN (SELECT c.parent_id FROM ${ref(child)} c WHERE c.${ident(link.name)} = ${id})`
+        : sql`${ident(link.name)} = ${id}`;
+      const rows = await tx.query<Row & { n: number }>(sql`SELECT *,
+          (count(*) FILTER (WHERE ${readable}) OVER ())::int AS n,
+          (${readable}) AS sd_seen FROM ${ref(from.table)}
+        WHERE ${has} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND id <> ${id}
+        ORDER BY sd_seen DESC, created_at, id LIMIT 3`);
+      if (!rows.length) continue;
+      const names = rows
+        .filter((r) => r['sd_seen'])
+        .map((r) => recordTitle(from.def, r, String(r['record_name'])));
+      throw new DataError(
+        o.def.name,
+        'DA025',
+        names.length
+          ? `needed by ${rows[0]!.n} ${from.def.name}: ${names.join(', ')}${rows[0]!.n > names.length ? ', …' : ''}`
+          : 'needed by records you do not see',
+      );
+    }
+  }
+
+  /** The records that belong to this one: live ones, or those that were deleted with it. */
+  async function partsOf(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    deletedAt?: unknown,
+  ): Promise<{ object: string; id: string }[]> {
+    const out: { object: string; id: string }[] = [];
+    for (const { from, link } of linksTo(o)) {
+      if (!link.belongs) continue;
+      const rows = await tx.query<{ id: string }>(sql`SELECT id FROM ${ref(from.table)}
+        WHERE ${ident(link.name)} = ${id} AND tenant_id = ${ctx.tenantId}
+          AND deleted_at ${deletedAt === undefined ? sql`IS NULL` : sql`= (SELECT p.deleted_at FROM ${ref(o.table)} p WHERE p.id = ${id})`}
+        ORDER BY created_at, id`);
+      out.push(...rows.map((r) => ({ object: from.def.name, id: r.id })));
+    }
+    return out;
   }
 
   /** The record the caller made under this key; DA020 when the key stands for anything else. */
@@ -261,6 +379,8 @@ export function createSaves(
     at: Date | undefined,
     /** The record a corrected one replaces. */
     old?: Doc,
+    /** Comes in as it is: what it belongs to may be closed. */
+    asItIs = false,
   ): Promise<Doc> {
     const object = o.def.name;
     await checkLinks(tx, ctx, o.def, checked, undefined, at);
@@ -312,6 +432,7 @@ export function createSaves(
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, undefined, now);
+    if (!asItIs) await askOwner(tx, ctx, o, doc);
     await askOthers(tx, ctx, o.def, doc, undefined, now);
     await recounts(tx, ctx, object, undefined, doc);
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
@@ -373,7 +494,16 @@ export function createSaves(
       unseen(ctx, o.def),
     );
     if (done.length === 0)
-      await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+      await missingOrConflict(
+        tx,
+        ctx,
+        ref(o.table),
+        object,
+        id,
+        version,
+        scope,
+        outside(ctx, o, 'update'),
+      );
     // A transition is governed by its roles and may move the record out of the caller's rows.
     if (transition === undefined) await checkRowRule(tx, ctx, o, id, 'update');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
@@ -391,6 +521,7 @@ export function createSaves(
       );
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, before, now);
+    if (transition === undefined) await askOwner(tx, ctx, o, before, doc);
     await askOthers(tx, ctx, o.def, doc, before, now, transition);
     await recounts(tx, ctx, object, before, doc);
     await guard(o.table, object, () =>
@@ -404,12 +535,29 @@ export function createSaves(
         opts.asker ?? ctx,
       ),
     );
+    // What belongs to it kept what it said as long as this was closed.
+    if (before && isLocked(o.def, before) && !isLocked(o.def, doc))
+      await guard(o.table, object, () =>
+        reopened(tx, model, physical, ctx.tenantId, object, id, opts.asker ?? ctx),
+      );
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
     return doc;
   }
 
+  /** The same caller as code of the platform: what goes along is not asked for again. */
+  const trusted = (ctx: Ctx): Ctx => {
+    const own = { ...ctx };
+    delete own.roles;
+    return own;
+  };
+
   return {
+    trusted,
+    askOwner,
+    refuseNeeded,
+    partsOf,
+    outside,
     restoreIssues,
     sees,
     refuseLocked,

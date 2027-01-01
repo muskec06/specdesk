@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
   },
+  SD063: {
+    title: 'belongs does not fit',
+    hint: 'one link of an object may say belongs: true, to an object that belongs to nothing itself',
+    explain:
+      "`belongs: true` on a link says that the record is a part of the linked one: nobody changes, adds or deletes it while the state of that record locks it (workflow.locked), and it is deleted and restored with it.\nExample: 'job: { type: link, to: job, required: true, belongs: true }' on job_line",
+  },
   SD062: {
     title: 'default cannot be worked out here',
     hint: 'due: { type: date, default: = lent_on + 14 }',

@@ -192,7 +192,8 @@ function valueOf(physical: PhysicalSchema, def: ObjectDef, app: string, c: LiveC
 
 /**
  * Writes the copies of the records that meet `where`, a batch after another, only where they
- * differ; `done` gets each batch as it was and as it is. A locked record keeps what it says,
+ * differ; `done` gets each batch as it was and as it is. A locked record keeps what it says, and
+ * so does one that belongs to a locked record (D-403), but for what it reads of that record,
  * except: a new field (`fresh`) has nothing to keep, and what is `erased` at the source goes.
  */
 export async function writeCopies(
@@ -208,12 +209,20 @@ export async function writeCopies(
   const table = sql`${ident(physical.schema, def.name)}`;
   const fresh = mode === 'fresh';
   const locked = mode === 'erased' ? undefined : def.workflow?.locked;
-  const open = locked?.length
-    ? sql`d.${ident(def.workflow!.field)} IS NULL OR d.${ident(def.workflow!.field)} <> ALL(${locked}::text[])`
+  const unlocked = locked?.length
+    ? sql`(d.${ident(def.workflow!.field)} IS NULL OR d.${ident(def.workflow!.field)} <> ALL(${locked}::text[]))`
     : sql`true`;
+  const part = def.fields.find((f) => f.belongs);
+  const owner = mode === 'erased' ? undefined : model.objects.find((o) => o.name === part?.to);
+  const closed = owner?.workflow?.locked;
+  const free = closed?.length
+    ? sql`${unlocked} AND NOT EXISTS (SELECT 1 FROM ${ident(physical.schema, owner!.name)} p
+        WHERE p.id = d.${ident(part!.name)} AND p.${ident(owner!.workflow!.field)} = ANY(${closed}::text[]))`
+    : unlocked;
   const cols = copies.map((c) => {
     const own = sql`d.${ident(c.field.name)}`;
     const value = valueOf(physical, def, model.app.name, c);
+    const open = c.links.length === 1 && c.links[0]!.name === part?.name ? unlocked : free;
     return { name: c.field.name, own, value, may: fresh ? sql`${open} OR ${own} IS NULL` : open };
   });
   const differs = join(
@@ -240,6 +249,70 @@ export async function writeCopies(
     );
     await done(rows.map((before) => ({ before, after: after.get(before['id'])! })));
     if (rows.length < BATCH) return;
+  }
+}
+
+/** What follows a batch of written copies: formulas, rules, counts, and who has it open. */
+function settle(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  tenantId: string,
+  def: ObjectDef,
+  target: string,
+  who?: Ctx,
+  then?: (batch: { before: Row; after: Row }[]) => Promise<void>,
+): (batch: { before: Row; after: Row }[]) => Promise<void> {
+  const announce = publishMany(tx, model, def, { tenant: tenantId, action: RECOUNT });
+  return async (batch) => {
+    await formulas(tx, physical, def, batch, target, who);
+    await then?.(batch);
+    if (def.checks && who) {
+      const docs = await withRows(
+        tx,
+        physical,
+        def,
+        batch.map((c) => c.after),
+      );
+      for (const [i, { before, after }] of batch.entries())
+        await refuseRules(
+          tx,
+          model,
+          def,
+          { ...docs[i], ...before },
+          { ...docs[i], ...after },
+          target,
+          who,
+        );
+    }
+    await recount(tx, model, physical, tenantId, def.name, shown(def, batch), who);
+    await announce(batch.filter((c) => c.after['deleted_at'] === null));
+  };
+}
+
+/** A record opened again: what belongs to it catches up with what it copies. */
+export async function reopened(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  tenantId: string,
+  object: string,
+  id: string,
+  who?: Ctx,
+): Promise<void> {
+  for (const def of model.objects) {
+    const link = def.fields.find((f) => f.belongs && f.to === object);
+    const copies = link ? liveCopies(model, def.name) : [];
+    if (!link || !copies.length) continue;
+    await writeCopies(
+      tx,
+      model,
+      physical,
+      def,
+      copies,
+      sql`d.tenant_id = ${tenantId} AND d.${ident(link.name)} = ${id}`,
+      settle(tx, model, physical, tenantId, def, `${def.name}.${link.name}`, who),
+    );
   }
 }
 
@@ -292,7 +365,6 @@ export async function follow(
       target ||= `${object}.${reads}`;
     }
     if (!copies.size) continue;
-    const announce = publishMany(tx, model, def, { tenant: tenantId, action: RECOUNT });
     await writeCopies(
       tx,
       model,
@@ -300,34 +372,13 @@ export async function follow(
       def,
       [...copies],
       sql`d.tenant_id = ${tenantId} AND (${join(reached, ' OR ')})`,
-      async (batch) => {
-        await formulas(tx, physical, def, batch, target, who);
+      settle(tx, model, physical, tenantId, def, target, who, async (batch) => {
         await erased?.(
           def,
           [...copies].map((c) => c.field),
           batch.map((c) => c.after['id'] as string),
         );
-        if (def.checks && who) {
-          const docs = await withRows(
-            tx,
-            physical,
-            def,
-            batch.map((c) => c.after),
-          );
-          for (const [i, { before, after }] of batch.entries())
-            await refuseRules(
-              tx,
-              model,
-              def,
-              { ...docs[i], ...before },
-              { ...docs[i], ...after },
-              target,
-              who,
-            );
-        }
-        await recount(tx, model, physical, tenantId, def.name, shown(def, batch), who);
-        await announce(batch.filter((c) => c.after['deleted_at'] === null));
-      },
+      }),
       erased ? 'erased' : undefined,
     );
   }

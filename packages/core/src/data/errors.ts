@@ -46,6 +46,10 @@ export const DATA_CODES = {
     title: 'code too fine for the label printer',
     hint: 'its bars or squares would be under what a reader takes: a printer of 300 dpi, a larger label, or a shorter text',
   },
+  DA025: {
+    title: 'other records need it',
+    hint: 'delete or relink those first; with belongs: true on their link they go along',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',
