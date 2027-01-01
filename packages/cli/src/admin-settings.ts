@@ -146,6 +146,7 @@ async function emails(
   if (sub === undefined) {
     const lines: string[] = [];
     const late = await lateReminders(db, model, now);
+    const tenants = await tenantsOf(db, undefined);
     for (const t of await tenantsOf(db, v.tenant))
       for (const r of (await rules.list(t.id)).rules) {
         const old = late.find(
@@ -153,7 +154,14 @@ async function emails(
         );
         lines.push(
           `${t.name}: ${r.object}.${r.rule.name} ${emailWhen(r.rule)}, to ${r.rule.to.join(', ')}: ${stateOf(r, 'email')}; 30 days: ${r.sent} sent, ${r.waiting} waiting, ${r.failed} not delivered${old ? `; ${old.n} since ${old.first} too old to go by themselves` : ''}`,
-          ...(old && r.on ? [sinceHint([old], pos[0]!)] : []),
+          ...(old && r.on
+            ? [
+                sinceHint([old], pos[0]!, {
+                  rule: `${r.object}.${r.rule.name}`,
+                  tenantId: tenants.length > 1 ? t.id : undefined,
+                }),
+              ]
+            : []),
         );
       }
     if (!lines.length) return done('no automatic emails (emails in an object file)');

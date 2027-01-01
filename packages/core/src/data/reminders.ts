@@ -139,14 +139,20 @@ export async function sendReminders(
   model: SpecModel,
   now: Date,
   notifier: Notifier = createNotifier(),
-  /** Also what `lateReminders` counts, from this day on (YYYY-MM-DD). */
-  since?: string,
+  o: {
+    /** Also what `lateReminders` counts, from this day on (YYYY-MM-DD). */
+    since?: string;
+    tenantId?: string;
+    /** Only some rules: by object and name of the reminder or the email. */
+    only?: (object: string, name: string) => boolean;
+  } = {},
 ): Promise<number> {
   const app = model.app.name;
   const zone = model.app.timezone;
   const today = localDate(now, zone);
   const records = createRecordService(db, model);
-  const tenants = await db.query<{ id: string }>(sql`SELECT id FROM sd_core.tenants ORDER BY id`);
+  const tenants = await db.query<{ id: string }>(sql`SELECT id FROM sd_core.tenants
+    WHERE ${o.tenantId ?? null}::uuid IS NULL OR id = ${o.tenantId ?? null}::uuid ORDER BY id`);
 
   /** The rule and its date are noted in the transaction of the notice: a restart sends none twice. */
   const fresh = async (
@@ -193,27 +199,21 @@ export async function sendReminders(
 
   /** Noted only when the email is: one that is off today still goes when it is turned on. */
   const mail = (ctx: Ctx, def: ObjectDef, e: Dated<EmailRule>, doc: Doc): Promise<boolean> =>
-    db.transaction(async (tx) => {
-      const what = { tenantId: ctx.tenantId, def, recordId: doc.id, now };
-      // Names of reminders have no colon.
-      const once = { date: e.date, name: `email:${e.name}` };
-      if (await sentFor(tx, ctx, def, once, doc)) return false;
-      if (!(await queueEmails(tx, model, physicalOf(model), what, { rule: e }))) return false;
-      return fresh(tx, ctx, def, once, doc);
-    });
-  const sentFor = async (
-    tx: Db,
-    ctx: Ctx,
-    def: ObjectDef,
-    r: { date: string; name: string },
-    doc: Doc,
-  ): Promise<boolean> => {
-    const rows = await tx.query(sql`SELECT 1 FROM sd_core.reminders
-      WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${def.name}
-        AND record_id = ${doc.id} AND name = ${r.name}
-        AND for_date = ${localDay(doc[r.date], zone)}::date`);
-    return rows.length > 0;
-  };
+    db
+      .transaction(async (tx) => {
+        // First the note: of two runs at once the second one waits here and finds it.
+        // Names of reminders have no colon.
+        if (!(await fresh(tx, ctx, def, { date: e.date, name: `email:${e.name}` }, doc)))
+          return false;
+        const what = { tenantId: ctx.tenantId, def, recordId: doc.id, now };
+        if (!(await queueEmails(tx, model, physicalOf(model), what, { rule: e })))
+          throw new NotQueued();
+        return true;
+      })
+      .catch((x: unknown) => {
+        if (x instanceof NotQueued) return false;
+        throw x;
+      });
 
   let n = 0;
   let failed: unknown;
@@ -228,7 +228,8 @@ export async function sendReminders(
         act: (ctx: Ctx, doc: Doc) => mail(ctx, def, r, doc),
       })),
     ]) {
-      const params = askOf(def, r, reminderDays(r, today, since));
+      if (o.only && !o.only(def.name, r.name)) continue;
+      const params = askOf(def, r, reminderDays(r, today, o.since));
       params.append('sort', `${r.date},id`);
       const query = parseQuery(def, params, { now });
       if (Array.isArray(query))
@@ -251,6 +252,9 @@ export async function sendReminders(
   if (failed !== undefined) throw failed as Error;
   return n;
 }
+
+/** Takes the note back. */
+class NotQueued extends Error {}
 
 type Dated<T> = T & { date: string };
 const isDated = (e: EmailRule): e is Dated<EmailRule> => e.date !== undefined;

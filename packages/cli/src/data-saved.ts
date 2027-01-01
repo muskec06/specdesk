@@ -28,7 +28,7 @@ import {
 } from '@specdesk/core';
 import { can, formatDiagnostic, loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
 import { actingUser } from './acting-user.js';
-import { plainLines } from './email-text.js';
+import { oneLine, plainLines } from './email-text.js';
 import type { CliResult } from './index.js';
 import { objectHint } from './object-hint.js';
 
@@ -53,9 +53,11 @@ const done = (...lines: string[]): CliResult => ({
 });
 
 /** As people write it: brackets stay brackets. */
+const QUERY_MAX = 2000;
+
 const asked = (address: string, query: string) =>
   `${address}${query ? `?${query.replaceAll('%5B', '[').replaceAll('%5D', ']')}` : ''}`;
-const listLine = (f: SavedFilter) => {
+const listLine = (f: SavedFilter): string => {
   const more = [
     ...(f.mine ? [] : ['of a colleague']),
     ...(f.shared ? ['shared'] : []),
@@ -63,7 +65,8 @@ const listLine = (f: SavedFilter) => {
     ...(f.columns ? [`columns ${f.columns.map((c) => c.field).join(', ')}`] : []),
     ...(f.gone ? [`gone: ${f.gone.join(', ')}`] : []),
   ];
-  return `${f.id} list "${f.name}" ${asked(`/${f.object}`, f.query)}${more.length ? `  (${more.join('; ')})` : ''}`;
+  // A colleague chose the name.
+  return `${f.id} list "${oneLine(f.name)}" ${asked(`/${f.object}`, f.query)}${more.length ? `  (${more.join('; ')})` : ''}`;
 };
 
 export async function savedCommand(
@@ -224,6 +227,9 @@ async function ofView(
   const def = seen.objects.find((o) => o.name === i.object)!;
   const records = createRecordService(db, model);
   const query = new URLSearchParams(i.query);
+  // As at the server.
+  if (i.query.length > QUERY_MAX)
+    return fail(`${where} AP001 a filter has at most ${QUERY_MAX} characters`);
   if (view.type === 'report') {
     if (v.every === undefined) return usage('a report by email needs --every day, week or month');
     // Run once, so that a wrong one is refused now and not on the first morning.

@@ -1022,7 +1022,7 @@ export async function daily(ctx: JobContext<Objects>): Promise<void> {
   save started it, in a job nobody.
 - One step that is refused takes the whole job back for that organisation. `jobs run <dir> <job> --dry-run` shows the steps first.
 - A hook of `before_save` or of a transition runs before its record is written, so the next step of the same record
-  belongs in `after_save`. Hooks that run one another without end are stopped 50 deep, and nothing is saved.
+  belongs in `after_save`. Hooks that run one another without end are stopped (one record 50 times, or 1000 records in a row), and nothing is saved.
 
 A hook asks the platform, not the machine: the time is `ctx.now` (a `Date`) and `ctx.today`, records come from `ctx.records`. So
 the same input gives the same result in a test and on every server. `specdesk check` refuses `Date.now()`, `new Date()` without an
@@ -1182,7 +1182,8 @@ reminders:
   quiet, also when the reminder is new.
 - Data that came late, such as leases loaded in the middle of a month, leaves days nobody was reminded of. `data import`,
   `db plan`, `db apply` and `jobs run <dir> reminders` count those of the last three months; `specdesk jobs run <dir> reminders
-  --since 2026-12-01` shows them, and with `--apply` sends each once, dated emails that are on too.
+  --since 2026-12-01` shows them, and with `--apply` sends each once, dated emails that are on too;
+  `--only lease.overdue` takes one rule.
 - `title` is one text, or one for each [language](#languages).
 - `to` is a role, a field that links to a user, or `$creator`, as in the `notify` of a transition. Only
   people who may read the record are told, and a field they may not read stays empty in the text.

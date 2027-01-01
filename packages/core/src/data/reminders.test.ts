@@ -188,10 +188,10 @@ it('counts what came too late and sends it from a day on, once', async () => {
   expect(await lateReminders(db, model, now, () => false)).toEqual([]);
   expect(await sendReminders(db, model, now)).toBe(1);
   expect(await names()).toEqual(['In time was paid']);
-  expect(await sendReminders(db, model, now, undefined, '2028-02-11')).toBe(1);
+  expect(await sendReminders(db, model, now, undefined, { since: '2028-02-11' })).toBe(1);
   expect(await names()).toEqual(['Late was paid']);
   expect(await lateReminders(db, model, now)).toEqual([{ ...late, n: 1, first: '2028-01-06' }]);
-  expect(await sendReminders(db, model, now, undefined, '2028-01-06')).toBe(1);
-  expect(await sendReminders(db, model, now, undefined, '2028-01-06')).toBe(0);
+  expect(await sendReminders(db, model, now, undefined, { since: '2028-01-06' })).toBe(1);
+  expect(await sendReminders(db, model, now, undefined, { since: '2028-01-06' })).toBe(0);
   expect(await lateReminders(db, model, now)).toEqual([]);
 });

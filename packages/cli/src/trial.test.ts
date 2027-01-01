@@ -297,11 +297,21 @@ describe('reminders of data that came late (faz-43/03a)', () => {
     const from = (...more: string[]) => jobs('run', APP, 'reminders', ...at, '--since', ...more);
     expect((await from('2026-10-04')).stdout).toMatch(/Axe is overdue/);
     expect((await from('2026-10-04')).stdout).not.toMatch(/Saw/);
-    expect((await from('2026-10-03', '--apply')).stdout).toBe('reminders: 2 told about');
+    expect((await from('2026-10-03', '--only', 'hire.due')).stdout).toMatch(/: 0 notice\(s\)/);
+    expect((await from('2026-10-03', '--only', 'hire.gone')).stderr).toMatch(
+      /^jobs: no reminder or dated email 'hire\.gone'; there are: hire\.tomorrow, hire\.overdue, hire\.due/,
+    );
+    const nobody = '00000000-0000-7000-8000-000000000001';
+    expect((await from('2026-10-03', '--tenant', nobody, '--apply')).stdout).toBe(
+      'reminders: 0 told about',
+    );
+    expect((await from('2026-10-03', '--apply', '--only', 'hire')).stdout).toBe(
+      'reminders: 2 told about',
+    );
     expect((await from('2026-10-03', '--apply')).stdout).toBe('reminders: 0 told about');
     expect((await from('soon')).stderr).toMatch(/^jobs: --since takes a day that passed/);
     expect((await jobs('run', APP, 'sweep', '--since', '2026-10-01')).stderr).toMatch(
-      /^jobs: --since goes with jobs run <dir> reminders/,
+      /^jobs: --since, --only and --tenant go with jobs run <dir> reminders/,
     );
   }, 60_000);
 });

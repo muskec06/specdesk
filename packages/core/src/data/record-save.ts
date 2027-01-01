@@ -193,7 +193,7 @@ export function createSaves(
     after: Row | undefined,
   ): Promise<void> =>
     guard(info(object).table, object, () =>
-      recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], ctx),
+      recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], opts.asker ?? ctx),
     );
 
   /**
@@ -379,13 +379,30 @@ export function createSaves(
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     // A hook before the save may have made or changed records that count here.
     if (counted(o.def) && opts.hooks?.get(object))
-      await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object, ctx);
+      await recountRecords(
+        tx,
+        model,
+        physical,
+        ctx.tenantId,
+        o.def,
+        [id],
+        object,
+        opts.asker ?? ctx,
+      );
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, before, now);
     await askOthers(tx, ctx, o.def, doc, before, now, transition);
     await recounts(tx, ctx, object, before, doc);
     await guard(o.table, object, () =>
-      follow(tx, model, physical, ctx.tenantId, object, [{ before, after: doc }], ctx),
+      follow(
+        tx,
+        model,
+        physical,
+        ctx.tenantId,
+        object,
+        [{ before, after: doc }],
+        opts.asker ?? ctx,
+      ),
     );
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);

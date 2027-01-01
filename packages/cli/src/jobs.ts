@@ -9,6 +9,7 @@ import {
   emailChannel,
   ensurePlatformSchema,
   inAppChannel,
+  isUuid,
   loadHooks,
   loadJobs,
   lookAtWatches,
@@ -40,6 +41,7 @@ export const JOBS_USAGE = [
   '  run reminders | run watches: who would hear what, in their language; --apply tells them',
   '  --at <2026-10-05T07:00>: as if it were then; tried and taken back, as with --dry-run (kept with --apply, --pglite only)',
   '  --since <2026-12-01>: reminders, also those since that day that came too late to go by themselves',
+  '  --only <object>[.<rule>], --tenant <id>: reminders of one object or rule, of one organisation',
 ].join('\n');
 
 const usage = (message: string): CliResult => ({
@@ -92,6 +94,8 @@ export async function jobsCommand(
         pglite: { type: 'string' },
         at: { type: 'string' },
         since: { type: 'string' },
+        only: { type: 'string' },
+        tenant: { type: 'string' },
         'dry-run': { type: 'boolean' },
         apply: { type: 'boolean' },
       },
@@ -107,9 +111,9 @@ export async function jobsCommand(
   const { apply, at: atText, 'dry-run': dryRun } = parsed.values;
   if (sub === 'list' && (apply || dryRun || atText !== undefined))
     return usage('--at, --dry-run and --apply go with jobs run');
-  const { since } = parsed.values;
-  if (since !== undefined && (sub === 'list' || name !== 'reminders'))
-    return usage('--since goes with jobs run <dir> reminders');
+  const { since, only, tenant } = parsed.values;
+  if ((since ?? only ?? tenant) !== undefined && (sub === 'list' || name !== 'reminders'))
+    return usage('--since, --only and --tenant go with jobs run <dir> reminders');
   if (apply && dryRun) return usage('--dry-run or --apply, not both');
   // A server's own clock goes on: what runs there as of another day stays a trial (D-378).
   if (apply && atText !== undefined && parsed.values.pglite === undefined)
@@ -134,6 +138,20 @@ export async function jobsCommand(
     if (!day || since.length !== 10 || since > zonedIso(at, zone).slice(0, 10))
       return usage(`--since takes a day that passed, like 2026-12-01, not '${since}'`);
   }
+  const [onlyObject, onlyRule] = only?.split('.') ?? [];
+  const wanted = (object: string, rule: string) =>
+    object === onlyObject && (onlyRule === undefined || rule === onlyRule);
+  const dated = model.objects.flatMap((o) =>
+    [...(o.reminders ?? []), ...(o.emails ?? []).filter((e) => e.date !== undefined)].map(
+      (r) => [o.name, r.name] as const,
+    ),
+  );
+  if (only !== undefined && !dated.some(([o, r]) => wanted(o, r)))
+    return usage(
+      `no reminder or dated email '${only}'; there are: ${dated.map((d) => d.join('.')).join(', ') || '(none)'}`,
+    );
+  if (tenant !== undefined && !isUuid(tenant))
+    return usage('--tenant takes the id of an organisation');
   const platform = platformJobs(model);
   const db: Db | undefined = !hasDb
     ? undefined
@@ -182,14 +200,20 @@ export async function jobsCommand(
     if (!own) {
       const look = (on: Db, notifier?: Notifier) =>
         name === 'reminders'
-          ? sendReminders(on, model, at, notifier, since)
+          ? sendReminders(on, model, at, notifier, {
+              ...(since === undefined ? {} : { since }),
+              ...(tenant === undefined ? {} : { tenantId: tenant }),
+              ...(only === undefined ? {} : { only: wanted }),
+            })
           : lookAtWatches(on, model, at, {
               ...(notifier ? { notifier } : {}),
               say: watchWords(() => model),
             });
       /** What stays unsaid: older than the platform goes back by itself. */
       const late = async () =>
-        name === 'reminders' && since === undefined ? lateLines(db!, model, dir, at) : [];
+        name === 'reminders' && (since ?? only ?? tenant) === undefined
+          ? lateLines(db!, model, dir, at)
+          : [];
       if (apply) {
         // As the server does it: by email too where emails go out.
         const channels = [

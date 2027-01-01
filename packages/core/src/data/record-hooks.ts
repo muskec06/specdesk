@@ -18,8 +18,10 @@ import type { RecordValues } from './record-values.js';
 import { storeWithNames } from './renames.js';
 import { validateRecord, ValidationError } from './validate.js';
 
-/** A hook writes a record, whose hook writes the next one: past this it is a circle. */
+/** A hook writes a record, whose hook writes the next one: past this one record is in a circle. */
 export const HOOKS_DEEP = 50;
+/** As many records in a row, each written by the hook of the one before. */
+export const HOOKS_CHAIN = 1000;
 
 export function createHookRuns(base: RecordBase, links: RecordLinks, derived: RecordValues) {
   const { model, opts, createRecordService, clock, notifier, app } = base;
@@ -38,17 +40,20 @@ export function createHookRuns(base: RecordBase, links: RecordLinks, derived: Re
     const list = hooksFor(object, event);
     if (!list.length) return;
     const transition = event.startsWith('transition:') ? event.slice(11) : undefined;
-    const deep = (opts.deep ?? 0) + 1;
-    if (deep > HOOKS_DEEP)
+    // A long plan moves one by one; only the same record again and again is a circle.
+    const at0 = `${object}/${String(doc['id'] ?? '')}`;
+    const chain = [...(opts.chain ?? []), at0];
+    const circle = doc['id'] !== undefined && chain.filter((x) => x === at0).length > HOOKS_DEEP;
+    if (circle || chain.length > HOOKS_CHAIN)
       throw new HookError(
         list[0]!.name,
         object,
         transition === undefined ? (event as HookEvent) : 'transition',
         new Error(
-          `hooks run one another ${HOOKS_DEEP} deep; one of them has to stop when there is nothing left to do, as in if (prev?.status === doc.status) return`,
+          `hooks run one another ${circle ? HOOKS_DEEP : HOOKS_CHAIN} deep; one of them has to stop when there is nothing left to do, as in if (prev?.status === doc.status) return`,
         ),
       );
-    const inner = createRecordService(tx, model, { ...opts, deep });
+    const inner = createRecordService(tx, model, { ...opts, chain, asker: opts.asker ?? ctx });
     const sys: Ctx = {
       tenantId: ctx.tenantId,
       ...(ctx.userId === undefined ? {} : { userId: ctx.userId }),

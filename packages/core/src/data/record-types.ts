@@ -184,8 +184,10 @@ export interface ServiceOptions {
   files?: FileStore;
   /** What time it is for rules and hooks, to try another day (faz-39/04). */
   clock?: () => Date;
-  /** How many hooks are running already, each of which wrote the next record. */
-  deep?: number;
+  /** The hooks that are running already, each of which wrote the next record: whose each was. */
+  chain?: readonly string[];
+  /** Who reads what is refused: the person whose write ran the hook, though the hook may do more. */
+  asker?: Ctx;
 }
 
 /** Opens the service again, on the transaction of a write. */

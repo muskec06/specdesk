@@ -68,6 +68,13 @@ describe('data saved', () => {
     expect((await saved('ann', '--remove', id)).stdout).toBe(`removed list ${id}`);
   }, 60_000);
 
+  it('a name somebody chose stays on its line', async () => {
+    const made = await saved('ann', '/rent', '--name', 'a\nremoved list x', '--shared');
+    const seen = (await saved('vic')).stdout.split('\n');
+    expect(seen).toHaveLength(1);
+    expect((await saved('ann', '--remove', idOf(made.stdout))).code).toBe(0);
+  }, 60_000);
+
   it('refuses what the person may not do', async () => {
     expect((await saved('vic', '/rent?open[gt]=0', '--name', 'x')).stderr).toMatch(/QL001/);
     expect((await saved('vic', '/rent', '--name', 'x', '--shared')).stderr).toMatch(/PL007/);
@@ -81,6 +88,13 @@ describe('data saved', () => {
     const made = await saved('ann', ...mail, '--skip-empty');
     expect(made.stdout).toMatch(/^saved \S+ email every month, next \S+\n.*SMTP_URL/);
     const feed = (await saved('ann', '/rent/views/month')).stdout;
+    // The same question written another way is the same email.
+    await saved('ann', '/rent/views/arrears?name%5Blike%5D=A', '--every', 'day');
+    const like = await saved('ann', '/rent/views/arrears?name[like]=A', '--every', 'week');
+    expect((await saved('ann')).stdout.match(/\[like\]/g)).toHaveLength(1);
+    await saved('ann', '--remove', idOf(like.stdout));
+    const long = `/rent/views/month?name=${'x'.repeat(2000)}`;
+    expect((await saved('ann', long)).stderr).toMatch(/AP001 a filter has at most 2000/);
     const key = /^https:\/\/lets\.test\/api\/v1\/_calendar\.ics\?key=(\S+)$/m.exec(feed)![1]!;
     const pg = await createPgliteDb(data);
     try {

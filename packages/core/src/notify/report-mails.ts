@@ -74,11 +74,18 @@ export function createReportMails(
         await tx.query(sql`SELECT 1 FROM sd_core.memberships
           WHERE tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId!} FOR UPDATE`);
         const next = following(i.every, clock(), timezone);
+        // `a[gt]=1` and `a%5Bgt%5D=1` ask the same.
+        const same = (q: string) => new URLSearchParams(q).toString();
+        const was = (
+          await tx.query<{ id: string; query: string }>(sql`SELECT id, query
+            FROM sd_core.report_mails WHERE ${mine(ctx)} AND object = ${i.object}
+              AND view = ${i.view} ORDER BY id`)
+        ).find((m) => same(m.query) === same(i.query));
         const [changed] = await tx.query<ReportMail>(sql`UPDATE sd_core.report_mails
           SET every = ${i.every}, skip_empty = ${i.skip_empty}, attach = ${i.attach ?? false},
             format = ${i.format ?? 'xlsx'},
             next_run_at = ${next}, problem = NULL
-          WHERE ${mine(ctx)} AND object = ${i.object} AND view = ${i.view} AND query = ${i.query}
+          WHERE id = ${was?.id ?? null}
           RETURNING ${COLS}`);
         if (changed) return changed;
         const [n] = await tx.query<{ n: number }>(

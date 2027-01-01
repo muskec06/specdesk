@@ -5,8 +5,13 @@ import type { SpecModel } from '@specdesk/spec';
 import { oneLine } from './email-text.js';
 
 /** The command that sends them, from the day of the first one. */
-export const sinceHint = (found: readonly LateRule[], dir: string): string =>
-  `  send them: specdesk jobs run ${dir} reminders --since ${found.map((l) => l.first).sort()[0]!} --apply (--dry-run shows them first)`;
+export const sinceHint = (
+  found: readonly LateRule[],
+  dir: string,
+  /** No more than was counted. */
+  only: { rule?: string | undefined; tenantId?: string | undefined } = {},
+): string =>
+  `  send them: specdesk jobs run ${dir} reminders --since ${found.map((l) => l.first).sort()[0]!}${only.rule ? ` --only ${only.rule}` : ''}${only.tenantId ? ` --tenant ${only.tenantId}` : ''} --apply (--dry-run shows them first)`;
 
 /** One line for each rule and organisation, and how to send them; emails that are on only. */
 export async function lateLines(
@@ -42,6 +47,9 @@ export async function lateLines(
       (l) =>
         `! ${who(l.tenantId)}${l.object}.${l.name}: ${l.n} ${l.email ? 'email' : 'reminder'}(s) of ${l.first} and later are too old to go by themselves`,
     ),
-    sinceHint(found, dir),
+    sinceHint(found, dir, {
+      rule: of.object,
+      tenantId: names.length > 1 ? of.tenantId : undefined,
+    }),
   ];
 }

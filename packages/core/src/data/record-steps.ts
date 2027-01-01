@@ -126,14 +126,15 @@ export function createSteps(
           );
           if (same)
             throw new ValidationError([{ target: object, code: 'DV031', message: same.message }]);
-          const saved = await inner.update(
+          await inner.update(
             ctx,
             object,
             id,
             { ...input, version: version ?? before.version },
             { now, unlock: true, ...(topts.system ? { system: true } : {}) },
           );
-          return inner.transition(ctx, object, id, name, saved.version, {
+          // The row is ours since the update; a hook of it may have written it once more.
+          return inner.transition(ctx, object, id, name, undefined, {
             now,
             ...(topts.system ? { system: true } : {}),
             ...(topts.for === undefined ? {} : { for: topts.for }),
