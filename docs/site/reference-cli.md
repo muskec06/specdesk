@@ -166,7 +166,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
          "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it
          "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email
          "/<object>/views/<calendar>?<filter>"   an address for other calendar programs, shown once
-         --show <id>   a report email as on its next day, with the numbers of today; --remove <id>
+         --show <id> [--at <day>]   a report email as on its next day, or another, with the numbers of today; --remove <id>
        specdesk data insert <dir> <object> --values <json> --user <email>
        specdesk data update <dir> <object> <record> --values <json> --user <email>
        specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
