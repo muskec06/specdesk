@@ -44,7 +44,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - default: "= day+14"; in a row "= order.guests"
 - fetch: item.last_price copies when empty; live: true follows
 - checks: {<name>: {must: a >= b, message}}, no hook
-- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops it;
+- hooks: (ctx, doc, prev?), async ok; ctx.fail(field, code, message) stops it;
   schema hooks
 - workflow: field (readonly select), transitions {<name>: {from, to, roles, if, set, notify}}
   The state field changes only through transitions.

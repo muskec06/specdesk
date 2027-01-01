@@ -106,6 +106,7 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | GET | `/api/v1/_report_mails` | Your reports by email (only with a mail server) |
 | POST | `/api/v1/_report_mails` | Get a report by email; the same report and filter again changes it |
 | DELETE | `/api/v1/_report_mails/{id}` | Stop a report email |
+| POST | `/api/v1/_report_mails/{id}/_send` | Send yourself one of them now; `problem` says why it could not be made |
 | GET | `/api/v1/_stand_in` | Who stands in for you, and whom you stand in for |
 | PUT | `/api/v1/_stand_in` | Names who runs transitions for you on some days; one person at a time |
 | DELETE | `/api/v1/_stand_in` | You are back: nobody stands in for you |

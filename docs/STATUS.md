@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-said-to-whoever-types
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-44-close
+**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-43-faz-sonu.md](reports/2027-01-01-faz-43-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
 
@@ -62,33 +62,30 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-said-to-whoever-types](steps/faz-44/01-said-to-whoever-types.md) | pending | |
-| [02-work-under-way](steps/faz-44/02-work-under-way.md) | pending | |
-| [03-columns-for-some](steps/faz-44/03-columns-for-some.md) | pending | |
-| [04-seen-before-it-goes](steps/faz-44/04-seen-before-it-goes.md) | pending | |
+| [01-said-to-whoever-types](steps/faz-44/01-said-to-whoever-types.md) | done | 90607b8 |
+| [02-work-under-way](steps/faz-44/02-work-under-way.md) | done | fff4b2e |
+| [03-columns-for-some](steps/faz-44/03-columns-for-some.md) | done | d4e8b43 |
+| [04-seen-before-it-goes](steps/faz-44/04-seen-before-it-goes.md) | done | d364639 |
 | [05-release-0-3](steps/faz-44/05-release-0-3.md) | waits for the user | |
 | [06-phase-44-close](steps/faz-44/06-phase-44-close.md) | pending | |
 
 ## Latest handoff notes
 
-### 05-phase-43-close — done (655fb42)
-- What exists: evals (`packages/evals/results`, 2027-01-01), an acceptance run with a building contractor, a review of the phase (one high, four medium, three low, all mended), the plan of phase 44.
-- Mended: `1.250` typed in `data` was read as 1.25, an email preview came in the wrong language, `db plan` did not count what is lost; a test that knew only 2026.
-- For the next step: what the contractor missed is phase 44; `check` refuses roles on a column of a table until 44/03.
-- Run: `npx vitest run --project node packages/cli/src/data-saved.test.ts packages/core/src/data/import*.test.ts`
-- Decision: D-399 to D-401 are in the archive and the digest.
-- Open: 44/05 waits for the user's five answers.
+### 04-seen-before-it-goes — done (d364639)
+- What exists: `sendNow` and `dayOf` (core/src/notify/report-mails.ts), `POST /_report_mails/<id>/_send`, "Send now" in the window, `data saved --show <id>`; `knownKeys` and `withoutGone` (core/src/data/audit.ts).
+- For the next step: a report email is built for its next day, so `$month-1` means what it will mean then.
+- Run: `npx vitest run --project node packages/cli/src/report-mails.test.ts`
+- Decision: history of fields that have gone is for administrators (D-402); erasing a person removes all of it from their records.
 
-### 03b-saved-from-the-command-line — done (28350cb)
-- What exists: `specdesk data saved <dir> ["/<object>?<filter>"] --user <email>` (cli/src/data-saved.ts): saved lists, report emails, calendar addresses; each checked with the rights of that person.
-- For the next step: `ofView` there makes report emails; the window of the screens is ui/src/app/report-mail.tsx.
-- Run: `npx vitest run --project node packages/cli/src/data-saved.test.ts`
+### 03-columns-for-some — done (d4e8b43)
+- What exists: `hiddenColumns`, `deniedIn` (spec/src/field-access.ts), `columnRules` (field-rules.ts, SD048), `wholeRows`, `leaveKept`, `withLeftOut` (core/src/data/record-base.ts).
+- For the next step: whoever writes rows sends their ids; `data_query` of the MCP server prints them where a column has roles.
+- Run: `npx vitest run --project node packages/core/src/data/columns-for-some.test.ts`
+- Decision: D-402. The review found nine faults (one high: an approved proposal emptied hidden columns); all are mended in d364639.
 
-### 03a-after-moving-in — done (8076a1f)
-- What exists: reminders and emails of records whose day had passed when they came (imports, late entry), `admin outbox` with automatic emails that wait to be written, the language of an email from a field of the record.
-- For the next step: what waits is asked in core/src/notify; `admin outbox --show <id>` prints one email as it reads.
-- Run: `npx vitest run --project node packages/core/src/notify`
-- Decision: D-400, D-401 and the archive (the start of the screens may take 250 KB).
+### 02-work-under-way — done (fff4b2e)
+- What exists: `ImportOptions.underWay` (core/src/data/import.ts), `needsOf` and `broughtAlong` (validate.ts), `data import --under-way`, `?under_way=true`, a box in the import window; for admins and new records only. Taking such an import back works in a locked state too.
+- Run: `npx vitest run --project node packages/core/src/data/import-under-way.test.ts`
 
 ## Tried and dropped
 - (none)

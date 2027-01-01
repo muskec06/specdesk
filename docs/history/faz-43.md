@@ -33,3 +33,11 @@
 - What exists: `specdesk data saved <dir> ["/<object>?<filter>"] --user <email>` (cli/src/data-saved.ts): saved lists, report emails, calendar addresses; each checked with the rights of that person.
 - For the next step: `ofView` there makes report emails; the window of the screens is ui/src/app/report-mail.tsx.
 - Run: `npx vitest run --project node packages/cli/src/data-saved.test.ts`
+
+### 05-phase-43-close — done (655fb42)
+- What exists: evals (`packages/evals/results`, 2027-01-01), an acceptance run with a building contractor, a review of the phase (one high, four medium, three low, all mended), the plan of phase 44.
+- Mended: `1.250` typed in `data` was read as 1.25, an email preview came in the wrong language, `db plan` did not count what is lost; a test that knew only 2026.
+- For the next step: what the contractor missed is phase 44; `check` refuses roles on a column of a table until 44/03.
+- Run: `npx vitest run --project node packages/cli/src/data-saved.test.ts packages/core/src/data/import*.test.ts`
+- Decision: D-399 to D-401 are in the archive and the digest.
+- Open: 44/05 waits for the user's five answers.

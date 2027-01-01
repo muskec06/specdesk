@@ -152,7 +152,8 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
   --lines: a row for each row of that table field, its record in front (--columns name,items.qty); json: a list in the record
-       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]
+       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--under-way] [--dry-run]
+  --under-way (an admin): new records in the state the file says, with what steps fill in; no step runs
          or --server <url> in place of --user, with an API key in SPECDESK_TOKEN
   import: columns by field name or label; all rows or none (problems as file:line field CODE)
        specdesk data import <dir> --from-db <postgresql://...|VARIABLE> --user <email>
@@ -165,7 +166,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
          "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it
          "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email
          "/<object>/views/<calendar>?<filter>"   an address for other calendar programs, shown once
-         --remove <id>
+         --show <id>   a report email as on its next day, with the numbers of today; --remove <id>
        specdesk data insert <dir> <object> --values <json> --user <email>
        specdesk data update <dir> <object> <record> --values <json> --user <email>
        specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
