@@ -66,7 +66,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-work-under-way](steps/faz-44/02-work-under-way.md) | done | fff4b2e |
 | [03-columns-for-some](steps/faz-44/03-columns-for-some.md) | done | d4e8b43 |
 | [04-seen-before-it-goes](steps/faz-44/04-seen-before-it-goes.md) | done | d364639 |
-| [05-release-0-3](steps/faz-44/05-release-0-3.md) | waits for the user | |
+| [05-release-0-3](steps/faz-45/06-release-0-3.md) | waits for the user | |
 | [06-phase-44-close](steps/faz-44/06-phase-44-close.md) | pending | |
 
 ## Latest handoff notes

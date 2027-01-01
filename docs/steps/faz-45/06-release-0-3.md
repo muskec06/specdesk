@@ -1,4 +1,4 @@
-# Phase 44 / 05 — Release 0.3.0
+# Phase 45 / 06 — Release 0.3.0
 
 **Goal:** 0.3.0 is out. **Waits for the user:** the five answers in docs/RELEASE.md; without them this step is passed over.
 

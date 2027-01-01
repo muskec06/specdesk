@@ -133,7 +133,7 @@ as an Excel file with numbers as numbers; the file leaves the queue once the ema
   numbers are removed from the queue once it is sent.
 - "Send now" in that window, or `specdesk data saved <dir> --show <id> --user <email>`, shows the email before its first day: it asks for the
   period it will ask for then, with the numbers there are today. Set up in December with `order_date[gte]=$month-1&order_date[lt]=$month`, every
-  month, it shows December, as the email of 1 January will; the report on the screen shows November that day.
+  month, it shows December, as the email of 1 January will (`--at 2027-03-01`: as on another day); the report on the screen shows November that day.
 - Only people of the app, up to 20 each. API: `GET`, `POST /api/v1/_report_mails`, `POST /api/v1/_report_mails/<id>/_send`,
   `DELETE /api/v1/_report_mails/<id>`; an API key may only read the list.
 

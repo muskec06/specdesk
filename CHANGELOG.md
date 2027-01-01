@@ -50,6 +50,9 @@ Phase 44 (work under way):
   not mention.
 - An import of finished records can be taken back although their state locks them.
 
+- `render /<object>/<id>/email/<name>` shows an administrator the emails of an object with closed fields too. Sample records meet rules that look at a
+  state or a count; when none does, `render` says so in a sentence.
+
 Phase 43 (moving in and moving on):
 
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.

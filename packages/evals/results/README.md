@@ -1068,3 +1068,27 @@ Code: what a worker costs a day, and the job that closes a paid bill. Left open:
 
 These are steps 01 to 04 of phase 44. Mended after it: `data` took `1.250` for 1.25 without a word, where an import asks; the preview of an
 email was not in the language it goes out in.
+
+## 2027-01-01 — Work taken over halfway (faz-44/06)
+
+File: `2027-01-01-subagent-work-under-way.jsonl`; `seconds` has the wait before scoring in it.
+
+| Task | Model | checks | calls | note |
+| --- | --- | --- | --- | --- |
+| tool-loans | Haiku, pass | 17/17 | 8 | "hooks => void" was read as: not async; the guide says it now |
+| hook-rule | Haiku, pass | 4/4 | 9 | the spec before the hook gave HK001 once |
+
+**Acceptance run: a translation bureau.** Sonnet got the words of a customer, the command line and the docs: jobs with a line per translator,
+what translators cost closed to the job managers, jobs under way since November, a translator who sees only their own work, emails in
+three languages, and a field that goes later. About 250 commands in 12 minutes. All nine wishes were met and nobody saw a price they should not
+have; one needed a hook (the price of a line that goes to another translator), one a detour. Lines became an object of their own, because a
+rule about who sees a job cannot look into its table. Left open:
+
+- Lines of a paid job can be changed, a job with lines can be deleted, and "not found" is said of a record the person sees.
+- A copy either follows its source for ever, also in paid jobs, or not even its own link.
+- An email may have German texts that never go out: it speaks Turkish and English only.
+- An import is taken back by the API or the screen only; `4.200` words and a column `E-mail` need a hand; a report set up on the first of the
+  month after five in the morning comes a month later.
+
+These are steps 01 to 05 of phase 45. Mended after it: the preview of an email for an administrator, `render` with samples that broke a rule
+of the app, a report email as on any day (`--at`).

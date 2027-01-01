@@ -115,4 +115,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 44 — Yarıda devralınan iş (komut satırında doğru söz, süren işi durumuyla içe aktarma, bazı rollere kapalı tablo sütunları, gitmeden görülen raporlar, 0.3.0 sürümü).
+Faz 45 — Birbirine ait olanlar (birlikte kilitlenen ve silinen kayıtlar, bağını bilen kopyalar, satırına göre görünen kayıt, müşterinin dilinde e-posta, komutla geri alma, 0.3.0 sürümü).
