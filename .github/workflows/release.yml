@@ -25,10 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 } # e2e-release.sh builds the 0.1.0 commit too
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
@@ -68,7 +68,7 @@ jobs:
           dated=$([ "$GITHUB_REF_TYPE" = tag ] && echo --dated || true)
           node scripts/release-notes.mjs "${{ steps.v.outputs.version }}" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" $dated > notes.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ steps.v.outputs.version }}
           path: |
@@ -87,8 +87,8 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { pattern: 'release-*', merge-multiple: true }
       # The image first: when this fails, no release speaks of it and the job can run again.
       - name: Image to GHCR
@@ -119,4 +119,9 @@ jobs:
             docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json
       - name: Docs site to GitHub Pages
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh workflow run docs.yml --ref main -f tag="$GITHUB_REF_NAME"
+        run: |
+          # As with `latest`: the docs online are those of the newest version.
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*/||' | sort -V | tail -1)
+          if [ "$GITHUB_REF_NAME" = "$newest" ]; then
+            gh workflow run docs.yml --ref main -f tag="$GITHUB_REF_NAME"
+          fi

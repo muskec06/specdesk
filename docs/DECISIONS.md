@@ -88,3 +88,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
 | D-409 | 2027-01-01 | 47/01a | A role counts on the records its own row rule covers: transitions, approvals, stand-ins and corrections ask it there. `read` and `write` roles of fields stay without the record | Somebody who writes in one project and approves in another approved in both |
+| D-410 | 2027-01-01 | 47/02 | Small releases (0.3.x) come from main, keep the platform schema, and take fixes and additions no app notices; only closing a hole may refuse what ran before, and the notes say so. `latest` and the docs online follow the highest tag | The version before stays the way back, and a fix is out on the day it is made |

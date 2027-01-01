@@ -194,23 +194,24 @@ try {
   );
   // The value the page came with and the first of the stream may stand close together.
   await page.waitForTimeout(1500);
-  // Four values a second, one drawing.
+  // Four values a second, about one drawing. That it waits a full second each time is asked with a
+  // clock of its own in signal-block.test.tsx: here the machine may be busy and draw late.
   silent();
   start(250);
   const from = Date.now();
   const seen = new Set();
   // By the clock: looking takes time too, more of it on a busy machine.
-  for (const end = Date.now() + 4000; Date.now() < end;) {
+  for (const end = Date.now() + 6000; Date.now() < end;) {
     seen.add(await tile(`Temperature · ${name(1)}`));
     await page.waitForTimeout(100);
   }
-  // What stood there, and one for each second that began.
-  const most = 2 + Math.floor((Date.now() - from) / 1000);
+  const seconds = (Date.now() - from) / 1000;
+  const most = 2 + Math.floor(seconds * 1.5);
   silent();
   start();
   must(
     seen.size >= 2 && seen.size <= most,
-    `${seen.size} drawings in 4 seconds, not one for each value`,
+    `${seen.size} drawings in ${seconds.toFixed(1)} seconds, at most ${most}`,
   );
   must((await tile('Silent queue')).includes('no value yet'), 'a value that never came');
   await page.waitForTimeout(4000);

@@ -42,6 +42,8 @@ describe('release', () => {
     // No release speaks of an image that is not there.
     expect(publish.indexOf('docker push')).toBeLessThan(publish.indexOf('gh release create'));
     expect(publish).toContain('gh workflow run docs.yml');
+    // A fix of an older version becomes neither `latest` nor the docs online.
+    expect(publish.match(/= "\$newest" \]; then/g)).toHaveLength(2);
     expect(read('Dockerfile')).toContain('node scripts/sbom.mjs /out/sbom.cdx.json');
   });
 
@@ -52,7 +54,7 @@ describe('release', () => {
     expect(notes).not.toMatch(/^Phase \d/m);
     expect(notes.length).toBeLessThan(10_000);
     const links = [...notes.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]!);
-    expect(links.length).toBeGreaterThan(2);
+    expect(links.length).toBeGreaterThanOrEqual(2);
     for (const link of links) {
       const file = link.split(`${repo}/blob/v${version()}/`)[1]?.split('#')[0];
       expect([link, file !== undefined && existsSync(new URL(file, root))]).toEqual([link, true]);

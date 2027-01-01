@@ -19,9 +19,9 @@ jobs:
     env:
       SPECDESK_TEST_DATABASE_URL: postgres://postgres:specdesk@localhost:5432/specdesk
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -30,9 +30,9 @@ jobs:
   any-specs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -44,9 +44,9 @@ jobs:
   breaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -54,9 +54,9 @@ jobs:
   ui-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -76,15 +76,15 @@ jobs:
       # Every screen with axe, and the daily path by keyboard only (faz-27/04).
       - run: node scripts/ui-access.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-access, path: access-out/, if-no-files-found: ignore }
       - run: node scripts/ui-second-step.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-second-step, path: second-step-out/, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ui-smoke-screenshots
@@ -96,9 +96,9 @@ jobs:
   ui-visual:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -107,66 +107,66 @@ jobs:
       - run: node scripts/ui-visual.mjs
       - run: cat visual-out/summary.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-visual, path: visual-out/, if-no-files-found: ignore }
       - run: node scripts/ui-phone.mjs
         if: always()
       - run: cat phone-out/summary.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-phone, path: phone-out/, if-no-files-found: ignore }
       - run: node scripts/ui-offline.mjs
         if: always()
       - run: node scripts/ui-form.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-form, path: form-out/, if-no-files-found: ignore }
       - run: node scripts/ui-amend.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-amend, path: amend-out/, if-no-files-found: ignore }
       - run: node scripts/ui-cells.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-cells, path: cells-out/, if-no-files-found: ignore }
       - run: node scripts/ui-cards.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-cards, path: cards-out/, if-no-files-found: ignore }
       - run: node scripts/ui-pictures.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-pictures, path: pictures-out/, if-no-files-found: ignore }
       - run: node scripts/ui-signals.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-signals, path: signals-out/, if-no-files-found: ignore }
       - run: node scripts/ui-workshop.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-workshop, path: workshop-out/, if-no-files-found: ignore }
       - run: node scripts/ui-codes.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-codes, path: codes-out/, if-no-files-found: ignore }
       - run: node scripts/ui-approvals.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-approvals, path: approvals-out/, if-no-files-found: ignore }
       - run: node scripts/ui-zone.mjs
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ui-zone, path: zone-out/, if-no-files-found: ignore }
   bench:
@@ -184,9 +184,9 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:specdesk@localhost:5432/specdesk
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
@@ -200,7 +200,7 @@ jobs:
         if: always()
       - run: cat bench-out/*.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: bench, path: bench-out/, if-no-files-found: ignore }
       # Many users at once (faz-21/04c): a report, it does not fail the run yet.
@@ -221,9 +221,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: docker compose build
@@ -232,6 +232,6 @@ jobs:
       - run: scripts/e2e-integrations.sh
       - run: scripts/e2e-replicas.sh
       - run: scripts/e2e-services.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: e2e-screenshots, path: e2e-out/, if-no-files-found: ignore }

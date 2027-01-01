@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — 2027-01-01
+
+A security fix for apps where a role is limited to some records, and mended imports. Please upgrade when a role of your app has `where` or
+`only: own` and somebody has two roles.
 
 - **Security, also in 0.3.0:** a role counts on the records its `where` or `only: own` covers, in transitions, approvals, stand-ins and
   corrections too. Before, an approver of one project could approve in another that they saw as its editor (`PE001` now).
@@ -13,6 +16,12 @@
 - **Changed:** a rule that asks the records of its own object is refused (`SD047`) where the role may create or update them: a row of
   their own would let people in anywhere.
 - `SD047` says how far a path may go, and no longer suggests the very name it refuses.
+
+### Upgrading from 0.3.0
+
+1. Run `specdesk check` with the new version: a `where` over rows is refused when its role may not read a field on the way (`SD048`).
+2. Look who has two roles with different records: a step they ran with the role for other records is closed to them now.
+3. Follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables stay at schema 42, so 0.3.0 still runs on the database afterwards.
 
 ## 0.3.0 — 2027-01-01
 

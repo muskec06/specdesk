@@ -358,8 +358,8 @@ imports from `node_modules` is not.
 
 The platform tables carry a version in `sd_core.meta` (the list is in `CHANGELOG.md`). A newer
 specdesk upgrades an older database; an older specdesk refuses a newer database (`PL010`) and
-changes nothing. Downgrades are not supported: go back by restoring a backup made by the older
-release.
+changes nothing. The way back is then a backup made by the older release. Versions with the same platform schema, such as 0.3.0 and
+0.3.1, run on each other's database.
 
 Upgrading from 0.1.0 is checked before each release: the 0.1.0 compose example, with data,
 started again by the new release's quick start keeps its data and sign-ins

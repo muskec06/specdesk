@@ -11,7 +11,7 @@ How a specdesk version is released (faz-14/05). The release workflow
 | 2 | Image registry | GHCR, `ghcr.io/muskec06/specdesk` | `publish` in the release workflow |
 | 3 | npm packages | none, the tarball only | packages are `private: true` |
 | 4 | Docs hosting | GitHub Pages | `.github/workflows/docs.yml`, started by the release |
-| 5 | Version | `v0.3.0` | the tag, which waits for the maintainer's word |
+| 5 | Version | `v0.3.0`, out since 2027-01-01 | the tag; each further one waits for the maintainer's word |
 
 Once, by the owner of the repository on GitHub (no workflow may do it):
 
@@ -49,6 +49,26 @@ an answer whether public forms get a captcha (an outside service).
    schema changes before the tag.
 7. Afterwards: versions stay as released until the next release is prepared; open a new
    CHANGELOG section then.
+
+## A small release (0.3.1, 0.3.2, ...)
+
+For what is broken, on the day it is mended. It is made from main by the steps above, and these points:
+
+- What may go in: a fix with a test that failed before it, and additions that no existing app notices. The platform schema stays, so that
+  the version before still runs on the database.
+- What waits for the next 0.x: a platform schema, another meaning of something in a spec, anything a person has to do by hand. The
+  exception is a hole in what people may see or do: it is closed at once, and **Upgrading from ...** says who notices it.
+- `CHANGELOG.md` gets a section with its date, two sentences on who should upgrade, and that heading. The version changes in
+  `packages/*/package.json`, the Dockerfile, docs/site/install.md and `packages/cli/src/index.test.ts`.
+- Step 6 is not needed while the platform schema stays.
+- A security fix is in the open with its first push to main: make the release the same day.
+
+### The way back
+
+When a small release turns out bad, start the image (or the tarball) of the version before on the same database: nothing has to be restored.
+Tried with PostgreSQL: a record written by 0.3.0, then one by 0.3.1, and 0.3.0 again read both and wrote a third. Then mend it in the next small release;
+a tag is never moved, as somebody may have it already. Across a platform schema only the backup leads back (`PL010`,
+[Upgrading](site/deploy.md#upgrading)).
 
 ## Run the release checks locally
 

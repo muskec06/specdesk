@@ -15,7 +15,7 @@ docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app 
 
 `admin init` prints a generated password once. Open <http://localhost:8080> and sign in.
 
-`git checkout v0.3.0` before the second line takes that release; without it you get the newest state of the work.
+`git checkout v0.3.1` before the second line takes that release; without it you get the newest state of the work.
 
 To serve your own app, mount its folder at `/app` instead of `examples/purchasing`
 and set `DATABASE_URL`. The [deployment guide](deploy.md#settings) lists every setting.
@@ -26,7 +26,7 @@ Each release has its image, for `linux/amd64`. This serves the app in the folder
 
 ```bash
 docker volume create specdesk
-alias sd='docker run --rm -v "$PWD/library:/app:ro" -v specdesk:/data -p 8080:8080 ghcr.io/muskec06/specdesk:0.3.0'
+alias sd='docker run --rm -v "$PWD/library:/app:ro" -v specdesk:/data -p 8080:8080 ghcr.io/muskec06/specdesk:0.3.1'
 sd admin init /app --email you@example.com --pglite /data/db
 sd serve /app --migrate --pglite /data/db
 ```
