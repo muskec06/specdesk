@@ -26,3 +26,10 @@
 - Run: `npx vitest run --project node packages/core/src/data/roles-here.test.ts`
 - Decision: D-409.
 - Open: it is in 0.3.0 too, so 0.3.1 (47/02) should go out soon; `read` and `write` of a field do not look at the record.
+
+### 02-quick-to-mend — done (ec65cd5)
+- What exists: "A small release" and "The way back" in docs/RELEASE.md, 0.3.1 in CHANGELOG.md and the packages, workflows on actions for Node 24, `latest` and the docs online only for the highest tag.
+- For the next step: nothing; the tag `v0.3.1` is the user's.
+- Run: `node scripts/release-notes.mjs 0.3.1 https://github.com/muskec06/specdesk --dated`
+- Decision: D-410.
+- Open: `publish` with the new actions runs for the first time with that tag; when it fails, mend it on main and run the job again or release 0.3.2.

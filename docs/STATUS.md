@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02c-narrowed-picks (03a waits for the user)
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03a-the-work (waits for the user: which work, who takes part, where it runs)
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-47-ara.md](reports/2027-01-01-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -69,13 +69,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-side-by-side](steps/faz-47/01b-side-by-side.md) | done | 8ded81b |
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | done | ec65cd5 |
 | [02b-lines-in-one-go](steps/faz-47/02b-lines-in-one-go.md) | done | 99b3c53 |
-| [02c-narrowed-picks](steps/faz-47/02c-narrowed-picks.md) | pending | |
+| [02c-narrowed-picks](steps/faz-47/02c-narrowed-picks.md) | done | 82b5e5a |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02c-narrowed-picks — done (82b5e5a)
+- What exists: `filter: "project={project}"` with `project` fetched: core record-links.ts (`withCopies`, `narrowedByCopy` in `checkLinks`), ui model/fetched.ts (`refValue`, `linkedValue`) and app/narrowed-picker.tsx; `VW025` (`unseenParts` in packages/spec/src/load.ts) warns of parts no form shows; sample data picks again when nothing fits
+- For next step: 03a needs the user; the comparison app outside the repo runs with both
+- Run: npx vitest run packages/core/src/data/narrowed.test.ts packages/ui/src/app/narrowed-picker.test.tsx
+- Decision: D-412
+- Open: another project at the request does not ask its lines again; a `checks` rule does
 
 ### 02b-lines-in-one-go — done (99b3c53)
 - What exists: packages/core/src/data/parts.ts (`createPartSaves`: `insert`/`update` with rows, all or none, errors at `line[2].text`); `_parts` in POST and PATCH (route-parts.ts `splitParts`, at most 500 rows) and in OpenAPI; ui model/part-rows.ts (`withParts`: a `related` with `belongs` is a table field `_<object>`; `loadParts`, `partChanges`, `partIssues`), model/paste.ts, keys and paste in app/table-editor.tsx
@@ -91,13 +98,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/rollup.test.ts`
 - Decision: none; the two gaps met in every document became steps 02b and 02c, the rest wishes.
 - Open: the app of the comparison stays outside the repository; its last 3 figures were not tried with a hook.
-
-### 02-quick-to-mend — done (ec65cd5)
-- What exists: "A small release" and "The way back" in docs/RELEASE.md, 0.3.1 in CHANGELOG.md and the packages, workflows on actions for Node 24, `latest` and the docs online only for the highest tag.
-- For the next step: nothing; the tag `v0.3.1` is the user's.
-- Run: `node scripts/release-notes.mjs 0.3.1 https://github.com/muskec06/specdesk --dated`
-- Decision: D-410.
-- Open: `publish` with the new actions runs for the first time with that tag; when it fails, mend it on main and run the job again or release 0.3.2.
 
 ## Tried and dropped
 - (none)
