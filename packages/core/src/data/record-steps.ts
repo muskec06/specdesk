@@ -78,6 +78,7 @@ export function createSteps(
     ref,
     rowScope,
     shownTo,
+    wholeRows,
     fieldIssues,
     checkId,
     amends,
@@ -290,17 +291,25 @@ export function createSteps(
         if (isReplaced(old)) throw await replacedError(tx, ctx, o, old['replaced_by']);
         const why = amendBlocker(o.def, old, ctx);
         if (why) throw new DataError(object, why.kind === 'role' ? 'PE001' : 'DA017', why.message);
+        const rows = wholeRows(ctx, o.def, keyed.input, old);
+        // The ids said which rows they are; the correction has rows of its own.
+        for (const f of o.def.fields)
+          if (f.type === 'table' && Array.isArray(rows.input[f.name]))
+            rows.input[f.name] = (rows.input[f.name] as unknown[]).map((r) =>
+              typeof r === 'object' && r !== null ? { ...r, id: undefined } : r,
+            );
         const checked = validateRecord(
           o.def,
-          { ...amendValues(o.def, old), ...keyed.input },
+          { ...amendValues(o.def, old), ...rows.input },
           'insert',
           aopts.now ? { now: aopts.now } : {},
         );
         const keyTargets = new Set(keyed.issues.map((i) => i.target));
         checked.issues = [
-          ...checked.issues.filter((i) => !keyTargets.has(i.target)),
+          ...checked.issues.filter((i) => !keyTargets.has(i.target) && !rows.kept.has(i.target)),
           ...keyed.issues,
           ...denied,
+          ...rows.issues,
         ];
         checked.values[o.def.workflow!.field] = o.def.workflow!.initial;
         const next = uuidv7();

@@ -42,6 +42,16 @@ function refsOf(text: string | undefined, of?: string): string[] {
   }
 }
 
+/** What an expression of a record reads: `total`, and `lines.cost` of its tables. */
+function pathsOf(text: string | undefined): string[] {
+  if (text === undefined) return [];
+  try {
+    return [...new Set(exprRefs(parseExpr(text)))];
+  } catch {
+    return [];
+  }
+}
+
 export function checkFieldRules(
   objects: readonly ParsedObject[],
   appRoles: readonly string[] | undefined,
@@ -74,6 +84,65 @@ export function checkFieldRules(
     /** Roles that see `shown` (in records of `o`, or in the answer to their own save) but not `source`. */
     const leaks = (shown: ParsedField, source: ParsedField | undefined) =>
       roles.filter((r) => sees(r) && reads(shown, r) && !reads(source, r));
+    /** The same for a column of a table: it is seen by who reads the table and the column. */
+    const leaksIn = (table: ParsedField, x: ParsedField, source: ParsedField | undefined) =>
+      leaks(table, source).filter((r) => x === table || reads(x, r));
+    /** A field, or a column by `table.column`. */
+    const part = (path: string) => {
+      const [first, column] = path.split('.');
+      const f = field.get(first!);
+      return (column && f?.children.find((c) => c.name === column)) || f;
+    };
+    /** What a column of a table for some roles must hold to. */
+    const columnRules = (table: ParsedField, c: ParsedField) => {
+      const rule = ruleOf(c);
+      const d = c.def as {
+        computed?: string;
+        fetch?: string;
+        readonly?: boolean;
+        required?: boolean;
+        default?: unknown;
+      };
+      if (rule.write && (d.readonly || d.computed !== undefined))
+        bad(
+          c,
+          ['write'],
+          `nobody writes '${c.name}': it is ${d.readonly ? 'readonly' : 'computed'}`,
+          'remove write, or readonly/computed',
+        );
+      const blind = (rule.write ?? []).filter((r) => rule.read && !rule.read.includes(r));
+      if (blind.length)
+        bad(c, ['write'], `${blind.join(', ')} cannot read '${c.name}'`, 'add the role to read');
+      const text = d.computed ?? workedText(c);
+      for (const ref of refsOf(text)) {
+        const who = leaksIn(
+          table,
+          c,
+          table.children.find((x) => x.name === ref),
+        );
+        if (who.length)
+          bad(
+            c,
+            [d.computed === undefined ? 'default' : 'computed'],
+            `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
+            `give '${c.name}' the same read roles`,
+          );
+      }
+      if (!d.required || d.default !== undefined || d.fetch || d.readonly || d.computed) return;
+      const who = roles.filter(
+        (r) =>
+          (does(r, 'create') || does(r, 'update')) &&
+          mayWriteField(ruleOf(table), [r]) &&
+          !mayWriteField(rule, [r]),
+      );
+      if (who.length)
+        bad(
+          c,
+          [rule.write ? 'write' : 'read'],
+          `${who.join(', ')} may add rows to '${table.name}' but not fill the required '${c.name}'`,
+          'give it a default, or let the role write it',
+        );
+    };
     const sees = (r: string) => (['read', 'create', 'update'] as const).some((x) => does(r, x));
 
     for (const f of o.fields) {
@@ -85,9 +154,13 @@ export function checkFieldRules(
               hint: didYouMean(r, roles) ?? `roles: ${roles.join(', ')}`,
             });
         for (const c of f.children)
-          if (ruleOf(c)[k])
-            bad(c, [k], `'${c.name}' is in a table`, `put ${k} on the table field '${f.name}'`);
+          for (const [i, r] of (ruleOf(c)[k] ?? []).entries())
+            if (!roles.includes(r))
+              (c.src ?? o.src).diag('SD036', [...c.path, k, i], `role '${r}' is not declared`, {
+                hint: didYouMean(r, roles) ?? `roles: ${roles.join(', ')}`,
+              });
       }
+      for (const c of f.children) columnRules(f, c);
       const d = f.def as { computed?: string; fetch?: string; readonly?: boolean } & Rule;
       if (d.write && (d.readonly || d.computed !== undefined))
         bad(
@@ -101,8 +174,8 @@ export function checkFieldRules(
         bad(f, ['write'], `${blind.join(', ')} cannot read '${f.name}'`, 'add the role to read');
 
       // Copies: computed and fetched values.
-      for (const ref of refsOf(d.computed ?? workedText(f))) {
-        const who = leaks(f, field.get(ref));
+      for (const ref of pathsOf(d.computed ?? workedText(f))) {
+        const who = leaks(f, part(ref));
         if (who.length)
           bad(
             f,
@@ -115,7 +188,7 @@ export function checkFieldRules(
       for (const c of f.children) {
         const { computed } = c.def as { computed?: string };
         for (const ref of refsOf(computed ?? workedText(c), o.def.object)) {
-          const who = leaks(f, field.get(ref));
+          const who = leaksIn(f, c, field.get(ref));
           if (who.length)
             bad(
               c,
@@ -151,7 +224,7 @@ export function checkFieldRules(
         const xd = x.def as { type: string; to?: string; filter?: string; fetch?: string };
         if (xd.fetch !== undefined) {
           const { hops, field: from } = walkFields(xd.fetch, at(siblings(x)));
-          const who = leaks(f, from);
+          const who = leaksIn(f, x, from);
           if (who.length)
             bad(
               x,
@@ -164,7 +237,7 @@ export function checkFieldRules(
             for (const [i, hop] of hops.entries()) {
               const own = hops[i - 1]?.to;
               const link = at(siblings(x))(own).find((y) => y.name === hop.name);
-              const blind = leaks(f, link);
+              const blind = leaksIn(f, x, link);
               if (!blind.length) continue;
               bad(
                 x,
@@ -183,8 +256,8 @@ export function checkFieldRules(
               t.key === undefined ? undefined : target?.fields.find((y) => y.name === t.field),
             ),
             ...filterRefs(xd.filter).map((n) =>
-              siblings(x).some((y) => y !== x && y.name === n && f.children.includes(y))
-                ? undefined
+              f.children.includes(x)
+                ? (f.children.find((y) => y !== x && y.name === n) ?? field.get(n))
                 : field.get(n),
             ),
           ];
@@ -192,6 +265,7 @@ export function checkFieldRules(
             (r) =>
               (does(r, 'create') || does(r, 'update')) &&
               mayWriteField(ruleOf(f), [r]) &&
+              mayWriteField(ruleOf(x), [r]) &&
               needs.some((y) => !reads(y, r)),
           );
           if (who.length)
@@ -255,11 +329,13 @@ export function checkFieldRules(
       const at = ['workflow', 'transitions', name];
       const runs = t.roles ?? roles.filter((r) => does(r, 'update'));
       for (const [k, list] of [
-        ['if', refsOf(t.if)],
+        ['if', pathsOf(t.if)],
         ['require', t.require ?? []],
       ] as const)
         for (const n of list) {
-          const who = runs.filter((r) => !reads(field.get(n), r));
+          const who = runs.filter(
+            (r) => !reads(part(n), r) || !reads(field.get(n.split('.')[0]!), r),
+          );
           if (who.length)
             o.src.diag('SD048', [...at, k], `${who.join(', ')} cannot read '${n}'`, {
               hint: 'whoever runs the transition must see what it needs',

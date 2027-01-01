@@ -7,8 +7,8 @@ import {
   access,
   amendBlocker,
   amendValues,
-  hiddenFields,
-  mayWriteField,
+  deniedIn,
+  seesLess,
   modelFor,
   type ObjectDef,
   type SpecModel,
@@ -225,7 +225,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       const id = r.record_id ?? (r.operation === 'insert' ? r.result_id : null);
       const doc = id ? await readableRecord(tx, model, ctx, def, id) : undefined;
       if (!ownValues(r.operation))
-        if (hiddenFields(def, ctx.roles).some((f) => Object.hasOwn(r.values, f))) return false;
+        if (deniedIn(def, ctx.roles, r.values) !== undefined) return false;
       if (ctx.userId && r.p_id === ctx.userId) return true;
       // The proposed values are not (yet) rows of someone with limited rows (D-195).
       if (doc) return await seesHistory(tx, def, ctx, doc);
@@ -249,8 +249,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
   async function mayDecide(tx: Db, ctx: Ctx, def: ObjectDef, r: Row): Promise<boolean> {
     if (ctx.agent) return false;
     if (!ownValues(r.operation))
-      for (const f of def.fields)
-        if (Object.hasOwn(r.values, f.name) && !mayWriteField(f, ctx.roles)) return false;
+      if (deniedIn(def, ctx.roles, r.values, 'write') !== undefined) return false;
     if (r.operation === 'insert')
       return withinLimits(ctx, def.name, 'create')
         ? covers(tx, def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
@@ -327,7 +326,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       let values = input.values ?? {};
       if (typeof values !== 'object' || Array.isArray(values) || values === null)
         throw bad('values', 'values must be an object of field values');
-      const unseen = hiddenFields(def, ctx.roles).find((f) => Object.hasOwn(values, f));
+      const unseen = deniedIn(def, ctx.roles, values);
       if (unseen !== undefined && !ownValues(op))
         throw new DataError(`${def.name}.${unseen}`, 'DA002', `unknown field '${unseen}'`);
       let transition: string | null = null;
@@ -378,7 +377,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             throw bad('values.body', `a comment needs body of 1–${COMMENT_MAX} characters`);
         }
         version = Number.isInteger(input.version) ? input.version! : (doc['version'] as number);
-        record = hiddenFields(def, ctx.roles).length
+        record = seesLess(def, ctx.roles)
           ? await readableRecord(db, model, { tenantId: ctx.tenantId }, def, input.id)
           : doc;
       }

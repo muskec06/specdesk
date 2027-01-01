@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, seesLess, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
@@ -149,7 +149,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
 
   /** Whether the caller may delete this record; `where` rules may name fields they cannot read. */
   async function mayDelete(ctx: Ctx, def: ObjectDef, id: string, doc: Record<string, unknown>) {
-    const full = hiddenFields(def, ctx.roles).length
+    const full = seesLess(def, ctx.roles)
       ? await readable(db, { tenantId: ctx.tenantId }, def, id)
       : doc;
     return covers(db, def, access(def, ctx.roles, 'delete'), full, { userId: ctx.userId });

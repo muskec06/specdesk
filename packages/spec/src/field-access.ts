@@ -38,6 +38,44 @@ export function hiddenFields(def: ObjectDef, roles: Roles): string[] {
   return def.fields.filter((f) => !mayReadField(f, roles)).map((f) => f.name);
 }
 
+/** Columns of tables they may read that `roles` may not (faz-44/03), by the table. */
+export function hiddenColumns(def: ObjectDef, roles: Roles): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  if (!roles) return out;
+  for (const t of def.fields) {
+    const gone = (t.fields ?? []).filter((c) => !mayReadField(c, roles)).map((c) => c.name);
+    if (gone.length && mayReadField(t, roles)) out.set(t.name, new Set(gone));
+  }
+  return out;
+}
+
+/** Whether `roles` see less of a record than is there. */
+export const seesLess = (def: ObjectDef, roles: Roles): boolean =>
+  hiddenFields(def, roles).length > 0 || hiddenColumns(def, roles).size > 0;
+
+/** The first field or column of `values` that `roles` may not read or, for `write`, not set. */
+export function deniedIn(
+  def: ObjectDef,
+  roles: Roles,
+  values: Readonly<Record<string, unknown>>,
+  what: 'read' | 'write' = 'read',
+): string | undefined {
+  const may = what === 'read' ? mayReadField : mayWriteField;
+  for (const f of def.fields) {
+    if (!Object.hasOwn(values, f.name)) continue;
+    if (!may(f, roles)) return f.name;
+    const rows = values[f.name];
+    if (!Array.isArray(rows)) continue;
+    const c = f.fields?.find(
+      (x) =>
+        !may(x, roles) &&
+        rows.some((r: unknown) => typeof r === 'object' && r !== null && Object.hasOwn(r, x.name)),
+    );
+    if (c) return `${f.name}.${c.name}`;
+  }
+  return undefined;
+}
+
 const cache = new WeakMap<SpecModel, Map<string, SpecModel>>();
 
 /**
@@ -49,7 +87,7 @@ const cache = new WeakMap<SpecModel, Map<string, SpecModel>>();
  */
 export function modelFor(model: SpecModel, roles: Roles): SpecModel {
   const limited =
-    model.objects.some((o) => o.fields.some((f) => f.read || f.write)) ||
+    model.objects.some((o) => ruled(o)) ||
     model.pages?.some((p) => p.roles) ||
     model.menu?.some((g) => g.roles) ||
     model.app.signals?.length ||
@@ -68,6 +106,10 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
   return out;
 }
 
+/** Whether a field or a column of the object is for some roles only. */
+const ruled = (o: ObjectDef): boolean =>
+  o.fields.some((f) => f.read ?? f.write ?? f.fields?.some((c) => c.read ?? c.write));
+
 function strip(model: SpecModel, roles: readonly string[]): SpecModel {
   const gone = new Map(model.objects.map((o) => [o.name, new Set(hiddenFields(o, roles))]));
   const names = (object: string) => {
@@ -80,6 +122,12 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       const f = rest.length
         ? model.objects.find((o) => o.name === object)?.fields.find((x) => x.name === first)
         : undefined;
+      if (f?.type === 'table') {
+        const c = f.fields?.find((x) => x.name === rest[0]);
+        if (!c) return false;
+        if (!mayReadField(c, roles)) return true;
+        return rest.length > 1 && c.to !== undefined && names(c.to).no(rest.slice(1).join('.'));
+      }
       return f?.type === 'link' && f.to !== undefined && names(f.to).no(rest.join('.'));
     };
     const noFilter = (filter: string | undefined) =>
@@ -211,7 +259,10 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
           sections: v.sections
             .map((s) => ({ ...s, fields: n.keep(s.fields) }))
             .filter((s) => s.fields.length),
-          tables: v.tables.filter((t) => !n.no(t.field)),
+          tables: v.tables
+            .filter((t) => !n.no(t.field))
+            .map((t) => ({ ...t, columns: t.columns.filter((c) => !n.no(`${t.field}.${c}`)) }))
+            .filter((t) => t.columns.length),
           totals: n.keep(v.totals),
         };
       case 'form': {
@@ -309,7 +360,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     ...model,
     objects: model.objects.map((o) => {
       const n = names(o.name);
-      if (o.fields.every((f) => !f.read && !f.write)) return o;
+      if (!ruled(o)) return o;
       // Reminders and emails are the server's business, and name fields hidden here.
       const seen = { ...o };
       delete seen.reminders;
@@ -331,7 +382,13 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         ...seen,
         fields: o.fields
           .filter((f) => !n.no(f.name))
-          .map((f) => (mayWriteField(f, roles) ? f : { ...f, readonly: true })),
+          .map((f) => {
+            const inside = f.fields
+              ?.filter((c) => mayReadField(c, roles))
+              .map((c) => (mayWriteField(c, roles) ? c : { ...c, readonly: true }));
+            const g = inside ? { ...f, fields: inside } : f;
+            return mayWriteField(f, roles) ? g : { ...g, readonly: true };
+          }),
         ...(o.search ? { search: n.keep(o.search) } : {}),
       };
     }),

@@ -37,7 +37,6 @@ describe('field permissions (SD048)', () => {
       ),
     ).toEqual([
       "3 SD036 role 'agnt' is not declared",
-      "4 SD048 'c' is in a table",
       "5 SD048 nobody writes 'd': it is readonly",
       "6 SD048 guest cannot read 'e'",
       "7 SD048 guest may create doc but not fill the required 'f'",
@@ -177,5 +176,50 @@ pages:
     expect(all.views).toEqual(model.views);
     expect(all.pages).toEqual(model.pages);
     expect(all.objects).toEqual(model.objects);
+  });
+});
+
+describe('columns of a table (faz-44/03)', () => {
+  it('are refused where the value would show another way', () => {
+    expect(
+      problems(
+        `  hours: { type: decimal, computed: sum(lines.hours) }
+  total: { type: decimal, computed: sum(lines.cost) }
+  lines:
+    type: table
+    fields:
+      hours: { type: decimal }
+      wage: { type: decimal, read: [agent] }
+      cost: { type: decimal, computed: hours * wage }
+      must: { type: text, required: true, write: [agent] }
+      b: { type: text, read: [agent], write: [guest] }
+      z: { type: text, computed: "'x'", write: [agnt] }
+`,
+      ),
+    ).toEqual([
+      "10 SD048 shows 'wage' to guest, who cannot read it",
+      "11 SD048 guest may add rows to 'lines' but not fill the required 'must'",
+      "12 SD048 guest cannot read 'b'",
+      "13 SD048 nobody writes 'z': it is computed",
+      "13 SD036 role 'agnt' is not declared",
+    ]);
+    const lines = `  lines:
+    type: table
+    fields:
+      item: { type: link, to: item }
+      wage: { type: decimal, read: [agent] }
+      cost: { type: int, fetch: item.cost }
+`;
+    expect(
+      problems(`  a: { type: decimal, computed: sum(lines.wage) }
+  b: { type: decimal, computed: sum(lines.wage), read: [agent] }
+${lines}`),
+    ).toEqual([
+      "3 SD048 shows 'lines.wage' to guest, who cannot read it",
+      '10 SD048 shows item.cost to guest, who cannot read it',
+    ]);
+    expect(problems(lines.replace('fetch: item.cost', 'fetch: item.cost, read: [agent]'))).toEqual(
+      [],
+    );
   });
 });

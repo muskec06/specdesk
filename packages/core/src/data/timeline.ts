@@ -2,8 +2,10 @@
 import {
   access,
   farField,
+  hiddenColumns,
   hiddenFields,
   modelFor,
+  type Field,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
@@ -138,6 +140,35 @@ type Row = {
   proposal: TimelineProposal | string | null;
 };
 
+/** The changed rows of a table, with the columns in `inside` alone. */
+function linesOf(
+  inside: readonly Field[],
+  lines: readonly (LineChange | { more: number })[],
+): (LineChange | { more: number })[] {
+  const seen = (r: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(r).filter(([n]) => inside.some((f) => f.name === n)));
+  return lines.flatMap((l): (LineChange | { more: number })[] => {
+    if ('more' in l) return [l];
+    const { n, was, is } = l;
+    const row = { n, ...(was ? { was: seen(was) } : {}), ...(is ? { is: seen(is) } : {}) };
+    // The name of a row alone is no change.
+    const same = (k: string) => JSON.stringify(row.was![k]) === JSON.stringify(row.is![k]);
+    return was && is && Object.keys(row.is!).every(same) ? [] : [row];
+  });
+}
+
+/** Changes without the columns of tables that are not in `def`, the object as its reader sees it. */
+export function seenLines(def: ObjectDef, changes: Changes): Changes {
+  return Object.fromEntries(
+    Object.entries(changes).flatMap(([k, c]): [string, Changes[string]][] => {
+      const inside = def.fields.find((f) => f.name === k)?.fields;
+      if (!inside || !Array.isArray(c) || !Array.isArray(c[2])) return [[k, c]];
+      const rows = linesOf(inside, c[2]);
+      return c[2].length && !rows.length ? [] : [[k, [c[0], c[1], rows]]];
+    }),
+  );
+}
+
 /** Field changes a reader may see: fields of the current spec that are not hidden, and the number. */
 export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
   const shown = new Set(['record_name', ...def.fields.filter((f) => !f.hidden).map((f) => f.name)]);
@@ -150,16 +181,7 @@ export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
       out[k] = c;
       continue;
     }
-    const seen = (r: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(r).filter(([n]) => inside.some((f) => f.name === n)));
-    const rows = c[2].flatMap((l): (LineChange | { more: number })[] => {
-      if ('more' in l) return [l];
-      const { n, was, is } = l;
-      const row = { n, ...(was ? { was: seen(was) } : {}), ...(is ? { is: seen(is) } : {}) };
-      // The name of a row alone is no change.
-      const same = (k: string) => JSON.stringify(row.was![k]) === JSON.stringify(row.is![k]);
-      return was && is && Object.keys(row.is!).every(same) ? [] : [row];
-    });
+    const rows = linesOf(inside, c[2]);
     // Only what is not shown changed.
     if (c[2].length && !rows.length) continue;
     out[k] = [c[0], c[1], rows];
@@ -205,6 +227,9 @@ export function createTimeline(db: Db, model: SpecModel) {
     const newest = (at: Sql, id: Sql) =>
       sql`${before(at, id)} ORDER BY ${at} DESC, ${id} DESC LIMIT ${limit + 1}`;
     const hidden = hiddenFields(def, ctx.roles);
+    const columns = [...hiddenColumns(def, ctx.roles)].flatMap(([t, all]) =>
+      [...all].map((c) => `$."${t}"[*]."${c}"`),
+    );
     const of = (a: string) =>
       sql`${unsafeCol(a)}.tenant_id = ${ctx.tenantId} AND ${unsafeCol(a)}.app = ${app}
         AND ${unsafeCol(a)}.object = ${def.name} AND ${records(sql`${unsafeCol(a)}.record_id`)}`;
@@ -214,8 +239,12 @@ export function createTimeline(db: Db, model: SpecModel) {
       ${history ? sql`AND ${history(sql`coalesce(p.record_id, p.result_id)`)}` : sql``}
       ${
         // A proposal for a field the caller cannot read is not theirs to see (D-196).
-        hidden.length
-          ? sql`AND (p.operation IN ('comment', 'send') OR NOT jsonb_exists_any(p."values", ${hidden}::text[]))`
+        hidden.length || columns.length
+          ? sql`AND (p.operation IN ('comment', 'send') OR NOT (jsonb_exists_any(p."values", ${hidden}::text[])
+              ${join(
+                columns.map((c) => sql` OR jsonb_path_exists(p."values", ${c}::jsonpath)`),
+                '',
+              )}))`
           : sql``
       }`;
     const changes = history

@@ -4,7 +4,15 @@ import type { Db } from '../db/types.js';
 import { DataError } from './errors.js';
 import { withLinked } from './linked.js';
 
-export { hiddenFields, mayReadField, mayWriteField, modelFor } from '@specdesk/spec';
+export {
+  deniedIn,
+  hiddenColumns,
+  hiddenFields,
+  mayReadField,
+  mayWriteField,
+  modelFor,
+  seesLess,
+} from '@specdesk/spec';
 export { access, allows, can, type Access, type RowRule } from '@specdesk/spec';
 
 /** Throws PE001 when no role grants `op`; returns the row access otherwise. */

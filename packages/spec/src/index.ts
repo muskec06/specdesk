@@ -79,7 +79,15 @@ export {
 } from './far.js';
 export { copiesOver, liveCopies, type CopyGroup, type LiveCopy } from './copies.js';
 export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
-export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
+export {
+  deniedIn,
+  hiddenColumns,
+  hiddenFields,
+  mayReadField,
+  mayWriteField,
+  modelFor,
+  seesLess,
+} from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export { fits, parsePattern, patternSample, PatternError, PATTERN_TEXT_MAX } from './pattern.js';

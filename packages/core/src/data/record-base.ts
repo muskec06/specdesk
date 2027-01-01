@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What every part of the record service stands on: the tables of the spec, rights, reading one record, rows of tables, the audit entry. */
 import {
+  bareDoc,
+  deniedIn,
+  hiddenColumns,
   hiddenFields,
   mayReadField,
   mayWriteField,
   modelFor,
+  type Field,
   type ObjectDef,
   type Operation,
   type SpecModel,
@@ -51,6 +55,9 @@ export function visible(row: Row, extra: readonly string[] = []): Row {
   for (const [k, v] of Object.entries(row)) if (!HIDDEN.has(k) && !extra.includes(k)) out[k] = v;
   return out;
 }
+
+/** A column nobody gives a value for. */
+const setByApp = (c: Field): boolean => c.readonly || c.computed !== undefined;
 
 export const unseen =
   (ctx: Ctx, def: ObjectDef) =>
@@ -274,22 +281,124 @@ export function createRecordBase(
   /** Drops the fields the caller cannot read from records on their way out. */
   const shownTo = (ctx: Ctx, def: ObjectDef): (<T extends Row>(doc: T) => T) => {
     const hidden = new Set(hiddenFields(def, ctx.roles));
-    if (!hidden.size) return (doc) => doc;
+    const inside = hiddenColumns(def, ctx.roles);
+    if (!hidden.size && !inside.size) return (doc) => doc;
+    const row = (r: unknown, gone: ReadonlySet<string>) =>
+      typeof r === 'object' && r !== null && !Array.isArray(r)
+        ? Object.fromEntries(Object.entries(r).filter(([k]) => !gone.has(k)))
+        : r;
     return (doc) =>
-      Object.fromEntries(Object.entries(doc).filter(([k]) => !hidden.has(k))) as typeof doc;
+      Object.fromEntries(
+        Object.entries(doc).flatMap(([k, v]: [string, unknown]) => {
+          if (hidden.has(k)) return [];
+          const gone = inside.get(k);
+          return [[k, gone && Array.isArray(v) ? v.map((r: unknown) => row(r, gone)) : v]];
+        }),
+      ) as typeof doc;
   };
 
   /** Fields the caller may not set: unknown when they cannot read them, else DV009. */
-  const fieldIssues = (ctx: Ctx, def: ObjectDef, input: Input): FieldIssue[] =>
-    def.fields.flatMap((f): FieldIssue[] => {
+  const fieldIssues = (ctx: Ctx, def: ObjectDef, input: Input): FieldIssue[] => {
+    const gone = deniedIn(def, ctx.roles, input);
+    if (gone !== undefined)
+      throw new DataError(
+        `${def.name}.${gone}`,
+        'DA002',
+        `unknown field '${gone.split('.').at(-1)!}'`,
+      );
+    return def.fields.flatMap((f): FieldIssue[] => {
       if (!Object.hasOwn(input, f.name) || mayWriteField(f, ctx.roles)) return [];
       const target = `${def.name}.${f.name}`;
-      if (!mayReadField(f, ctx.roles))
-        throw new DataError(target, 'DA002', `unknown field '${f.name}'`);
       if (f.readonly || f.computed !== undefined) return []; // reported by the validation
       const message = `'${f.name}' can be set by ${(f.write ?? f.read)!.join(', ')} only`;
       return [{ target, code: 'DV009', message }];
     });
+  };
+
+  /** Whether the write has rows of a table with columns the caller may not read or not set. */
+  const partRows = (ctx: Ctx, def: ObjectDef, input: Input): Field[] =>
+    def.fields.filter(
+      (f) =>
+        Array.isArray(input[f.name]) &&
+        f.fields?.some((c) => !mayWriteField(c, ctx.roles) && !setByApp(c)),
+    );
+
+  /**
+   * The rows of a write with the columns the caller may not set as they are stored (faz-44/03): a
+   * row is the one with its id, else one that is the same in all the caller gave. What they gave
+   * for such a column counts only when it is what is there.
+   */
+  function wholeRows(
+    ctx: Ctx,
+    def: ObjectDef,
+    input: Input,
+    before: Doc | undefined,
+  ): { input: Input; issues: FieldIssue[]; kept: Set<string> } {
+    const out: Input = { ...input };
+    const issues: FieldIssue[] = [];
+    const kept = new Set<string>();
+    for (const f of partRows(ctx, def, input)) {
+      const closed = f.fields!.filter((c) => !mayWriteField(c, ctx.roles) && !setByApp(c));
+      const open = f.fields!.filter((c) => !closed.includes(c) && !setByApp(c));
+      // Without what a formula gave: that is worked out again.
+      const bare = before && (bareDoc(def, before)[f.name] as Row[] | undefined);
+      const left = ((before?.[f.name] as Row[] | undefined) ?? []).map((full, i) => ({
+        full,
+        bare: bare?.[i] ?? full,
+      }));
+      const take = (fits: (r: Row) => boolean) => {
+        const i = left.findIndex((x) => fits(x.full));
+        return i < 0 ? undefined : left.splice(i, 1)[0];
+      };
+      const given = (input[f.name] as unknown[]).map((r) =>
+        typeof r === 'object' && r !== null ? (r as Row) : {},
+      );
+      // Those with an id first: another row may look the same.
+      const own = given.map((r) =>
+        r['id'] === undefined ? undefined : take((x) => x['id'] === r['id']),
+      );
+      const text = (v: unknown) =>
+        v === null || v === undefined || v === ''
+          ? ''
+          : v instanceof Date
+            ? v.toISOString()
+            : String(v);
+      const alike = (c: Field, a: unknown, b: unknown) =>
+        text(a) === text(b) ||
+        (/^(int|decimal|money)$/.test(c.type) &&
+          text(a) !== '' &&
+          text(b) !== '' &&
+          Number(a) === Number(b)) ||
+        (Array.isArray(a) && JSON.stringify(a) === JSON.stringify(b));
+      out[f.name] = given.map((r, i) => {
+        const was =
+          own[i] ??
+          (r['id'] === undefined
+            ? take((x) => open.every((c) => alike(c, x[c.name], r[c.name])))
+            : undefined);
+        const row: Row = { ...r };
+        for (const c of closed) {
+          const target = `${def.name}.${f.name}[${i}].${c.name}`;
+          if (Object.hasOwn(r, c.name)) {
+            if (!alike(c, was?.full[c.name], r[c.name]))
+              issues.push({
+                target,
+                code: 'DV009',
+                message: `'${c.name}' can be set by ${(c.write ?? c.read)!.join(', ')} only`,
+              });
+            Reflect.deleteProperty(row, c.name);
+          }
+          if (!was) continue;
+          const v = was.bare[c.name] ?? null;
+          const iso = v instanceof Date ? v.toISOString() : undefined;
+          row[c.name] = iso === undefined ? v : c.type === 'date' ? iso.slice(0, 10) : iso;
+          kept.add(target);
+        }
+        return row;
+      });
+    }
+    return { input: out, issues, kept };
+  }
 
   const checkId = (object: string, id: string): void => {
     if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
@@ -397,6 +506,8 @@ export function createRecordBase(
     seenBy,
     shownTo,
     fieldIssues,
+    partRows,
+    wholeRows,
     checkId,
     split,
     writeChildren,

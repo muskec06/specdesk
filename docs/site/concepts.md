@@ -378,7 +378,23 @@ refused. List columns that show it disappear; views, reports and page blocks tha
 count by it are not offered. Without `write`, whoever reads the field may set it. Setting a field
 without the right answers DV009; the form shows it read-only and its default still applies.
 `specdesk check` refuses specs that show the value another way (SD048: a computed or fetched
-copy, the title, the record name, a notice). In a child table, put the roles on the table field.
+copy, the title, the record name, a notice). 
+
+On the table field they hold for all its rows; on a column for that column alone, so that a foreman writes hours and does not see what they cost:
+
+```yaml
+lines:
+  type: table
+  fields:
+    worker: { type: link, to: worker, required: true }
+    hours: { type: decimal, scale: 2 }
+    wage: { type: money, fetch: worker.wage, read: [office] }
+    cost: { type: money, computed: hours * wage, read: [office] }
+```
+
+When somebody saves the rows who may not set a column, it stays as it was in the rows they keep, known by the `id` of each; over the API a row without
+its `id` is the same one only when nothing else in it changed. A row they add gets the default.
+
 Hooks and webhooks see every field, and field names are not secret (the API description lists
 them).
 

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  hiddenColumns,
   hiddenFields,
   isReplaced,
   mayReadField,
   mayWriteField,
+  seesLess,
   type SpecModel,
 } from '@specdesk/spec';
 import { ident, sql } from '../db/sql.js';
@@ -30,9 +32,10 @@ import type {
   TransitionOption,
 } from './record-types.js';
 import { createValues } from './record-values.js';
+import { seenLines } from './timeline.js';
 import { changedSince, Same, same } from './same.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { validateRecord, ValidationError } from './validate.js';
+import { validateRecord, ValidationError, type FieldIssue } from './validate.js';
 
 export { physicalOf };
 export type { Ctx, Doc, Input, ListGroup, ListResult, RecordService, Totals, TransitionOption };
@@ -59,6 +62,9 @@ export function createRecordService(
     ref,
     rowScope,
     shownTo,
+    seenBy,
+    partRows,
+    wholeRows,
     fieldIssues,
     checkId,
     amends,
@@ -88,7 +94,9 @@ export function createRecordService(
       const { key } = opts;
       if (key !== undefined) checkId(object, key);
       const denied = fieldIssues(ctx, o.def, input);
-      const keyed = await resolveKeys(ctx, object, o.def, input);
+      const rows = wholeRows(ctx, o.def, input, undefined);
+      denied.push(...rows.issues);
+      const keyed = await resolveKeys(ctx, object, o.def, rows.input);
       const checked = validateRecord(o.def, keyed.input, 'insert', opts);
       // A key that did not resolve reports itself, not as a wrong id.
       const keyTargets = new Set(keyed.issues.map((i) => i.target));
@@ -161,14 +169,21 @@ export function createRecordService(
       const { version, ...rest } = patch;
       const denied = fieldIssues(ctx, o.def, rest);
       const keyed = await resolveKeys(ctx, object, o.def, rest);
-      const checked = validateRecord(o.def, keyed.input, 'update', opts);
-      // A key that did not resolve reports itself, not as a wrong id.
-      const keyTargets = new Set(keyed.issues.map((i) => i.target));
-      checked.issues = [
-        ...checked.issues.filter((i) => !keyTargets.has(i.target)),
-        ...keyed.issues,
-        ...denied,
-      ];
+      const check = (input: Input, more: FieldIssue[], kept?: ReadonlySet<string>) => {
+        const checked = validateRecord(o.def, input, 'update', opts);
+        // A key that did not resolve reports itself, not as a wrong id.
+        const keyTargets = new Set(keyed.issues.map((i) => i.target));
+        checked.issues = [
+          // What they cannot set is there already, and not theirs to mend.
+          ...checked.issues.filter((i) => !keyTargets.has(i.target) && !kept?.has(i.target)),
+          ...keyed.issues,
+          ...denied,
+          ...more,
+        ];
+        return checked;
+      };
+      const parts = partRows(ctx, o.def, keyed.input).length > 0;
+      const whole = parts ? undefined : check(keyed.input, []);
       return db.transaction(async (tx) => {
         // Waits for whoever is saving the record, then writes over what they saved.
         // No stronger lock: saves that only link to the record go on (they would deadlock).
@@ -182,6 +197,8 @@ export function createRecordService(
         if (before && isReplaced(before))
           throw await replacedError(tx, ctx, o, before['replaced_by']);
         if (before && !opts.unlock) refuseLocked(ctx, o, before);
+        const rows = whole ? undefined : wholeRows(ctx, o.def, keyed.input, before);
+        const checked = whole ?? check(rows!.input, rows!.issues, rows!.kept);
         await checkLinks(tx, ctx, o.def, checked, before, opts.now);
         const doc = await save(
           tx,
@@ -273,13 +290,13 @@ export function createRecordService(
       };
       const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
       if (await seesHistory(db, o.def, ctx, row)) {
-        const hidden = hiddenFields(o.def, ctx.roles);
-        if (!hidden.length) return named(all);
+        if (!seesLess(o.def, ctx.roles)) return named(all);
+        const seen = seenBy(ctx, o.def);
         const shown = shownTo(ctx, o.def);
         // A change of hidden fields only is not shown at all.
         return named(
           all
-            .map((e) => ({ ...e, changes: shown(e.changes) }))
+            .map((e) => ({ ...e, changes: seenLines(seen, shown(e.changes)) }))
             .filter(
               (e, i) => Object.keys(e.changes).length || !Object.keys(all[i]!.changes).length,
             ),
@@ -305,6 +322,7 @@ export function createRecordService(
       const table = o.children.get(field);
       if (!table || hiddenFields(o.def, ctx.roles).includes(field))
         throw new DataError(`${object}.${field}`, 'DA005', `'${field}' is not a table field`);
+      const gone = [...(hiddenColumns(o.def, ctx.roles).get(field) ?? [])];
       const out = new Map<string, Row[]>();
       const own = await service.readable(ctx, object, ids);
       if (!own.size) return out;
@@ -314,8 +332,8 @@ export function createRecordService(
       )) {
         const of = r['parent_id'] as string;
         const rows = out.get(of);
-        if (rows) rows.push(visible(r));
-        else out.set(of, [visible(r)]);
+        if (rows) rows.push(visible(r, gone));
+        else out.set(of, [visible(r, gone)]);
       }
       return out;
     },

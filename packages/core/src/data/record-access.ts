@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Record access checks shared by comments and assignments (faz-15). */
-import { access, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, seesLess, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { publishLive, rowOf } from '../live/live.js';
@@ -103,7 +103,7 @@ export async function announce(
   action: string,
 ): Promise<void> {
   // `where` rules of other readers may name fields this caller cannot read.
-  const full = hiddenFields(def, ctx.roles).length
+  const full = seesLess(def, ctx.roles)
     ? await readableRecord(tx, model, { tenantId: ctx.tenantId }, def, id)
     : doc;
   await publishLive(tx, {

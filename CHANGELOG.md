@@ -40,6 +40,9 @@ Phase 44 (work under way):
 - Records under way come in as they are: an admin imports a file with the state and the fields that steps fill in (`data import --under-way`, a box in the
   import dialog). No step runs; what every step into a state requires has to be there. `--from-db` brings such fields too.
 
+- `read` and `write` roles on a column of a table: a foreman writes hours and does not see what they cost. Such a column is missing from records, forms, prints,
+  exports, history, reports and proposals, and keeps its values when somebody saves the rows who does not see it. `check` refuses what would show it another way.
+
 Phase 43 (moving in and moving on):
 
 - Hooks and jobs run a step of a workflow: `ctx.records.transition('lease', id, 'start')`, with its conditions, hook, notices and emails.

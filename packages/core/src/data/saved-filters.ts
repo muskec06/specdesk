@@ -2,6 +2,7 @@
 import {
   can,
   filterTerms,
+  hiddenColumns,
   hiddenFields,
   modelFor,
   nearOrFar,
@@ -224,7 +225,12 @@ export function createSavedFilters(db: Db, model: SpecModel) {
         ORDER BY lower(f.name), f.id`);
       // A shared filter on a field the caller cannot read would only fail (D-196).
       const def = model.objects.find((o) => o.name === object)!;
-      const hidden = new Set(hiddenFields(def, ctx.roles));
+      const hidden = new Set([
+        ...hiddenFields(def, ctx.roles),
+        ...[...hiddenColumns(def, ctx.roles)].flatMap(([t, all]) =>
+          [...all].map((c) => `${t}.${c}`),
+        ),
+      ]);
       const works = (r: Row) =>
         !filterTerms(r.query).some((t) =>
           t.key === undefined
