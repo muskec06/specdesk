@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-quick-to-mend first (0.3.1 carries a security fix), then 01b-side-by-side; 03a waits for the user
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 01b-side-by-side (the tag `v0.3.1` and 03a wait for the user)
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-46-faz-sonu.md](reports/2027-01-01-faz-46-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -67,13 +67,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-a-role-where-it-holds](steps/faz-47/01a-a-role-where-it-holds.md) | done | fa3ed86 |
 | [01b-side-by-side](steps/faz-47/01b-side-by-side.md) | pending | |
-| [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | pending | |
+| [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | done | ec65cd5 |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-quick-to-mend — done (ec65cd5)
+- What exists: "A small release" and "The way back" in docs/RELEASE.md, 0.3.1 in CHANGELOG.md and the packages, workflows on actions for Node 24, `latest` and the docs online only for the highest tag.
+- For the next step: nothing; the tag `v0.3.1` is the user's.
+- Run: `node scripts/release-notes.mjs 0.3.1 https://github.com/muskec06/specdesk --dated`
+- Decision: D-410.
+- Open: `publish` with the new actions runs for the first time with that tag; when it fails, mend it on main and run the job again or release 0.3.2.
 
 ### 01a-a-role-where-it-holds — done (fa3ed86)
 - What exists: `rolesOn` (spec/src/permissions.ts), `rolesHere`, `Actor.linked` and `assumeLinked` (transitions.ts), `onRecord` (core/src/data/record-steps.ts), `elsewhere` of a form (ui/src/model/form-view.ts).
@@ -88,12 +95,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/data/import-differs.test.ts`
 - Decision: D-408. No acceptance run: D-407 puts the pilot in its place.
 - Open: `docs.yml` after a fix of an older version would put its docs online again.
-
-### 02-rules-from-afar — done (1699bf9)
-- What exists: `walkRule`, `ruleTooFar`, `LinkedField.via` (spec/src/linked.ts), `ruleTerms` (filter.ts); SQL and single records in core/src/data/linked.ts.
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/core/src/data/rules-from-afar.test.ts`
-- Open: the studio edits such a path as text, its pickers offer links only.
 
 ## Tried and dropped
 - (none)
