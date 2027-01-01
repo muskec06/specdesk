@@ -110,10 +110,15 @@ export function linkedCondFields(rows: FieldRow[], objects: ObjectDef[], lang: L
     );
 }
 
-/** Fields of this record a link filter can compare with: filled by hand, same kind of value. */
+/** Fields of this record a link filter can compare with: not worked out on save, same kind of value. */
 export const refFields = (rows: FieldRow[], self: string, lang: Lang): CondField[] =>
   condFields(
-    rows.filter((r) => r.name !== self && !r.settings['computed'] && !r.settings['fetch']),
+    rows.filter(
+      (r) =>
+        r.name !== self &&
+        !r.settings['computed'] &&
+        !String(r.settings['fetch'] ?? '').startsWith(`${self}.`),
+    ),
     lang,
     false,
   );

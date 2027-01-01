@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { refValue } from '../model/fetched.js';
 import { clearedLinks } from '../model/filters.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -138,7 +139,9 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
                     [f.name]: v,
                   }))
                 }
-                valueOf={(n) => vm.fields.find((x) => x.name === n)?.value}
+                valueOf={(n) =>
+                  refValue(def.fields, n, (m) => vm.fields.find((x) => x.name === m)?.value)
+                }
                 lang={lang}
               />
               {f.error ? (

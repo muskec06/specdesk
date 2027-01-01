@@ -29,6 +29,8 @@ export interface LinkPickerProps {
   target: string;
   /** The link field's filter (query language on the target, D-058). */
   filter?: string | undefined;
+  /** The filter is not known yet: nothing is offered so long. */
+  waiting?: boolean | undefined;
   value: string | null;
   /** Title of the current value. */
   text: string;
@@ -61,6 +63,7 @@ export function LinkPicker({
   id,
   target,
   filter,
+  waiting = false,
   value,
   text,
   onPick,
@@ -81,7 +84,7 @@ export function LinkPicker({
 
   const options = useQuery({
     queryKey: ['pick', target, filter, query],
-    enabled: open,
+    enabled: open && !waiting,
     queryFn: async (): Promise<Option[]> => {
       if (target === 'user') {
         const s = query.trim().toLowerCase();

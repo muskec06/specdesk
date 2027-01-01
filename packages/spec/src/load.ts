@@ -313,6 +313,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ...(app ? signalWarnings(app.src, app.def.signals) : []),
     ...clashing,
     ...views.unseen,
+    ...unseenParts(model, (name) => objects.find((o) => o.def.object === name)?.src),
     ...(languages ? checkTranslations(files, languages) : []),
     ...(languages && app ? screenLanguages(app.src, languages) : []),
     ...objects.flatMap((o) => emailLanguages(o, objectFields(objects.map(fieldsOf)), languages)),
@@ -337,6 +338,32 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ...(warnings.length ? { warnings } : {}),
     ...(allowed.length ? { allowed } : {}),
   };
+}
+
+/** VW025: parts of a record that no form of it names. */
+function unseenParts(
+  model: SpecModel,
+  sourceOf: (object: string) => SourceFile | undefined,
+): Diagnostic[] {
+  return model.objects.flatMap((o) => {
+    const link = o.fields.find((f) => f.belongs);
+    const src = sourceOf(o.name);
+    if (!link?.to || !src || !model.objects.some((x) => x.name === link.to)) return [];
+    const shown = model.views?.some(
+      (v) =>
+        v.type === 'form' && v.object === link.to && v.related?.some((r) => r.object === o.name),
+    );
+    if (shown) return [];
+    return [
+      {
+        file: src.path,
+        ...src.at(['fields', link.name, 'belongs']),
+        code: 'VW025',
+        message: `no form of '${link.to}' shows its ${o.name} records`,
+        hint: `views/${link.to}.yaml, form: related: [{ object: ${o.name}, link_field: ${link.name} }]`,
+      },
+    ];
+  });
 }
 
 /**

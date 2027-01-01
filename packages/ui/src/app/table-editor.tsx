@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { AppContext } from './context.js';
 import { useZone } from './zone.js';
 import { defaultValue, type Field } from '@specdesk/spec/browser';
+import { refValue } from '../model/fetched.js';
 import { clearedLinks } from '../model/filters.js';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
@@ -189,9 +190,15 @@ export function TableEditor({
             }))}
             onChange={(v) => set(i, c.name, v)}
             onTitle={onTitle}
-            valueOf={(name) =>
-              def.fields?.some((x) => x.name === name) ? r[name] : valueOf?.(name)
-            }
+            valueOf={(name) => {
+              const own = def.fields?.find((x) => x.name === name);
+              if (!own) return valueOf?.(name);
+              // A record that is a row copies from the one it stands on, as it is typed now.
+              const [link, ...path] = own.fetch?.split('.') ?? [];
+              if (part && path.length && !def.fields?.some((x) => x.name === link))
+                return (!own.live && r[name]) || valueOf?.(path.join('.'));
+              return refValue(def.fields ?? [], name, (n) => r[n]);
+            }}
             sign={signOf?.(c)}
             lang={lang}
           />

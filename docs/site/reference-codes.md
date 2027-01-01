@@ -91,6 +91,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW022 | draft that cannot be used | draft: [\<states of the workflow\>], or draft: { where: 'total[gt]=300' } |
 | VW023 | label that cannot be printed | paper: { width: 62, height: 29 }, or sheet: { columns: 3, rows: 8, margin: [13, 7], gap: [0, 2.5] } |
 | VW024 | view for a role that sees none of it | roles: [\<roles that may read the object\>] |
+| VW025 | no form shows the parts of a record (warning) | name them under `related` of its form view |
 
 ## WF — Workflows
 

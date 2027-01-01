@@ -8,7 +8,8 @@ import { Checkbox, Input, NativeSelect, Textarea, type InputProps } from '../com
 import { t } from '../i18n-more.js';
 import type { Lang } from '../i18n.js';
 import { Picks } from '../components/picks.js';
-import { LinkPicker } from './link-picker.js';
+import { LinkPicker, type Picked } from './link-picker.js';
+import { NarrowedPicker } from './narrowed-picker.js';
 
 export const labelClass = (required: boolean) =>
   cn('text-xs font-medium text-muted', required && "after:ml-0.5 after:content-['*']");
@@ -154,21 +155,24 @@ export function Widget({
     'aria-required': f.required || undefined,
   };
   switch (f.type) {
-    case 'link':
-      return (
-        <LinkPicker
-          {...common}
-          target={f.to ?? ''}
-          filter={f.filter && fillFilter(f.filter, valueOf ?? (() => undefined))}
-          value={typeof value === 'string' ? value : null}
-          text={text}
-          onPick={(picked) => {
-            if (picked) onTitle?.(`${f.to}:${picked.id}`, picked.title);
-            onChange(picked ? picked.id : null);
-          }}
-          lang={lang}
-        />
+    case 'link': {
+      const picker = {
+        ...common,
+        target: f.to ?? '',
+        value: typeof value === 'string' ? value : null,
+        text,
+        onPick: (picked: Picked | null) => {
+          if (picked) onTitle?.(`${f.to}:${picked.id}`, picked.title);
+          onChange(picked ? picked.id : null);
+        },
+        lang,
+      };
+      return f.filter?.includes('{') && valueOf ? (
+        <NarrowedPicker {...picker} filter={f.filter} valueOf={valueOf} />
+      ) : (
+        <LinkPicker {...picker} filter={f.filter && fillFilter(f.filter, () => undefined)} />
       );
+    }
     case 'longtext':
       return (
         <Textarea

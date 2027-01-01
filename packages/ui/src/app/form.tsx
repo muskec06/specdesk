@@ -32,6 +32,7 @@ import {
   withParts,
   type PartChanges,
 } from '../model/part-rows.js';
+import { linkedValue, refValue } from '../model/fetched.js';
 import { rememberRecord } from '../model/recent.js';
 import { sayError, sayErrorLine, sayProblems } from '../model/say-error.js';
 import { sendViews } from '../model/send.js';
@@ -515,13 +516,6 @@ export function FormPage({
    * copy the linked record's value (the server does the same on save). A copy that follows its
    * source (D-284) always changes with the link.
    */
-  const linkedValue = async (to: string, id: string, path: string[]): Promise<unknown> => {
-    const [name = '', ...rest] = path;
-    const v = (await source.get(to, id))?.[name];
-    if (!rest.length) return v;
-    const next = model.objects.find((o) => o.name === to)?.fields.find((f) => f.name === name)?.to;
-    return next && typeof v === 'string' ? linkedValue(next, v, rest) : undefined;
-  };
   const fetchFor = (
     fields: readonly Field[],
     before: Record<string, unknown>,
@@ -540,7 +534,7 @@ export function FormPage({
       if (f.live && f.type === 'link') continue;
       const to = fields.find((x) => x.name === linkName)?.to;
       if (!to) continue;
-      linkedValue(to, id, rest).then(
+      linkedValue(source, model, to, id, rest).then(
         (v) => {
           if (v !== null && v !== undefined && v !== '')
             set(f.name, f.live ? v : String(v), linkName);
@@ -552,6 +546,8 @@ export function FormPage({
 
   const current = (n: string) =>
     n in values ? values[n] : (vm?.fields.find((x) => x.name === n)?.value ?? data.data?.doc?.[n]);
+  /** For the filter of a link: also what is copied on save only. */
+  const refOf = (n: string) => refValue(def.fields, n, current);
   /** The record with what is typed so far. */
   const asTyped = () => ({
     ...data.data?.doc,
@@ -660,7 +656,7 @@ export function FormPage({
             bare={(typedOnly(f) ?? []) as Record<string, unknown>[]}
             onChange={change(f.name)}
             onTitle={onTitle}
-            valueOf={current}
+            valueOf={refOf}
             signOf={signOf}
             lang={lang}
           />
@@ -678,7 +674,7 @@ export function FormPage({
             options={f.options}
             onChange={change(f.name)}
             onTitle={onTitle}
-            valueOf={current}
+            valueOf={refOf}
             sign={signOf(fdef)}
             lang={lang}
           />

@@ -289,7 +289,13 @@ export function clearedLinks(
   if (value === values[name]) return {};
   return Object.fromEntries(
     fields
-      .filter((f) => f.type === 'link' && values[f.name] && filterRefs(f.filter).includes(name))
+      .filter((f) => f.type === 'link' && f.name !== name && values[f.name])
+      .filter((f) => {
+        // A copy comes with its link.
+        const by = (n: string) =>
+          n === name || fields.find((x) => x.name === n)?.fetch?.startsWith(`${name}.`);
+        return filterRefs(f.filter).some(by);
+      })
       .map((f) => [f.name, null]),
   );
 }

@@ -232,7 +232,7 @@ export const CODES = {
     title: 'invalid link filter',
     hint: 'write field=value or field[op]=value with fields of the target object',
     explain:
-      "A link field's filter limits which target records the picker offers; it uses the list query language on the target object. A value can be {field}: a stored field of the same record.\nExample: supplier: { type: link, to: supplier, filter: active=true }; contact: { type: link, to: contact, filter: 'customer={customer}' }",
+      "A link field's filter limits which target records the picker offers; it uses the list query language on the target object. A value can be {field}: a field of the same record, also one with fetch: its value is known once that link is chosen.\nExample: supplier: { type: link, to: supplier, filter: active=true }; contact: { type: link, to: contact, filter: 'customer={customer}' }",
   },
   SD046: {
     title: 'invalid search field',
@@ -731,6 +731,12 @@ export const CODES = {
     hint: 'give the new field another name',
     explain:
       "An extension adds fields; it cannot change or redefine a field the object already has. The message names the file that defines it.\nExample: extend: contact with 'email: text' when the package has email -> 'work_email: text'",
+  },
+  VW025: {
+    title: 'no form shows the parts of a record (warning)',
+    hint: 'name them under `related` of its form view',
+    explain:
+      'Records with `belongs: true` are part of another one. Its page shows them only when the form view names them under `related`; people may type them there then. This is a warning: the app still runs, and the parts are found in their own list.\nExample: views/job.yaml: views: { form: { type: form, related: [{ object: job_line, link_field: job }] } }',
   },
   IN001: {
     title: 'missing translation (warning)',

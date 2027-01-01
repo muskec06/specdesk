@@ -6,6 +6,9 @@
   make the next row, cells copied from a sheet go in, and a wrong row says where. Nothing changes in the spec; a `related` list of
   such an object becomes rows for people who may change the record. See [parts of a record](docs/site/concepts.md#parts-of-a-record).
 - `POST` and `PATCH` of a record take `_parts`: the rows of what belongs to it, all saved or none.
+- The filter of a link may go by a value copied from another record: `filter: "project={project}"` where `project` has `fetch: request.project`. The
+  pick offers what fits once the request is chosen, and a save with another one is refused.
+- `specdesk check` warns when no form shows the parts of a record (`VW025`).
 - In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
 
 ## 0.3.1 — 2027-01-01

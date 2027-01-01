@@ -319,9 +319,10 @@ app's clock. They work in the address of a list and in saved filters, not in vie
 A link field's own filter can also use the record being edited:
 `contact: { type: link, to: contact, filter: "customer={customer}" }` offers only contacts of
 the chosen customer. The value is a field of the same record; in a child row, the row's own
-field first, then the parent's. While that field is empty its condition is left out. A save
+field first, then the parent's. It may come from another record: with `project: { type: link, to: project, fetch: request.project, live: true }`
+a line is offered only positions of its request's project, once the request is chosen. While that field is empty its condition is left out. A save
 that does not match is refused (DV013), also when the customer changes and the contact does
-not; the form empties the contact then.
+not; the form empties the contact then. A later change in the other record does not ask again: a rule under `checks` does.
 
 A saved filter can also keep the list's columns (order, width) and density: it is then a
 list view. Each user may make one view, their own or a shared one, the default of an
@@ -353,7 +354,7 @@ job: { type: link, to: job, required: true, belongs: true }
   not changed, added, moved there or deleted: `409 DA019`, `locked with job J-101 in state 'paid'`. Transitions of a line go on.
 - Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
   the lines run. No right to delete single lines is needed; a line that is locked by its own state keeps the job.
-- An object has one such link, to an object that is no part itself (SD063).
+- An object has one such link, to an object that is no part itself (SD063). `check` warns while no form of the job names its lines (VW025).
 - The form of the job has its lines as rows when its `related` names them: typed there, also before the first save, and saved with
   the job in one go or not at all. Enter in a cell goes to the next row or makes one, Tab at the end makes one, and cells copied from a
   sheet go into the rows from that cell on. Each line is checked as if it were saved alone, with the rights, rules and hooks of its object, and what is

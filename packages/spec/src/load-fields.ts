@@ -279,11 +279,14 @@ function checkFilled(
     const d = from.def as FieldInput & { to?: string; fetch?: string; computed?: string };
     const to = name === 'id' ? def.to : f.to;
     if (from === link) bad(`'${refName}' is the link itself`, 'refer to another field');
-    else if (link && (d.computed !== undefined || d.fetch !== undefined || isRollup(from)))
-      bad(
-        `'${refName}' is ${d.fetch === undefined ? 'computed' : 'fetched'} on save`,
-        'refer to a field the user fills',
-      );
+    else if (link && (d.computed !== undefined || isRollup(from)))
+      bad(`'${refName}' is computed on save`, 'refer to a field the user fills or one with fetch');
+    else if (
+      link &&
+      d.fetch?.split('.')[0] === link.name &&
+      siblings.includes(link) === siblings.includes(from)
+    )
+      bad(`'${refName}' comes from the link itself`, 'refer to a field of another link');
     else if (op === 'null' || op === 'in' || op === 'like' || f.type === 'multiselect')
       bad(
         f.type === 'multiselect'

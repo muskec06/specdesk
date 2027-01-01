@@ -66,9 +66,15 @@ export function matching(pool: Doc[], filter: string | undefined, userId?: strin
 function fillOrder(fields: readonly Field[]): Field[] {
   const depth = (f: Field, seen: readonly string[] = []): number => {
     const own = new Set(f.fields?.map((c) => c.name));
+    // A copy is there once its link is.
+    const source = (n: string) => fields.find((x) => x.name === n)?.fetch?.split('.')[0] ?? n;
     const refs = [
-      ...filterRefs(f.filter),
-      ...(f.fields ?? []).flatMap((c) => filterRefs(c.filter).filter((n) => !own.has(n))),
+      ...filterRefs(f.filter).map(source),
+      ...(f.fields ?? []).flatMap((c) =>
+        filterRefs(c.filter)
+          .filter((n) => !own.has(n))
+          .map(source),
+      ),
     ].filter((n) => !seen.includes(n));
     return refs.reduce((max, n) => {
       const to = fields.find((x) => x.name === n);
@@ -240,14 +246,27 @@ export function makeFiller(
     }
   };
 
-  const fill = (
+  const fillOnce = (
     fields: Field[],
     i: number,
     owner: string,
     parent: Record<string, unknown> = {},
   ): Record<string, unknown> => {
     const out: Record<string, unknown> = {};
-    const at = (n: string) => (fields.some((x) => x.name === n) ? out[n] : parent[n]);
+    /** A value of the record, or the one it will copy from a record made before. */
+    const valueAt = (n: string): unknown => {
+      const fetch = out[n] === undefined && fields.find((x) => x.name === n)?.fetch;
+      if (!fetch) return out[n];
+      const [link = '', ...path] = fetch.split('.');
+      return path.reduce<unknown>((id, name) => {
+        for (const docs of made.values()) {
+          const doc = docs.find((d) => d.id === id);
+          if (doc) return doc[name];
+        }
+        return undefined;
+      }, out[link]);
+    };
+    const at = (n: string) => (fields.some((x) => x.name === n) ? valueAt(n) : parent[n]);
     for (const f of fillOrder(fields)) {
       if (f.computed !== undefined || f.type === 'attachment') continue;
       // A hook or a person's tool sets these; sample data has neither, so a required one gets
@@ -257,7 +276,12 @@ export function makeFiller(
       if (f.type === 'table') {
         const rows = 1 + Math.floor(rand() * 3);
         out[f.name] = Array.from({ length: rows }, (_, r) =>
-          fill(f.fields ?? [], i * 3 + r, owner, out),
+          fillOnce(
+            f.fields ?? [],
+            i * 3 + r,
+            owner,
+            Object.fromEntries(fields.map((x) => [x.name, valueAt(x.name)])),
+          ),
         );
         continue;
       }
@@ -272,6 +296,20 @@ export function makeFiller(
       const v = value(f, i, owner, at);
       if (v !== undefined) out[f.name] = v;
     }
+    return out;
+  };
+  /** Another pick may leave something to choose for a link that is narrowed by it. */
+  const fill = (fields: Field[], i: number, owner: string): Record<string, unknown> => {
+    const lacks = (out: Record<string, unknown>) =>
+      fields.some(
+        (f) =>
+          f.type === 'link' &&
+          f.required &&
+          out[f.name] === undefined &&
+          filterRefs(f.filter).length,
+      );
+    let out = fillOnce(fields, i, owner);
+    for (let tries = 0; lacks(out) && tries < 30; tries++) out = fillOnce(fields, i, owner);
     return out;
   };
   return { fill, value, rand };

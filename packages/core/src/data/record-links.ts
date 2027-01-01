@@ -4,6 +4,7 @@ import { fillFilter, filterRefs, mayReadField, type Field, type ObjectDef } from
 import { ident, join, sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { condition, rowCondition } from './conditions.js';
+import { fillCopies } from './copies.js';
 import { parseQuery, type Condition } from './query.js';
 import type { RecordBase } from './record-base.js';
 import { alike, visible } from './record-base.js';
@@ -42,8 +43,19 @@ function plainFilter(filter: string): string {
   }
 }
 
+/** Whether a link of the object is narrowed by a value that is copied from another record. */
+function narrowedByCopy(def: ObjectDef): boolean {
+  const copies = (fields: readonly Field[], n: string) =>
+    (fields.find((x) => x.name === n) ?? def.fields.find((x) => x.name === n))?.fetch !== undefined;
+  return def.fields.some(
+    (f) =>
+      filterRefs(f.filter).some((n) => copies(def.fields, n)) ||
+      (f.fields ?? []).some((c) => filterRefs(c.filter).some((n) => copies(f.fields!, n))),
+  );
+}
+
 export function createLinks(base: RecordBase) {
-  const { db, readOf, objects, ref, rowScope, seenBy, amends } = base;
+  const { model, physical, db, readOf, objects, ref, rowScope, seenBy, amends } = base;
 
   /** Throws ValidationError for schema issues and for links outside the tenant (DV010). */
   /**
@@ -159,10 +171,15 @@ export function createLinks(base: RecordBase) {
    * Stored links whose filter names a field this write changes (D-194), so that a new
    * customer does not keep the old customer's contact.
    */
-  function dependentLinks(def: ObjectDef, checked: Validated, before: Doc): LinkRef[] {
-    const { values } = checked;
+  function dependentLinks(
+    def: ObjectDef,
+    { values }: Validated,
+    before: Doc,
+    /** What is written with its copies. */
+    known = values,
+  ): LinkRef[] {
     const changed = (n: string) =>
-      Object.hasOwn(values, n) && String(values[n] ?? '') !== String(before[n] ?? '');
+      Object.hasOwn(known, n) && String(known[n] ?? '') !== String(before[n] ?? '');
     const out: LinkRef[] = [];
     const add = (f: Field, id: unknown, target: string, row?: Record<string, unknown>) => {
       if (typeof id !== 'string') return;
@@ -240,6 +257,30 @@ export function createLinks(base: RecordBase) {
     });
   }
 
+  /** The values of a write with the copies it will get, and its links beside them. */
+  async function withCopies(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    checked: Validated,
+    before: Doc | undefined,
+  ): Promise<{ values: Record<string, unknown>; links: LinkRef[] }> {
+    const values = structuredClone(checked.values);
+    const rows = new Map([[checked.values, values]]);
+    for (const f of def.fields)
+      if (f.type === 'table' && Array.isArray(values[f.name]))
+        (checked.values[f.name] as Record<string, unknown>[]).forEach((r, i) =>
+          rows.set(r, (values[f.name] as Record<string, unknown>[])[i]!),
+        );
+    await fillFetched(tx, ctx, def, values, before, true);
+    await fillCopies(tx, model, physical, ctx.tenantId, def, values, before);
+    const links = checked.links.map((l) => ({
+      ...l,
+      ...(l.row && { row: rows.get(l.row) ?? l.row }),
+    }));
+    return { values, links };
+  }
+
   async function checkLinks(
     tx: Db,
     ctx: Ctx,
@@ -250,48 +291,68 @@ export function createLinks(base: RecordBase) {
     /** The values come from the spec (a transition), not from the user. */
     trusted = false,
   ): Promise<void> {
-    const links = before
-      ? [...checked.links, ...dependentLinks(def, checked, before)]
-      : checked.links;
+    const narrowed = narrowedByCopy(def);
+    let links =
+      before && !narrowed
+        ? [...checked.links, ...dependentLinks(def, checked, before)]
+        : checked.links;
+    let written = checked.values;
     const issues = [...checked.issues];
-    const byObject = new Map<string, Set<string>>();
-    for (const l of links) {
-      if (!byObject.has(l.object)) byObject.set(l.object, new Set());
-      byObject.get(l.object)!.add(l.id);
-    }
     const found = new Set<string>();
     // Links already stored stay valid for someone who cannot read the linked record.
     const stored = before ? storedLinks(def, before) : new Set<string>();
-    for (const [target, ids] of byObject) {
-      if (target === 'user') {
-        const members = await tx.query<{ id: string }>(
-          sql`SELECT user_id AS id FROM sd_core.memberships WHERE tenant_id = ${ctx.tenantId} AND user_id = ANY(${[...ids]}::uuid[])`,
+    /** Looks for the linked records; those that are not there are told (DV010). */
+    const there = async (links: readonly LinkRef[]): Promise<void> => {
+      const byObject = new Map<string, Set<string>>();
+      for (const l of links) {
+        if (!byObject.has(l.object)) byObject.set(l.object, new Set());
+        byObject.get(l.object)!.add(l.id);
+      }
+      for (const [target, ids] of byObject) {
+        if (target === 'user') {
+          const members = await tx.query<{ id: string }>(
+            sql`SELECT user_id AS id FROM sd_core.memberships WHERE tenant_id = ${ctx.tenantId} AND user_id = ANY(${[...ids]}::uuid[])`,
+          );
+          for (const r of members) found.add(`user:${r.id}`);
+          continue;
+        }
+        const t = objects.get(target);
+        if (!t) continue;
+        // A user links only what they may read (D-195); fetched values would show the rest.
+        const readable = trusted
+          ? undefined
+          : rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
+        const offered = new Set(links.flatMap((l) => (l.offered === undefined ? [] : [l.id])));
+        const kept = readable
+          ? [...ids].filter((id) => stored.has(`${target}:${id}`) || offered.has(id))
+          : [];
+        const rows = await tx.query<{ id: string }>(
+          sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${readable ? sql` AND (${readable} OR id = ANY(${kept}::uuid[]))` : sql``}`,
         );
-        for (const r of members) found.add(`user:${r.id}`);
-        continue;
+        for (const r of rows) found.add(`${target}:${r.id}`);
       }
-      const t = objects.get(target);
-      if (!t) continue;
-      // A user links only what they may read (D-195); fetched values would show the rest.
-      const readable = trusted
-        ? undefined
-        : rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
-      const offered = new Set(links.flatMap((l) => (l.offered === undefined ? [] : [l.id])));
-      const kept = readable
-        ? [...ids].filter((id) => stored.has(`${target}:${id}`) || offered.has(id))
-        : [];
-      const rows = await tx.query<{ id: string }>(
-        sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${readable ? sql` AND (${readable} OR id = ANY(${kept}::uuid[]))` : sql``}`,
-      );
-      for (const r of rows) found.add(`${target}:${r.id}`);
-    }
-    for (const l of links) {
-      if (!found.has(`${l.object}:${l.id}`)) {
-        issues.push({ target: l.target, code: 'DV010', message: `${l.object} ${l.id} not found` });
+      for (const l of links) {
+        if (!found.has(`${l.object}:${l.id}`)) {
+          issues.push({
+            target: l.target,
+            code: 'DV010',
+            message: `${l.object} ${l.id} not found`,
+          });
+        }
       }
+    };
+    await there(links);
+    if (narrowed) {
+      // A copy of a record that is not there, or not theirs to read, would tell of it.
+      if (issues.length) throw new ValidationError(issues);
+      const filled = await withCopies(tx, ctx, def, checked, before);
+      written = filled.values;
+      const more = before ? dependentLinks(def, checked, before, written) : [];
+      links = [...filled.links, ...more];
+      await there(more);
     }
     // Link filters (D-067): one query per target and filter, `{field}` filled in (D-194).
-    const all = { ...before, ...checked.values };
+    const all = { ...before, ...written };
     const filtered = new Map<string, { filter: string; refs: LinkRef[] }>();
     for (const l of links.flatMap((l) => (l.offered ? [l, { ...l, filter: l.offered }] : [l])))
       if (l.filter !== undefined && found.has(`${l.object}:${l.id}`)) {
@@ -354,6 +415,8 @@ export function createLinks(base: RecordBase) {
     def: ObjectDef,
     values: Record<string, unknown>,
     before: Doc | undefined,
+    /** Only to know the values: what is missing is told by the save itself. */
+    quiet = false,
   ): Promise<void> {
     const wants: {
       row: Record<string, unknown>;
@@ -438,6 +501,7 @@ export function createLinks(base: RecordBase) {
         }
       }
     }
+    if (quiet) return;
     const issues = wants
       .filter((w) => w.field.required && empty(w.row[w.field.name]))
       .map((w): FieldIssue => ({
