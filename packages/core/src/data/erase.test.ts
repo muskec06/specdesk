@@ -319,6 +319,33 @@ describe('erasing a person (faz-26/03b)', () => {
     });
     await queueWebhooks(db, model, { ...who, object: 'person', event: 'update', id: id['elif']! });
   });
+
+  it('reaches what the history says of a field that has gone, and no more of somebody else', async () => {
+    const less = spec();
+    const def = less.objects.find((o) => o.name === 'person')!;
+    def.fields = def.fields.filter((f) => f.name !== 'note');
+    const make = async (name: string, note: string) => {
+      const d = await svc().insert(ctx, 'person', {
+        name,
+        email: `${uuidv7()}@gone.test`,
+        born: '1990-01-01',
+        note,
+      });
+      await svc().update(ctx, 'person', d.id, { note: 'x', name: `${name} B`, version: 1 });
+      return d.id;
+    };
+    const mia = await make('Mia Canada', 'likes tea');
+    const bob = await make('Bob', 'moved to Canada');
+    const old = async (rid: string) =>
+      JSON.stringify((await svc().history(ctx, 'person', rid)).filter((e) => e.action !== 'erase'));
+    const found = (await createPersonalData(db, less).find(who.tenantId, 'canada')).records;
+    expect(found.map((r) => r.id).sort()).toEqual([mia, bob].sort());
+    await createEraser(db, less, store).erase(who, 'canada', found);
+    expect(await old(mia)).not.toMatch(/Mia|tea/);
+    expect(await old(bob)).not.toMatch(/Canada/);
+    expect(await old(bob)).toMatch(/Bob/);
+    expect((await svc().get(ctx, 'person', bob))!['name']).toBe('Bob B');
+  });
 });
 
 describe('the value of an erased field', () => {

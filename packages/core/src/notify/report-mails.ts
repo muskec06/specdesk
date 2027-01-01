@@ -121,7 +121,7 @@ export function createReportMails(
               AND r.user_id = ${ctx.userId ?? null} AND r.app = ${app}`)
         : [];
       if (!r) throw new PlatformError('report', 'PL036', `report email ${id} not found`);
-      const built = await build(ctx, r, r.lang, dayOf(r, now));
+      const built = await build(ctx, r, r.lang, dayOf(r, now), now);
       if ('problem' in built) return { problem: built.problem };
       await db.transaction(async (tx) => {
         const [mine] = await tx.query(sql`UPDATE sd_core.report_mails
@@ -160,7 +160,10 @@ export type BuildReport = (
   ctx: Ctx,
   mail: ReportMailInput,
   lang: string | null,
+  /** What its filters count from. */
   now: Date,
+  /** When it is made, when that is not `now`: on its paper and in the name of its file. */
+  made?: Date,
 ) => Promise<BuiltReport>;
 
 /** Puts a built report into the outbox for its person. */

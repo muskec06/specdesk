@@ -332,10 +332,21 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
       const past = await tx.query<{ key: string }>(sql`SELECT DISTINCT e.key
         FROM sd_core.audit a, jsonb_object_keys(a.changes) e(key)
         WHERE ${of} AND a.action <> 'erase' AND NOT e.key = ANY(${knownKeys(def)}::text[])`);
-      const was = [
-        ...top.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]),
-        ...past.map((k) => k.key),
-      ];
+      const own = top.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
+      const names = async (keys: string[]) =>
+        keys.length
+          ? (
+              await tx.query<{ key: string }>(sql`SELECT DISTINCT e.key
+                FROM sd_core.audit a, jsonb_each(a.changes) e
+                WHERE ${of} AND a.action <> 'erase' AND e.key = ANY(${keys}::text[])
+                  AND ${holds(sql`e.value::text`, words)}`)
+            ).map((r) => r.key)
+          : [];
+      const lost = past.map((k) => k.key);
+      const theirs = q === undefined || erased.length > 0 || (await names(own)).length > 0;
+      // The words in a field that has gone may be chance: then only that one goes.
+      const pastNames = theirs ? lost : await names(lost);
+      const was = [...own, ...pastNames];
       const inRows = marked.filter((m) => m.row !== undefined);
       const wasRows = [...new Set(inRows.map((m) => m.field))];
       const old = await tx.query<{ id: string; changes: Changes }>(sql`
@@ -344,11 +355,6 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
             SELECT 1 FROM jsonb_each(a.changes) e
             WHERE e.key = ANY(${wasRows}::text[]) AND e.value -> 2 IS NOT NULL))
         ORDER BY a.at, a.id`);
-      const [named] = old.length
-        ? await tx.query(sql`SELECT 1 FROM sd_core.audit a, jsonb_each(a.changes) e
-            WHERE ${of} AND e.key = ANY(${was}::text[]) AND ${holds(sql`e.value::text`, words)}
-            LIMIT 1`)
-        : [];
       // The rows that name the person, as they were: what else they said is theirs too.
       const sides =
         old.length && inRows.length
@@ -360,8 +366,9 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
                   : inLines(inRows, words)
               })`)
           : [];
-      if (old.length && (named || sides.length || erased.length || q === undefined)) {
-        for (const a of old)
+      if (old.length && (theirs || sides.length || pastNames.length)) {
+        const whole = theirs || sides.length > 0;
+        for (const a of whole ? old : [])
           for (const f of top)
             for (const key of [f.name, f.renamed_from ?? '']) {
               const pair = a.changes[key] ?? [];
@@ -380,11 +387,13 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
               .fields!.find((x) => x.name === m.row)!;
             if (f.type === 'text') also([o[f.name]]);
           }
+        const going = whole ? was : pastNames;
+        const numbers = whole ? wasRows : [];
         out.history += await rewriteAudit(tx, of, () =>
           tx.query(sql`UPDATE sd_core.audit SET changes = (
-              SELECT coalesce(jsonb_object_agg(e.key, CASE WHEN e.key = ANY(${wasRows}::text[])
+              SELECT coalesce(jsonb_object_agg(e.key, CASE WHEN e.key = ANY(${numbers}::text[])
                 THEN e.value - 2 ELSE e.value END), '{}')
-              FROM jsonb_each(changes) e WHERE NOT (e.key = ANY(${was}::text[])))
+              FROM jsonb_each(changes) e WHERE NOT (e.key = ANY(${going}::text[])))
             WHERE id = ANY(${old.map((a) => a.id)}::uuid[]) RETURNING id`),
         );
       }
@@ -476,7 +485,7 @@ export function createEraser(db: Db, model: SpecModel, store?: FileStore) {
           }
         }
       }
-      if (erased.length || named || comments || sent.length || q === undefined)
+      if (theirs || pastNames.length || comments || sent.length)
         await writeAudit(tx, {
           tenantId,
           userId: who.userId,

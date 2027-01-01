@@ -37,6 +37,9 @@ fields:
       rate: { type: link, to: rate }
       fee: { type: decimal, scale: 2, fetch: rate.wage, read: [boss] }
       base: { type: link, to: rate, read: [boss] }
+      bfee: { type: decimal, scale: 2, fetch: base.wage, read: [boss] }
+      worth: { type: decimal, scale: 2, default: "= hours * 2", readonly: true }
+      tags: { type: multiselect, options: [a, b] }
       code: { type: text, read: [boss] }
       auto: { type: text, readonly: true }
   cost: { type: decimal, scale: 2, computed: "sum(lines.cost)", read: [boss] }
@@ -115,6 +118,8 @@ it('gives the app without them', () => {
     'on',
     'rank (ro)',
     'rate',
+    'worth (ro)',
+    'tags',
     'auto (ro)',
   ]);
   const views = modelFor(model, ['foreman']).views!;
@@ -206,8 +211,8 @@ it('does not take them from who may not set them', async () => {
   const other = await sheet();
   const of = lines((await s.get(foreman, 'sheet', other.id))!)[0]!;
   await expect(save([{ id: of['id'], worker: 'Ada', rank: 'A' }])).rejects.toThrow(/DV009/);
-  // As they read it, it goes back.
-  await save(own);
+  // As they read it, it goes back; a default that is worked out is nobody's to send.
+  await save(own.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'worth'))));
   expect(await wages(d.id)).toEqual([
     ['Ada', 30, 240, 'A'],
     ['Bo', 20, 120, 'B'],
@@ -368,4 +373,52 @@ it('says only to administrators what the history holds of fields that have gone'
     ]);
   expect(await both(boss)).not.toMatch(/secret|other/);
   expect((await both(admin)).match(/"note":\["secret","other"\]/g)).toHaveLength(2);
+});
+
+it('tells what is the same and what goes along, whatever a column is', async () => {
+  const s = svc();
+  const base = await s.insert(boss, 'rate', { name: 'T', wage: '30' });
+  const first = { worker: 'X', hours: '2', tags: ['b', 'a'] };
+  const d = await s.insert(boss, 'sheet', {
+    name: 'T',
+    lines: [{ ...first, base: base.id, bfee: '25', wage: '7' }],
+  });
+  const row = async (id = d.id) => lines((await s.get(boss, 'sheet', id))!)[0]!;
+  // The link they do not see has not changed: what was typed over its copy stays.
+  const { id } = await row();
+  await s.update(foreman, 'sheet', d.id, { lines: [{ ...first, id, worker: 'Y' }], version: 1 });
+  expect(Number((await row())['bfee'])).toBe(25);
+  // Without an id, as it was sent first.
+  await s.update(foreman, 'sheet', d.id, { lines: [{ ...first, worker: 'Y' }], version: 2 });
+  expect(Number((await row())['wage'])).toBe(7);
+  // A correction works its own out, and has nothing that code wrote.
+  await db.query(sql`UPDATE app_days.sheet__lines SET auto = 'billed' WHERE parent_id = ${d.id}`);
+  await s.transition(foreman, 'sheet', d.id, 'close', 3);
+  const own = { id: (await row())['id'], worker: 'Y', hours: '5' };
+  const next = await s.amend(foreman, 'sheet', d.id, 4, { values: { lines: [own] } });
+  const now = await row(next.id);
+  expect([Number(now['worth']), now['auto'], Number(now['wage'])]).toEqual([10, null, 7]);
+});
+
+it('approves of a proposal what it says: an open column left out is empty, a new row new', async () => {
+  const s = svc();
+  const p = createProposals(db, model, {
+    records: (tx: Db) => createRecordService(tx, model),
+  } as never);
+  const d = await sheet();
+  const own = lines((await s.get(foreman, 'sheet', d.id))!);
+  const made = await p.propose(foreman, {
+    object: 'sheet',
+    operation: 'update',
+    id: d.id,
+    version: 1,
+    values: { lines: [{ id: own[0]!['id'], worker: 'Ada' }, { worker: 'Bo' }] },
+    reason: 'r',
+  });
+  await p.approve(boss, made.id);
+  expect(await wages(d.id)).toEqual([
+    ['Ada', 30, null, 'A'],
+    ['Bo', null, null, null],
+  ]);
+  expect(lines((await s.get(boss, 'sheet', d.id))!)[0]!['hours']).toBeNull();
 });

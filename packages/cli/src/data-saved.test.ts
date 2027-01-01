@@ -93,6 +93,9 @@ describe('data saved', () => {
     expect((await show('ann')).stdout).toMatch(
       /^Subject: .*Lets {2}\(empty: it would not go out\)\n/,
     );
+    const on = (day: string) => saved('ann', '--show', idOf(made.stdout), '--at', day);
+    expect(await on('2026-11-01')).toMatchObject({ code: 0, stderr: '' });
+    expect((await on('2026-02-30')).stderr).toMatch(/--at <YYYY-MM-DD> goes with --show/);
     expect((await show('vic')).stderr).toMatch(/PL036 no report email of this person/);
     const feed = (await saved('ann', '/rent/views/month')).stdout;
     // The same question written another way is the same email.

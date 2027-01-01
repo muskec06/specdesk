@@ -650,7 +650,16 @@ export async function renderCommand(
       if (typeof recordId === 'object') return recordId;
       const pv = more[1];
       if (more[0] === 'email') {
-        const rules = model.objects.find((d) => d.name === object)!.emails ?? [];
+        const all = spec.objects.find((d) => d.name === object)!.emails ?? [];
+        const own = model.objects.find((d) => d.name === object)!.emails ?? [];
+        // The admin screen lists them too: what they say of the record is as this person sees it.
+        const rules = ctx.roles!.includes(ADMIN_ROLE) ? all : own;
+        if (!rules.length && all.length)
+          return {
+            code: 1,
+            stdout: `${object} PE001 its emails are for ${ADMIN_ROLE}: they may name fields this person does not see`,
+            stderr: '',
+          };
         const e = rules.find((x) => x.name === pv);
         if (!e)
           return usage(
@@ -662,12 +671,12 @@ export async function renderCommand(
         const fill = (words: ReturnType<typeof emailWords>, to: 'en' | 'tr') =>
           fillMessage(source, model, object, recordId!, words, { ...o, lang: to });
         // At a server nobody tells who reads what.
-        const own = !ask && db && ctx.tenantId;
+        const here = !ask && db && ctx.tenantId;
         const written =
-          recordId && own ? await writtenEmail(db!, ctx.tenantId, model, e, fill) : undefined;
+          recordId && here ? await writtenEmail(db!, ctx.tenantId, model, e, fill) : undefined;
         const lang = written?.lang ?? ask ?? first;
         const m =
-          written ?? (recordId && !own ? await fill(emailWords(e, lang, first), lang) : undefined);
+          written ?? (recordId && !here ? await fill(emailWords(e, lang, first), lang) : undefined);
         if (!m) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
         const on =
           e.on ??

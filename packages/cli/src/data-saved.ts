@@ -27,7 +27,14 @@ import {
   type ReportFormat,
   type SavedFilter,
 } from '@specdesk/core';
-import { can, formatDiagnostic, loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
+import {
+  can,
+  formatDiagnostic,
+  isDay,
+  loadSpecDir,
+  modelFor,
+  type SpecModel,
+} from '@specdesk/spec';
 import { reportBuilder } from './report-mails.js';
 import { actingUser } from './acting-user.js';
 import { oneLine, plainLines } from './email-text.js';
@@ -40,7 +47,7 @@ export const SAVED_USAGE = [
   '         "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it',
   '         "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email',
   '         "/<object>/views/<calendar>?<filter>"   an address for other calendar programs, shown once',
-  '         --show <id>   a report email as on its next day, with the numbers of today; --remove <id>',
+  '         --show <id> [--at <day>]   a report email as on its next day, or another, with the numbers of today; --remove <id>',
 ];
 
 const usage = (message: string): CliResult => ({
@@ -94,6 +101,7 @@ export async function savedCommand(
         'skip-empty': { type: 'boolean' },
         remove: { type: 'string' },
         show: { type: 'string' },
+        at: { type: 'string' },
       },
     });
   } catch (e) {
@@ -114,6 +122,8 @@ export async function savedCommand(
   const mail = [v.every, v.attach, v['skip-empty']].some((x) => x !== undefined);
   if ((v.remove ?? v.show) !== undefined && (at || list || mail || (v.remove && v.show)))
     return usage('--remove <id> and --show <id> go alone');
+  if (v.at !== undefined && (v.show === undefined || !isDay(v.at)))
+    return usage('--at <YYYY-MM-DD> goes with --show <id>');
   if (!at && (list || mail)) return usage('say the address first: "/<object>?<filter>"');
   if (at && at[2] === undefined && v.name === undefined) return usage('a saved list needs --name');
   if (at?.[2] === undefined ? mail : list)
@@ -141,7 +151,7 @@ export async function savedCommand(
     await ensurePlatformSchema(db);
     const ctx = await actingUser(createPlatform(db), v.user, v.tenant);
     if (typeof ctx === 'string') return fail(ctx);
-    if (v.show !== undefined) return await show(db, model, dir, ctx, v.show);
+    if (v.show !== undefined) return await show(db, model, dir, ctx, v.show, v.at);
     if (v.remove !== undefined) return await remove(db, model, ctx, v.remove);
     if (!at) return await all(db, model, ctx);
     const [, object, view, query = ''] = at;
@@ -201,6 +211,7 @@ async function show(
   dir: string,
   ctx: Ctx,
   id: string,
+  day?: string,
 ): Promise<CliResult> {
   const m = (await createReportMails(db, model.app).list(ctx)).find((x) => x.id === id);
   if (!m)
@@ -211,7 +222,8 @@ async function show(
     ctx,
     m,
     ctx.lang ?? null,
-    dayOf(m, new Date()),
+    day === undefined ? dayOf(m, new Date()) : new Date(`${day}T12:00:00Z`),
+    new Date(),
   );
   if ('problem' in built) return fail(`${m.object}.${m.view} not sent: ${oneLine(built.problem)}`);
   const more = [

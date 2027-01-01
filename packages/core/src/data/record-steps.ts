@@ -291,7 +291,7 @@ export function createSteps(
         if (isReplaced(old)) throw await replacedError(tx, ctx, o, old['replaced_by']);
         const why = amendBlocker(o.def, old, ctx);
         if (why) throw new DataError(object, why.kind === 'role' ? 'PE001' : 'DA017', why.message);
-        const rows = wholeRows(ctx, o.def, keyed.input, old);
+        const rows = wholeRows(ctx, o.def, keyed.input, old, true);
         // The ids said which rows they are; the correction has rows of its own.
         for (const f of o.def.fields)
           if (f.type === 'table' && Array.isArray(rows.input[f.name]))

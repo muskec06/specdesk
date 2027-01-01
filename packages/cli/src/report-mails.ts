@@ -29,6 +29,7 @@ async function loadFor(
   m: Wanted,
   lang: 'en' | 'tr',
   now: Date,
+  made = now,
 ): Promise<{
   vm: ReportViewModel;
   file: (format: ReportFormat, paper?: 'A4' | 'Letter') => Promise<Buffer>;
@@ -45,12 +46,12 @@ async function loadFor(
     vm,
     file: async (format, paper) => {
       if (format === 'xlsx') return reportSheet(vm, lang);
-      const page = await reportPaper(source, spec, vm, o);
+      const page = await reportPaper(source, spec, vm, { ...o, now: made });
       const logo = await companyLogo(db, dir, ctx.tenantId, page.company);
       return reportPdf(page, {
         paper: paper ?? spec.app.paper ?? 'A4',
         ...(logo ? { logo } : {}),
-        now,
+        now: made,
       });
     },
   };
@@ -68,7 +69,7 @@ export function reportFile(model: () => SpecModel, dir: string): ReportFile {
 
 /** `model` is read at each run: the studio can change it while the server runs. */
 export function reportBuilder(db: Db, model: () => SpecModel, dir: string): BuildReport {
-  return async (ctx, m, wanted, now) => {
+  return async (ctx, m, wanted, now, made = now) => {
     const spec = modelFor(model(), ctx.roles);
     const lang = langOf(spec, wanted);
     const missing = !spec.views?.some(
@@ -78,7 +79,7 @@ export function reportBuilder(db: Db, model: () => SpecModel, dir: string): Buil
     try {
       // A condition the app does not have any more is left out, and the email says so.
       const { query, gone } = fitQuery(model(), m.object, m.query, ctx, true);
-      const { vm, file } = await loadFor(db, dir, spec, ctx, { ...m, query }, lang, now);
+      const { vm, file } = await loadFor(db, dir, spec, ctx, { ...m, query }, lang, now, made);
       const app = spec.app.label;
       const mail = {
         query,
@@ -90,7 +91,7 @@ export function reportBuilder(db: Db, model: () => SpecModel, dir: string): Buil
       };
       if (!m.attach || mail.empty) return mail;
       const format = m.format ?? 'xlsx';
-      const day = localDate(now, spec.app.timezone);
+      const day = localDate(made, spec.app.timezone);
       return {
         ...mail,
         file: { name: `${m.object}-${m.view}-${day}.${format}`, content: await file(format) },
