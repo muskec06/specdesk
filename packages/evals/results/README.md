@@ -1092,3 +1092,23 @@ rule about who sees a job cannot look into its table. Left open:
 
 These are steps 01 to 05 of phase 45. Mended after it: the preview of an email for an administrator, `render` with samples that broke a rule
 of the app, a report email as on any day (`--at`).
+
+## 2027-01-01 — phase 45 (faz-45/07)
+
+Two tasks again with Haiku, in `2027-01-01-subagent-what-belongs-together.jsonl`:
+
+| task | result | calls | remarks |
+| --- | --- | --- | --- |
+| tool-loans | 17 of 17 | 9 of 10 | the example of a transition does not say which key names its hook |
+| hook-rule | 4 of 4 | 10 of 12 | the note that a `pattern` often does distracted; IN001 came only after the first write |
+
+**Acceptance run: a tour operator.** Sonnet got the words of a customer, three files, the command line and the docs: bookings with their
+travellers as one, invoices that are corrected, costs closed to some, guides who see their own tours, emails in the language of the customer, a
+board and a report each Monday. About 300 commands in 12 minutes. All nine wishes were met; one needed a hook: a guide sees the travellers of
+their tours, and the rule goes over the tour into its guides. Left open:
+
+- A booking that was corrected, and its travellers, look live in lists and exports; `_current=true` is ignored there without a word.
+- An import skips columns that contradict the record and says `ok`; it runs against a database whose schema is behind.
+- Lowering the seats under those taken is told with the name of a database rule.
+
+These are steps 01 to 04 of phase 46. Mended after it: `1.450` of a `decimal` was read as 1.45, and is asked about now; `data restore`; two hints.

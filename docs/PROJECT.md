@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–44 done, Phase 45 in docs/steps/faz-45)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–45 done, Phase 46 in docs/steps/faz-46)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -198,9 +198,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 44 — Work taken over halfway:** words for who types, records that come in the state they are in, columns of a table for some
   roles, reports seen before they go. Result: built but for the release, which waits for the user; a translation bureau moved in with its jobs
   under way, needed one hook, and found that records which belong together are not closed or removed together.
-- **Phase 45 — What belongs together (next):** records that are closed and removed as one, copies that know their link, rows that say who
-  sees a record, emails in the customer's language, imports put right by command, the release of 0.3.0. Steps in docs/steps/faz-45.
-- **Candidates for Phase 46:** what users of 0.3.0 ask for.
+- **Phase 45 — What belongs together:** records that are closed and removed as one, copies that know their link, rows that say who
+  sees a record, emails in the customer's language, imports put right by command. Result: built but for the release, which waits for the user; a
+  tour operator moved in, needed one hook, and found that corrected records look live in lists and exports.
+- **Phase 46 — Nothing taken for what it is not (next):** replaced records that are seen as such, row rules over a linked record's rows, imports that
+  say what they left out, limits told in words, the release of 0.3.0. Steps in docs/steps/faz-46.
+- **Candidates for Phase 47:** what users of 0.3.0 ask for.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

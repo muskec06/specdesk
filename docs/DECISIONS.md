@@ -36,6 +36,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 - Files are noted before they are saved: `withFiles`, `noteGoing` (D-326). Deleted records keep their files and can come back (D-227). The browser makes the small version of a picture (D-346).
 - Imports: all or nothing, dry run is the same run rolled back; an import can be taken back with the rights of who does it (D-106, D-259, D-260). Moved records have computed ids, a second run finds them (D-303). A row that changes nothing, for the platform and not only for who imports, leaves its record alone: no version, no history (D-361); so do `data update` and `PATCH ?same=keep` (D-372). Records from before `naming` get numbers only by `db number`; on the command line a title stands for a record (D-354).
 - Several currencies: the object says which field and date count; rates are ordinary records (D-248). A correction of a closed record is a new one named `<old>-N` (D-250); `copy: false` counts for copies and records that repeat, not for corrections (D-396).
+- `belongs: true` on one link makes a record a part: locked, deleted, restored and corrected with that one. What live records have a required link to is not deleted (DA025; D-403). Parts of a correction are copied as rows: owner, state and who did what stay, no hook, rule or email; `check` refuses a `unique` the copies would break (SD063; D-406).
 - Search: `q=` is substrings of the search fields, with a pg_trgm index where there is one (D-186, D-202). Lists sorted by `created_at` leave out NULLS LAST for the index (D-234).
 
 ## Rights
@@ -43,6 +44,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 - Roles add up; `only: own` and `where` narrow a role; one function makes the SQL (`rowCondition`), one decides in memory (`allows`), a test compares them (D-030, D-034, D-195). A record out of sight looks not found.
 - `read`/`write` on fields: `modelFor(model, roles)` is the app as a caller sees it; an unreadable field answers as unknown. Leaks through formulas, titles, notices are spec errors, not run-time rules (D-196, D-231, D-313). `roles` of a page or view hide it, not its data: look views up in that model (D-350).
 - The same on columns of a table: rows are saved whole, a column somebody may not set stays as stored (row by id, else the same in all they may set), a proposal keeps what it does not mention of such columns. History of fields that have gone: administrators only (D-402).
+- A row rule may start in a table or in the parts of the record, one row is enough; "their own rows only" is a part with a rule of its own, table rows are not masked (D-404).
 - API keys: `withinLimits` decides their object limits everywhere; nothing that outlives or widens a key can be done with one (AU014) (D-141, D-230). A new key way in needs its rate counted (D-142, D-334).
 - Everything to do with who gets in needs a session confirmed in the last ten minutes (D-273). The second step needs `SECRET_KEY` (D-266).
 - Every route stands in the OpenAPI description and is asked by a stranger, a member without rights and an admin of another organisation (D-275).
@@ -62,6 +64,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 ## Screens
 
+- Emails go out in any language, with its dates and option names; platform words and PDFs are English where it is not Turkish; screens are en and tr (D-405).
 - View models without a framework; React draws them, the text form prints them; data by a `DataSource` (D-042, D-045). List state is the query string in the address (D-048).
 - Budget: 250 KB gzip at the start, 20 KB a later screen, 90 KB the studio; what is seldom needed is a `lazyPage` part, fetched `ahead()` where a click must not wait (D-247, D-291, D-323, D-335, D-400).
 - The look: tokens from `theme`, 36 px controls and 44 on touch, colours by meaning only with a word beside them; green and red for a change only with `better` (D-146, D-203, D-224, D-226). Icons are a fixed list copied from Lucide (D-203).
@@ -84,7 +87,3 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
-| D-403 | 2027-01-01 | faz-45/01a | `belongs: true` on one link of an object: the record is a part of that one, locked, deleted and restored with it (trusted code still writes). A record live records have a required link to is not deleted (DA025); optional links do not count | The lines of a paid job could be changed, and a job with lines deleted without a word; roles and hooks were needed for both |
-| D-404 | 2027-01-01 | 45/03 | A row rule may start in a table or in the records that belong to the record, one row is enough (`=`, `[in]`, once for each); who sees a record sees all rows of its tables | "Their own only" is a part with a rule of its own; masking rows of a table would lose them when it is saved |
-| D-405 | 2027-01-01 | 45/04 | Emails go out in any language with its dates, numbers and option names; platform words and PDFs are English where it is not Turkish; screens stay en and tr (IN003 warns) | A third screen language is a translation of all of it; a customer reads the email |
-| D-406 | 2027-01-01 | 45/07 | Parts of a corrected record are copied as rows: same owner, state and history of who did what, no hook, rule or email; `check` refuses a required `unique` there without the link | A copy is no new event; asking the rules again refused ordinary corrections |

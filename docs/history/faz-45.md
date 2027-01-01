@@ -1,4 +1,16 @@
-# Phase 45 — handoff notes
+# Phase 45 — What belongs together (done)
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-records-that-hang-together](../steps/faz-45/01a-records-that-hang-together.md) | done | 285fa8e |
+| [01b-seen-as-one](../steps/faz-45/01b-seen-as-one.md) | done | aa53a3e |
+| [01c-corrected-with-its-parts](../steps/faz-45/01c-corrected-with-its-parts.md) | done | 09e4058 |
+| [02-copies-that-know-their-link](../steps/faz-45/02-copies-that-know-their-link.md) | done | 5a94c49 |
+| [03-whose-rows](../steps/faz-45/03-whose-rows.md) | done | b571606 |
+| [04-in-their-language](../steps/faz-45/04-in-their-language.md) | done | 02bdd4d |
+| [05-moved-in-by-command](../steps/faz-45/05-moved-in-by-command.md) | done | 6e598da |
+| 06-release-0-3, moved to [46/05](../steps/faz-46/05-release-0-3.md) | waits for the user | |
+| [07-phase-45-close](../steps/faz-45/07-phase-45-close.md) | done | 7fcf6a1 |
 
 ### 01a-records-that-hang-together — done (285fa8e)
 - What exists: `belongs: true` (spec, SD063), `askOwner`, `refuseNeeded`, `partsOf` (core/src/data/record-save.ts), `reopened` (copies.ts), DA025, PE004 for a record one reads and may not write.
@@ -21,3 +33,10 @@
 - What exists: `copyParts` (core/src/data/record-save.ts), `partValues` (spec/src/copy.ts), `partOfCurrent` (record-base.ts) for reports, `_current=true` for lists, which `currentOnly` adds for parts (`revisable`, set by the loader).
 - For the next step: whoever asks for what counts goes through `currentOnly`.
 - Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`
+
+### 03-whose-rows — done (b571606)
+- What exists: `LinkedField.rows` (spec/src/linked.ts): a rule may start in a table (`lines.translator.user=$user`) or in an object that belongs to this one (`line.translator.user=$user`); `linkedCondition` and `withLinked` (core/src/data/linked.ts) ask the rows.
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/whose-rows.test.ts`
+- Decision: D-404: own rows only = parts with a rule of their own, no masking of table rows.
+- Open: a report grouped by links one may not read has several groups named `—`.

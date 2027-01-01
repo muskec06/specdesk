@@ -115,4 +115,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 45 — Birbirine ait olanlar (birlikte kilitlenen ve silinen kayıtlar, bağını bilen kopyalar, satırına göre görünen kayıt, müşterinin dilinde e-posta, komutla geri alma, 0.3.0 sürümü).
+Faz 46 — Olduğundan başka görünmeyen (düzeltilmiş kayıtlar işaretli, bağlı kaydın satırlarına göre izin, neyi almadığını söyleyen aktarım, sınırlar insan diliyle, 0.3.0 sürümü).
