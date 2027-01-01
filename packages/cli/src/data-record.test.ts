@@ -169,6 +169,16 @@ describe('specdesk data transition and attach', () => {
       /^deleted machine Press C/,
     );
     expect((await at('remove', APP, 'machine', 'Press C')).stderr).toMatch(/DA003/);
+    const back = await at('restore', APP, 'machine', 'Press C');
+    expect(back.stdout).toMatch(/^brought back machine Press C/);
+    expect((await at('restore', APP, 'machine', 'Press C')).stderr).toMatch(
+      /DA003 record Press C is not among the deleted ones/,
+    );
+    const id = /\((\S+)\)/.exec(back.stdout)![1]!;
+    await at('remove', APP, 'machine', id);
+    expect((await at('restore', APP, 'machine', id, '--dry-run')).stdout).toMatch(
+      /^dry run: brought/,
+    );
     expect((await at('undo', APP, 'machine')).stderr).toMatch(
       /needs <dir> <object> <import\|last>/,
     );
@@ -285,9 +295,16 @@ it('does the same at a running server, and shows its screens', async () => {
     expect((await there('undo', APP, 'machine', 'last')).stdout).toMatch(/1 machine deleted/);
     expect((await there('undo', APP, 'machine', 'nope')).stderr).toMatch(/not found/);
     expect((await there('import', APP, 'machine', file)).code).toBe(0);
-    expect((await there('remove', APP, 'machine', 'Crane')).stdout).toMatch(
-      /^deleted machine Crane/,
+    const gone = (await there('remove', APP, 'machine', 'Crane')).stdout;
+    expect(gone).toMatch(/^deleted machine Crane/);
+    // The one of the import taken back is among the deleted ones as well.
+    const two = await there('restore', APP, 'machine', 'Crane');
+    expect(two.code).toBe(1);
+    expect(two.stderr).toMatch(/is not one alone/);
+    expect((await there('restore', APP, 'machine', /\((\S+)\)/.exec(gone)![1]!)).stdout).toMatch(
+      /^brought back machine/,
     );
+    expect((await there('remove', APP, 'machine', 'Crane')).code).toBe(0);
     const out = join(tmp, 'machines.xlsx');
     expect((await rows('--format', 'xlsx', '--out', out)).stdout).toMatch(/^wrote .*bytes\)$/);
     expect(readFileSync(out).subarray(0, 2).toString()).toBe('PK');

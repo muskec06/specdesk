@@ -67,7 +67,7 @@ describe('files of other programs (faz-25/02a)', () => {
       { path: 'app.yaml', text: 'app: a\n' },
       {
         path: 'objects/c.yaml',
-        text: 'object: c\nfields: { email: text, words: int }\npermissions: { all: all }\n',
+        text: 'object: c\nfields: { email: text, words: int, km: decimal }\npermissions: { all: all }\n',
       },
     ]).model!;
     const own = await testDb();
@@ -89,6 +89,11 @@ describe('files of other programs (faz-25/02a)', () => {
     );
     for (const bad of ['4.2', '4.20', '1.2345', '1.234,567', '0.500', '0,000', '5.000'])
       expect((await read(`words;email\n${bad};x\n`)).issues[0]?.code).toBe('IM003');
+    expect((await read('km;words\n1.450;1\n980;2\n')).issues[0]!.message).toBe(
+      "'1.450' may be 1450 or 1.45",
+    );
+    for (const sure of ['1.450;1\n2.5;2', '0.125;1', '1450.125;1\n1.450;2', '1.450,5;1\n2.300;2'])
+      expect((await read(`km;words\n${sure}\n`)).issues).toEqual([]);
     await own.close();
   });
 

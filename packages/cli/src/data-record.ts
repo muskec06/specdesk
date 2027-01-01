@@ -51,7 +51,8 @@ export const RECORD_USAGE = [
   '       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)',
   '       specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)',
   '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027, an amount as 1.250,50',
-  '       specdesk data remove <dir> <object> <record> --user <email>   (with its parts; who may can bring it back)',
+  '       specdesk data remove <dir> <object> <record> --user <email>   (with its parts)',
+  '       specdesk data restore <dir> <object> <record> --user <email>   (a deleted one, with its parts)',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
@@ -141,6 +142,9 @@ export interface Where {
   update(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
   amend(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
   remove(doc: Doc): Promise<unknown>;
+  /** The deleted ones, last deleted first. */
+  deleted(query: string): Promise<Doc[]>;
+  restore(id: string): Promise<Doc>;
 }
 
 export class Refused extends Error {}
@@ -214,6 +218,8 @@ export function atServer(server: string, token: string, object: string): Where {
       ),
     remove: (doc) =>
       call('DELETE', `/${doc.id}`, undefined, '', base, { 'if-match': String(doc.version) }),
+    deleted: (query) => call<Doc[]>('GET', `/_deleted?${query}`),
+    restore: (id) => call('POST', `/${id}/_restore`),
     insert: (values) => call('POST', '', JSON.stringify(values), 'application/json'),
     amend: (doc, values) =>
       call(
@@ -250,6 +256,7 @@ export const RECORD_COMMANDS = [
   'copy',
   'amend',
   'remove',
+  'restore',
   'transition',
   'attach',
 ] as const;
@@ -260,6 +267,7 @@ const NEEDS: Record<RecordCommand, string> = {
   copy: '<dir> <object> <record>',
   amend: '<dir> <object> <record>',
   remove: '<dir> <object> <record>',
+  restore: '<dir> <object> <record>',
   transition: '<dir> <object> <record> <transition>',
   attach: '<dir> <object> <record> <field> <file>',
 };
@@ -290,13 +298,20 @@ export async function recordCommand(
   }
   const { values: v, positionals } = parsed;
   const [dir = '', object = '', ref = '', what = '', file] = positionals;
-  const many = { insert: 2, update: 3, copy: 3, amend: 3, remove: 3, transition: 4, attach: 5 }[
-    sub
-  ];
+  const many = {
+    insert: 2,
+    update: 3,
+    copy: 3,
+    amend: 3,
+    remove: 3,
+    restore: 3,
+    transition: 4,
+    attach: 5,
+  }[sub];
   const writes = sub === 'insert' || sub === 'update';
   if (positionals.length !== many || positionals.includes('') || (writes && v.values === undefined))
     return usage(`data ${sub} needs ${NEEDS[sub]}`);
-  if ((sub === 'attach' || sub === 'remove') && v.values !== undefined)
+  if (['attach', 'remove', 'restore'].includes(sub) && v.values !== undefined)
     return usage('--values goes with data insert, update, copy, amend and transition');
   if (sub !== 'attach' && v.files !== undefined) return usage('--files goes with data attach');
   let values: Record<string, unknown> = {};
@@ -314,7 +329,7 @@ export async function recordCommand(
   const { 'dry-run': dryRun, at: atText } = v;
   if (sub === 'attach' && (dryRun || atText !== undefined))
     return usage(
-      '--dry-run and --at go with data insert, update, copy, amend, remove and transition',
+      '--dry-run and --at go with data insert, update, copy, amend, remove, restore and transition',
     );
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
@@ -354,6 +369,20 @@ export async function recordCommand(
   const act = async (at: Where): Promise<CliResult> => {
     if (sub === 'insert')
       return { code: 0, stdout: `added ${said(def, await at.insert(values))}`, stderr: '' };
+    if (sub === 'restore') {
+      const gone = await find(
+        { list: at.deleted, get: async (id) => (await at.deleted(`limit=1&id=${id}`))[0] },
+        def,
+        ref,
+      );
+      if (typeof gone === 'string')
+        return fail(gone.replace('not found', 'is not among the deleted ones'));
+      return {
+        code: 0,
+        stdout: `brought back ${said(def, await at.restore(gone.id))}`,
+        stderr: '',
+      };
+    }
     const doc = await find(at, def, ref);
     if (typeof doc === 'string') return fail(doc);
     if (sub === 'copy') {
@@ -505,6 +534,9 @@ async function onDatabase(
             ...(Object.keys(values).length ? { values } : {}),
           }),
         insert: (values) => records.insert(ctx, object, values),
+        deleted: async (query) =>
+          (await records.list(ctx, object, { ...parsed(query), deleted: true })).rows,
+        restore: (id) => records.restore(ctx, object, id),
         remove: (doc) => records.remove(ctx, object, doc.id, doc.version),
         amend: (doc, values) => records.amend(ctx, object, doc.id, doc.version, { values }),
         update: (doc, values) =>

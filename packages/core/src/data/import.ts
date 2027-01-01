@@ -395,6 +395,9 @@ export async function importRows(
       (f.type === 'money' || f.type === 'decimal') &&
       commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
   );
+  const dots = cols.map((_, c) =>
+    data.some((r) => /^\s*-?(\d*\.(\d{1,2}|\d{4,})|0\.\d+|\d{4,}\.\d+)\s*$/.test(r.cells[c] ?? '')),
+  );
   const groups = cols.map((f, c) =>
     f !== undefined && f !== 'record_name' && f.type === 'int'
       ? groupSign(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? ''))))
@@ -472,6 +475,7 @@ export async function importRows(
           if (!f || f === 'record_name' || raw.trim() === '') continue;
           const v = await convert(svc, ctx, model, f, raw, links, {
             comma: commas[c]! && !row.numbers?.has(c),
+            dots: dots[c]!,
             group: groups[c],
             number: row.numbers?.has(c) ?? false,
             order: orders[c],
@@ -628,6 +632,8 @@ async function convert(
   how: {
     /** 1.234,56 */
     comma: boolean;
+    /** A number of the column has a dot that can only stand before decimals (`2.5`). */
+    dots: boolean;
     /** How a column of whole numbers writes its groups, when it shows that it does. */
     group: string | undefined;
     /** The cell is a number, not the text of one. */
@@ -673,7 +679,11 @@ async function convert(
       const n = how.comma ? s.replace(/\./g, '').replace(',', '.') : s;
       // 1.250 is 1250 for many people: with fewer places than that, nobody writes 1.25 so.
       const places =
-        f.type === 'money' && how.currency ? placesOfCurrency(how.currency) : (placesOf(f) ?? 0);
+        f.type === 'money' && how.currency
+          ? placesOfCurrency(how.currency)
+          : f.type === 'decimal' && f.scale === undefined && !how.dots
+            ? 0 // Nobody said how many places it has, and no other number here shows a dot for them.
+            : (placesOf(f) ?? 0);
       if (!how.comma && !how.number && places < 3 && /^-?\d{1,3}\.\d{3}$/.test(n))
         return new DataError(
           f.name,

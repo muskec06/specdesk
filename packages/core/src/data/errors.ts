@@ -48,7 +48,7 @@ export const DATA_CODES = {
   },
   DA025: {
     title: 'other records need it',
-    hint: 'delete or relink those first; with belongs: true on their link they go along',
+    hint: 'delete those first, or link them to another record',
   },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {

@@ -128,9 +128,9 @@ export async function savedCommand(
   if (at && at[2] === undefined && v.name === undefined) return usage('a saved list needs --name');
   if (at?.[2] === undefined ? mail : list)
     return usage(
-      mail
+      at?.[2] === undefined
         ? '--every, --attach and --skip-empty go with a report: "/<object>/views/<report>"'
-        : '--name, --shared, --default and --columns go with a list: "/<object>?<filter>"',
+        : '--name, --shared, --default and --columns go with a list: "/<object>?<filter>"; a report has its name and columns from the spec',
     );
   if (v.every !== undefined && !REPORT_EVERY.includes(v.every as ReportEvery))
     return usage(`--every is ${REPORT_EVERY.join(', ')}`);

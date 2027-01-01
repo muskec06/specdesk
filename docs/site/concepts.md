@@ -959,7 +959,7 @@ is approved or asked; hooks on saving do run. What every step into a state requi
   others people choose a field or "Leave out". Texts that are no option of a select are matched in the
   same window. The choices are remembered on the device for the next file.
 - Amounts may be written `1234.56` or `1.234,56`, days `2026-12-24` or `24.12.2026`. What may mean two
-  things (`1.250` in an amount, `5,000` in whole numbers of which none shows that they are in groups, `12/24/2026`) is a problem of its line, never a guess.
+  things (`1.250` in an amount, `1.450` also in a `decimal` without `scale`, `5,000` in whole numbers of which none shows that they are in groups, `12/24/2026`) is a problem of its line, never a guess.
 - Of an Excel file the first sheet is read, plain values only: a formula, a macro, a password or a link to
   another file is refused with its cell. 15 MB and 100 000 rows at most.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON
@@ -986,6 +986,7 @@ specdesk data copy shop item BOLT-10 --values '{"item_code":"BOLT-12"}' --user a
 specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@example.com --pglite .data/shop
 specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
 specdesk data remove shop item BOLT-12 --user ann@example.com --pglite .data/shop
+specdesk data restore shop item BOLT-12 --user ann@example.com --pglite .data/shop
 specdesk data imports shop item --user ann@example.com --pglite .data/shop
 specdesk data undo shop item last --user ann@example.com --pglite .data/shop
 ```
