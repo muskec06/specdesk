@@ -1434,3 +1434,44 @@ describe('shapes agents get wrong (faz-17/05)', () => {
     ]);
   });
 });
+
+it('IN003: languages nobody speaks there (faz-45/04)', () => {
+  const said = (langs: string, tongue: string, texts: string, lang = 'lang: tongue') => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: `app: a\nlanguages: [${langs}]\n` },
+      {
+        path: 'objects/c.yaml',
+        text: `object: c
+label: { en: C, tr: C, de: C }
+fields:
+  mail: { type: text, label: { en: M, tr: M, de: M } }
+  tongue: { ${tongue}, label: { en: L, tr: L, de: L } }
+permissions: { all: all }
+emails:
+  hi:
+    on: create
+    to: mail
+    ${lang}
+    subject: ${texts}
+    text: ${texts}
+`,
+      },
+    ]);
+    return [...r.diagnostics, ...(r.warnings ?? [])]
+      .filter((d) => d.code !== 'IN001' && d.code !== 'IN002')
+      .map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`);
+  };
+  const three = 'type: select, options: [en, tr, de]';
+  expect(said('en, tr', three, '{ en: a, tr: b, de: c }')).toEqual([]);
+  expect(said('en, tr', three, '{ en: a, tr: b }')).toEqual([
+    "objects/c.yaml:11 IN003 email 'hi' has no text in 'de', which 'tongue' may say: it goes out in 'en'",
+  ]);
+  expect(said('en', 'type: select, options: [en, tr]', '{ en: a, tr: b, de: c }')).toEqual([
+    "objects/c.yaml:12 IN003 nobody gets email 'hi' in 'de': 'tongue' never says it",
+  ]);
+  expect(said('en', 'type: text', '{ en: a, fr: c }')).toEqual([]);
+  expect(said('en', 'type: text', '{ en: a, fr: c }', 'print: p').join()).toContain('SD054');
+  expect(said('en, de', three, '{ en: a, tr: b, de: c }')).toEqual([
+    "app.yaml:2 IN003 the screens are in English and Turkish, not in 'de'; emails may be",
+  ]);
+});

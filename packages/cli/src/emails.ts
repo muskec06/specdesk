@@ -9,8 +9,14 @@ import { createPdfRenderer, createRecordSource, fillMessage } from '@specdesk/ui
 
 /** They go out in the first language of the app, unless a member with this address reads
  * another, or `lang` of the email names a field that says one. */
-export const emailLang = (model: SpecModel): 'en' | 'tr' =>
-  model.app.languages?.[0] === 'tr' ? 'tr' : 'en';
+export const emailLang = (model: SpecModel): string => model.app.languages?.[0] ?? 'en';
+
+/**
+ * How values read in `lang`: dates, numbers and options in any language, the few words of the
+ * platform (yes, 2 files, the PDF) in English where it is not Turkish (faz-45/04).
+ */
+export const writesIn = (lang: string): { lang: 'en' | 'tr'; locale?: string } =>
+  lang === 'tr' || lang === 'en' ? { lang } : { lang: 'en', locale: lang };
 
 /** The rule with its texts in `lang`, for `fillMessage`. */
 export const emailWords = (rule: EmailRule, lang: string, first: string) => ({
@@ -35,7 +41,7 @@ async function readerLang(
   return one!.lang === 'tr' || one!.lang === 'en' ? one!.lang : undefined;
 }
 
-type Said = NonNullable<Awaited<ReturnType<typeof fillMessage>>> & { lang: 'en' | 'tr' };
+type Said = NonNullable<Awaited<ReturnType<typeof fillMessage>>> & { lang: string };
 
 /**
  * An email in the language it goes out in: that of its reader when they are a member, else the one
@@ -47,14 +53,12 @@ export async function writtenEmail(
   tenantId: string,
   model: SpecModel,
   rule: EmailRule,
-  fill: (rule: ReturnType<typeof emailWords>, lang: 'en' | 'tr') => ReturnType<typeof fillMessage>,
+  fill: (rule: ReturnType<typeof emailWords>, lang: string) => ReturnType<typeof fillMessage>,
 ): Promise<Said | undefined> {
   const first = emailLang(model);
   const m = await fill(emailWords(rule, first, first), first);
   if (!m) return undefined;
-  const says = langSaid(m.lang);
-  const reads =
-    (await readerLang(db, tenantId, m.to)) ?? (says === 'tr' || says === 'en' ? says : undefined);
+  const reads = (await readerLang(db, tenantId, m.to)) ?? langSaid(m.lang);
   const other =
     reads && reads !== first && emailSpeaks(rule, reads)
       ? await fill(emailWords(rule, reads, first), reads)
@@ -68,7 +72,11 @@ export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): 
     const ctx = { tenantId };
     const source = createRecordSource(db, model, ctx);
     const m = await writtenEmail(db, tenantId, model, rule, (words, lang) =>
-      fillMessage(source, model, object, id, words, { lang, roles: model.app.roles, userId: '' }),
+      fillMessage(source, model, object, id, words, {
+        ...writesIn(lang),
+        roles: model.app.roles,
+        userId: '',
+      }),
     );
     if (!m) return undefined;
     const { lang } = m;
@@ -76,7 +84,7 @@ export function emailWriter(model: SpecModel, dir: string, publicUrl?: string): 
     if (rule.print === undefined || !m.to.length) return mail;
     const content = await pdf(db, ctx, object, id, {
       view: rule.print,
-      lang,
+      lang: writesIn(lang).lang,
       paper: model.app.paper ?? 'A4',
     });
     if (!content) throw new Error(`no print '${rule.print}' of ${object} ${id}`);

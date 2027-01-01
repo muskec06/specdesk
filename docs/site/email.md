@@ -98,8 +98,12 @@ emails:
 - **In two languages:** `subject: { en: 'Booking {record_name}', tr: 'Rezervasyon {record_name}' }`, and the same for
   `text`. A member of your organisation with this address gets it in the language they have chosen, with its numbers,
   dates and PDF. Everybody else gets the first of the app's `languages`; so does everybody when one of the two is a plain text.
-- **A language for somebody who is no member:** `lang: lessee.language` names a select (or text) field whose value is `en` or
-  `tr`, of the record or over a link as in `to`. Empty means the first of the app's `languages`.
+- **A language for somebody who is no member:** `lang: lessee.language` names a select (or text) field whose value is a
+  language (`en`, `tr`, `de`), of the record or over a link as in `to`. Empty means the first of the app's `languages`.
+- **Any language:** `subject: { en: ..., tr: ..., de: ... }` with `lang` saying `de` goes out in German, with German
+  dates, numbers and names of options (`label: { en: Open, de: Offen }`). The PDF and the few words of the platform
+  (yes, no, 2 files) are in English then. `check` warns (IN003) of a language `lang` may say without a text, and of a
+  text in one nobody gets.
 - It is written a few seconds after the change. Answers go to the
   email of [your organisation](people.md#your-organisation).
 - **Limit:** `EMAILS_PER_HOUR` (100) for each organisation. The others wait for the next hour, and the

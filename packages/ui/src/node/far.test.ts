@@ -173,9 +173,8 @@ describe('a report by values over links', () => {
     // `some` reads open courses only; `none` no course at all.
     expect(await report('some', 'names')).toEqual(['Fire | 2', '(none) | 3']);
     // Which course it is they may read in the session, but not its name.
-    const [none, unnamed, fire] = (await report('some', 'courses')).sort();
-    expect([none, fire]).toEqual(['(none) | 2', 'Fire | 2']);
-    expect(unnamed).toBe(`${ids['thai']!.slice(0, 8)} | 1`);
+    const courses = await report('some', 'courses');
+    expect(new Set(courses)).toEqual(new Set(['(none) | 2', 'Fire | 2', '— | 1']));
     expect(await report('none', 'names')).toEqual(['(none) | 5']);
     expect(await report('none', 'kinds')).toEqual([
       '(none) | Jan 2027 | 1 | 4',

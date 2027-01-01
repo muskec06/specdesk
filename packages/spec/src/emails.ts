@@ -27,7 +27,7 @@ export const emailSchema = z.strictObject({
   where: z.string().optional(),
   /** Text fields with the addresses: `email`, or `customer.email` through a link. */
   to: z.union([ref, z.array(ref).min(1).max(SEND_TO_MAX)]),
-  /** A field that says `en` or `tr`: the language of somebody who is no member (D-401). */
+  /** A field that says `en`, `tr`, `de`: the language of somebody who is no member (D-401). */
   lang: z.string().optional(),
   /** Templates: `{field}`, `{link.field}`, `{company.name}`. */
   subject: words(200),

@@ -31,6 +31,8 @@ import { tonesOf, type StateBadge, type StateTone } from './workflow.js';
 
 export interface ViewOptions {
   lang: Lang;
+  /** See `FormatOptions`. */
+  locale?: string;
   /** Roles of the signed-in user; undefined = everything allowed (tests, CLI). */
   roles?: string[];
   /** Current user id; decides `own` permissions in the form actions. */
@@ -504,6 +506,7 @@ export function fmtOf(
   const zone = o.timeZone ?? model.app.timezone;
   return {
     lang: o.lang,
+    ...(o.locale ? { locale: o.locale } : {}),
     titles,
     ...(model.app.currency ? { currency: model.app.currency } : {}),
     ...(zone ? { timeZone: zone } : {}),

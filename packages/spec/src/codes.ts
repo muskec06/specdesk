@@ -744,6 +744,12 @@ export const CODES = {
     explain:
       "Without a label the app makes a name itself: purchase_order -> Purchase Order. That is one language only. In an app with several `languages` the names of objects, fields, options, steps, views and pages need a label in each. One line for a language, with the files that have most.\nExample: 'options: [open]' -> 'options: [{ value: open, label: { en: Open, tr: Açık } }]'",
   },
+  IN003: {
+    title: 'a language that is not spoken there (warning)',
+    hint: 'write the text in that language, or leave the language out',
+    explain:
+      "The screens are in English and Turkish, so another entry of `languages` changes nothing there. Emails go out in any language: `lang:` of the email names a field that says it, and each value needs a subject and a text. A text in a language nobody can get is said too; a member gets English or Turkish, everybody else what `lang` says, else the first of `languages`.\nExample: 'lang: client.language' with options en, tr, de -> 'subject: { en: ..., tr: ..., de: ... }'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

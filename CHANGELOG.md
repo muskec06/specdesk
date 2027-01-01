@@ -35,6 +35,8 @@ Phase 45 (what belongs together):
 
 - `belongs: true` on a link: the record is a part of the linked one. It is locked, deleted and restored with it, and keeps its `live` copies while
   that one is locked. Its form says with what it is closed, and the question before a delete counts what goes along.
+- Emails go out in any language that `lang` says and the texts have, with its dates, numbers and option names; `check` warns of
+  languages nobody speaks there (IN003).
 - The `where` of a permission may ask the rows of a table: `lines.translator.user=$user` shows a job to everybody with a line in it.
 - A link to a record somebody may not read shows a dash instead of the first figures of its id.
 - Correcting a record takes its parts along as copies; reports, tiles, boards, calendars, counts and reminders leave out those of the

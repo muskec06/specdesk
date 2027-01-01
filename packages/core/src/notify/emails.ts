@@ -42,7 +42,7 @@ export interface WrittenEmail {
   to: string[];
   subject: string;
   text: string;
-  lang: 'en' | 'tr';
+  lang: string;
   file?: { name: string; content: Uint8Array };
 }
 

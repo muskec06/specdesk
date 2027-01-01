@@ -13,6 +13,8 @@ import type { DocLike } from './source.js';
 
 export interface FormatOptions {
   lang: Lang;
+  /** Another language for dates, numbers and the names of options (`de`): an email (faz-45/04). */
+  locale?: string;
   /** App currency for money fields (ISO 4217). */
   currency?: string;
   /** Time zone for datetimes; default UTC (deterministic text output). */
@@ -23,10 +25,13 @@ export interface FormatOptions {
   href?: (to: string, id?: string) => string | undefined;
 }
 
-const nf = (lang: Lang, o: Intl.NumberFormatOptions) => new Intl.NumberFormat(LOCALES[lang], o);
+/** How a language writes: one of the screens, or any other by its name. */
+const localeOf = (lang: string): string => LOCALES[lang as Lang] ?? lang;
+
+const nf = (lang: string, o: Intl.NumberFormatOptions) => new Intl.NumberFormat(localeOf(lang), o);
 
 /** Exact decimals arrive as strings; Intl formats numeric strings without rounding through float. */
-function number(value: unknown, lang: Lang, o: Intl.NumberFormatOptions): string {
+function number(value: unknown, lang: string, o: Intl.NumberFormatOptions): string {
   const v = typeof value === 'number' ? value : String(value);
   return nf(lang, o).format(v as unknown as number);
 }
@@ -35,7 +40,7 @@ function number(value: unknown, lang: Lang, o: Intl.NumberFormatOptions): string
 export const fixedPlaces = (value: number, places: number, lang: Lang): string =>
   number(value, lang, { minimumFractionDigits: places, maximumFractionDigits: places });
 
-const amount = (value: unknown, lang: Lang, currency: string | undefined): string =>
+const amount = (value: unknown, lang: string, currency: string | undefined): string =>
   currency
     ? number(value, lang, { style: 'currency', currency })
     : number(value, lang, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -79,40 +84,41 @@ export function formatValue(
 }
 
 /** The labels of a multiselect's values. */
-export const optionLabels = (field: Field, value: unknown, lang: Lang): string[] =>
+export const optionLabels = (field: Field, value: unknown, lang: string): string[] =>
   (Array.isArray(value) ? value : [value]).map((v) => {
     const opt = field.options?.find((x) => x.value === v);
-    return opt ? label(opt.label, lang) : String(v);
+    return opt ? label(opt.label, lang as Lang) : String(v);
   });
 
 function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: object): string {
   const { lang } = o;
+  const as = o.locale ?? lang;
   switch (field.type) {
     case 'text':
     case 'longtext':
       return String(value);
     case 'int':
-      return number(value, lang, { maximumFractionDigits: 0 });
+      return number(value, as, { maximumFractionDigits: 0 });
     case 'decimal':
-      return number(value, lang, { maximumFractionDigits: field.scale ?? 6 });
+      return number(value, as, { maximumFractionDigits: field.scale ?? 6 });
     case 'money':
-      return amount(value, lang, currencyOf(field, record, o.currency));
+      return amount(value, as, currencyOf(field, record, o.currency));
     case 'bool':
       return t(value ? 'value.yes' : 'value.no', lang);
     case 'date':
-      return new Intl.DateTimeFormat(LOCALES[lang], {
+      return new Intl.DateTimeFormat(localeOf(as), {
         dateStyle: 'medium',
         timeZone: 'UTC',
       }).format(new Date(`${String(value)}T00:00:00Z`));
     case 'datetime':
-      return new Intl.DateTimeFormat(LOCALES[lang], {
+      return new Intl.DateTimeFormat(localeOf(as), {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: o.timeZone ?? 'UTC',
       }).format(new Date(String(value)));
     case 'select':
     case 'multiselect':
-      return optionLabels(field, value, lang).join(', ');
+      return optionLabels(field, value, as).join(', ');
     case 'link': {
       const id = String(value);
       return o.titles?.get(`${field.to}:${id}`) ?? '—';

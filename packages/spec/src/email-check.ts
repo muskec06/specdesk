@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Checks of `emails` in an object file (faz-28/01). */
+import type { Diagnostic } from './diagnostics.js';
 import { SEND_REF } from './company-text.js';
 import { EMAIL_ON_CREATE, langSaid } from './emails.js';
 import type { ParsedObject } from './load-fields.js';
+import { walkPath } from './linked.js';
 import type { ViewDef } from './model.js';
 import type { PathSeg } from './source.js';
 import { didYouMean } from './util.js';
@@ -102,4 +104,63 @@ export function checkEmails(
         );
     }
   }
+}
+
+/** What the screens speak; a member gets their emails in one of them. */
+const SCREENS = ['en', 'tr'];
+const quoted = (all: readonly string[]) => all.map((l) => `'${l}'`).join(', ');
+
+/** IN003: languages of the app no screen is in. */
+export function screenLanguages(
+  app: ParsedObject['src'],
+  languages: readonly string[],
+): Diagnostic[] {
+  const more = languages.filter((l) => !SCREENS.includes(l));
+  if (!more.length) return [];
+  const { line, col } = app.at(['languages']);
+  const message = `the screens are in English and Turkish, not in ${quoted(more)}; emails may be`;
+  return [{ file: app.path, line, col, code: 'IN003', message }];
+}
+
+/** IN003: languages an email is asked for and has not, or has and nobody gets (faz-45/04). */
+export function emailLanguages(
+  o: ParsedObject,
+  objects: ObjectFields,
+  languages: readonly string[] = ['en'],
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const first = languages[0]!;
+  for (const [name, e] of Object.entries(o.def.emails ?? {})) {
+    if (typeof e.subject === 'string' || typeof e.text === 'string') continue;
+    const warn = (key: string, message: string) => {
+      const { line, col } = o.src.at(['emails', name, key]);
+      out.push({ file: o.src.path, line, col, code: 'IN003', message });
+    };
+    const field =
+      e.lang === undefined
+        ? undefined
+        : walkPath(
+            e.lang,
+            (object, f) => objects.get(object ?? o.def.object)?.get(f),
+            (f) => (f.type === 'link' ? f.to : undefined),
+          ).field;
+    const said = [...new Set((field?.options ?? []).flatMap((x) => langSaid(x) ?? []))];
+    const texts = [e.subject, e.text] as const;
+    const none = said.filter((l) => !texts.every((t) => Object.hasOwn(t, l)));
+    if (none.length)
+      warn(
+        'lang',
+        `email '${name}' has no text in ${quoted(none)}, which '${e.lang}' may say: it goes out in '${first}'`,
+      );
+    // A text field may say any language.
+    if (field && !field.options) continue;
+    const got = new Set([...SCREENS, ...said, first]);
+    const unused = [...new Set(texts.flatMap((t) => Object.keys(t)))].filter((l) => !got.has(l));
+    if (unused.length)
+      warn(
+        'subject',
+        `nobody gets email '${name}' in ${quoted(unused)}: ${e.lang === undefined ? 'name a field that says it, lang: <field>' : `'${e.lang}' never says it`}`,
+      );
+  }
+  return out;
 }

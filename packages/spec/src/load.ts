@@ -4,7 +4,7 @@ import { canonical } from './canonical.js';
 import { checkViewCodes } from './code-check.js';
 import { checkAsked, COMPONENT_FILE, readComponents } from './components.js';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
-import { checkEmails } from './email-check.js';
+import { checkEmails, emailLanguages, screenLanguages } from './email-check.js';
 import { namesClash, namingTokens } from './form-fields.js';
 import { checkHookCode, type AllowedLine } from './hook-check.js';
 import { hookTypes, sameTypes } from './hook-types.js';
@@ -314,6 +314,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ...clashing,
     ...views.unseen,
     ...(languages ? checkTranslations(files, languages) : []),
+    ...(languages && app ? screenLanguages(app.src, languages) : []),
+    ...objects.flatMap((o) => emailLanguages(o, objectFields(objects.map(fieldsOf)), languages)),
     // A package has its own translators.
     ...(languages && app
       ? checkMadeNames(

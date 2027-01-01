@@ -964,7 +964,12 @@ export function renderMessage(vm: MessageDraft): string {
 
 /** An email that goes by itself (faz-28/01b), written for one record. */
 export function renderEmail(
-  vm: Omit<MessageDraft, 'view' | 'version' | 'file'> & { name: string; on: string; file?: string },
+  vm: Omit<MessageDraft, 'view' | 'version' | 'file' | 'lang'> & {
+    name: string;
+    on: string;
+    lang: string;
+    file?: string;
+  },
 ): string {
   return [
     `[email ${vm.object} ${vm.recordName}] ${vm.name} · ${vm.on} · ${vm.lang}`,

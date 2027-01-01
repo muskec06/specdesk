@@ -40,7 +40,7 @@ fields:
   session: { type: link, to: session, required: true }
   attendee_name: { type: text, required: true, personal: true }
   attendee_email: { type: text, format: email, required: true, personal: true }
-  tongue: { type: select, options: [{ value: en, label: English }, { value: tr, label: Türkçe }] }
+  tongue: { type: select, options: [{ value: en, label: English }, { value: tr, label: Türkçe }, { value: de, label: { en: German, de: Deutsch } }] }
   price: { type: money, read: [office] }
   status: { type: select, options: [requested, confirmed], default: requested, readonly: true }
 permissions: { office: all, trainer: [read] }
@@ -62,8 +62,8 @@ emails:
     on: create
     to: attendee_email
     lang: tongue
-    subject: { tr: "Merhaba {attendee_name}", en: "Hello {attendee_name}" }
-    text: { tr: "{price}", en: "{price}" }
+    subject: { tr: "Merhaba {attendee_name}", en: "Hello {attendee_name}", de: "Guten Tag {attendee_name}" }
+    text: { tr: "{price}", en: "{price}", de: "{price} am {session.starts_at}, {tongue}" }
 `,
   },
   {
@@ -209,6 +209,10 @@ it('writes in the language a field of the record says, unless a member chose one
   expect(await said({ tongue: 'en' })).toEqual(['Hello Bo', '€1,250.50', 'en']);
   expect(await said({ tongue: 'tr' })).toEqual(['Merhaba Bo', '€1.250,50', 'tr']);
   expect(await said({})).toEqual(['Merhaba Bo', '€1.250,50', 'tr']);
+  // A language no screen is in: words, date, number and option are German (faz-45/04).
+  const [words, text, lang] = await said({ tongue: 'de' });
+  expect([words, lang]).toEqual(['Guten Tag Bo', 'de']);
+  expect(text).toMatch(/^1\.250,50 € am \d\d\.\d\d\.\d{4}, \d\d:\d\d, Deutsch$/);
   await db.query({
     text: "UPDATE sd_core.users SET lang = 'tr' WHERE email = 'tom@centre.test'",
     values: [],

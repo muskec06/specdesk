@@ -140,7 +140,7 @@ import {
 import { formInfo } from '@specdesk/server';
 import { find } from './data-record.js';
 import { rolesOf } from './notice-words.js';
-import { emailLang, emailWords, writtenEmail } from './emails.js';
+import { emailLang, emailWords, writesIn, writtenEmail } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
@@ -668,8 +668,8 @@ export async function renderCommand(
         // In the language it goes out in, whoever looks; another one when asked for and there.
         const first = emailLang(model);
         const ask = v.lang !== undefined && emailSpeaks(e, v.lang) ? v.lang : undefined;
-        const fill = (words: ReturnType<typeof emailWords>, to: 'en' | 'tr') =>
-          fillMessage(source, model, object, recordId!, words, { ...o, lang: to });
+        const fill = (words: ReturnType<typeof emailWords>, to: string) =>
+          fillMessage(source, model, object, recordId!, words, { ...o, ...writesIn(to) });
         // At a server nobody tells who reads what.
         const here = !ask && db && ctx.tenantId;
         const written =
