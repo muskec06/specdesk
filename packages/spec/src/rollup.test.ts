@@ -115,6 +115,37 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     );
   });
 
+  it('suggests no sums for what sums do not add up to', () => {
+    const hint = (computed: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: x\n' },
+        {
+          path: 'objects/a.yaml',
+          text: 'object: a\nfields: { all: { type: decimal, sum: b.left } }\n',
+        },
+        {
+          path: 'objects/b.yaml',
+          text: `object: b\nfields:\n  a: { type: link, to: a }\n  price: decimal\n  used: { type: decimal, sum: c.n }\n  left: { type: decimal, computed: "${computed}" }\n`,
+        },
+        {
+          path: 'objects/c.yaml',
+          text: 'object: c\nfields: { b: { type: link, to: b }, n: decimal }\n',
+        },
+      ]).diagnostics.map((d) => `${d.code} ${d.hint}`);
+    const hook = [expect.stringMatching(/^SD055 'left' is no plain sum .* field of b$/)];
+    for (const formula of [
+      'used * price',
+      'round(used, 2)',
+      'if(price > used, price - used, 0)',
+      'price - used + 1',
+      'coalesce(used, 5)',
+    ])
+      expect(hint(formula)).toEqual(hook);
+    expect(hint('-(price - coalesce(used, 0))')).toEqual([
+      expect.stringMatching(/^SD055 sum its parts here/),
+    ]);
+  });
+
   it('keeps what a role may not read, and personal data, to itself', () => {
     expect(told('  sum_of: { type: money, sum: booking.price }\n')).toEqual([
       "SD048 tells about booking.price to trainer, who cannot read it | give 'sum_of' the same read roles",

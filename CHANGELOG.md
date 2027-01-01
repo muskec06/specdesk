@@ -16,6 +16,8 @@ A security fix for apps where a role is limited to some records, and mended impo
 - **Changed:** a rule that asks the records of its own object is refused (`SD047`) where the role may create or update them: a row of
   their own would let people in anywhere.
 - `SD047` says how far a path may go, and no longer suggests the very name it refuses.
+- **Fixed (also wrong in 0.3.0):** the hint of `SD055` suggested sums that give another figure when the formula multiplies, rounds or has a
+  condition (`round(delivered * price, 2)`). Whoever followed it should look at such totals.
 
 ### Upgrading from 0.3.0
 

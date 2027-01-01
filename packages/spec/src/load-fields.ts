@@ -11,6 +11,7 @@ import {
   exprTypeOf,
   parseExpr,
   workedText,
+  type Expr,
   type ExprScope,
   type ExprType,
 } from './expr.js';
@@ -694,6 +695,15 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
   scan(o.fields);
 }
 
+/** Whether the sum of `e` over records is `e` of the sums: no product, rounding or condition of fields. */
+function adds(e: Expr): boolean {
+  if (e.k === 'ref') return true;
+  if (e.k === 'neg') return adds(e.e);
+  if (e.k === 'bin') return (e.op === '+' || e.op === '-') && adds(e.l) && adds(e.r);
+  const [value, other] = e.k === 'call' && e.fn === 'coalesce' ? e.args : [];
+  return !!value && other?.k === 'num' && Number(other.v) === 0 && adds(value);
+}
+
 /** How a sum of a field that is worked out from sums is written: its parts, joined on this side. */
 function partsHint(
   f: ParsedField,
@@ -706,7 +716,10 @@ function partsHint(
   if (text?.computed === undefined || rollupInput(f).sum === undefined) return plain;
   let refs: string[];
   try {
-    refs = [...new Set(exprRefs(parseExpr(text.computed)))];
+    const e = parseExpr(text.computed);
+    if (!adds(e))
+      return `'${name}' is no plain sum of its parts, so sums of them give another figure: let a hook keep it in a field of ${object}`;
+    refs = [...new Set(exprRefs(e))];
   } catch {
     return plain; // told at the formula
   }
