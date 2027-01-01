@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-44-close
-**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-01-faz-43-faz-sonu.md](reports/2027-01-01-faz-43-faz-sonu.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
+**Next step:** 01c-corrected-with-its-parts
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-01-faz-44-faz-sonu.md](reports/2027-01-01-faz-44-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44
 
 ## Phases
 
@@ -56,36 +56,40 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 41 | To be relied on | done |
 | 42 | What the clinic missed | done |
 | 43 | Moving in and moving on | done |
-| 44 | Work taken over halfway | active |
+| 44 | Work taken over halfway | done |
+| 45 | What belongs together | active |
 
-## Phase 44 — Work taken over halfway
+## Phase 45 — What belongs together
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-said-to-whoever-types](steps/faz-44/01-said-to-whoever-types.md) | done | 90607b8 |
-| [02-work-under-way](steps/faz-44/02-work-under-way.md) | done | fff4b2e |
-| [03-columns-for-some](steps/faz-44/03-columns-for-some.md) | done | d4e8b43 |
-| [04-seen-before-it-goes](steps/faz-44/04-seen-before-it-goes.md) | done | d364639 |
-| [05-release-0-3](steps/faz-45/06-release-0-3.md) | waits for the user | |
-| [06-phase-44-close](steps/faz-44/06-phase-44-close.md) | pending | |
+| [01a-records-that-hang-together](steps/faz-45/01a-records-that-hang-together.md) | done | 285fa8e |
+| [01b-seen-as-one](steps/faz-45/01b-seen-as-one.md) | done | aa53a3e |
+| [01c-corrected-with-its-parts](steps/faz-45/01c-corrected-with-its-parts.md) | pending | |
+| [02-copies-that-know-their-link](steps/faz-45/02-copies-that-know-their-link.md) | pending | |
+| [03-whose-rows](steps/faz-45/03-whose-rows.md) | pending | |
+| [04-in-their-language](steps/faz-45/04-in-their-language.md) | pending | |
+| [05-moved-in-by-command](steps/faz-45/05-moved-in-by-command.md) | pending | |
+| [06-release-0-3](steps/faz-45/06-release-0-3.md) | waits for the user | |
+| [07-phase-45-close](steps/faz-45/07-phase-45-close.md) | pending | |
 
 ## Latest handoff notes
 
-### 04-seen-before-it-goes — done (d364639)
-- What exists: `sendNow` and `dayOf` (core/src/notify/report-mails.ts), `POST /_report_mails/<id>/_send`, "Send now" in the window, `data saved --show <id>`; `knownKeys` and `withoutGone` (core/src/data/audit.ts).
-- For the next step: a report email is built for its next day, so `$month-1` means what it will mean then.
-- Run: `npx vitest run --project node packages/cli/src/report-mails.test.ts`
-- Decision: history of fields that have gone is for administrators (D-402); erasing a person removes all of it from their records.
+### 01b-seen-as-one — done (aa53a3e)
+- What exists: `closedBy` of a form (ui/src/model/form-view.ts), `partsOf` there for the question before a delete, `belongs` in the studio's settings of a link, `closed with …` in `render --text`.
+- For the next step: a form of a part loads its record (`FormData.owner`).
+- Run: `npx vitest run --project ui packages/ui/src/app/belongs.test.tsx`
 
-### 03-columns-for-some — done (d4e8b43)
-- What exists: `hiddenColumns`, `deniedIn` (spec/src/field-access.ts), `columnRules` (field-rules.ts, SD048), `wholeRows`, `leaveKept`, `withLeftOut` (core/src/data/record-base.ts).
-- For the next step: whoever writes rows sends their ids; `data_query` of the MCP server prints them where a column has roles.
-- Run: `npx vitest run --project node packages/core/src/data/columns-for-some.test.ts`
-- Decision: D-402. The review found nine faults (one high: an approved proposal emptied hidden columns); all are mended in d364639.
+### 01a-records-that-hang-together — done (285fa8e)
+- What exists: `belongs: true` (spec, SD063), `askOwner`, `refuseNeeded`, `partsOf` (core/src/data/record-save.ts), `reopened` (copies.ts), DA025, PE004 for a record one reads and may not write.
+- For the next step: `amendValues` (spec/src/copy.ts) says what a corrected record takes over; parts are not among it yet (01c).
+- Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`
+- Decision: D-403.
 
-### 02-work-under-way — done (fff4b2e)
-- What exists: `ImportOptions.underWay` (core/src/data/import.ts), `needsOf` and `broughtAlong` (validate.ts), `data import --under-way`, `?under_way=true`, a box in the import window; for admins and new records only. Taking such an import back works in a locked state too.
-- Run: `npx vitest run --project node packages/core/src/data/import-under-way.test.ts`
+### 06-phase-44-close — done (3d23c03)
+- What exists: evals and the acceptance run in packages/evals/results/README.md, the plan in docs/steps/faz-45, D-402 in the archive.
+- Two reviews of the phase: 9 and 7 findings (four high), five of the second brought in by the mending of the first; all are mended with tests.
+- For the next step: `sampleData` and `filled` know rules about states and counts; bulk samples are written in the state they name.
 
 ## Tried and dropped
 - (none)
