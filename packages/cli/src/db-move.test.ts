@@ -290,8 +290,10 @@ it('says in a line that the database is behind, and what a new required field ne
   expect([r.code, r.stderr.split('\n')]).toEqual([
     1,
     [
-      expect.stringMatching(/^the database is behind the spec: column "note"/),
-      '  hint: specdesk db apply <dir>',
+      expect.stringMatching(
+        /^the database is behind the spec: .*column tray\.soil required and 1 more; nothing written$/,
+      ),
+      `  hint: specdesk db apply ${dir} with the same database, then again`,
     ],
   ]);
   after('  soil: text\n  done: { type: bool }\n  shop: { type: text, required: true }\n');

@@ -1,0 +1,37 @@
+name: docs
+# Puts the docs site of a release on GitHub Pages (faz-46/05, D-407). The release workflow starts
+# it after a tag; by hand it takes any released tag again. It runs on main, since the environment
+# `github-pages` may refuse tags. Needs once: Settings → Pages → Source "GitHub Actions".
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose docs go online, e.g. v0.3.0
+        required: true
+permissions:
+  contents: read
+concurrency: { group: pages }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: The site the release was checked with
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          TAG: '${{ inputs.tag }}'
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern docs-site.tar.gz
+          tar -xzf docs-site.tar.gz
+          test -s docs-dist/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: docs-dist }
+      - id: pages
+        uses: actions/deploy-pages@v4

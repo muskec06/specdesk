@@ -13,7 +13,7 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 - The spec is YAML, checked with Zod; screens read it at run time, nothing is generated. Logic is in TypeScript hooks named by the spec (D-002, D-005, D-064).
 - AGPL-3.0-or-later, outside help by CLA. New dependencies: permissive or MPL-2.0 only, `scripts/licenses.mjs` checks it. What is small we write ourselves: OIDC, metrics, tracing, xlsx, QR, time codes (D-007, D-159, D-161, D-162, D-171, D-261, D-266, D-312).
 - Everything in the repository is English, chat with the user Turkish; screens TR and EN (D-012). No runbrief (D-009). Tests run here or on GitHub (D-011); `pnpm test:changed` picks those a change can touch by a graph of its own, all of them run before a push (D-366).
-- Release, image, npm, hosting and paid services are the user's decisions; no `v*` tag without them (D-132, D-168, D-174).
+- Taken for 0.3.0: AGPL, image on GHCR, tarball and no npm, docs on GitHub Pages (D-407). Hosting, paid services and every `v*` tag stay the user's decisions (D-132, D-168, D-174).
 - Agents never change real data by themselves: they propose, a person approves (D-176, D-183, D-193). Own PGlite databases are free.
 
 ## Spec and check

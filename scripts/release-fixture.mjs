@@ -3,7 +3,7 @@
  * Writes what an organisation has after some use of an older release (faz-27/01): its database as
  * SQL and its backup, for the upgrade tests. Usage, with a built checkout of that release:
  *   DATABASE_URL=postgres://… node scripts/release-fixture.mjs <checkout> <out dir> <version>
- * The database must be empty; pg_dump must be on the PATH.
+ * The database must be empty; pg_dump and psql must be on the PATH.
  */
 import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
@@ -120,6 +120,8 @@ try {
   await new Promise((r) => server.on('exit', r));
 }
 cli('admin', 'backup', app, '--out', resolve(out, `release-${version}.sdbackup`));
+// The tests read the file into PGlite, which has no pg_trgm; its search indexes are made again anyway.
+execFileSync('psql', ['-qc', 'DROP EXTENSION IF EXISTS pg_trgm CASCADE', process.env.DATABASE_URL]);
 const dump = execFileSync(
   'pg_dump',
   ['--inserts', '--no-owner', '--no-privileges', '--no-comments', process.env.DATABASE_URL],
@@ -135,6 +137,9 @@ writeFileSync(
   resolve(out, `release-${version}.sql`),
   `-- SPDX-License-Identifier: AGPL-3.0-or-later
 -- A database written by specdesk ${version} for examples/purchasing (scripts/release-fixture.mjs).
-${sql}`,
+-- As pg_dump has it: a function may come before the table it names.
+SET check_function_bodies = false;
+${sql}RESET check_function_bodies;
+`,
 );
 console.log('written');

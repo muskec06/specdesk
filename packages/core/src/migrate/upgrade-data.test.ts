@@ -20,7 +20,7 @@ import { toPhysical } from '../schema/physical.js';
 import { applyMigration, planMigration } from './store.js';
 
 const path = (p: string) => fileURLToPath(new URL(`../../fixtures/${p}`, import.meta.url));
-const RELEASES = ['0.2.0'];
+const RELEASES = ['0.2.0', '0.3.0'];
 
 type Row = Record<string, unknown>;
 /** Every row of every table, by table; without what the platform writes about itself. */
@@ -41,14 +41,14 @@ async function everything(db: Db): Promise<Map<string, Row[]>> {
   }
   return out;
 }
-/** The rows with the columns they had: a new version adds some. */
+/** The rows with the columns they had: a new version adds some. One that differs is shown beside the row with its id. */
 const asBefore = (now: Row[], was: Row[]) =>
   was.map((w) => {
-    const same = now.find((n) => JSON.stringify(idOf(n)) === JSON.stringify(idOf(w)));
+    const is = (n: Row, keys: string[]) =>
+      keys.every((k) => JSON.stringify(n[k]) === JSON.stringify(w[k]));
+    const same = now.find((n) => is(n, Object.keys(w))) ?? now.find((n) => is(n, ['id']));
     return same && Object.fromEntries(Object.keys(w).map((k) => [k, same[k]]));
   });
-const idOf = (r: Row) =>
-  r['id'] ?? [r['tenant_id'], r['user_id'], r['key'], r['parent_id'], r['idx']];
 
 describe.each(RELEASES)('upgrade of what %s wrote', (release) => {
   let model: SpecModel;
