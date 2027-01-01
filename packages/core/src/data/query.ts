@@ -269,7 +269,12 @@ export function parseQuery(
       }
       continue;
     }
-    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/.exec(key);
+    // The rules of a role may go further than filters people write.
+    const m = (
+      rule
+        ? /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*)(?:\[([a-z]*)\])?$/
+        : /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/
+    ).exec(key);
     const name = m?.[1] ?? key;
     const op = m?.[2] ?? 'eq';
     const far = m && !fields.has(name) ? linkFilterField(objects, object, name) : undefined;

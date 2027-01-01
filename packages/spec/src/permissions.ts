@@ -2,7 +2,7 @@
 import {
   daySpans,
   filterField,
-  filterTerms,
+  ruleTerms,
   filterValue,
   meetsSpans,
   type FilterContext,
@@ -68,7 +68,7 @@ function meets(
   doc: Readonly<Record<string, unknown>>,
   ctx: FilterContext,
 ): boolean {
-  const terms = filterTerms(where);
+  const terms = ruleTerms(where);
   const at = { timezone: object.timezone, ...ctx };
   return (
     terms.length > 0 &&
@@ -155,6 +155,6 @@ export function allows(
 export function readRuleFields(object: ObjectDef): string[] {
   const names = Object.values(object.permissions)
     .filter((p) => p.where !== undefined && p.ops.includes('read'))
-    .flatMap((p) => filterTerms(p.where!).flatMap((t) => (t.key === undefined ? [] : [t.field])));
+    .flatMap((p) => ruleTerms(p.where!).flatMap((t) => (t.key === undefined ? [] : [t.field])));
   return [...new Set(names)];
 }

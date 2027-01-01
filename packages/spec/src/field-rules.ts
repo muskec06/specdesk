@@ -6,9 +6,9 @@
  */
 import { exprRefs, parseExpr, workedText } from './expr.js';
 import { mayReadField, mayWriteField } from './field-access.js';
-import { filterRefs, filterTerms } from './filter.js';
+import { filterRefs, filterTerms, ruleTerms } from './filter.js';
 import type { ParsedField, ParsedObject } from './load-fields.js';
-import { walkFields } from './linked.js';
+import { walkFields, walkRule, type RuleWays } from './linked.js';
 import type { Field } from './model.js';
 import { isRollup, rollupInput, rollupParts } from './rollup.js';
 import type { PathSeg } from './source.js';
@@ -63,6 +63,29 @@ export function checkFieldRules(
   if (!used.some((r) => r.read || r.write)) return;
   const roles = [...new Set(appRoles ?? objects.flatMap((o) => Object.keys(o.permissions)))];
   const byName = new Map(objects.map((o) => [o.def.object, o]));
+  /** The fields of an object, or of the rows of a table. */
+  interface Place {
+    object?: string;
+    fields: readonly ParsedField[];
+  }
+  const ways: RuleWays<Place, ParsedField> = {
+    field: (at, name) => at.fields.find((f) => f.name === name),
+    to: (f) => (f.def.type === 'link' ? f.def.to : undefined),
+    object: (name) => {
+      const o = byName.get(name);
+      return o && { object: name, fields: o.fields };
+    },
+    rows: (at, name) => {
+      const f = at.fields.find((x) => x.name === name);
+      if (f) return f.def.type === 'table' ? { fields: f.children } : undefined;
+      const part = byName.get(name);
+      return part?.fields.some(
+        (x) => x.def.type === 'link' && x.def.belongs && x.def.to === at.object,
+      )
+        ? { object: name, fields: part.fields }
+        : undefined;
+    },
+  };
 
   for (const o of objects) {
     const field = new Map(o.fields.map((f) => [f.name, f]));
@@ -74,13 +97,6 @@ export function checkFieldRules(
     /** The fields of an object, or `own` ones; for paths over links. */
     const at = (own: readonly ParsedField[]) => (object: string | undefined) =>
       object === undefined ? own : (byName.get(object)?.fields ?? []);
-    /** Whether a role reads the field at the end of a path and every link on the way. */
-    const readsPath = (path: string, role: string) =>
-      path
-        .split('.')
-        .every((_, i, all) =>
-          reads(walkFields(all.slice(0, i + 1).join('.'), at(o.fields)).field, role),
-        );
     /** Roles that see `shown` (in records of `o`, or in the answer to their own save) but not `source`. */
     const leaks = (shown: ParsedField, source: ParsedField | undefined) =>
       roles.filter((r) => sees(r) && reads(shown, r) && !reads(source, r));
@@ -305,8 +321,13 @@ export function checkFieldRules(
     }
 
     for (const [role, p] of Object.entries(o.permissions)) {
-      const names = filterTerms(p.where ?? '').flatMap((t) =>
-        t.key !== undefined && !readsPath(t.field, role) ? [t.field] : [],
+      const names = ruleTerms(p.where ?? '').flatMap((t) =>
+        t.key !== undefined &&
+        walkRule(t.field, { object: o.def.object, fields: o.fields }, ways).passed.some(
+          (f) => !reads(f, role),
+        )
+          ? [t.field]
+          : [],
       );
       if (names.length)
         (o.permSrc ?? o.src).diag(

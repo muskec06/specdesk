@@ -389,19 +389,28 @@ export interface FilterTerm {
 
 const TERM = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/;
 
+/** As far as somebody may write in a row rule: how far it may go is told by the check (SD047). */
+const RULE_TERM = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*)(?:\[([a-z]*)\])?$/;
+
 /** The terms of a filter text; `undefined` stands for one that is not `field[op]=value`. */
-export function filterTerms(filter: string): (FilterTerm | { text: string; key?: undefined })[] {
+export function filterTerms(
+  filter: string,
+  term = TERM,
+): (FilterTerm | { text: string; key?: undefined })[] {
   return filter
     .split('&')
     .filter(Boolean)
     .map((text) => {
       const [entry] = [...new URLSearchParams(text)];
-      const m = text.includes('=') && entry ? TERM.exec(entry[0]) : null;
+      const m = text.includes('=') && entry ? term.exec(entry[0]) : null;
       return m
         ? { text, key: entry![0], field: m[1]!, op: m[2] ?? 'eq', value: entry![1] }
         : { text };
     });
 }
+
+/** The terms of a row rule, whose paths may be longer than those of other filters. */
+export const ruleTerms = (where: string) => filterTerms(where, RULE_TERM);
 
 /** Replaces the dynamic values of query parameters with literals (for in-memory lists). */
 export function resolveFilter(

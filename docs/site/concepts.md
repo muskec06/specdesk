@@ -399,6 +399,10 @@ Whoever sees the record sees all its rows. Where they should see their own only,
 [parts of the record](#parts-of-a-record) with a rule each: `line.translator.user=$user` at the job (the name of the
 object that belongs to it), `translator.user=$user` at the line.
 
+The rows may also hang on a linked record: `where: tour.tour_guide.guide.user=$user` at a traveller shows the guides of a
+tour its travellers. A path has at most three steps before its field, and asks the rows of one table; longer ones, or two
+tables at once, need a value copied nearer with `fetch`. The role has to read every field on the way.
+
 The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles
 add up. It takes `field=value`, `[ne]`, `[in]`, `[has]` (multiselect), `[null]` and, on numbers and dates, `[gt]`,

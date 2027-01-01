@@ -244,7 +244,7 @@ export const CODES = {
     title: 'invalid row rule',
     hint: 'write field=value or field[op]=value joined by &, on fields of the object or of a record it links to',
     explain:
-      "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }; over one or two links: trainer: { ops: [read], where: trainer.user=$user }",
+      "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }; over one or two links: trainer: { ops: [read], where: trainer.user=$user }; over the rows of a table or the parts of a linked record: guide: { ops: [read], where: tour.tour_guide.guide.user=$user }",
   },
   SD048: {
     title: 'invalid field permission',

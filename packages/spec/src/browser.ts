@@ -19,6 +19,7 @@ export {
   filterRef,
   filterRefs,
   filterTerms,
+  ruleTerms,
   filterValue,
   meetsSpans,
   resolveFilter,

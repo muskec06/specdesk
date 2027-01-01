@@ -21,11 +21,12 @@ import {
   filterProblem,
   filterRef,
   filterTerms,
+  ruleTerms,
   SYSTEM_FILTER_FIELDS,
   type FilterOp,
 } from './filter.js';
 import { parseWith } from './issues.js';
-import { walkFields, walkPath } from './linked.js';
+import { ruleTooFar, walkFields, walkRule, type RuleWays } from './linked.js';
 import type { Permission } from './model.js';
 import { checkPattern, checkUnique } from './pattern-check.js';
 import { countBehind, isRollup, rollupInput, rollupParts } from './rollup.js';
@@ -884,28 +885,23 @@ export function checkRowRule(
   /** With it the rule may go over links (`trainer.user`, D-278). */
   all?: ReturnType<typeof objectFields>,
 ): void {
-  /** The rows of a table, or the records that belong to this one, when the path starts there. */
-  const rowsOf = (path: string) => {
-    if (!all || !path.includes('.')) return undefined;
-    const first = path.split('.')[0]!;
-    if (fields.has(first)) return fields.get(first)!.sub;
-    const part = all.get(first);
-    return part && [...part.values()].some((f) => f.belongs && all.get(f.to!) === fields)
-      ? part
-      : undefined;
-  };
-  const find = (path: string) => {
-    const rows = rowsOf(path);
-    return walkPath(
-      rows ? path.slice(path.indexOf('.') + 1) : path,
-      (object, name) => (object === undefined ? (rows ?? fields) : all?.get(object))?.get(name),
-      (f) => (f.type === 'link' ? f.to : undefined),
-    );
+  type Place = typeof fields;
+  const ways: RuleWays<Place, Place extends Map<string, infer F> ? F : never> = {
+    field: (at, name) => at.get(name),
+    to: (f) => (f.type === 'link' ? f.to : undefined),
+    object: (name) => all?.get(name),
+    rows: (at, name) => {
+      if (at.has(name)) return at.get(name)!.sub;
+      const part = all?.get(name);
+      return part && [...part.values()].some((f) => f.belongs && all!.get(f.to!) === at)
+        ? part
+        : undefined;
+    },
   };
   const tables = new Set<string>();
   const bad = (message: string, hint: string | undefined) =>
     src.diag('SD047', path, message, { hint });
-  const terms = filterTerms(where);
+  const terms = ruleTerms(where);
   if (!terms.length) bad('the row rule is empty', 'write field=value, or remove where');
   for (const term of terms) {
     if (term.key === undefined) {
@@ -913,28 +909,41 @@ export function checkRowRule(
       continue;
     }
     const { field: name, op, value } = term;
-    const { field: info, miss } = all || !name.includes('.') ? find(name) : {};
+    const way = all || !name.includes('.') ? walkRule(name, fields, ways) : undefined;
+    // A part misspelled is told as such, not as a path of links.
+    const far = ruleTooFar(name, way?.rows !== undefined || way?.miss !== undefined);
+    if (far) {
+      bad(far, 'copy a value nearer with fetch, or give the record a link of its own');
+      continue;
+    }
+    const { field: info, miss } = way ?? {};
     if (!info || info.type === 'table' || info.type === 'attachment') {
       const of = miss?.object === undefined ? '' : ` of ${miss.object}`;
+      const there = miss?.at?.get(miss.name);
       bad(
         info
           ? `cannot limit rows by ${info.type} field '${name}'`
-          : miss?.link
-            ? `'${miss.name}' is not a link field${of}`
-            : `unknown field '${miss?.name ?? name}'${of}`,
+          : miss?.again
+            ? `'${miss.name}' has rows too: a rule asks the rows of one table`
+            : miss?.link
+              ? `'${miss.name}' is not a link field${of}`
+              : `unknown field '${miss?.name ?? name}'${of}`,
         info
           ? 'use a scalar or link field'
           : !miss
             ? `this rule reads this object only: add a field with fetch: ${name} and use it`
             : miss.object === 'user'
               ? 'compare the link itself: <link to user>=$user'
-              : didYouMean(miss.name, [
-                  ...(
-                    (miss.object === undefined
-                      ? (rowsOf(name) ?? fields)
-                      : all?.get(miss.object)) ?? new Map()
-                  ).keys(),
-                ]),
+              : miss.again
+                ? `leave out '${miss.name}', or start the path there`
+                : there
+                  ? `it is ${there.type === 'system' ? 'kept by the platform' : `of type ${there.type}`}: only links lead to other fields`
+                  : didYouMean(miss.name, [
+                      ...(miss.at?.keys() ?? []),
+                      ...(miss.at && miss.link
+                        ? [...(all?.keys() ?? [])].filter((o) => ways.rows(miss.at!, o))
+                        : []),
+                    ]),
       );
       continue;
     }
@@ -953,8 +962,8 @@ export function checkRowRule(
       );
       continue;
     }
-    if (rowsOf(name)) {
-      const table = name.split('.')[0]!;
+    if (way?.rows) {
+      const table = way.rows.name;
       if (!['eq', 'in'].includes(op)) {
         bad(
           `a rule about the rows of '${table}' cannot use [${op}]`,

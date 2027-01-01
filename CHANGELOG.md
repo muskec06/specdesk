@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A row rule may ask the rows of a linked record: `where: tour.tour_guide.guide.user=$user` at a traveller shows the guide of a
+  tour its travellers, without a hook. At most two links, then the rows, or a link, the rows and a link.
+- **Changed:** a rule over the rows of a table or the parts of a record is refused (`SD048`) when its role may not read a field on the way.
+- `SD047` says how far a path may go, and no longer suggests the very name it refuses.
+
 ## 0.3.0 — 2027-01-01
 
 ### Since 0.2.0 in short
