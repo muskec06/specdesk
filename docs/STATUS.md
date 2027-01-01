@@ -4,7 +4,7 @@ Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** 01c-corrected-with-its-parts
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-44-faz-sonu.md](reports/2027-01-01-faz-44-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44
 
@@ -66,7 +66,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-records-that-hang-together](steps/faz-45/01a-records-that-hang-together.md) | done | 285fa8e |
 | [01b-seen-as-one](steps/faz-45/01b-seen-as-one.md) | done | aa53a3e |
 | [01c-corrected-with-its-parts](steps/faz-45/01c-corrected-with-its-parts.md) | pending | |
-| [02-copies-that-know-their-link](steps/faz-45/02-copies-that-know-their-link.md) | pending | |
+| [02-copies-that-know-their-link](steps/faz-45/02-copies-that-know-their-link.md) | done | 5a94c49 |
 | [03-whose-rows](steps/faz-45/03-whose-rows.md) | pending | |
 | [04-in-their-language](steps/faz-45/04-in-their-language.md) | pending | |
 | [05-moved-in-by-command](steps/faz-45/05-moved-in-by-command.md) | pending | |
@@ -74,6 +74,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-45-close](steps/faz-45/07-phase-45-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-copies-that-know-their-link — done (5a94c49)
+- What exists: `refetch: true` beside `fetch` (`fillFetched` in core/src/data/record-links.ts; the form does the same before the save), EX002 of `default: "= link.field"` says what to write, DV028 at the field that was changed (`recount` in rollups.ts).
+- For the next step: a typed value stays only when it came with the link.
+- Run: `npx vitest run --project node packages/core/src/data/refetch.test.ts`
+- Also: the review of 01 found eight faults (one: a record with limited totals could not be deleted); all are mended in 5c9a673.
 
 ### 01b-seen-as-one — done (aa53a3e)
 - What exists: `closedBy` of a form (ui/src/model/form-view.ts), `partsOf` there for the question before a delete, `belongs` in the studio's settings of a link, `closed with …` in `render --text`.
@@ -85,11 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: `amendValues` (spec/src/copy.ts) says what a corrected record takes over; parts are not among it yet (01c).
 - Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`
 - Decision: D-403.
-
-### 06-phase-44-close — done (3d23c03)
-- What exists: evals and the acceptance run in packages/evals/results/README.md, the plan in docs/steps/faz-45, D-402 in the archive.
-- Two reviews of the phase: 9 and 7 findings (four high), five of the second brought in by the mending of the first; all are mended with tests.
-- For the next step: `sampleData` and `filled` know rules about states and counts; bulk samples are written in the state they name.
 
 ## Tried and dropped
 - (none)
