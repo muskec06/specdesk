@@ -115,6 +115,9 @@ job: { type: link, to: job, required: true, belongs: true }
 - Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
   the lines run. No right to delete single lines is needed.
 - An object has one such link, to an object that is no part itself (SD063).
+- The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
+  what goes along.
+- Correcting the job does not copy its lines yet: add them to the corrected one.
 
 A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
 table, the answer is `409 DA025` with how many and three of their names. An optional link is no such need; it goes on

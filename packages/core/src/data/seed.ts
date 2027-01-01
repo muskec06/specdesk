@@ -98,7 +98,7 @@ export async function seedBulk(
         shiftDates(def, doc, at, now);
         return doc;
       };
-      const doc = filled(def, make, at, taken);
+      const doc = filled(def, make, at, taken, true);
       for (const t of tables)
         computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at, doc);
       Object.assign(doc, computeTop(def, doc, at));

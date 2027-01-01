@@ -203,6 +203,10 @@ export function renderForm(vm: FormViewModel, lang: Lang = 'en'): string {
   if (vm.corrects) lines.push(`corrects ${vm.corrects.name}`);
   if (vm.replacedBy) lines.push(`replaced by ${vm.replacedBy.name}`);
   if (vm.locked) lines.push('locked: only transitions and corrections');
+  if (vm.closedBy)
+    lines.push(
+      `closed with ${vm.closedBy.name}${vm.closedBy.state ? ` (${vm.closedBy.state})` : ''}`,
+    );
   for (const s of vm.signals ?? [])
     lines.push(`# ${s.label}: ${s.text}${s.old ? ` (${s.old})` : ''}`);
   if (vm.silence?.silenced) lines.push(`alerts of live values: ${vm.silence.silenced}`);

@@ -84,6 +84,7 @@ export {
 export {
   formView,
   loadFormData,
+  partsOf,
   loadFormView,
   loadRelated,
   copyHref,

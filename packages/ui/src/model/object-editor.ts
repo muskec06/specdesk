@@ -30,7 +30,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   money: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'currency', 'sample'],
   select: ['options'],
   multiselect: ['options'],
-  link: ['to', 'filter'],
+  link: ['to', 'filter', 'belongs'],
   attachment: ['accept', 'max_size', 'multiple'],
 };
 const COMMON_SETTINGS = ['computed', 'fetch', 'live', 'index', 'widget'] as const;
@@ -54,6 +54,7 @@ export const FIELD_TEXT_FORMS: Record<string, string> = {
 /** Settings that are true or false. */
 export const FLAG_SETTINGS = new Set([
   'live',
+  'belongs',
   'multiple',
   'readonly',
   'hidden',
@@ -72,7 +73,7 @@ export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
 export const settingsOf = (type: string, column = false): string[] =>
   // Components show top-level fields only.
   allSettings(type).filter(
-    (k) => !(column && ['widget', 'live', 'count', 'sum', 'via', 'where'].includes(k)),
+    (k) => !(column && ['widget', 'live', 'belongs', 'count', 'sum', 'via', 'where'].includes(k)),
   );
 const allSettings = (type: string): string[] =>
   type === 'table'

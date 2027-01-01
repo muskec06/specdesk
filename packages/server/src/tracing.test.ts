@@ -155,7 +155,8 @@ describe('tracing (faz-13/03b)', () => {
     let now = Date.now();
     const runner = createJobRunner({
       db: work,
-      model,
+      // Without the jobs of the app: one of them is due every day at six.
+      model: { ...model, app: { ...model.app, jobs: [] } },
       jobs: new Map(),
       trace: tracer.trace,
       system: [

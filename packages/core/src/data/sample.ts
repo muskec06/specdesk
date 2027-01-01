@@ -394,8 +394,10 @@ export function filled(
   now: Date,
   /** Values of the records so far, for fields unique together; this one is added. */
   taken = new Set<string>(),
+  /** Written past the service, in the state the values name. */
+  bulk = false,
 ): Record<string, unknown> {
-  let doc = meeting(def, make, now);
+  let doc = meeting(def, make, now, bulk);
   if (!def.unique) return doc;
   const keys = (d: Record<string, unknown>) =>
     def.unique!.flatMap((names, i) =>
@@ -404,7 +406,7 @@ export function filled(
         : [],
     );
   const free = (d: Record<string, unknown>) => !keys(d).some((k) => taken.has(k));
-  for (let tries = 0; tries < 50 && !free(doc); tries++) doc = meeting(def, make, now);
+  for (let tries = 0; tries < 50 && !free(doc); tries++) doc = meeting(def, make, now, bulk);
   if (!free(doc))
     for (const n of def.unique.flat())
       if (!free(doc) && !def.fields.find((f) => f.name === n)?.required)
@@ -417,12 +419,16 @@ function meeting(
   def: ObjectDef,
   make: () => Record<string, unknown>,
   now: Date,
+  bulk: boolean,
 ): Record<string, unknown> {
   let doc = make();
   if (!def.checks) return doc;
   const broken = (d: Record<string, unknown>) => {
     // As it is inserted: in its first state, with nothing counted yet.
-    const whole = { ...d, ...(def.workflow ? { [def.workflow.field]: def.workflow.initial } : {}) };
+    const whole = {
+      ...d,
+      ...(def.workflow && !bulk ? { [def.workflow.field]: def.workflow.initial } : {}),
+    };
     for (const f of def.fields) if (f.rollup) whole[f.name] = f.rollup.field ? null : 0;
     for (const f of def.fields)
       if (f.type === 'table')

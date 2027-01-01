@@ -172,6 +172,8 @@ export interface FormViewModel {
   replacedBy?: { name: string; href: string };
   /** Its state lets nobody change it (D-253). */
   locked?: boolean;
+  /** The record it belongs to is closed, and so is this (D-403): `state` by its label. */
+  closedBy?: { name: string; href: string; state?: string };
   /** Create mode: the record the values come from, and the fields it does not hand on. */
   copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
@@ -359,6 +361,8 @@ export function formView(
     values?: Record<string, unknown>;
     issues?: ApiIssue[];
     titles?: Map<string, string>;
+    /** The record this one belongs to, when the user may read it. */
+    owner?: DocLike;
     /** Create mode: starting values instead of defaults (e.g. a link from a related list). */
     prefill?: Record<string, unknown>;
     copyOf?: CopyOrigin;
@@ -379,8 +383,14 @@ export function formView(
     !!doc && allows(def, a, doc, { userId: o.userId, now: o.now, assumeLinked: true });
   const replaced = !!doc && isReplaced(doc);
   const locked = !!doc && !replaced && isLocked(def, doc);
+  const part = def.fields.find((f) => f.belongs);
+  const whole = part && doc && extra.owner ? objectDef(model, part.to!) : undefined;
+  const closed =
+    !!whole && (isLocked(whole, extra.owner!) || isReplaced(extra.owner!))
+      ? extra.owner
+      : undefined;
   const canWrite = doc
-    ? !replaced && !locked && mine(access(def, o.roles, 'update'))
+    ? !replaced && !locked && !closed && mine(access(def, o.roles, 'update'))
     : can(def, o.roles, 'create');
   let issues = [...(extra.issues ?? [])];
   const used = new Set<ApiIssue>();
@@ -623,7 +633,7 @@ export function formView(
     fields: ordered,
     errors: issues.filter((i) => !used.has(i)).map((i) => `${i.target} ${i.code} ${i.message}`),
     canSave: canWrite,
-    canDelete: !replaced && !locked && mine(access(def, o.roles, 'delete')),
+    canDelete: !replaced && !locked && !closed && mine(access(def, o.roles, 'delete')),
   };
   if (doc) {
     vm.id = doc.id;
@@ -648,6 +658,16 @@ export function formView(
     if (corrects) vm.corrects = corrects;
     if (replacedBy) vm.replacedBy = replacedBy;
     if (locked) vm.locked = true;
+    if (closed && whole) {
+      const state = isReplaced(closed)
+        ? replacedBadge(o.lang)
+        : stateBadge(whole, closed[whole.workflow!.field], o.lang);
+      vm.closedBy = {
+        name: `${label(whole.label, o.lang)} ${recordTitle(whole, closed)}`,
+        href: `/${whole.name}/${closed.id}`,
+        ...(state ? { state: state.label } : {}),
+      };
+    }
     if (can(def, o.roles, 'create') && !amendBlocker(def, doc, { roles: o.roles }))
       vm.canAmend = true;
     if (def.workflow) {
@@ -835,7 +855,13 @@ export async function loadRelated(
   const fv = findView(model, object, 'form');
   const lists = fv?.type === 'form' ? (fv.related ?? []) : [];
   // `match` lists the records that share a link with this one (D-194).
-  const doc = lists.some((r) => r.match !== undefined) ? await source.get(object, id) : undefined;
+  const whole = objectDef(model, object);
+  const partly = (r: { object: string; link_field: string }) =>
+    !!objectDef(model, r.object).fields.find((f) => f.name === r.link_field)?.belongs;
+  const doc = lists.some((r) => r.match !== undefined || partly(r))
+    ? await source.get(object, id)
+    : undefined;
+  const closed = !!doc && (isLocked(whole, doc) || isReplaced(doc));
   const out: RelatedListModel[] = [];
   for (const r of lists) {
     const def = objectDef(model, r.object);
@@ -871,8 +897,27 @@ export async function loadRelated(
       total: page.total,
       href: `/${r.object}?${by}`,
     };
-    if (can(def, o.roles, 'create')) rel.newHref = `/${r.object}/new?${by}`;
+    if (can(def, o.roles, 'create') && !(closed && partly(r)))
+      rel.newHref = `/${r.object}/new?${by}`;
     out.push(rel);
+  }
+  return out;
+}
+
+/** What goes along when a record is deleted (D-403), as far as the user reads it: `3 Line`. */
+export async function partsOf(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  id: string,
+  o: ViewOptions,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const def of model.objects) {
+    const link = def.fields.find((f) => f.belongs && f.to === object);
+    if (!link || !can(def, o.roles, 'read')) continue;
+    const { total } = await source.list(def.name, `${link.name}=${id}&limit=1`);
+    if (total) out.push(`${total} ${label(def.label, o.lang)}`);
   }
   return out;
 }
@@ -881,6 +926,8 @@ export async function loadRelated(
 export interface FormData {
   doc: DocLike | undefined;
   titles: Map<string, string>;
+  /** The record it belongs to (`belongs`). */
+  owner?: DocLike;
   prefill?: Record<string, unknown>;
   copyOf?: CopyOrigin;
   approvals?: Map<string, GivenApprovals>;
@@ -933,6 +980,12 @@ export async function loadFormData(
   if (pair.length)
     for (const d of await source.lookup(object, pair))
       titles.set(`record:${d.id}`, def.naming ? d.record_name : recordTitle(def, d));
+  const part = def.fields.find((f) => f.belongs);
+  const ownerId = part && doc?.[part.name];
+  const owner =
+    typeof ownerId === 'string'
+      ? await source.get(part!.to!, ownerId).catch(() => undefined)
+      : undefined;
   // An extra: the record still shows when they cannot be read (offline).
   const steps =
     doc && source.transitions && goesOn(def, doc)
@@ -960,6 +1013,7 @@ export async function loadFormData(
   return {
     doc,
     titles,
+    ...(owner ? { owner } : {}),
     ...(doc ? {} : { prefill }),
     ...(copyOf ? { copyOf } : {}),
     ...(approvals.size ? { approvals } : {}),

@@ -17,6 +17,7 @@ import {
   formStart,
   formView,
   loadFormData,
+  partsOf,
   loadFormFar,
   type FormField,
   type TransitionModel,
@@ -87,6 +88,15 @@ export function FormPage({
     // The values of a copy are read once per visit: a later change of the original is not mixed in.
     ...(start.copy ? { staleTime: Infinity, gcTime: 0 } : {}),
   });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const along = useQuery({
+    queryKey: ['parts', object, id ?? ''],
+    queryFn: () => partsOf(source, model, object, id!, { lang, roles: me.roles }),
+    enabled:
+      confirmDelete &&
+      !!id &&
+      model.objects.some((x) => x.fields.some((f) => f.belongs && f.to === object)),
+  });
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
   const onTitle = (key: string, title: string) => setPicked((m) => new Map(m).set(key, title));
@@ -95,7 +105,6 @@ export function FormPage({
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
   const undo = useUndo();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const [amending, setAmending] = useState(false);
   const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
@@ -856,6 +865,18 @@ export function FormPage({
                   {t('form.locked', lang)}
                 </p>
               ) : null}
+              {vm.closedBy ? (
+                <p
+                  role="status"
+                  className="rounded-sd border border-border bg-surface-2 px-3 py-2 text-sm"
+                >
+                  {t('form.closedBy', lang)}{' '}
+                  <Link to={vm.closedBy.href} className="font-medium text-accent hover:underline">
+                    {vm.closedBy.name}
+                  </Link>
+                  {vm.closedBy.state ? ` (${vm.closedBy.state})` : ''}. {t('form.closedText', lang)}
+                </p>
+              ) : null}
               {vm.corrects ? (
                 <p className="text-sm text-muted">
                   {t('amend.corrects', lang)}{' '}
@@ -918,7 +939,13 @@ export function FormPage({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('form.deleteTitle', lang, { name: vm.title })}
-        description={`${t('form.deleteText', lang)} ${keepText(model, lang)}`}
+        description={[
+          t('form.deleteText', lang),
+          ...(along.data?.length
+            ? [t('form.deleteAlong', lang, { parts: along.data.join(', ') })]
+            : []),
+          keepText(model, lang),
+        ].join(' ')}
         footer={
           <>
             <Button onClick={() => setConfirmDelete(false)}>{t('action.cancel', lang)}</Button>
