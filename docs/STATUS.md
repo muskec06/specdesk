@@ -4,7 +4,7 @@ Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** 02-rules-from-afar (05 waits for the user)
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-45-faz-sonu.md](reports/2027-01-01-faz-45-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
 
@@ -67,11 +67,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-what-was-replaced](steps/faz-46/01-what-was-replaced.md) | done | 6aaab68 |
 | [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
 | [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | pending | |
-| [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | pending | |
+| [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
 | [05-release-0-3](steps/faz-46/05-release-0-3.md) | waits for the user | |
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-words-at-the-limit — done (bf87686)
+- What exists: `refuseOwnLimit` (core/src/data/record-save.ts) with `limitWords` (rollups.ts): DV028 before the database refuses; `DAY` (ui/src/model/format.ts).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/checks.test.ts`
+- Open: a deleted or restored record still gets DA013 when a count breaks a limit, now without the name of the rule.
 
 ### 01-what-was-replaced — done (6aaab68)
 - What exists: `currentParts` (spec/src/filter.ts) in `listQuery` and related lists, `REPLACED_COLUMN` (core/src/data/export.ts), `_current=true` at the corrected object as well.
@@ -85,12 +91,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
 - Decision: D-406.
 - Open: a correction is made at today's prices when its price is `live`; nobody asked for another way yet.
-
-### 05-moved-in-by-command — done (6e598da)
-- What exists: `data imports|undo` (cli/src/data-imports.ts), `data remove` (data-record.ts), `sameWord` and whole numbers in groups (core/src/data/import.ts), `ID_COLUMN` (export.ts), `passedToday` (ui/src/app/report-mail.tsx).
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/cli/src/data-record.test.ts`
-- Open: a CSV amount like `1.250` stays a question, as it may be 1.25; only whole numbers are taken with groups.
 
 ## Tried and dropped
 - (none)

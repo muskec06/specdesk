@@ -46,3 +46,9 @@
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/cli/src/emails.test.ts`
 - Decision: D-405: the words of the platform and the PDF are in English for a language no screen is in.
+
+### 05-moved-in-by-command — done (6e598da)
+- What exists: `data imports|undo` (cli/src/data-imports.ts), `data remove` (data-record.ts), `sameWord` and whole numbers in groups (core/src/data/import.ts), `ID_COLUMN` (export.ts), `passedToday` (ui/src/app/report-mail.tsx).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/cli/src/data-record.test.ts`
+- Open: a CSV amount like `1.250` stays a question, as it may be 1.25; only whole numbers are taken with groups.
