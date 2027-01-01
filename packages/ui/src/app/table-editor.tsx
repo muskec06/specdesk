@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useContext } from 'react';
+import { useContext, useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { Link } from 'react-router';
 import { AppContext } from './context.js';
 import { useZone } from './zone.js';
 import { defaultValue, type Field } from '@specdesk/spec/browser';
@@ -9,7 +10,9 @@ import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { t } from '../i18n-more.js';
 import type { Lang } from '../i18n.js';
+import { newKey } from '../model/drafts.js';
 import type { FormField } from '../model/form-view.js';
+import { pastedCells, readCell } from '../model/paste.js';
 import { usePhone } from './phone.js';
 import { Widget, editableField } from './widgets.js';
 import { sayError } from '../model/say-error.js';
@@ -34,6 +37,9 @@ export interface TableEditorProps {
   lang: Lang;
 }
 
+/** Rows a paste may make a table grow to. */
+const PASTE_MAX = 500;
+
 /** A new row with the child fields' defaults. */
 export function newRow(def: Field, zone?: string, now = new Date()): Row {
   const row: Row = {};
@@ -44,7 +50,10 @@ export function newRow(def: Field, zone?: string, now = new Date()): Row {
   return row;
 }
 
-/** Child rows: a grid of typed widgets with add, remove and reorder (computed cells read-only). */
+/**
+ * Child rows: a grid of typed widgets with add, remove and reorder (computed cells read-only).
+ * Enter goes to the next row or makes one; cells copied from a sheet go into the cells from here on.
+ */
 export function TableEditor({
   field,
   def,
@@ -62,6 +71,84 @@ export function TableEditor({
   const objects = useContext(AppContext)?.model.objects;
   const cols = (def.fields ?? []).filter((c) => !c.hidden);
   const vmRows = field.table?.rows ?? [];
+  /** The rows are records of their own, saved with this one. */
+  const part = field.table?.part;
+  const canAdd = !field.readonly && part?.add !== false;
+  const open = (i: number, j: number) =>
+    !field.readonly && !vmRows[i]?.fixed && editableField(cols[j]!);
+  /** A record keeps the key it is made under, however often the save is tried. */
+  const make = (): Row => ({ ...(part ? { id: newKey() } : {}), ...newRow(def, zone) });
+  const next = useRef<string>(undefined);
+  const focusAt = (i: number, j: number) => {
+    const el = document.getElementById(`f-${field.name}-${i}-${cols[j]!.name}`);
+    el?.focus();
+    return !!el;
+  };
+  useEffect(() => {
+    if (next.current === undefined) return;
+    const [i, j] = next.current.split(':').map(Number);
+    if (focusAt(i!, j!)) next.current = undefined;
+  });
+  const add = () => {
+    next.current = `${bare.length}:${Math.max(
+      0,
+      cols.findIndex((c) => editableField(c)),
+    )}`;
+    onChange([...bare, make()]);
+  };
+  /** The row and column of a cell that an event came from. */
+  const cellAt = (e: { target: EventTarget }): [number, number] | undefined => {
+    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset['cell'];
+    return at === undefined ? undefined : (at.split(':').map(Number) as [number, number]);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = cellAt(e);
+    const el = e.target as HTMLElement;
+    if (!at || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing)
+      return;
+    const [i, j] = at;
+    // Enter opens and picks in a list, and breaks a line in a long text.
+    const line = el.tagName === 'INPUT' && el.getAttribute('role') !== 'combobox';
+    if (e.key === 'Enter' && line) {
+      e.preventDefault();
+      if (i + 1 < rows.length) focusAt(i + 1, j);
+      else if (canAdd) add();
+    } else if (e.key === 'Tab' && part && canAdd && i === rows.length - 1) {
+      const last = cols.every((_, k) => k <= j || !open(i, k));
+      const blank = make();
+      const typed = cols.some(
+        (c) => editableField(c) && (bare[i]?.[c.name] ?? '') !== (blank[c.name] ?? ''),
+      );
+      if (!last || !typed) return;
+      e.preventDefault();
+      add();
+    }
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    const at = cellAt(e);
+    const text = e.clipboardData.getData('text/plain');
+    const long = (e.target as HTMLElement).tagName === 'TEXTAREA' && !text.includes('\t');
+    const cells = at && !field.readonly && !long ? pastedCells(text) : undefined;
+    if (!at || !cells) return;
+    e.preventDefault();
+    const to = cols.flatMap((c, j) => (j >= at[1] && editableField(c) ? [c] : []));
+    const list = [...bare];
+    let i = at[0];
+    for (const line of cells) {
+      while (vmRows[i]?.fixed) i += 1;
+      if (i >= list.length && (!canAdd || i >= PASTE_MAX)) break;
+      const row = { ...(list[i] ?? make()) };
+      to.forEach((c, k) => {
+        if (k >= line.length) return;
+        const v = readCell(c, line[k]!, lang);
+        if (c.type === 'link' && typeof v === 'string') onTitle(`${c.to}:${v}`, v);
+        row[c.name] = v;
+      });
+      list[i] = row;
+      i += 1;
+    }
+    onChange(list);
+  };
   const set = (i: number, name: string, v: unknown) =>
     onChange(
       bare.map((r, j) =>
@@ -87,7 +174,7 @@ export function TableEditor({
     const emptied = worked && raw?.[i]?.[c.name] === '';
     return (
       <>
-        {editableField(c) && !field.readonly ? (
+        {open(i, j) ? (
           <Widget
             id={id}
             field={c}
@@ -145,7 +232,34 @@ export function TableEditor({
   /** Up, down and remove for row `i`. */
   const rowActions = (i: number) => {
     const n = i + 1;
-    return field.readonly ? null : (
+    if (field.readonly) return null;
+    const remove = vmRows[i]?.stays ? null : (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="px-1.5"
+        aria-label={t('table.remove', lang, { n })}
+        onClick={() => onChange(bare.filter((_, j) => j !== i))}
+      >
+        <Icon name="close" />
+      </Button>
+    );
+    if (part)
+      return (
+        <>
+          {rows[i]?.['version'] === undefined ? null : (
+            <Link
+              to={`/${part.object}/${String(rows[i]!['id'])}`}
+              className="sd-tap inline-flex px-1.5 text-muted hover:text-text"
+              aria-label={t('table.open', lang, { n })}
+            >
+              <Icon name="open" />
+            </Link>
+          )}
+          {remove}
+        </>
+      );
+    return (
       <>
         <Button
           size="sm"
@@ -167,25 +281,12 @@ export function TableEditor({
         >
           ↓
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="px-1.5"
-          aria-label={t('table.remove', lang, { n })}
-          onClick={() => onChange(bare.filter((_, j) => j !== i))}
-        >
-          <Icon name="close" />
-        </Button>
+        {remove}
       </>
     );
   };
-  const addRow = field.readonly ? null : (
-    <Button
-      size="sm"
-      icon="plus"
-      className="self-start"
-      onClick={() => onChange([...bare, newRow(def, zone)])}
-    >
+  const addRow = !canAdd ? null : (
+    <Button size="sm" icon="plus" className="self-start" onClick={add}>
       {t('table.add', lang)}
     </Button>
   );
@@ -193,7 +294,7 @@ export function TableEditor({
   // A phone has no room for columns: each row is a card with labelled values (faz-18/03).
   if (phone)
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" onKeyDown={onKeyDown} onPaste={onPaste}>
         {rows.length === 0 ? (
           <p className="rounded-sd border border-border p-3 text-center text-sm text-muted">
             {t('table.empty', lang)}
@@ -208,7 +309,11 @@ export function TableEditor({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {cols.map((c, j) => (
-                  <div key={c.name} className={cn('min-w-0', !isNumber(j) && 'col-span-2')}>
+                  <div
+                    key={c.name}
+                    data-cell={`${i}:${j}`}
+                    className={cn('min-w-0', !isNumber(j) && 'col-span-2')}
+                  >
                     {/* The editor carries the name with the row number; this is for the eye. */}
                     <span
                       aria-hidden
@@ -231,7 +336,7 @@ export function TableEditor({
     );
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" onKeyDown={onKeyDown} onPaste={onPaste}>
       <div className="relative overflow-x-auto rounded-sd border border-border">
         <table className="w-full text-sm [--sd-pad:8px]" aria-labelledby={`f-${field.name}-label`}>
           <thead className="bg-surface-2 text-left text-xs text-muted">
@@ -246,7 +351,7 @@ export function TableEditor({
                 </th>
               ))}
               {field.readonly ? null : (
-                <th className="w-24">
+                <th className={cn(part ? 'sticky right-0 w-16 bg-surface-2' : 'w-24')}>
                   <span className="sr-only">{t('table.actions', lang)}</span>
                 </th>
               )}
@@ -270,6 +375,7 @@ export function TableEditor({
                 {cols.map((c, j) => (
                   <td
                     key={c.name}
+                    data-cell={`${i}:${j}`}
                     className={cn(
                       'px-1 py-1',
                       isNumber(j) ? 'min-w-20' : c.type === 'link' ? 'min-w-44' : 'min-w-32',
@@ -279,7 +385,15 @@ export function TableEditor({
                   </td>
                 ))}
                 {field.readonly ? null : (
-                  <td className="px-1 py-2 whitespace-nowrap">{rowActions(i)}</td>
+                  <td
+                    className={cn(
+                      'px-1 py-2 whitespace-nowrap',
+                      // A record of its own has wide rows: what is done with one stays in sight.
+                      part && 'sticky right-0 bg-surface',
+                    )}
+                  >
+                    {rowActions(i)}
+                  </td>
                 )}
               </tr>
             ))}

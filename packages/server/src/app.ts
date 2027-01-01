@@ -19,6 +19,7 @@ import {
   createPlatform,
   createProposals,
   createRateStore,
+  createPartSaves,
   createRecordService,
   createRepeats,
   createSavedFilters,
@@ -307,12 +308,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const notifier = createNotifier(
     opts.emailOutbox ? [inAppChannel, emailChannel(opts.noticeWords)] : [inAppChannel],
   );
-  const records = createRecordService(db, model, {
-    notifier,
-    ...(opts.hooks ? { hooks: opts.hooks } : {}),
-    ...(opts.pdf ? { pdf: opts.pdf } : {}),
-    ...(opts.files ? { files: opts.files } : {}),
-  });
+  const recordsOn = (on: Db) =>
+    createRecordService(on, model, {
+      notifier,
+      ...(opts.hooks ? { hooks: opts.hooks } : {}),
+      ...(opts.pdf ? { pdf: opts.pdf } : {}),
+      ...(opts.files ? { files: opts.files } : {}),
+    });
+  const records = recordsOn(db);
+  const withParts = createPartSaves(db, model, recordsOn);
   const inbox = createInbox(db);
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
@@ -320,13 +324,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const assignments = createAssignments(db, model, { notifier });
   const repeats = createRepeats(db, model);
   const proposals = createProposals(db, model, {
-    records: (tx) =>
-      createRecordService(tx, model, {
-        notifier,
-        ...(opts.hooks ? { hooks: opts.hooks } : {}),
-        ...(opts.pdf ? { pdf: opts.pdf } : {}),
-        ...(opts.files ? { files: opts.files } : {}),
-      }),
+    records: recordsOn,
     comments: (tx) => createComments(tx, model, { notifier }),
     ...(opts.emailOutbox && opts.pdf
       ? { sendings: (tx: Db) => createSendings(tx, model, opts.pdf!) }
@@ -608,6 +606,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     opts,
     notifier,
     records,
+    withParts,
     inbox,
     filters,
     comments,

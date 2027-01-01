@@ -3,9 +3,11 @@
 import type { Notifier, RecordService } from '@specdesk/core';
 import {
   DataError,
+  PARTS_MAX,
   createAssignments,
   createComments,
   createInbox,
+  createPartSaves,
   createProposals,
   createRateStore,
   createSavedFilters,
@@ -16,6 +18,7 @@ import {
   type Doc,
   type ExportFormat,
   type ImportOptions,
+  type PartRows,
   type ReportFormat,
   type SavedFilterInput,
   type ViewColumn,
@@ -50,6 +53,34 @@ export function bodyObject(req: FastifyRequest): Record<string, unknown> {
     throw new ApiError('body', 'AP001', 'body must be a JSON object');
   }
   return b as Record<string, unknown>;
+}
+
+/** What a body gives for the record itself, and the rows of what belongs to it (`_parts`). */
+export function splitParts(
+  body: Record<string, unknown>,
+  object: string,
+): { input: Record<string, unknown>; parts: PartRows | undefined } {
+  const { _parts, ...input } = body;
+  if (_parts === undefined) return { input, parts: undefined };
+  const bad = (message: string): never => {
+    throw new ApiError(`${object}._parts`, 'AP001', message);
+  };
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!plain(_parts)) return bad('_parts is {<object>: [{<field>: <value>}]}');
+  let n = 0;
+  for (const [name, rows] of Object.entries(_parts)) {
+    if (!Array.isArray(rows) || !rows.every(plain)) return bad(`${name} is a list of rows`);
+    for (const r of rows) {
+      if (r['id'] !== undefined && typeof r['id'] !== 'string') return bad('id of a row is text');
+      if (r['version'] !== undefined && !Number.isInteger(r['version']))
+        return bad('version of a row is a whole number');
+      if (r['_delete'] === true && r['id'] === undefined) return bad('_delete needs the id');
+    }
+    n += rows.length;
+  }
+  if (n > PARTS_MAX) return bad(`${n} rows; at most ${PARTS_MAX} at once`);
+  return { input, parts: _parts as PartRows };
 }
 
 export function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
@@ -123,6 +154,8 @@ export interface AppParts {
   opts: ServerOptions;
   notifier: Notifier;
   records: RecordService;
+  /** Saves of a record with those that belong to it. */
+  withParts: ReturnType<typeof createPartSaves>;
   inbox: ReturnType<typeof createInbox>;
   filters: ReturnType<typeof createSavedFilters>;
   comments: ReturnType<typeof createComments>;

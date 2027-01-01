@@ -79,6 +79,22 @@ const passing = (e: unknown): boolean =>
   e.status === 429 ||
   e.status >= 500;
 
+type PartInput = Record<string, Record<string, unknown>[]>;
+
+/** Rows the server may have from an earlier try and that were taken away since (faz-47/02b). */
+function withGone(
+  input: Record<string, unknown>,
+  before: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const parts = { ...(input['_parts'] as PartInput | undefined) };
+  for (const [name, rows] of Object.entries((before?.['_parts'] as PartInput | undefined) ?? {})) {
+    const now = parts[name] ?? [];
+    const gone = rows.filter((r) => !now.some((x) => x['id'] === r['id']));
+    if (gone.length) parts[name] = [...now, ...gone.map((r) => ({ id: r['id'], _delete: true }))];
+  }
+  return Object.keys(parts).length ? { ...input, _parts: parts } : input;
+}
+
 export function createDrafts(
   store: DraftStore,
   server: Pick<AppSource, 'insert' | 'update'>,
@@ -141,6 +157,7 @@ export function createDrafts(
       const tried = d.tried ?? old?.tried;
       await store.put({
         ...d,
+        input: tried ? withGone(d.input, old?.input) : d.input,
         ...owner,
         at: now(),
         tried,

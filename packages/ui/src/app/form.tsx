@@ -18,11 +18,20 @@ import {
   formView,
   loadFormData,
   partsOf,
+  partsTyped,
   loadFormFar,
   type FormField,
   type TransitionModel,
 } from '../model/form-view.js';
 import { hasPattern, loadPatterns } from '../model/patterns.js';
+import {
+  keepParts,
+  partChanges,
+  partIssues,
+  partOf,
+  withParts,
+  type PartChanges,
+} from '../model/part-rows.js';
 import { rememberRecord } from '../model/recent.js';
 import { sayError, sayErrorLine, sayProblems } from '../model/say-error.js';
 import { sendViews } from '../model/send.js';
@@ -40,7 +49,7 @@ import { History, PrintAction, ReadOnly, RelatedLists, Sections, Summary } from 
 import { typing } from './keys.js';
 import { lazyPage } from './lazy-page.js';
 import { useDrafts } from './offline.js';
-import { TableEditor } from './table-editor.js';
+import { newRow, TableEditor } from './table-editor.js';
 import { useUndo } from './undo.js';
 import { editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
@@ -73,7 +82,11 @@ export function FormPage({
   const app = useApp();
   const { source, me, lang, live } = app;
   // Without a network a new record is still written, as a draft (faz-24/04).
-  const model = (id ? undefined : app.drafting) ?? app.model;
+  const plain = (id ? undefined : app.drafting) ?? app.model;
+  const model = useMemo(
+    () => withParts(plain, given.name, me.roles),
+    [plain, given.name, me.roles],
+  );
   const def = model.objects.find((o) => o.name === given.name) ?? given;
   const object = def.name;
   const navigate = useNavigate();
@@ -212,16 +225,43 @@ export function FormPage({
   const fail = (e: unknown) => {
     if (e instanceof SourceError) {
       if (e.issues.some((i) => i.code === 'DA004')) setConflict(true);
-      setIssues(e.issues.filter((i) => i.code !== 'DA004'));
+      setIssues(
+        partIssues(
+          object,
+          e.issues.filter((i) => i.code !== 'DA004'),
+          sentParts.current,
+        ),
+      );
     } else setIssues([{ target: object, code: 'UI001', message: String(e) }]);
   };
 
+  /** The rows of the parts as they were sent last, to find the one that the server speaks of. */
+  const sentParts = useRef<Record<string, PartChanges>>({});
   const save = async () => {
     if (!vm || !vm.canSave || vm.reading || busy) return;
+    sentParts.current = {};
     setBusy(true);
     setSaved(false);
     try {
-      const editable = vm.fields.filter((f) => !f.readonly && editableField(defOf(f.name)));
+      const typeable = vm.fields.filter((f) => !f.readonly && editableField(defOf(f.name)));
+      const editable = typeable.filter((f) => partOf(f.name) === undefined);
+      for (const f of typeable) {
+        const of = partOf(f.name);
+        if (of === undefined || !(f.name in values)) continue;
+        const fd = defOf(f.name);
+        sentParts.current[of] = partChanges(
+          fd,
+          f.value as Record<string, unknown>[],
+          typedOnly(f) as Record<string, unknown>[],
+          (doc?.[f.name] ?? []) as Record<string, unknown>[],
+          newRow(fd, model.app.timezone),
+          toApi,
+        );
+      }
+      const parts = Object.fromEntries(
+        Object.entries(sentParts.current).flatMap(([k, p]) => (p.rows.length ? [[k, p.rows]] : [])),
+      );
+      const along = Object.keys(parts).length ? { _parts: parts } : {};
       if (vm.mode === 'create') {
         const input: Record<string, unknown> = {};
         for (const f of editable) {
@@ -229,12 +269,13 @@ export function FormPage({
           const v = apiValue(f.name, typedOnly(f));
           if (v !== null && !(Array.isArray(v) && v.length === 0)) input[f.name] = v;
         }
+        Object.assign(input, along);
         const json = JSON.stringify(input);
         if (sent.current.json !== json) sent.current = { key: draftId ?? newKey(), json };
         const { key } = sent.current;
         const { drafts } = source;
         const keep = async (tried: boolean) => {
-          const shown = editable.flatMap((f) => {
+          const shown = typeable.flatMap((f) => {
             const v = f.name in values ? values[f.name] : typedOnly(f);
             if (f.worked && !f.worked.typed) return [];
             return v === undefined || v === null ? [] : [[f.name, v] as const];
@@ -279,11 +320,15 @@ export function FormPage({
         const patch: Record<string, unknown> & { version: number } = { version: vm.version! };
         for (const f of editable)
           if (f.name in values) patch[f.name] = apiValue(f.name, values[f.name]);
-        const updated = await source.update(object, vm.id!, patch);
-        client.setQueryData(['form', object, id ?? ''], {
-          doc: updated,
-          titles: new Map([...data.data!.titles, ...picked]),
-        });
+        const updated = await source.update(object, vm.id!, { ...patch, ...along });
+        if (Object.keys(along).length) await data.refetch();
+        else
+          client.setQueryData(['form', object, id ?? ''], {
+            doc: keepParts(updated, doc),
+            titles: new Map([...data.data!.titles, ...picked]),
+          });
+        for (const part of Object.keys(parts))
+          void client.invalidateQueries({ queryKey: ['list', part] });
         void client.invalidateQueries({ queryKey: ['list', object] });
         void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
         setValues({});
@@ -346,7 +391,7 @@ export function FormPage({
       // More people have to approve (D-254): the record is the same, its approvals are not.
       if (updated['_approvals'] === undefined) {
         client.setQueryData(['form', object, id ?? ''], {
-          doc: updated,
+          doc: keepParts(updated, doc),
           titles: data.data!.titles,
         });
         if (tr.send && me.mail && source.sendRecord) setSending(tr.send);
@@ -398,9 +443,13 @@ export function FormPage({
   // Someone else changed this record (faz-15/04b): refresh it unless the user is editing.
   const [remote, setRemote] = useState<{ by: string | null; deleted?: true; applied?: true }>();
   const refetchForm = data.refetch;
+  const typedHere = vm ? partsTyped(vm).join() : '';
   useLayoutEffect(() => {
     if (!live || !id) return;
     return live.on((e) => {
+      // Somebody changed a row: shown now, unless the user is typing.
+      if (e.kind === 'record' && typedHere.split(',').includes(e.object) && !dirtyRef.current)
+        void refetchForm();
       if (e.kind !== 'record' || e.object !== object || e.id !== id) return;
       if (e.by !== null && e.by === me.user.id) return;
       // Only its counts changed (D-279): what the user typed can still be saved.
@@ -413,7 +462,7 @@ export function FormPage({
         void refetchForm();
       }
     });
-  }, [live, object, id, me.user.id, refetchForm]);
+  }, [live, object, id, me.user.id, refetchForm, typedHere]);
   const people = useQuery({
     queryKey: ['members', 'all'],
     queryFn: () => source.members(true),
@@ -560,7 +609,7 @@ export function FormPage({
   /** An upload or removal saved the record: take its new version. */
   const fileSaved = (updated: DocLike) => {
     client.setQueryData(['form', object, id ?? ''], {
-      doc: updated,
+      doc: keepParts(updated, doc),
       titles: data.data!.titles,
     });
     void client.invalidateQueries({ queryKey: ['list', object] });
@@ -911,7 +960,14 @@ export function FormPage({
               ) : null}
             </form>
             {vm.drawn ? <CodePicture code={vm.drawn} caption="beside" /> : null}
-            {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
+            {vm.id ? (
+              <RelatedLists
+                object={object}
+                id={vm.id}
+                version={vm.version}
+                typed={partsTyped(vm)}
+              />
+            ) : null}
           </div>
           {side ? (
             <div className="flex min-w-0 flex-col gap-4">

@@ -354,6 +354,18 @@ job: { type: link, to: job, required: true, belongs: true }
 - Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
   the lines run. No right to delete single lines is needed; a line that is locked by its own state keeps the job.
 - An object has one such link, to an object that is no part itself (SD063).
+- The form of the job has its lines as rows when its `related` names them: typed there, also before the first save, and saved with
+  the job in one go or not at all. Enter in a cell goes to the next row or makes one, Tab at the end makes one, and cells copied from a
+  sheet go into the rows from that cell on. Each line is checked as if it were saved alone, with the rights, rules and hooks of its object, and what is
+  wrong with one stands at its cell. They stay a list with pages of their own above 100 lines, without the right to change the job, for an object with amounts in
+  its own currency, and when a required field cannot be typed in a cell (a file, a table).
+- Programs save both with `_parts`, in `POST` and `PATCH` of the job (at most 500 rows). A row with `id` and `version` changes a line, with
+  `_delete: true` it takes it away, and without `version` it makes one. Errors name the row: `job_line[2].quantity`.
+
+  ```json
+  { "name": "Roof", "_parts": { "job_line": [{ "text": "Nails", "quantity": "3" }] } }
+  ```
+
 - The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
   what goes along.
 - [Correcting](#correcting-a-closed-record) the job copies its lines to the corrected one, in the state they are in, without files

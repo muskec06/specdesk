@@ -262,6 +262,35 @@ export function fakeSource(o: FakeOptions): FakeSource {
       return at < 0 ? null : at;
     };
   };
+  /** Rows saved with a record (`_parts`): all or none, a required field asked as the server does. */
+  const saveParts = (object: string, id: string, parts: unknown) => {
+    const all = Object.entries((parts ?? {}) as Record<string, Record<string, unknown>[]>);
+    const issues = all.flatMap(([name, rows]) => {
+      const def = o.model.objects.find((x) => x.name === name)!;
+      const needed = def.fields.filter((f) => f.required && !f.belongs && f.default === undefined);
+      return rows.flatMap((r, i) =>
+        needed
+          .filter((f) => !r['_delete'] && (r['version'] ? r[f.name] === null : !r[f.name]))
+          .map((f) => ({
+            target: `${name}[${i}].${f.name}`,
+            code: 'DV001',
+            message: 'value required',
+          })),
+      );
+    });
+    if (issues.length) throw new SourceError(422, issues);
+    for (const [name, rows] of all) {
+      const def = o.model.objects.find((x) => x.name === name)!;
+      const link = def.fields.find((f) => f.belongs && f.to === object)!.name;
+      const list = (records[name] ??= []);
+      for (const r of rows) {
+        const i = list.findIndex((x) => x.id === r['id']);
+        if (r['_delete']) list.splice(i, 1);
+        else if (i >= 0) list[i] = { ...list[i]!, ...r, version: list[i]!.version + 1 };
+        else list.push({ record_name: `NEW-${++seq}`, ...r, [link]: id, version: 1 } as DocLike);
+      }
+    }
+  };
   const src: FakeSource = {
     search(q: string, limit = 5) {
       src.calls.push(`_search?q=${q}`);
@@ -915,14 +944,17 @@ export function fakeSource(o: FakeOptions): FakeSource {
       });
     },
     get: (object, id) => Promise.resolve(records[object]?.find((r) => r.id === id)),
-    insert(object, input) {
-      src.writes.push(`insert ${object} ${JSON.stringify(input)}`);
+    async insert(object, all) {
+      src.writes.push(`insert ${object} ${JSON.stringify(all)}`);
+      const { _parts, ...input } = all;
       const doc: DocLike = { ...input, id: `new${++seq}`, record_name: `NEW-${seq}`, version: 1 };
+      saveParts(object, doc.id, _parts);
       (records[object] ??= []).push(doc);
-      return Promise.resolve(doc);
+      return doc;
     },
-    update(object, id, patch) {
-      src.writes.push(`update ${object} ${id} ${JSON.stringify(patch)}`);
+    update(object, id, all) {
+      src.writes.push(`update ${object} ${id} ${JSON.stringify(all)}`);
+      const { _parts, ...patch } = all as Record<string, unknown> & { version: number };
       const fail = src.failures.get(id);
       if (fail) return Promise.reject(fail);
       const list = records[object] ?? [];
@@ -930,6 +962,11 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (i < 0) return Promise.reject(new SourceError(404, []));
       if (list[i]!.version !== patch.version) return Promise.reject(conflict());
       const doc: DocLike = { ...list[i]!, ...patch, version: list[i]!.version + 1 };
+      try {
+        saveParts(object, id, _parts);
+      } catch (e) {
+        return Promise.reject(e as Error);
+      }
       list[i] = doc;
       return Promise.resolve(doc);
     },

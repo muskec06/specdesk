@@ -92,16 +92,19 @@ export function RelatedLists({
   object,
   id,
   version,
+  typed,
 }: {
   object: string;
   id: string;
   version: number | undefined;
+  /** Objects whose records are rows of the form above. */
+  typed: readonly string[];
 }) {
   const { source, model, me, lang } = useApp();
   const phone = usePhone();
   const related = useQuery({
-    queryKey: ['related', object, id, lang, version],
-    queryFn: () => loadRelated(source, model, object, id, { lang, roles: me.roles }),
+    queryKey: ['related', object, id, lang, version, typed.join()],
+    queryFn: () => loadRelated(source, model, object, id, { lang, roles: me.roles }, typed),
   });
   if (!related.data?.length) return null;
   return (

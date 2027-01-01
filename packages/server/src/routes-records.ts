@@ -4,19 +4,18 @@ import type { FastifyInstance } from 'fastify';
 import { signedIn } from './auth.js';
 import { ApiError } from './errors.js';
 import type { AppParts } from './route-parts.js';
-import { bodyObject, notFound, sendDoc, versionOf } from './route-parts.js';
+import { bodyObject, notFound, sendDoc, splitParts, versionOf } from './route-parts.js';
 
-export function recordRoutes(api: FastifyInstance, { records, object }: AppParts): void {
+export function recordRoutes(api: FastifyInstance, { records, withParts, object }: AppParts): void {
   api.post<{ Params: { object: string } }>('/:object', async (req, reply) => {
     const def = object(req.params.object);
     // The same key again answers with the record it made (D-256).
     const key = req.headers['idempotency-key'];
-    const doc = await records.insert(
-      req.ctx,
-      def.name,
-      bodyObject(req),
-      typeof key === 'string' ? { key } : {},
-    );
+    const { input, parts } = splitParts(bodyObject(req), def.name);
+    const opts = typeof key === 'string' ? { key } : {};
+    const doc = parts
+      ? await withParts.insert(req.ctx, def.name, input, parts, opts)
+      : await records.insert(req.ctx, def.name, input, opts);
     return sendDoc(reply, doc, 201);
   });
 
@@ -34,17 +33,21 @@ export function recordRoutes(api: FastifyInstance, { records, object }: AppParts
     if (version === undefined) {
       throw new ApiError(`${def.name}.version`, 'AP002', 'PATCH needs the record version');
     }
-    const patch = Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
+    const { input, parts } = splitParts(body, def.name);
+    const patch = Object.fromEntries(Object.entries(input).filter(([k]) => k !== 'version'));
     const same = (req.query as Record<string, unknown>)['same'];
     if (same !== undefined && same !== 'keep')
       throw new ApiError(`${def.name}.same`, 'AP001', "same takes 'keep'");
-    const doc = await records.update(
-      req.ctx,
-      def.name,
-      req.params.id,
-      { ...patch, version },
-      same ? { keepSame: true } : {},
-    );
+    if (same && parts) throw new ApiError(`${def.name}.same`, 'AP001', 'same takes no _parts');
+    const doc = parts
+      ? await withParts.update(req.ctx, def.name, req.params.id, { ...patch, version }, parts)
+      : await records.update(
+          req.ctx,
+          def.name,
+          req.params.id,
+          { ...patch, version },
+          same ? { keepSame: true } : {},
+        );
     return sendDoc(reply, doc);
   });
 

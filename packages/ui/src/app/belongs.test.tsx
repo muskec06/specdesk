@@ -75,7 +75,9 @@ it('its record offers no new one while closed, in text too', async () => {
   expect(closed?.related?.[0]).toMatchObject({ object: 'line', total: 2 });
   expect(closed?.related?.[0]?.newHref).toBeUndefined();
   const open = await loadFormView(source('open'), model, 'job', 'j1', o);
-  expect(open?.related?.[0]?.newHref).toBe('/line/new?job=j1');
+  // While it is open they are typed on its own page (faz-47/02b).
+  expect(open?.related).toEqual([]);
+  expect(renderForm(open!)).toMatch(/_line.*2 rows|-- Line --/);
   const line = await loadFormView(source('paid'), model, 'line', 'l1', o);
   expect(renderForm(line!)).toContain('closed with Job J-1 (Paid)');
   expect((await loadFormView(source('open'), model, 'line', 'l1', o))?.canSave).toBe(true);

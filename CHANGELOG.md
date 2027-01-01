@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The records that belong to another (`belongs: true`) are typed in rows on its page and saved with it, also before the first save: Enter and Tab
+  make the next row, cells copied from a sheet go in, and a wrong row says where. Nothing changes in the spec; a `related` list of
+  such an object becomes rows for people who may change the record. See [parts of a record](docs/site/concepts.md#parts-of-a-record).
+- `POST` and `PATCH` of a record take `_parts`: the rows of what belongs to it, all saved or none.
+- In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
+
 ## 0.3.1 — 2027-01-01
 
 A security fix for apps where a role is limited to some records, and mended imports. Please upgrade when a role of your app has `where` or

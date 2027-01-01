@@ -130,3 +130,39 @@ describe('drafts (faz-24/04)', () => {
     expect(await store.all()).toEqual([]);
   });
 });
+
+it('a row taken away after a try without an answer is taken away on the server too (faz-47/02b)', async () => {
+  const sent: unknown[] = [];
+  const store = memoryDraftStore();
+  const tried = createDrafts(store, {
+    insert: (_, input) => {
+      sent.push(input['_parts']);
+      return sent.length === 1
+        ? Promise.reject(lost)
+        : Promise.resolve({ id: 'k1', record_name: 'k1', version: 1 });
+    },
+    update: (_, id, patch) => {
+      sent.push(patch['_parts']);
+      return Promise.resolve({ id, record_name: id, version: 2 });
+    },
+  });
+  await tried.open(person('ann'));
+  const keep = (rows: object[]) =>
+    tried.save({
+      id: 'k1',
+      object: 'job',
+      values: {},
+      titles: [],
+      input: { name: 'A', ...(rows.length ? { _parts: { line: rows } } : {}) },
+    });
+  await keep([
+    { id: 'a', text: 'one' },
+    { id: 'b', text: 'two' },
+  ]);
+  await tried.send('k1').catch(() => undefined);
+  await keep([{ id: 'b', text: 'two' }]);
+  await keep([]);
+  await tried.send('k1');
+  const gone = (id: string) => ({ id, _delete: true });
+  expect(sent.at(-1)).toEqual({ line: [gone('b'), gone('a')] });
+});

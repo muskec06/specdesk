@@ -110,7 +110,7 @@ const SYSTEM_OUT: [string, Json][] = [
 ];
 
 /** Output, insert and patch schemas of an object (and of its child rows). */
-export function objectSchemas(o: ObjectDef): [string, Json][] {
+export function objectSchemas(o: ObjectDef, all: readonly ObjectDef[] = []): [string, Json][] {
   const name = pascal(o.name);
   const out: [string, Json][] = [];
   const outProps: Json = Object.fromEntries(SYSTEM_OUT);
@@ -163,6 +163,23 @@ export function objectSchemas(o: ObjectDef): [string, Json][] {
     inProps[f.name] = f.required ? valueSchema(f, true) : nullable(valueSchema(f, true));
     if (f.required && (f.default ?? f.worked) === undefined) required.push(f.name);
   }
+  const parts = all.filter((x) => x.fields.some((f) => f.belongs && f.to === o.name));
+  if (parts.length)
+    inProps['_parts'] = {
+      type: 'object',
+      description:
+        'Records that belong to this one, saved with it or not at all. Without version a new one (its id, if given, is the key it is made under); with id and version the fields to change, or _delete: true.',
+      properties: Object.fromEntries(
+        parts.map((x) => [
+          x.name,
+          {
+            type: 'array',
+            items: { type: 'object', description: `Fields of ${pascal(x.name)}Input` },
+          },
+        ]),
+      ),
+      additionalProperties: false,
+    };
   const doc = o.description ? { description: o.description } : {};
   out.unshift([
     name,

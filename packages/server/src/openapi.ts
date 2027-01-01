@@ -313,7 +313,7 @@ export function toOpenApi(model: SpecModel): Json {
       },
     },
   };
-  for (const o of objects) for (const [k, v] of objectSchemas(o)) schemas[k] = v;
+  for (const o of objects) for (const [k, v] of objectSchemas(o, objects)) schemas[k] = v;
   const paths: Json = {
     '/_spec': {
       get: {

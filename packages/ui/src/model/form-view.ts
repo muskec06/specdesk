@@ -36,6 +36,7 @@ import { widgetText } from './components.js';
 import { matches } from './filters.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import type { ListViewModel } from './list-view.js';
+import { loadParts, partOf, rowRights, withParts } from './part-rows.js';
 import { fitsNow } from './patterns.js';
 import { roleLabel } from './role-label.js';
 import { sayIssue } from './say-error.js';
@@ -119,7 +120,12 @@ export interface FormField {
       issues: Record<string, string>;
       /** As `worked` of a field, by child field. */
       worked?: Record<string, NonNullable<FormField['worked']>>;
+      /** Of a record that is a row: it may not be changed, or not be taken away. */
+      fixed?: true;
+      stays?: true;
     }[];
+    /** The rows are records of this object, saved with this one (faz-47/02b). */
+    part?: { object: string; add: boolean };
   };
 }
 
@@ -311,7 +317,8 @@ export const RELATED_LIMIT = 5;
  * title and the state, which stand above. A short form shows them all at once anyway.
  */
 function summaryOf(model: SpecModel, def: ObjectDef, vm: FormViewModel): string[] {
-  if (vm.sections.filter((s) => s.fields.length).length < 2 && vm.fields.length <= 8) return [];
+  const own = vm.sections.filter((s) => s.fields.some((n) => partOf(n) === undefined));
+  if (own.length < 2 && vm.fields.length <= 8) return [];
   const list = findView(model, def.name, 'list');
   const columns = list?.type === 'list' && list.columns ? list.columns : defaultColumns(def);
   return columns
@@ -492,8 +499,11 @@ export function formView(
     }
   }
 
+  // Parts are typed here when the record can be; else they are a list of their own.
+  const typed = (f: Field) =>
+    partOf(f.name) === undefined || (canWrite && !reading && (!doc || Array.isArray(doc[f.name])));
   const fields: FormField[] = def.fields
-    .filter((f) => !f.hidden)
+    .filter((f) => !f.hidden && typed(f))
     .map((f) => {
       const value = live ? live[f.name] : valueOf(f);
       const ff: FormField = {
@@ -526,7 +536,10 @@ export function formView(
       if (f.type === 'table') {
         const cols = (f.fields ?? []).filter((c) => !c.hidden);
         const rows = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+        const of = partOf(f.name);
+        const part = of === undefined ? undefined : objectDef(model, of);
         ff.table = {
+          ...(part ? { part: { object: part.name, add: can(part, o.roles, 'create') } } : {}),
           columns: cols.map((c) => ({
             field: c.name,
             label: label(c.label, o.lang),
@@ -552,6 +565,7 @@ export function formView(
                 });
             return {
               ...(worked.length ? { worked: Object.fromEntries(worked) } : {}),
+              ...(part ? rowRights(part, r, o) : {}),
               cells: cols.map((c) => cell(c, r[c.name], fmt, priced)),
               errors: Object.entries(issues).map(([k, e]) => `${k}: ${e}`),
               issues,
@@ -573,7 +587,8 @@ export function formView(
     if (r.show_if && !matches(r.show_if, vals, def, who)) hidden.add(name);
     if (r.require_if && matches(r.require_if, vals, def, who)) f.required = true;
   }
-  const shown = fields.filter((f) => !hidden.has(f.name));
+  const shown = fields.filter((f) => !hidden.has(f.name) && partOf(f.name) === undefined);
+  const parts = fields.filter((f) => partOf(f.name) !== undefined);
   // Values behind links are only shown; those of a link that changed since are not its own.
   for (const name of farOfForm(model, object)) {
     const f = fieldAt(model, def, name, o.lang);
@@ -620,8 +635,10 @@ export function formView(
     if (rest.length)
       sections.push({ kind: 'section', columns: 2, label: t('form.other', o.lang), fields: rest });
   }
+  for (const f of parts)
+    sections.push({ kind: 'section', columns: 1, label: f.label, fields: [f.name] });
   const ordered = sections.flatMap((sec) =>
-    sec.fields.map((n) => shown.find((f) => f.name === n)!),
+    sec.fields.map((n) => [...shown, ...parts].find((f) => f.name === n)!),
   );
 
   const vm: FormViewModel = {
@@ -801,13 +818,15 @@ export async function loadFormView(
   o: ViewOptions,
   start: FormStart = {},
 ): Promise<FormViewModel | undefined> {
+  model = withParts(model, object, o.roles);
   const data = await loadFormData(source, model, object, id, start, o.lang);
   if (!data) return undefined;
   const far = farOfForm(model, object).length
     ? await loadFormFar(source, model, object, data.doc ?? data.prefill ?? {})
     : undefined;
   const vm = formView(model, object, data.doc, o, { ...data, ...(far ? { far } : {}) });
-  if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
+  if (data.doc)
+    vm.related = await loadRelated(source, model, object, data.doc.id, o, partsTyped(vm));
   if (data.doc && source.comments && objectDef(model, object).comments !== false)
     vm.comments = commentModels(await source.comments(object, data.doc.id), inZone(model, o));
   if (data.doc && source.assignments)
@@ -850,6 +869,10 @@ export function formStart(def: ObjectDef, search: string): FormStart {
   return { prefill: prefillOf(def, search), copy };
 }
 
+/** The objects whose records are rows of this form. */
+export const partsTyped = (vm: FormViewModel): string[] =>
+  vm.fields.flatMap((f) => f.table?.part?.object ?? []);
+
 /** The related lists of a record's form view (D-058), each with its first rows. */
 export async function loadRelated(
   source: DataSource,
@@ -857,9 +880,13 @@ export async function loadRelated(
   object: string,
   id: string,
   o: ViewOptions,
+  /** Objects whose records are typed in the form itself. */
+  typed: readonly string[] = [],
 ): Promise<RelatedListModel[]> {
   const fv = findView(model, object, 'form');
-  const lists = fv?.type === 'form' ? (fv.related ?? []) : [];
+  const lists = (fv?.type === 'form' ? (fv.related ?? []) : []).filter(
+    (r) => r.match !== undefined || !typed.includes(r.object),
+  );
   // `match` lists the records that share a link with this one (D-194).
   const whole = objectDef(model, object);
   const partly = (r: { object: string; link_field: string }) =>
@@ -966,8 +993,12 @@ export async function loadFormData(
   lang: Lang = 'en',
 ): Promise<FormData | undefined> {
   const def = objectDef(model, object);
-  const doc = id === undefined ? undefined : await source.get(object, id);
-  if (id !== undefined && !doc) return undefined;
+  const stored = id === undefined ? undefined : await source.get(object, id);
+  if (id !== undefined && !stored) return undefined;
+  const doc: DocLike | undefined = stored && {
+    ...stored,
+    ...(await loadParts(source, model, object, stored.id)),
+  };
   let prefill = start.prefill ?? {};
   let copyOf: CopyOrigin | undefined;
   if (id === undefined && start.copy) {
