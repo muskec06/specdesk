@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-release-0-3: prepare it with the recommended answers (D-407); the tag waits for the user's word. Then 02, 06
+**Next step:** the tag of 05-release-0-3, once the user says so (docs/RELEASE.md, from step 3); until then 02-rules-from-afar
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-45-faz-sonu.md](reports/2027-01-01-faz-45-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
@@ -68,10 +68,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
 | [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | done | 453e148 |
 | [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
-| [05-release-0-3](steps/faz-46/05-release-0-3.md) | pending (the tag waits for the user) | |
+| [05-release-0-3](steps/faz-46/05-release-0-3.md) | half: ready, the tag waits for the user | 349ed00 |
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-release-0-3 — half (349ed00)
+- What exists: `publish` of release.yml (image to GHCR, then the release, then docs.yml for Pages), `scripts/release-notes.mjs`, issue forms, SECURITY.md, the data of 0.3.0 in `RELEASES` (upgrade-data.test.ts).
+- For the next step: `behindSpec` (cli/src/acting-user.ts) names the first thing missing.
+- Run: `node scripts/release-notes.mjs 0.3.0 https://github.com/muskec06/specdesk`
+- Decision: D-407.
+- Open: two switches on GitHub only the owner has (Pages, private vulnerability reports; docs/RELEASE.md).
+- Remaining: the date in CHANGELOG.md, the tag, a look whether the package is public, the docs online.
 
 ### 03-nothing-left-out-in-silence — done (453e148)
 - What exists: `ImportResult.differs` (core/src/data/import.ts, shown by `formatImport` and the import dialog), `--leave` (cli/src/data.ts), `behindSpec` (cli/src/acting-user.ts), `unopened` in `csvText` (export.ts).
@@ -84,12 +92,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/core/src/data/checks.test.ts`
 - Open: a deleted or restored record still gets DA013 when a count breaks a limit, now without the name of the rule.
-
-### 01-what-was-replaced — done (6aaab68)
-- What exists: `currentParts` (spec/src/filter.ts) in `listQuery` and related lists, `REPLACED_COLUMN` (core/src/data/export.ts), `_current=true` at the corrected object as well.
-- For the next step: nothing.
-- Run: `npx vitest run --project node packages/core/src/data/corrected-parts.test.ts`
-- Open: `data export` of parts holds those of replaced records unless `_current=true` is said; the docs say so.
 
 ## Tried and dropped
 - (none)
