@@ -21,6 +21,16 @@ const titleOf = (model: SpecModel, m: ReportMailItem, lang: Lang): string => {
   return v ? label(v.label, lang) : `${m.object}.${m.view}`;
 };
 
+/** Set up on its day after its hour: the next one is a whole period away. */
+export function passedToday(
+  m: Pick<ReportMailItem, 'every' | 'last_sent_at' | 'next_run_at'>,
+  today: string,
+): boolean {
+  if (m.last_sent_at || m.next_run_at.slice(0, 10) <= today) return false;
+  if (m.every === 'month') return today.endsWith('-01');
+  return m.every === 'day' || new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
+}
+
 /** "Email me" on a report (faz-21/03): when, and the person's own report emails. */
 export function ReportMailButton(p: { object: string; view: string; query: string }) {
   const { model, source, lang } = useApp();
@@ -55,6 +65,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
   });
   const send = useMutation({ mutationFn: (id: string) => source.sendReportMail!(id) });
   const error = save.error ?? remove.error ?? send.error ?? q.error;
+  const today = localDate(new Date(), model.app.timezone);
   const day = (iso: string) =>
     formatValue(DAY, localDate(new Date(iso), model.app.timezone), { lang });
 
@@ -159,6 +170,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
                           t(`reportMail.${m.every}`, lang),
                           m.query ? t('reportMail.filtered', lang) : '',
                           t('reportMail.next', lang, { date: day(m.next_run_at) }),
+                          passedToday(m, today) ? t('reportMail.passed', lang) : '',
                         ]
                           .filter(Boolean)
                           .join(' · ')}

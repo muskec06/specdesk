@@ -62,6 +62,30 @@ describe('files of other programs (faz-25/02a)', () => {
       ]);
   });
 
+  it('knows a header that differs in signs, and a whole number in groups (faz-45/05)', async () => {
+    const app = loadSpec([
+      { path: 'app.yaml', text: 'app: a\n' },
+      {
+        path: 'objects/c.yaml',
+        text: 'object: c\nfields: { email: text, words: int }\npermissions: { all: all }\n',
+      },
+    ]).model!;
+    const own = await testDb();
+    await applyMigration(own, toPhysical(app));
+    const all = { ...ctx, roles: ['all'] };
+    const read = (text: string) =>
+      importRows(own, app, (tx) => createRecordService(tx, app), all, 'c', csv(text));
+    const r = await read('ID;E-mail;Words\n7;a@x.test;4.200\n8;b@x.test;1,234,567\n9;c;-12\n');
+    expect(r.issues).toEqual([]);
+    expect(r.columns[0]).toEqual({ header: 'ID', skipped: true });
+    const rows = (await createRecordService(own, app).list(all, 'c', {})).rows;
+    expect(rows.map((x) => x['words']).sort()).toEqual([-12, 1234567, 4200]);
+    expect(rows.map((x) => x['email'])).toContain('a@x.test');
+    for (const bad of ['4.2', '4.20', '1.2345', '1.234,567'])
+      expect((await read(`words;email\n${bad};x\n`)).issues[0]?.code).toBe('IM003');
+    await own.close();
+  });
+
   it('proposes fields, takes chosen columns and values, and leaves columns out', async () => {
     const rows = csv('Kod;Malzeme adı;Birim;Raf\nX-1;Vida;Adet kutu;A3\nX-2;Somun;KG;A4\n');
     const run = (opts: object) =>

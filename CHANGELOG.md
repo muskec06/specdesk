@@ -35,6 +35,10 @@ Phase 45 (what belongs together):
 
 - `belongs: true` on a link: the record is a part of the linked one. It is locked, deleted and restored with it, and keeps its `live` copies while
   that one is locked. Its form says with what it is closed, and the question before a delete counts what goes along.
+- `specdesk data imports`, `undo` and `remove`: the files read into an object, one of them taken back, a record deleted; all also at a
+  running server.
+- An import reads `E-mail` as `email` and `4.200` as a whole number, and skips an `ID` column, which an export writes when asked
+  (`--columns id,name`).
 - Emails go out in any language that `lang` says and the texts have, with its dates, numbers and option names; `check` warns of
   languages nobody speaks there (IN003).
 - The `where` of a permission may ask the rows of a table: `lines.translator.user=$user` shows a job to everybody with a line in it.

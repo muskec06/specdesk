@@ -984,12 +984,15 @@ specdesk data amend shop purchase_order PO-2026-0007 --user ann@example.com --pg
 specdesk data copy shop item BOLT-10 --values '{"item_code":"BOLT-12"}' --user ann@example.com --pglite .data/shop
 specdesk data transition shop purchase_order PO-2026-0007 submit --user ann@example.com --pglite .data/shop
 specdesk data attach shop purchase_request PR-2026-0004 attachments offer.pdf --user ann@example.com --pglite .data/shop
+specdesk data remove shop item BOLT-12 --user ann@example.com --pglite .data/shop
+specdesk data imports shop item --user ann@example.com --pglite .data/shop
+specdesk data undo shop item last --user ann@example.com --pglite .data/shop
 ```
 
 `copy` makes a new record from another one as the button does: without files, unique values and what the app works out; it says what is
 missing. A link in `--values` is the number, the title or a unique value of its record. An update to what is there already says so and
 makes no version. An option goes by its value or its label, a user by email or by a name only one has, and a time without an
-offset is on the clock of the app. `amend` puts a correction in place of a record that went on, where its workflow has `amend`. Programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
+offset is on the clock of the app. `undo` takes back the import named (`last`: the newest one that stands), all of it or, when a record was changed since, nothing. `amend` puts a correction in place of a record that went on, where its workflow has `amend`. Programs ask the API for the same with `PATCH /api/v1/<object>/<id>?same=keep`.
 
 A local database is open in one program at a time. While its server runs, all of them take `--server http://localhost:3000` in
 place of the database and the user, with an API key in `SPECDESK_TOKEN`. So does `specdesk render --text shop /order/@1`:

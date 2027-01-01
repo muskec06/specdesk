@@ -225,6 +225,15 @@ function needsOf(def: ObjectDef, state: string | undefined): string[] {
 
 const writable = (f: Field) => f.computed === undefined && !f.readonly;
 
+/** `E-mail` for `email`: the one field that differs in signs and accents only. */
+function sameWord(def: ObjectDef, header: string): Field | undefined {
+  const h = plain(header);
+  const all = h
+    ? def.fields.filter((f) => [f.name, ...Object.values(f.label)].some((n) => plain(n) === h))
+    : [];
+  return all.length === 1 ? all[0] : undefined;
+}
+
 /** Header cell → field: the field name, else a label in any language (case ignored). */
 function columnField(def: ObjectDef, header: string): Field | 'record_name' | undefined {
   const h = norm(header);
@@ -232,7 +241,8 @@ function columnField(def: ObjectDef, header: string): Field | 'record_name' | un
   return (
     def.fields.find((f) => f.name === h) ??
     def.fields.find((f) => Object.values(f.label).some((l) => norm(l) === h)) ??
-    (Object.values(RECORD_HEADING).some((l) => norm(l) === h) ? 'record_name' : undefined)
+    (Object.values(RECORD_HEADING).some((l) => norm(l) === h) ? 'record_name' : undefined) ??
+    sameWord(def, header)
   );
 }
 
@@ -309,6 +319,11 @@ export async function importRows(
       return undefined;
     }
     const f = fieldOf(h);
+    // An export with the ids: a record keeps its own.
+    if (!f && norm(h) === 'id' && !chosen.has('id')) {
+      result.columns.push({ header: h, skipped: true });
+      return undefined;
+    }
     const suggested = f ? undefined : closeField(def, h, taken);
     if (suggested) taken.add(suggested);
     if (!f) {
@@ -611,10 +626,14 @@ async function convert(
       const b = norm(v);
       return TRUE.has(b) ? true : FALSE.has(b) ? false : bad('true or false');
     }
-    case 'int':
-      return /^-?\d+$/.test(v.trim())
-        ? Number(v.trim())
+    case 'int': {
+      // 4.200 and 4,200 in groups: a whole number has no other use for a dot.
+      const whole = !how.number && /^-?\d{1,3}([.,' \u00a0\u202f])\d{3}(\1\d{3})*$/.test(v.trim());
+      const digits = whole ? v.replace(/[^\d-]/g, '') : v.trim();
+      return /^-?\d+$/.test(digits)
+        ? Number(digits)
         : bad(/\d/.test(v) ? 'a whole number' : 'a number');
+    }
     case 'decimal':
     case 'money': {
       const s = v.trim().replace(/\s/g, '');

@@ -102,6 +102,7 @@ function chosen(
   const columns = asked?.filter((c) => !mine(c) && c !== 'record_name');
   const fields = columns
     ? columns.map((c) => {
+        if (c === 'id' && !all.some((x) => x.name === c)) return ID_COLUMN;
         // What a list shows over links (`session.course.name`) goes out with it.
         const f = tooFar(c)
           ? undefined
@@ -122,6 +123,18 @@ function chosen(
     lines,
   };
 }
+
+/** The id of the record, for a program that reads the file; an import skips it. */
+const ID_COLUMN: Field = {
+  name: 'id',
+  type: 'text',
+  label: { en: 'ID', tr: 'ID' },
+  required: false,
+  readonly: true,
+  hidden: false,
+  unique: true,
+  index: false,
+};
 
 /** `Lines: Quantity`, in each language that has both. */
 const under = (table: Field, f: Field): Field['label'] =>

@@ -137,6 +137,43 @@ describe('specdesk data transition and attach', () => {
     expect((await write('insert')).stderr).toMatch(/data insert needs <dir> <object> --values/);
   }, 60_000);
 
+  it('takes an import back and removes a record (faz-45/05)', async () => {
+    const at = (...args: string[]) => dataCommand([...args, ...chief], {});
+    const file = join(tmp, 'new.csv');
+    writeFileSync(file, 'ID,Name,hall\nx1,Press A,north\nx2,Press B,north\n');
+    expect((await at('undo', APP, 'machine', 'last')).stderr).toMatch(/DA003 no import/);
+    expect((await at('imports', APP, 'machine')).stdout).toBe('nothing was imported into machine');
+    expect((await at('import', APP, 'machine', file)).stdout).toMatch(/2 inserted/);
+    expect((await at('imports', APP, 'machine')).stdout).toMatch(
+      /^\S{36} [\d-]+ [\d:]+ UTC new\.csv: 2 inserted, 0 updated by cy@x\.test$/,
+    );
+    // Only who may add records there, and nothing that was changed since.
+    const other = ['undo', APP, 'machine', 'last', ...db, '--user', 'wil@x.test'];
+    expect((await dataCommand(other, {})).stderr).toMatch(/PE001/);
+    await at('update', APP, 'machine', 'Press A', '--values', '{"name":"Press C"}');
+    const no = await at('undo', APP, 'machine', 'last');
+    expect(no).toMatchObject({ code: 1, stdout: expect.stringMatching(/^machine Press C: DA021/) });
+    expect(no.stdout).toMatch(/nothing was taken back$/);
+    expect((await at('remove', APP, 'machine', 'Press B')).stdout).toMatch(
+      /^deleted machine Press B/,
+    );
+    expect((await at('import', APP, 'machine', file)).stdout).toMatch(/2 inserted/);
+    expect((await at('undo', APP, 'machine', 'last')).stdout).toBe(
+      'took the import back: 2 machine deleted, 0 put back',
+    );
+    expect((await at('imports', APP, 'machine')).stdout).toMatch(/; taken back .* by cy@x\.test\n/);
+    expect((await at('remove', APP, 'machine', 'Press C', '--dry-run')).stdout).toMatch(
+      /^dry run: deleted machine Press C/,
+    );
+    expect((await at('remove', APP, 'machine', 'Press C')).stdout).toMatch(
+      /^deleted machine Press C/,
+    );
+    expect((await at('remove', APP, 'machine', 'Press C')).stderr).toMatch(/DA003/);
+    expect((await at('undo', APP, 'machine')).stderr).toMatch(
+      /needs <dir> <object> <import\|last>/,
+    );
+  }, 60_000);
+
   it('refuses in the language the person chose as well (faz-39/02b)', async () => {
     const add = () => dataCommand(['insert', APP, 'fault', '--values', '{}', ...chief], {});
     expect((await add()).stderr).toMatch(/^fault\.title DV001 /);
@@ -235,6 +272,21 @@ it('does the same at a running server, and shows its screens', async () => {
     expect(json[1]!.id).toBe(machine);
     expect((await rows('--names', '--columns', 'name', '--filter', 'name=Mill')).stdout).toBe(
       '\ufeffrecord_name,name',
+    );
+    expect((await rows('--names', '--columns', 'id,name', '--filter', 'name=Lathe')).stdout).toBe(
+      `\ufeffrecord_name,id,name\r\n${machine},${machine},Lathe`,
+    );
+    // An import there, taken back, and a record gone (faz-45/05).
+    const file = join(tmp, 'there.csv');
+    writeFileSync(file, 'name,hall\nDrill,north\n');
+    const there = (...args: string[]) => dataCommand([...args, ...at], env);
+    expect((await there('import', APP, 'machine', file)).code).toBe(0);
+    expect((await there('imports', APP, 'machine')).stdout).toMatch(/there\.csv: 1 inserted/);
+    expect((await there('undo', APP, 'machine', 'last')).stdout).toMatch(/1 machine deleted/);
+    expect((await there('undo', APP, 'machine', 'nope')).stderr).toMatch(/not found/);
+    expect((await there('import', APP, 'machine', file)).code).toBe(0);
+    expect((await there('remove', APP, 'machine', 'Drill')).stdout).toMatch(
+      /^deleted machine Drill/,
     );
     const out = join(tmp, 'machines.xlsx');
     expect((await rows('--format', 'xlsx', '--out', out)).stdout).toMatch(/^wrote .*bytes\)$/);

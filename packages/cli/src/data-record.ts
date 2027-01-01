@@ -51,6 +51,7 @@ export const RECORD_USAGE = [
   '       specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)',
   '       specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)',
   '  values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027, an amount as 1.250,50',
+  '       specdesk data remove <dir> <object> <record> --user <email>   (with its parts; who may can bring it back)',
   '       specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]',
   '       specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)',
   '       specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]',
@@ -139,6 +140,7 @@ export interface Where {
   insert(values: Record<string, unknown>): Promise<Doc>;
   update(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
   amend(doc: Doc, values: Record<string, unknown>): Promise<Doc>;
+  remove(doc: Doc): Promise<unknown>;
 }
 
 export class Refused extends Error {}
@@ -163,14 +165,21 @@ export function atServer(server: string, token: string, object: string): Where {
     body?: string | Uint8Array<ArrayBuffer>,
     type = '',
     at = base,
+    more: Record<string, string> = {},
   ) => {
     const res = await fetch(`${at}${path}`, {
       method,
-      headers: { authorization: `Bearer ${token}`, ...(type ? { 'content-type': type } : {}) },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(type ? { 'content-type': type } : {}),
+        ...more,
+      },
       ...(body === undefined ? {} : { body }),
     }).catch(() => {
       throw new Refused(`no answer from ${originOf(server)}`);
     });
+    // A record that is gone has nothing to say.
+    if (res.status === 204) return undefined as T;
     const json = (await res.json().catch(() => ({}))) as {
       data?: T;
       errors?: { target: string; code: string; message: string }[];
@@ -203,6 +212,8 @@ export function atServer(server: string, token: string, object: string): Where {
         new Uint8Array(readFileSync(file)),
         typeOf(file),
       ),
+    remove: (doc) =>
+      call('DELETE', `/${doc.id}`, undefined, '', base, { 'if-match': String(doc.version) }),
     insert: (values) => call('POST', '', JSON.stringify(values), 'application/json'),
     amend: (doc, values) =>
       call(
@@ -238,6 +249,7 @@ export const RECORD_COMMANDS = [
   'update',
   'copy',
   'amend',
+  'remove',
   'transition',
   'attach',
 ] as const;
@@ -247,6 +259,7 @@ const NEEDS: Record<RecordCommand, string> = {
   update: "<dir> <object> <record> --values '<json>'",
   copy: '<dir> <object> <record>',
   amend: '<dir> <object> <record>',
+  remove: '<dir> <object> <record>',
   transition: '<dir> <object> <record> <transition>',
   attach: '<dir> <object> <record> <field> <file>',
 };
@@ -277,11 +290,13 @@ export async function recordCommand(
   }
   const { values: v, positionals } = parsed;
   const [dir = '', object = '', ref = '', what = '', file] = positionals;
-  const many = { insert: 2, update: 3, copy: 3, amend: 3, transition: 4, attach: 5 }[sub];
+  const many = { insert: 2, update: 3, copy: 3, amend: 3, remove: 3, transition: 4, attach: 5 }[
+    sub
+  ];
   const writes = sub === 'insert' || sub === 'update';
   if (positionals.length !== many || positionals.includes('') || (writes && v.values === undefined))
     return usage(`data ${sub} needs ${NEEDS[sub]}`);
-  if (sub === 'attach' && v.values !== undefined)
+  if ((sub === 'attach' || sub === 'remove') && v.values !== undefined)
     return usage('--values goes with data insert, update, copy, amend and transition');
   if (sub !== 'attach' && v.files !== undefined) return usage('--files goes with data attach');
   let values: Record<string, unknown> = {};
@@ -298,7 +313,9 @@ export async function recordCommand(
   if (file && !(existsSync(file) && statSync(file).isFile())) return fail(`${file} no such file`);
   const { 'dry-run': dryRun, at: atText } = v;
   if (sub === 'attach' && (dryRun || atText !== undefined))
-    return usage('--dry-run and --at go with data insert, update, copy, amend and transition');
+    return usage(
+      '--dry-run and --at go with data insert, update, copy, amend, remove and transition',
+    );
   const url = env['DATABASE_URL'];
   const token = env['SPECDESK_TOKEN'];
   if (v.server !== undefined) {
@@ -350,6 +367,10 @@ export async function recordCommand(
         stdout: `added ${said(def, made)}, a copy of ${clean(called(def, doc))}${not.length ? `; not copied: ${not.join(', ')}` : ''}`,
         stderr: '',
       };
+    }
+    if (sub === 'remove') {
+      await at.remove(doc);
+      return { code: 0, stdout: `deleted ${clean(`${def.name} ${called(def, doc)}`)}`, stderr: '' };
     }
     if (sub === 'amend') {
       const made = await at.amend(doc, values);
@@ -484,6 +505,7 @@ async function onDatabase(
             ...(Object.keys(values).length ? { values } : {}),
           }),
         insert: (values) => records.insert(ctx, object, values),
+        remove: (doc) => records.remove(ctx, object, doc.id, doc.version),
         amend: (doc, values) => records.amend(ctx, object, doc.id, doc.version, { values }),
         update: (doc, values) =>
           records.update(
