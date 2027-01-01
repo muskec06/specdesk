@@ -6,7 +6,7 @@ import type { Db } from '../db/types.js';
 import { condition, rowCondition } from './conditions.js';
 import { parseQuery, type Condition } from './query.js';
 import type { RecordBase } from './record-base.js';
-import { visible } from './record-base.js';
+import { alike, visible } from './record-base.js';
 import type { Ctx, Doc, Input } from './record-types.js';
 import { isUuid } from './uuid.js';
 import {
@@ -370,10 +370,21 @@ export function createLinks(base: RecordBase) {
       row: Record<string, unknown>,
       base: Record<string, unknown> | undefined,
       prefix: string,
+      /** A row of a table as it was; rows are written whole. */
+      was = base,
     ) => {
       for (const f of fields) {
         if (f.fetch === undefined || f.live) continue; // live: fillCopies
         const [linkName = '', ...rest] = f.fetch.split('.');
+        // Another link, and nobody typed a value for it: the old copy goes.
+        if (
+          f.refetch &&
+          was &&
+          Object.hasOwn(row, linkName) &&
+          (row[linkName] ?? null) !== (was[linkName] ?? null) &&
+          (!Object.hasOwn(row, f.name) || alike(f, row[f.name], was[f.name]))
+        )
+          row[f.name] = null;
         // On update, only fields whose value or link is being written.
         if (base && !Object.hasOwn(row, f.name) && !Object.hasOwn(row, linkName)) continue;
         const cur = Object.hasOwn(row, f.name) ? row[f.name] : base?.[f.name];
@@ -394,7 +405,15 @@ export function createLinks(base: RecordBase) {
     for (const f of def.fields)
       if (f.type === 'table' && Array.isArray(values[f.name]))
         (values[f.name] as Record<string, unknown>[]).forEach((row, i) =>
-          scan(f.fields ?? [], row, undefined, `${def.name}.${f.name}[${i}]`),
+          scan(
+            f.fields ?? [],
+            row,
+            undefined,
+            `${def.name}.${f.name}[${i}]`,
+            (before?.[f.name] as Record<string, unknown>[] | undefined)?.find(
+              (r) => r['id'] !== undefined && r['id'] === row['id'],
+            ),
+          ),
         );
     for (;;) {
       const byObject = new Map<string, typeof wants>();

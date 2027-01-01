@@ -551,7 +551,12 @@ function checkComputed(o: ParsedObject): ExprScope {
       });
     } catch (err) {
       if (!(err instanceof ExprError)) throw err;
-      (f.src ?? o.src).diag(err.code, path, `${err.message} (col ${err.col})`, { hint: err.hint });
+      const copied = /^\s*([a-z]\w*)\.[a-z]\w*\s*$/.exec(worked ?? '');
+      const beside = prefix ? o.fields.find((x) => `${x.name}.` === prefix)!.children : o.fields;
+      const link = beside.some((x) => x.name === copied?.[1] && x.def.type === 'link');
+      (f.src ?? o.src).diag(err.code, path, `${err.message} (col ${err.col})`, {
+        hint: link ? `write fetch: ${worked!.trim()}, refetch: true in its place` : err.hint,
+      });
     }
   };
   const later = o.fields.filter((f) => {
@@ -589,7 +594,19 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
   const scan = (fields: ParsedField[]) => {
     for (const f of fields) {
       if (f.def.type === 'table') scan(f.children);
-      const spec = (f.def as { fetch?: string }).fetch;
+      const {
+        fetch: spec,
+        refetch,
+        live,
+      } = f.def as Record<'fetch', string | undefined> &
+        Partial<Record<'refetch' | 'live', boolean>>;
+      if (refetch && (spec === undefined || live))
+        (f.src ?? o.src).diag(
+          'SD045',
+          [...f.path, 'refetch'],
+          live ? `'${f.name}' follows its source already` : 'refetch needs fetch',
+          { hint: 'remove refetch' },
+        );
       if (spec === undefined) continue;
       const path = [...f.path, 'fetch'];
       const bad = (msg: string, hint?: string) =>

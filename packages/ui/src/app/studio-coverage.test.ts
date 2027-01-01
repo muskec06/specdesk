@@ -420,6 +420,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'sample',
       'fetch',
       'live',
+      'refetch',
       'index',
       'widget',
       'readonly',

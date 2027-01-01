@@ -122,6 +122,7 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   }
   if (rollup) Object.assign(out, { readonly: true, rollup });
   if (d.live === true && d.fetch !== undefined) Object.assign(out, { readonly: true, live: true });
+  if (d.refetch === true && d.fetch !== undefined) out.refetch = true;
   if (d.personal === true) out.personal = true;
   if (d.copy === false) out.copy = false;
   if (d.type === 'link' && d.belongs === true) out.belongs = true;

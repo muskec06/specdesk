@@ -75,6 +75,17 @@ fetched, not those the record works out itself (`computed`, `= …`, counts, `li
 Lines are sent whole, with every value. So one that comes back as it was, and was worked out then, follows; send another value to
 type one, or leave it out to have it worked out again.
 
+Another link keeps the old value too, unless the field says `refetch: true`:
+
+```yaml
+# objects/job_line.yaml
+translator: { type: link, to: translator }
+rate: { type: decimal, scale: 2, fetch: translator.rate, refetch: true }
+```
+
+Given to another translator, the line takes the new one's rate; one typed along with the change stays, and a new rate of
+the translator changes no line. It works in rows of a table too.
+
 To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
 search or a formula it takes a field. With `live: true` that copy follows its source:
 

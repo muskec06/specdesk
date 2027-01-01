@@ -43,6 +43,8 @@ export interface Field {
   worked?: string;
   /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
   fetch?: string;
+  /** The copy is taken again when its link leads elsewhere (faz-45/02). */
+  refetch?: true;
   /** The copy follows its source (D-284); such a field is always readonly. */
   live?: true;
   /** Counts or sums the records that link here (D-279); such a field is always readonly. */

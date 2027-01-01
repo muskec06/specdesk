@@ -91,6 +91,8 @@ const base = {
     .optional(),
   /** The copy follows its source (D-284); without it, it stays as it was. */
   live: z.boolean().optional(),
+  /** The copy is taken again when its link leads elsewhere, not when the source changes. */
+  refetch: z.boolean().optional(),
   renamed_from: name.optional(),
   /** Tells something about a person: found, taken out and erased on request (faz-26/03). */
   personal: z.boolean().optional(),
@@ -215,6 +217,7 @@ export const FIELD_SCHEMAS = {
     write: base.write,
     fetch: base.fetch,
     live: base.live,
+    refetch: base.refetch,
     renamed_from: base.renamed_from,
     widget: base.widget,
     default: z.array(z.string()).optional(),

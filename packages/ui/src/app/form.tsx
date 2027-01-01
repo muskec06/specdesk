@@ -484,8 +484,8 @@ export function FormPage({
       const [linkName = '', ...rest] = f.fetch.split('.');
       const id = after[linkName];
       const empty = after[f.name] === null || after[f.name] === undefined || after[f.name] === '';
-      if (id === before[linkName] || !(empty || f.live)) continue;
-      if (f.live) set(f.name, null);
+      if (id === before[linkName] || !(empty || f.live || f.refetch)) continue;
+      if (f.live || (f.refetch && !empty)) set(f.name, null, linkName);
       if (typeof id !== 'string' || !id) continue;
       // A copied link has no title here yet; it is there after the save.
       if (f.live && f.type === 'link') continue;
@@ -530,7 +530,8 @@ export function FormPage({
           setValues((prev) => {
             const list = [...((prev[name] as Record<string, unknown>[] | undefined) ?? rows)];
             const r = list[i];
-            if (!r || (r[n] !== null && r[n] !== undefined && r[n] !== '')) return prev;
+            if (!r || (x !== null && r[n] !== null && r[n] !== undefined && r[n] !== ''))
+              return prev;
             list[i] = { ...r, [n]: x };
             return { ...prev, [name]: list };
           }),
@@ -547,7 +548,7 @@ export function FormPage({
             ? link !== undefined && prev[link] !== v
               ? prev // another one was picked meanwhile
               : { ...prev, [n]: x }
-            : prev[n]
+            : prev[n] && x !== null
               ? prev
               : { ...prev, [n]: x },
         ),

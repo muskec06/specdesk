@@ -33,7 +33,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   link: ['to', 'filter', 'belongs'],
   attachment: ['accept', 'max_size', 'multiple'],
 };
-const COMMON_SETTINGS = ['computed', 'fetch', 'live', 'index', 'widget'] as const;
+const COMMON_SETTINGS = ['computed', 'fetch', 'live', 'refetch', 'index', 'widget'] as const;
 /** Settings of every type. */
 const SHOW_SETTINGS = ['description', 'readonly', 'hidden', 'personal', 'copy'] as const;
 /** Roles that may see and set a field (D-196). */
@@ -54,6 +54,7 @@ export const FIELD_TEXT_FORMS: Record<string, string> = {
 /** Settings that are true or false. */
 export const FLAG_SETTINGS = new Set([
   'live',
+  'refetch',
   'belongs',
   'multiple',
   'readonly',
@@ -537,8 +538,10 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
         ? [{ at: `${row.path}.pattern_message`, remove: true as const }]
         : []),
       // Without a source there is nothing to follow.
-      ...(key === 'fetch' && row.settings['live']
-        ? [{ at: `${row.path}.live`, remove: true as const }]
+      ...(key === 'fetch'
+        ? ['live', 'refetch']
+            .filter((k) => row.settings[k])
+            .map((k) => ({ at: `${row.path}.${k}`, remove: true as const }))
         : []),
     ];
   if (LIST_SETTINGS.has(key))
