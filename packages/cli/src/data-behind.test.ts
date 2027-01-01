@@ -46,7 +46,7 @@ it('refuses to write before the database has the fields of the spec', async () =
     const r = await run(['data', ...args, ...as]);
     expect([r.code, r.stderr.split('\n')[0]]).toEqual([
       1,
-      'the database is behind the spec (1 change); nothing written',
+      'the database is behind the spec: + column tour.days int8; nothing written',
     ]);
   }
   await ok('db', 'apply', app, ...db);

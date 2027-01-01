@@ -5,8 +5,12 @@ objects, permissions, views and workflows in plain data files, and get a databas
 an API and a polished web UI — built so that AI coding agents can create and change
 apps quickly, cheaply and correctly.
 
-> Status: early, before a first public release. The apps in `examples/` run end to end; the spec
+> Status: early; 0.3.0 is the first release meant for others. The apps in `examples/` run end to end; the spec
 > language may still change between versions ([CHANGELOG.md](CHANGELOG.md)).
+
+**Start:** [install](docs/site/install.md), then [your first app](docs/site/first-app.md).
+**Something missing or wrong?** [Tell us](https://github.com/muskec06/specdesk/issues/new/choose) what you wanted to do: that decides what comes next.
+A security problem: [SECURITY.md](SECURITY.md).
 
 ## Why
 

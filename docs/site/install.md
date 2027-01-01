@@ -8,22 +8,42 @@ database (PostgreSQL compiled to WebAssembly) needs no server at all.
 The repository's `docker-compose.yml` starts PostgreSQL and the example purchasing app:
 
 ```bash
-git clone <repository-url> specdesk && cd specdesk
+git clone https://github.com/muskec06/specdesk.git && cd specdesk
 docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
 
 `admin init` prints a generated password once. Open <http://localhost:8080> and sign in.
 
+`git checkout v0.3.0` before the second line takes that release; without it you get the newest state of the work.
+
 To serve your own app, mount its folder at `/app` instead of `examples/purchasing`
 and set `DATABASE_URL`. The [deployment guide](deploy.md#settings) lists every setting.
+
+### The image alone
+
+Each release has its image, for `linux/amd64`. This serves the app in the folder `library`, with the database in a volume:
+
+```bash
+docker volume create specdesk
+alias sd='docker run --rm -v "$PWD/library:/app:ro" -v specdesk:/data -p 8080:8080 ghcr.io/muskec06/specdesk:0.3.0'
+sd admin init /app --email you@example.com --pglite /data/db
+sd serve /app --migrate --pglite /data/db
+```
+
+The built-in database is for one process and for trying out; for work set `DATABASE_URL` to a PostgreSQL server.
+
+### Without Docker and without building
+
+A release also has `specdesk-cli-<version>-linux-x64.tar.gz` for Node 22: unpack it and run `node specdesk-<version>/bin/specdesk.js`.
+There is no npm package.
 
 ## From source
 
 You need Node 22 and pnpm 10 (`corepack enable` installs the pinned version).
 
 ```bash
-git clone <repository-url> specdesk && cd specdesk
+git clone https://github.com/muskec06/specdesk.git && cd specdesk
 pnpm install
 pnpm build
 pnpm --filter @specdesk/ui build:app

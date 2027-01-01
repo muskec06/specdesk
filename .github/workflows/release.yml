@@ -2,8 +2,7 @@ name: release
 # The release build (faz-14/05). On a version tag (v0.3.0, ...) it builds and checks
 # everything and makes a GitHub release with the CHANGELOG section. On main (when release
 # files change) and by hand it is a dry run: the same build and checks, nothing published.
-# Publishing the image to GHCR stays off until the repository variable PUBLISH_IMAGE is
-# 'true'; npm publishing is not part of it (user decisions, D-132, docs/RELEASE.md).
+# A tag also puts the image on GHCR and the docs on GitHub Pages; nothing goes to npm (D-407).
 on:
   push:
     tags: ['v*']
@@ -15,6 +14,7 @@ on:
       - '**/package.json'
       - pnpm-lock.yaml
       - scripts/sbom.mjs
+      - scripts/release-notes.mjs
       - scripts/e2e-release.sh
       - .github/workflows/release.yml
   workflow_dispatch:
@@ -63,10 +63,11 @@ jobs:
           node -e "const b=require('./specdesk-$v.sbom.cdx.json'); if (b.components.length < 100) process.exit(1)"
       - name: Clean machine (quick start) and upgrade from 0.1.0
         run: scripts/e2e-release.sh
-      - name: Release notes from CHANGELOG.md
+      - name: Release notes from CHANGELOG.md (a tag needs its date there)
         run: |
-          awk -v v="${{ steps.v.outputs.version }}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          test -s notes.md
+          dated=$([ "$GITHUB_REF_TYPE" = tag ] && echo --dated || true)
+          node scripts/release-notes.mjs "${{ steps.v.outputs.version }}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" $dated > notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ steps.v.outputs.version }}
@@ -82,18 +83,15 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      actions: write # starts docs.yml
       contents: write
       packages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: 'release-*', merge-multiple: true }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release create "$GITHUB_REF_NAME" docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json \
-            --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
-      - name: Image to GHCR (only when PUBLISH_IMAGE is 'true')
-        if: vars.PUBLISH_IMAGE == 'true'
+      # The image first: when this fails, no release speaks of it and the job can run again.
+      - name: Image to GHCR
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           v=${GITHUB_REF_NAME#v}
@@ -103,3 +101,11 @@ jobs:
             --build-arg REVISION=$GITHUB_SHA --build-arg SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY .
           docker push "$image:$v"
           docker push "$image:latest"
+      - name: GitHub release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "$GITHUB_REF_NAME" docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json \
+            --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+      - name: Docs site to GitHub Pages
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh workflow run docs.yml --ref main -f tag="$GITHUB_REF_NAME"

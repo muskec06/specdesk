@@ -1,0 +1,18 @@
+name: Something is missing
+description: What you wanted to do with specdesk and could not
+body:
+  - type: textarea
+    id: work
+    attributes:
+      label: What did you want to do?
+      description: The work itself, e.g. "collect the signature of the driver at delivery", rather than a feature.
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now, or what did you try?
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `specdesk --version` prints

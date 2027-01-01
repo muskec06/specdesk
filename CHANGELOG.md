@@ -20,7 +20,7 @@
 1. Run `specdesk check` with the new version on your app. It finds what is refused now: filter values the
    API would not take (VW004, SD044), fields named `q`, `sort`, `limit` or `offset` (SD032), copies of
    fields that others may not see (SD048), and hooks that ask the machine for the time or another program (HK003).
-2. Read the **Breaking** notes below when you have hooks (values they write are checked), users with
+2. Read the **Breaking** notes of the changelog when you have hooks (values they write are checked), users with
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
@@ -33,6 +33,7 @@
 
 Phase 46 (nothing taken for what it is not):
 
+- A release comes as an image (`ghcr.io/muskec06/specdesk`), a tarball for Node 22 and docs on GitHub Pages; there are no npm packages.
 - An import says when a column it skips contradicts the record: the line, the cell and what the record has, in the command and in the dialog.
   `data import --leave <column>` leaves out a column no field has, and `--under-way` works with `--server` too.
 - **Changed:** `data` commands that write refuse a database behind the spec; run `specdesk db apply` first.

@@ -1,0 +1,26 @@
+name: Something is wrong
+description: specdesk did something else than it says
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what came, what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: spec
+    attributes:
+      label: The smallest spec that shows it
+      description: Everybody can read this. Leave out names, data and passwords of your organisation.
+      render: yaml
+  - type: textarea
+    id: output
+    attributes:
+      label: Messages
+      description: The lines of `specdesk check`, of the command or of the server's log
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `specdesk --version` prints; with Docker also the image
+    validations: { required: true }

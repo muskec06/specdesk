@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Who `--user <email>` is for commands on data: their rights in one organisation. */
-import { planMigration, toPhysical, type Ctx, type Db, type createPlatform } from '@specdesk/core';
+import {
+  formatMigrationIssue,
+  planMigration,
+  planText,
+  toPhysical,
+  type Ctx,
+  type Db,
+  type createPlatform,
+} from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 
 export async function actingUser(
@@ -28,9 +36,10 @@ export async function behindSpec(
   model: SpecModel,
   dir: string,
 ): Promise<string | undefined> {
-  const { ops, refused } = await planMigration(db, toPhysical(model));
-  const n = ops.length + refused.length;
-  return n
-    ? `the database is behind the spec (${n} change${n > 1 ? 's' : ''}); nothing written\n  hint: specdesk db apply ${dir} with the same database, then again`
-    : undefined;
+  const plan = await planMigration(db, toPhysical(model));
+  const [first, ...more] = [...planText(plan), ...plan.refused.map(formatMigrationIssue)];
+  if (first === undefined && !plan.ops.length) return undefined;
+  const what =
+    first === undefined ? '' : `: ${first}${more.length ? ` and ${more.length} more` : ''}`;
+  return `the database is behind the spec${what}; nothing written\n  hint: specdesk db apply ${dir} with the same database, then again`;
 }
