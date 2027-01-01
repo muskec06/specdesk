@@ -12,3 +12,5 @@
 **Done when:** a stranger can install it with the quick start.
 
 **Out of scope:** hosting, an npm organisation.
+
+**Done:** tag `v0.3.0` on 1e9e060; image, tarball and notes were fetched without an account and run.

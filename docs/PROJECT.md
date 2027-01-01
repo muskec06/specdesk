@@ -202,7 +202,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   sees a record, emails in the customer's language, imports put right by command. Result: built but for the release, which waits for the user; a
   tour operator moved in, needed one hook, and found that corrected records look live in lists and exports.
 - **Phase 46 — Nothing taken for what it is not (next):** replaced records that are seen as such, row rules over a linked record's rows, imports that
-  say what they left out, limits told in words, the release of 0.3.0. Steps in docs/steps/faz-46.
+  say what they left out, limits told in words, the release of 0.3.0 (out since 2027-01-01). Steps in docs/steps/faz-46.
 - **Phase 47 — A pilot (D-407):** a real piece of work of the user runs on 0.3.0 for a month; what is missing there is the plan, no feature besides.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)

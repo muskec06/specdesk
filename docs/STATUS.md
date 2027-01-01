@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** the tag of 05-release-0-3, once the user says so (docs/RELEASE.md, from step 3); until then 02-rules-from-afar
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-01-faz-45-faz-sonu.md](reports/2027-01-01-faz-45-faz-sonu.md)
+**Next step:** 02-rules-from-afar
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-01-faz-46-ara.md](reports/2027-01-01-faz-46-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
 
 ## Phases
@@ -68,18 +68,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-rules-from-afar](steps/faz-46/02-rules-from-afar.md) | pending | |
 | [03-nothing-left-out-in-silence](steps/faz-46/03-nothing-left-out-in-silence.md) | done | 453e148 |
 | [04-words-at-the-limit](steps/faz-46/04-words-at-the-limit.md) | done | bf87686 |
-| [05-release-0-3](steps/faz-46/05-release-0-3.md) | half: ready, the tag waits for the user | 349ed00 |
+| [05-release-0-3](steps/faz-46/05-release-0-3.md) | done | 1e9e060 |
 | [06-phase-46-close](steps/faz-46/06-phase-46-close.md) | pending | |
 
 ## Latest handoff notes
 
-### 05-release-0-3 — half (349ed00)
+### 05-release-0-3 — done (1e9e060)
 - What exists: `publish` of release.yml (image to GHCR, then the release, then docs.yml for Pages), `scripts/release-notes.mjs`, issue forms, SECURITY.md, the data of 0.3.0 in `RELEASES` (upgrade-data.test.ts).
 - For the next step: `behindSpec` (cli/src/acting-user.ts) names the first thing missing.
 - Run: `node scripts/release-notes.mjs 0.3.0 https://github.com/muskec06/specdesk`
 - Decision: D-407.
-- Open: two switches on GitHub only the owner has (Pages, private vulnerability reports; docs/RELEASE.md).
-- Remaining: the tag (approved by the user; the session may not push tags, so the user makes it in the browser), a look whether the package is public, the docs online.
+- Open: private vulnerability reports are still off on GitHub (only the owner can turn them on; SECURITY.md speaks of them).
 
 ### 03-nothing-left-out-in-silence — done (453e148)
 - What exists: `ImportResult.differs` (core/src/data/import.ts, shown by `formatImport` and the import dialog), `--leave` (cli/src/data.ts), `behindSpec` (cli/src/acting-user.ts), `unopened` in `csvText` (export.ts).

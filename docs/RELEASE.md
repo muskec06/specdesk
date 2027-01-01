@@ -42,6 +42,8 @@ an answer whether public forms get a captcha (an outside service).
    Cloud sessions of agents may not push tags (403).
 5. The workflow's `publish` job pushes the image, makes the GitHub release (the short part of the CHANGELOG section,
    `node scripts/release-notes.mjs`; the docs site, the CLI package, the SBOM) and starts the workflow that puts the docs online.
+   When only `publish` failed, run that job again: every part of it can be repeated. The first push of 0.3.0 to GHCR was answered
+   with `denied`, the second one went through.
 6. The data of the release for the upgrade test: `node scripts/release-fixture.mjs`, with the version in `RELEASES` of
    `packages/core/src/migrate/upgrade-data.test.ts`. That of 0.3.0 was written before its tag: write it again when the platform
    schema changes before the tag.
