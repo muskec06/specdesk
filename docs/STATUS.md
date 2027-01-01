@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-whose-rows
-**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-01-faz-44-faz-sonu.md](reports/2027-01-01-faz-44-faz-sonu.md)
+**Next step:** 05-moved-in-by-command
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-01-faz-45-ara.md](reports/2027-01-01-faz-45-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44
 
 ## Phases
@@ -67,29 +67,31 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-seen-as-one](steps/faz-45/01b-seen-as-one.md) | done | aa53a3e |
 | [01c-corrected-with-its-parts](steps/faz-45/01c-corrected-with-its-parts.md) | done | 09e4058 |
 | [02-copies-that-know-their-link](steps/faz-45/02-copies-that-know-their-link.md) | done | 5a94c49 |
-| [03-whose-rows](steps/faz-45/03-whose-rows.md) | pending | |
-| [04-in-their-language](steps/faz-45/04-in-their-language.md) | pending | |
+| [03-whose-rows](steps/faz-45/03-whose-rows.md) | done | 02bdd4d |
+| [04-in-their-language](steps/faz-45/04-in-their-language.md) | done | 02bdd4d |
 | [05-moved-in-by-command](steps/faz-45/05-moved-in-by-command.md) | pending | |
 | [06-release-0-3](steps/faz-45/06-release-0-3.md) | waits for the user | |
 | [07-phase-45-close](steps/faz-45/07-phase-45-close.md) | pending | |
 
 ## Latest handoff notes
 
+### 04-in-their-language — done (02bdd4d)
+- What exists: `writesIn` (cli/src/emails.ts), `FormatOptions.locale` (ui/src/model/format.ts), `emailLanguages` and `screenLanguages` (spec/src/email-check.ts, IN003).
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/cli/src/emails.test.ts`
+- Decision: D-405: the words of the platform and the PDF are in English for a language no screen is in.
+
+### 03-whose-rows — done (b571606)
+- What exists: `LinkedField.rows` (spec/src/linked.ts): a rule may start in a table (`lines.translator.user=$user`) or in an object that belongs to this one (`line.translator.user=$user`); `linkedCondition` and `withLinked` (core/src/data/linked.ts) ask the rows.
+- For the next step: nothing.
+- Run: `npx vitest run --project node packages/core/src/data/whose-rows.test.ts`
+- Decision: D-404: own rows only = parts with a rule of their own, no masking of table rows.
+- Open: a report grouped by links one may not read has several groups named `—`.
+
 ### 01c-corrected-with-its-parts — done (09e4058)
 - What exists: `copyParts` (core/src/data/record-save.ts), `partValues` (spec/src/copy.ts), `partOfCurrent` (record-base.ts) for reports, `_current=true` for lists, which `currentOnly` adds for parts (`revisable`, set by the loader).
 - For the next step: whoever asks for what counts goes through `currentOnly`.
 - Run: `npx vitest run --project node packages/core/src/data/belongs.test.ts`
-
-### 02-copies-that-know-their-link — done (5a94c49)
-- What exists: `refetch: true` beside `fetch` (`fillFetched` in core/src/data/record-links.ts; the form does the same before the save), EX002 of `default: "= link.field"` says what to write, DV028 at the field that was changed (`recount` in rollups.ts).
-- For the next step: a typed value stays only when it came with the link.
-- Run: `npx vitest run --project node packages/core/src/data/refetch.test.ts`
-- Also: the review of 01 found eight faults (one: a record with limited totals could not be deleted); all are mended in 5c9a673.
-
-### 01b-seen-as-one — done (aa53a3e)
-- What exists: `closedBy` of a form (ui/src/model/form-view.ts), `partsOf` there for the question before a delete, `belongs` in the studio's settings of a link, `closed with …` in `render --text`.
-- For the next step: a form of a part loads its record (`FormData.owner`).
-- Run: `npx vitest run --project ui packages/ui/src/app/belongs.test.tsx`
 
 ## Tried and dropped
 - (none)
