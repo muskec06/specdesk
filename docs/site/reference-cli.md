@@ -162,6 +162,10 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   each object whole or not at all; a row that was moved before is not moved again
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
+       specdesk data imports <dir> <object> --user <email>   (the files read into it, newest first)
+       specdesk data undo <dir> <object> <import|last> --user <email>
+  undo: deletes what the import added and puts back what it changed, all or nothing; what was changed since is in the way
+  both also with --server <url> in place of --user, with an API key in SPECDESK_TOKEN
        specdesk data saved <dir> [<address>] --user <email> [--pglite <path>]   (without an address: what the person has)
          "/<object>?<filter>" --name <text> [--shared] [--default] [--columns a,b]   a saved list; the same name again changes it
          "/<object>/views/<report>?<filter>" --every day|week|month [--attach xlsx|pdf] [--skip-empty]   the report by email
@@ -172,6 +176,7 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
        specdesk data copy <dir> <object> <record> --user <email> [--values <json>]   (a new one from it, as the button does)
        specdesk data amend <dir> <object> <record> --user <email> [--values <json>]   (a correction in place of a closed one)
   values: by field name; a link by number, title or unique value of its record: {"machine":"Lathe"}; an option by value or label; a time without an offset is on the clock of the app, a day also as 05.01.2027, an amount as 1.250,50
+       specdesk data remove <dir> <object> <record> --user <email>   (with its parts; who may can bring it back)
        specdesk data transition <dir> <object> <record> <transition> --user <email> [--values <json>]
        specdesk data send <dir> <signal> <record|key> <value> --server <url>   (a live value)
        specdesk data attach <dir> <object> <record> <field> <file> --user <email> [--files <dir>]
