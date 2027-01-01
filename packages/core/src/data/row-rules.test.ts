@@ -266,7 +266,8 @@ describe('writing through a where rule', () => {
     expect(await svc.get(b, 'article', low.id)).toBeUndefined(); // not theirs
     const two = { ...b, roles: ['both', 'reader'] };
     expect((await svc.list(two, 'article')).rows.map((x) => x.id)).toEqual([shown]);
-    await expect(svc.remove(two, 'article', shown)).rejects.toThrow(missing);
+    // They read it, so it is not missing: the rule is named, as on an update (faz-45/01).
+    await expect(svc.remove(two, 'article', shown)).rejects.toThrow('PE004');
   });
 
   it('a transition may take the record out of the rows', async () => {
