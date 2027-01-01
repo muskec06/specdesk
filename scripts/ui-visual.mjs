@@ -38,7 +38,8 @@ const SCREENS = [
   ['page', '/p/activity'],
   ['catalog', '/p/catalog'],
   // Deletes three records first, so the list and the notice with "Undo" have something to show.
-  ['deleted', '/item/_deleted'],
+  // Contacts: no other record needs one.
+  ['deleted', '/contact/_deleted'],
 ].filter(([name]) => !only || name === only);
 
 /**
@@ -176,7 +177,7 @@ try {
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       for (const [name, path] of SCREENS) {
         if (name === 'deleted') {
-          await page.goto(`${base}/item`);
+          await page.goto(`${base}/contact`);
           const boxes = page.getByRole('checkbox', { name: /^Select (?!all)/ });
           for (const i of [0, 1, 2]) await boxes.nth(i).click();
           await page.getByRole('button', { name: 'Delete selected' }).click();
