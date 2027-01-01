@@ -27,6 +27,8 @@ export interface FieldInfo {
   states?: true;
   options?: string[];
   to?: string;
+  /** A link to the record this one is a part of. */
+  belongs?: true;
   /** Table fields: the child field names. */
   columns?: string[];
   /** Table fields: the child fields, for reports over child rows (`lines.item`). */
@@ -463,6 +465,7 @@ export function objectFields(
       states?: true;
       options?: string[];
       to?: string;
+      belongs?: true;
       columns?: string[];
       sub?: Record<string, { type: FieldType; options?: string[]; to?: string }>;
     }[];
@@ -479,6 +482,7 @@ export function objectFields(
       if (f.states) info.states = true;
       if (f.options) info.options = f.options;
       if (f.to) info.to = f.to;
+      if (f.belongs) info.belongs = true;
       if (f.columns) info.columns = f.columns;
       if (f.sub)
         info.sub = new Map(

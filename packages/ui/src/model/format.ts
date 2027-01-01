@@ -115,7 +115,7 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: obje
       return optionLabels(field, value, lang).join(', ');
     case 'link': {
       const id = String(value);
-      return o.titles?.get(`${field.to}:${id}`) ?? id.slice(0, 8);
+      return o.titles?.get(`${field.to}:${id}`) ?? '—';
     }
     case 'attachment': {
       // Stored files read `name (size)`; anything else only counts.

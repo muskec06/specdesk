@@ -56,6 +56,7 @@ async function readersOf(
       names
         .filter((n) => !(n.includes('.') && !Object.hasOwn(d, n)))
         .filter((n) => !(typeof d[n] === 'string' && d[n].length > RULE_VALUE_MAX))
+        .filter((n) => !(Array.isArray(d[n]) && JSON.stringify(d[n]).length > 2_000))
         .map((n) => [n, d[n] ?? null]),
     ),
   );

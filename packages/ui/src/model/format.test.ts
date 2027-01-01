@@ -44,7 +44,7 @@ describe('formatValue', () => {
       'Bolt & Co',
       'Bolt & Co',
     ],
-    [f('link', { to: 'supplier' }), '0190a5d6-0000-7c2b-9a1d-1234567890ab', '0190a5d6', '0190a5d6'],
+    [f('link', { to: 'supplier' }), '0190a5d6-0000-7c2b-9a1d-1234567890ab', '—', '—'],
     [f('attachment'), [{}, {}], '2 files', '2 dosya'],
     [
       f('attachment'),

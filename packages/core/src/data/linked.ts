@@ -25,11 +25,13 @@ export function linkedCondition(
   /** What else must be true of the records of an object on the way: those the caller may read. */
   only: (object: string) => readonly Sql[] = () => [],
 ): Sql {
-  const names = c.field.split('.');
+  const names = c.field.split('.').slice(l.rows ? 1 : 0);
   const [ask, not] = positive(c);
   let met = condition(ask, sqlType({ type: l.type } as Field), ident(names.at(-1)!));
   for (let i = l.links.length - 1; i >= 0; i--)
-    met = sql`${i ? ident(names[i]!) : colOf(names[0]!)} IN (SELECT id FROM ${ident(appSchema(l.app), l.links[i]!)} WHERE ${join([met, ...only(l.links[i]!)], ' AND ')})`;
+    met = sql`${i || l.rows ? ident(names[i]!) : colOf(names[0]!)} IN (SELECT id FROM ${ident(appSchema(l.app), l.links[i]!)} WHERE ${join([met, ...only(l.links[i]!)], ' AND ')})`;
+  if (l.rows)
+    met = sql`${colOf('id')} IN (SELECT ${ident(l.rows.by)} FROM ${ident(appSchema(l.app), l.rows.table)} WHERE ${met}${l.rows.parts ? sql` AND deleted_at IS NULL` : sql``})`;
   return not ? sql`(${met}) IS NOT TRUE` : met;
 }
 
@@ -40,6 +42,29 @@ function positive(c: Condition): [Condition, boolean] {
   return [c, false];
 }
 
+/** A column of the rows of a table: as the record has them, else as they are stored now. */
+async function rowsIn(
+  tx: Db,
+  l: LinkedField & { rows: object },
+  name: string,
+  column: string,
+  docs: readonly Readonly<Record<string, unknown>>[],
+): Promise<{ of: number; value: unknown }[]> {
+  const ids = docs.flatMap((d) => (!Array.isArray(d[name]) && isUuid(d['id']) ? [d['id']] : []));
+  const by = ident(l.rows.by);
+  const stored = ids.length
+    ? await tx.query<{ of: string; v: unknown }>(sql`SELECT ${by} AS of, ${ident(column)} AS v
+        FROM ${ident(appSchema(l.app), l.rows.table)}
+        WHERE ${by} = ANY(${ids}::uuid[])${l.rows.parts ? sql` AND deleted_at IS NULL` : sql``}`)
+    : [];
+  return docs.flatMap((d, of) => {
+    const own = d[name];
+    return Array.isArray(own)
+      ? (own as Record<string, unknown>[]).map((r) => ({ of, value: r[column] }))
+      : stored.filter((r) => r.of === d['id']).map((r) => ({ of, value: r.v }));
+  });
+}
+
 /** Copies of the records with the values the rules of their object read over links. */
 export async function withLinked<T extends Readonly<Record<string, unknown>>>(
   tx: Db,
@@ -48,8 +73,13 @@ export async function withLinked<T extends Readonly<Record<string, unknown>>>(
 ): Promise<Record<string, unknown>[]> {
   const out = docs.map((d): Record<string, unknown> => ({ ...d }));
   for (const [path, l] of Object.entries(def.linked ?? {})) {
-    const [link = '', ...rest] = path.split('.');
-    let at = docs.map((d) => d[link]);
+    const [link = '', ...rest] = path.split('.').slice(l.rows ? 1 : 0);
+    const rows = l.rows
+      ? await rowsIn(tx, { ...l, rows: l.rows }, path.split('.')[0]!, link, docs)
+      : undefined;
+    // Each value with the record it is of: a table gives several.
+    const from = rows?.map((r) => r.of) ?? docs.map((_, k) => k);
+    let at = rows?.map((r) => r.value) ?? docs.map((d) => d[link]);
     for (const [i, object] of l.links.entries()) {
       const ids = [...new Set(at.filter(isUuid))];
       const rows = ids.length
@@ -58,6 +88,14 @@ export async function withLinked<T extends Readonly<Record<string, unknown>>>(
         : [];
       const by = new Map(rows.map((r) => [r.id, r.v]));
       at = at.map((id) => by.get(id as string) ?? null);
+    }
+    if (rows) {
+      for (const d of out) d[path] = [];
+      at.forEach((v, n) => {
+        const all = out[from[n]!]![path] as unknown[];
+        if (v !== null && v !== undefined && !all.includes(v)) all.push(v);
+      });
+      continue;
     }
     docs.forEach((d, k) => {
       // A link this caller cannot see: no value, so the rule is not met.

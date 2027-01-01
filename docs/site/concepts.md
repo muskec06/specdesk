@@ -392,6 +392,12 @@ time, so another person at the trainer changes the rows at once. An empty link m
 only. Open screens hear of changes of the record, not of those of the linked one: they show them when
 they load again.
 
+It may also start in a table: `where: lines.translator.user=$user` shows a job to everybody who has a line in it.
+One row that meets it is enough, so it takes `=` and `[in]` only, and one rule asks the rows of a table once.
+Whoever sees the record sees all its rows. Where they should see their own only, make the lines
+[parts of the record](#parts-of-a-record) with a rule each: `line.translator.user=$user` at the job (the name of the
+object that belongs to it), `translator.user=$user` at the line.
+
 The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles
 add up. It takes `field=value`, `[ne]`, `[in]`, `[has]` (multiselect), `[null]` and, on numbers and dates, `[gt]`,

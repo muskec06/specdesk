@@ -479,8 +479,8 @@ export function createSaves(
         ),
       unseen(ctx, o.def),
     );
-    await checkRowRule(tx, ctx, o, id, 'create');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+    await checkRowRule(tx, ctx, o, id, 'create');
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, undefined, now);
     await askOthers(tx, ctx, o.def, doc, undefined, now);
@@ -556,9 +556,9 @@ export function createSaves(
         scope,
         outside(ctx, o, 'update'),
       );
+    for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     // A transition is governed by its roles and may move the record out of the caller's rows.
     if (transition === undefined) await checkRowRule(tx, ctx, o, id, 'update');
-    for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     // A hook before the save may have made or changed records that count here.
     if (counted(o.def) && opts.hooks?.get(object))
       await recountRecords(

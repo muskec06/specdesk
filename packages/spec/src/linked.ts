@@ -12,6 +12,11 @@ export interface LinkedField extends FilterField {
   app: string;
   /** The objects on the way; the last one has the field. */
   links: string[];
+  /**
+   * The path starts in a table, or in the records that belong to this one (`line.translator.user`):
+   * one row of `table` whose `by` is the record is enough (faz-45/03).
+   */
+  rows?: { table: string; by: string; parts?: true };
 }
 
 export interface Walk<F> {
@@ -58,6 +63,25 @@ export const walkFields = (
     (f) => (f.def.type === 'link' ? f.def.to : undefined),
   );
 
+/** A table of the object, or an object whose records belong to its own, as rows to ask. */
+function rowsAt(
+  def: ObjectDef,
+  objects: readonly ObjectDef[],
+  name: string,
+): { of: ObjectDef; rows: NonNullable<LinkedField['rows']> } | undefined {
+  const f = def.fields.find((x) => x.name === name);
+  if (f)
+    return f.type === 'table'
+      ? {
+          of: { ...def, fields: f.fields ?? [] },
+          rows: { table: `${def.name}__${name}`, by: 'parent_id' },
+        }
+      : undefined;
+  const part = objects.find((o) => o.name === name);
+  const by = part?.fields.find((x) => x.belongs && x.to === def.name);
+  return part && by && { of: part, rows: { table: name, by: by.name, parts: true } };
+}
+
 /** The paths the `where` rules of an object name, resolved; undefined without any. */
 export function linkedFields(
   def: ObjectDef,
@@ -68,15 +92,24 @@ export function linkedFields(
   for (const p of Object.values(def.permissions))
     for (const t of filterTerms(p.where ?? '')) {
       if (t.key === undefined || !t.field.includes('.') || out[t.field]) continue;
+      const first = t.field.split('.')[0]!;
+      const starts = rowsAt(def, objects, first);
       const w = walkPath(
-        t.field,
+        starts ? t.field.slice(first.length + 1) : t.field,
         (object, name) => {
-          const o = object === undefined ? def : objects.find((x) => x.name === object);
+          const o =
+            object === undefined ? (starts?.of ?? def) : objects.find((x) => x.name === object);
           return o && filterField(o, name);
         },
         (f) => (f.type === 'link' ? f.to : undefined),
       );
-      if (w.field) out[t.field] = { ...w.field, app, links: w.hops.map((h) => h.to) };
+      if (w.field)
+        out[t.field] = {
+          ...w.field,
+          app,
+          links: w.hops.map((h) => h.to),
+          ...(starts ? { rows: starts.rows } : {}),
+        };
     }
   return Object.keys(out).length ? out : undefined;
 }

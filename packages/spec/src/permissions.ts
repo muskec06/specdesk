@@ -78,46 +78,51 @@ function meets(
       if (linked && !Object.hasOwn(doc, t.field)) return ctx.assumeLinked === true;
       const f = linked ?? filterField(object, t.field);
       if (!f || f.type === 'table' || f.type === 'attachment') return false;
-      const raw = iso(doc[t.field]);
-      const empty = raw === null || raw === undefined;
-      if (t.op === 'null') return t.value === String(empty);
-      if (f.type === 'multiselect')
-        return (
-          t.op === 'has' &&
-          Array.isArray(raw) &&
-          t.value.split(',').some((x) => (raw as unknown[]).includes(x))
-        );
-      const values = t.op === 'in' ? t.value.split(',') : [t.value];
-      const spans = daySpans(f, values, at);
-      if (spans)
-        return (
-          values.every((v) => filterValue(f, v, at) !== undefined) &&
-          meetsSpans(empty ? undefined : String(raw), t.op, spans)
-        );
-      const same = (x: string) => {
-        const want = filterValue(f, x, at);
-        if (want === undefined) return undefined;
-        return empty ? NaN : order(f.type, raw, want);
+      const one = (value: unknown): boolean => {
+        const raw = iso(value);
+        const empty = raw === null || raw === undefined;
+        if (t.op === 'null') return t.value === String(empty);
+        if (f.type === 'multiselect')
+          return (
+            t.op === 'has' &&
+            Array.isArray(raw) &&
+            t.value.split(',').some((x) => (raw as unknown[]).includes(x))
+          );
+        const values = t.op === 'in' ? t.value.split(',') : [t.value];
+        const spans = daySpans(f, values, at);
+        if (spans)
+          return (
+            values.every((v) => filterValue(f, v, at) !== undefined) &&
+            meetsSpans(empty ? undefined : String(raw), t.op, spans)
+          );
+        const same = (x: string) => {
+          const want = filterValue(f, x, at);
+          if (want === undefined) return undefined;
+          return empty ? NaN : order(f.type, raw, want);
+        };
+        if (t.op === 'in') return t.value.split(',').some((x) => same(x) === 0);
+        const c = same(t.value);
+        if (c === undefined) return false;
+        switch (t.op) {
+          case 'eq':
+            return c === 0;
+          case 'ne':
+            return c !== 0; // empty is distinct from any value
+          case 'gt':
+            return c > 0;
+          case 'gte':
+            return c >= 0;
+          case 'lt':
+            return c < 0;
+          case 'lte':
+            return c <= 0;
+          default:
+            return false;
+        }
       };
-      if (t.op === 'in') return t.value.split(',').some((x) => same(x) === 0);
-      const c = same(t.value);
-      if (c === undefined) return false;
-      switch (t.op) {
-        case 'eq':
-          return c === 0;
-        case 'ne':
-          return c !== 0; // empty is distinct from any value
-        case 'gt':
-          return c > 0;
-        case 'gte':
-          return c >= 0;
-        case 'lt':
-          return c < 0;
-        case 'lte':
-          return c <= 0;
-        default:
-          return false;
-      }
+      const value = doc[t.field];
+      // One row that meets it is enough.
+      return linked?.rows ? Array.isArray(value) && value.some(one) : one(value);
     })
   );
 }

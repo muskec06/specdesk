@@ -89,12 +89,14 @@ export function fieldsOf(o: ParsedObject) {
         states?: true;
         options?: string[];
         to?: string;
+        belongs?: true;
         columns?: string[];
         sub?: Record<string, { type: FieldType; options?: string[]; to?: string }>;
       } = {
         name: f.name,
         type: d.type,
         ...(o.def.workflow?.field === f.name ? { states: true as const } : {}),
+        ...(d['belongs'] === true ? { belongs: true as const } : {}),
       };
       if (isPlainObject(d['fields'])) {
         out.columns = Object.keys(d['fields']);
@@ -857,12 +859,25 @@ export function checkRowRule(
   /** With it the rule may go over links (`trainer.user`, D-278). */
   all?: ReturnType<typeof objectFields>,
 ): void {
-  const find = (path: string) =>
-    walkPath(
-      path,
-      (object, name) => (object === undefined ? fields : all?.get(object))?.get(name),
+  /** The rows of a table, or the records that belong to this one, when the path starts there. */
+  const rowsOf = (path: string) => {
+    if (!all || !path.includes('.')) return undefined;
+    const first = path.split('.')[0]!;
+    if (fields.has(first)) return fields.get(first)!.sub;
+    const part = all.get(first);
+    return part && [...part.values()].some((f) => f.belongs && all.get(f.to!) === fields)
+      ? part
+      : undefined;
+  };
+  const find = (path: string) => {
+    const rows = rowsOf(path);
+    return walkPath(
+      rows ? path.slice(path.indexOf('.') + 1) : path,
+      (object, name) => (object === undefined ? (rows ?? fields) : all?.get(object))?.get(name),
       (f) => (f.type === 'link' ? f.to : undefined),
     );
+  };
+  const tables = new Set<string>();
   const bad = (message: string, hint: string | undefined) =>
     src.diag('SD047', path, message, { hint });
   const terms = filterTerms(where);
@@ -890,7 +905,9 @@ export function checkRowRule(
               ? 'compare the link itself: <link to user>=$user'
               : didYouMean(miss.name, [
                   ...(
-                    (miss.object === undefined ? fields : all?.get(miss.object)) ?? new Map()
+                    (miss.object === undefined
+                      ? (rowsOf(name) ?? fields)
+                      : all?.get(miss.object)) ?? new Map()
                   ).keys(),
                 ]),
       );
@@ -910,6 +927,22 @@ export function checkRowRule(
         'use eq, ne, in or null; gt, gte, lt and lte on numbers and dates',
       );
       continue;
+    }
+    if (rowsOf(name)) {
+      const table = name.split('.')[0]!;
+      if (!['eq', 'in'].includes(op)) {
+        bad(
+          `a rule about the rows of '${table}' cannot use [${op}]`,
+          'one row that meets it is enough: use = or [in]',
+        );
+        continue;
+      }
+      if (tables.has(table))
+        bad(
+          `a rule asks the rows of '${table}' once`,
+          'two conditions could be met by two different rows',
+        );
+      tables.add(table);
     }
     const p = filterProblem(name, f, op as FilterOp, value);
     if (p) bad(p.message, p.hint);
