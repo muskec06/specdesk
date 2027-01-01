@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-quick-to-mend (01 waits for the user: which work, who, where)
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-quick-to-mend first (0.3.1 carries a security fix), then 01b-side-by-side; 03a waits for the user
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-46-faz-sonu.md](reports/2027-01-01-faz-46-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -65,7 +65,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-a-role-where-it-holds](steps/faz-47/01a-a-role-where-it-holds.md) | pending | |
+| [01a-a-role-where-it-holds](steps/faz-47/01a-a-role-where-it-holds.md) | done | fa3ed86 |
 | [01b-side-by-side](steps/faz-47/01b-side-by-side.md) | pending | |
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | pending | |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
@@ -74,6 +74,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01a-a-role-where-it-holds — done (fa3ed86)
+- What exists: `rolesOn` (spec/src/permissions.ts), `rolesHere`, `Actor.linked` and `assumeLinked` (transitions.ts), `onRecord` (core/src/data/record-steps.ts), `elsewhere` of a form (ui/src/model/form-view.ts).
+- For the next step: who calls `transitionBlockers` or `amendBlocker` on the server gives `linked`; without it a rule over links is not met.
+- Run: `npx vitest run --project node packages/core/src/data/roles-here.test.ts`
+- Decision: D-409.
+- Open: it is in 0.3.0 too, so 0.3.1 (47/02) should go out soon; `read` and `write` of a field do not look at the record.
 
 ### 06-phase-46-close — done (23b1534)
 - What exists: `UNOPENED` (core/src/data/export.ts) and `unsaid` (import.ts); `checkRowRule` knows what the role writes (spec/src/load-fields.ts); evals in packages/evals/results/README.md.
@@ -87,13 +94,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: nothing.
 - Run: `npx vitest run --project node packages/core/src/data/rules-from-afar.test.ts`
 - Open: the studio edits such a path as text, its pickers offer links only.
-
-### 05-release-0-3 — done (1e9e060)
-- What exists: `publish` of release.yml (image to GHCR, then the release, then docs.yml for Pages), `scripts/release-notes.mjs`, issue forms, SECURITY.md, the data of 0.3.0 in `RELEASES` (upgrade-data.test.ts).
-- For the next step: `behindSpec` (cli/src/acting-user.ts) names the first thing missing.
-- Run: `node scripts/release-notes.mjs 0.3.0 https://github.com/muskec06/specdesk`
-- Decision: D-407.
-- Open: private vulnerability reports are still off on GitHub (only the owner can turn them on; SECURITY.md speaks of them).
 
 ## Tried and dropped
 - (none)
