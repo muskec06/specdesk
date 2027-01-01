@@ -302,18 +302,19 @@ const RULES: Record<string, Rule[]> = {
   ],
   DV028: [
     [
-      /^([^]+) does not allow it: '(\w+)' must be (at least|above|at most|below) (\S+?)(?:, not (\S+)(?: \(now (.+)\))?)?$/,
+      /^(?:([^]+) does not allow it: )?'(\w+)' must be (at least|above|at most|below) (\S+?)(?:, not (\S+)(?: \(now (.+)\))?)?$/,
       ([name = '', f = '', rule = '', n = '', is, was], at) => {
         const to = placeOf(at).fields.at(-1)?.to;
         const def =
-          at.objects.find((o) => o.name === to) ??
+          (name ? at.objects.find((o) => o.name === to) : objectOf(at)) ??
           at.objects.find((o) => o.fields.some((x) => x.name === f && (x.rollup ?? x.computed)));
         const key = { 'at least': 'min', above: 'above', 'at most': 'max', below: 'below' }[rule];
-        const said = t('say.limit', at.lang, {
-          name,
-          field: fieldName(f, def, at),
-          rule: t(`error.${key as 'min'}`, at.lang, { n }),
-        });
+        const field = fieldName(f, def, at);
+        const limit = t(`error.${key as 'min'}`, at.lang, { n });
+        // Without a name it is a value of the record itself.
+        const said = name
+          ? t('say.limit', at.lang, { name, field, rule: limit })
+          : `${field}: ${limit}`;
         if (!is || !was) return said;
         const num = (v: string) => numberName(v, at.lang);
         return `${said} ${t('say.limitNow', at.lang, { was: num(was), is: num(is) })}`;
@@ -331,6 +332,7 @@ const RULES: Record<string, Rule[]> = {
           ),
         }),
     ],
+    [/^a value worked out/, say('say.notAllowed')],
     [/^/, say('say.limitSome')],
   ],
   DA001: words.again,

@@ -212,7 +212,7 @@ it('writes in the language a field of the record says, unless a member chose one
   // A language no screen is in: words, date, number and option are German (faz-45/04).
   const [words, text, lang] = await said({ tongue: 'de' });
   expect([words, lang]).toEqual(['Guten Tag Bo', 'de']);
-  expect(text).toMatch(/^1\.250,50 € am \d\d\.\d\d\.\d{4}, \d\d:\d\d, Deutsch$/);
+  expect(text).toMatch(/^1\.250,50 € am \d\d?\. \p{L}+\.? \d{4}, \d\d:\d\d, Deutsch$/u);
   await db.query({
     text: "UPDATE sd_core.users SET lang = 'tr' WHERE email = 'tom@centre.test'",
     values: [],

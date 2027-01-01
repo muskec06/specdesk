@@ -36,6 +36,9 @@ Phase 46 (nothing taken for what it is not):
 - **Changed:** the export of an object whose records can be corrected has a last column "Replaced by"; an import skips it. Lists and related
   records leave out the parts of a replaced record, except under that record itself.
 - `_current=true` leaves out replaced records as well, not only their parts, and is refused (`QL004`) where nothing is ever replaced.
+- A value a record works out of its own fields and that breaks its `min` or `max` says so with its label and what it would be (`DV028`), not
+  with the name of a rule in the database (`DA013` before).
+- Dates in emails have the month as a word in German too, as in the other languages.
 
 Phase 45 (what belongs together):
 

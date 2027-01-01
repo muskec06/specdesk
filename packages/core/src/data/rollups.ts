@@ -107,6 +107,14 @@ export function brokenLimit(def: ObjectDef, row: Row): BrokenLimit | undefined {
   return undefined;
 }
 
+/** `'seats_left' must be at least 0, not -2 (now 7)`: what there is now says how much is left. */
+export function limitWords({ field, rule, value }: BrokenLimit, now: unknown): string {
+  // An amount is stored with four decimals.
+  const say = (v: unknown) => String(v).replace(/(\.\d\d+?)0+$/, '$1');
+  const found = now === null || now === undefined ? '' : ` (now ${say(now)})`;
+  return `'${field.name}' must be ${rule}, not ${say(value)}${found}`;
+}
+
 /** What a message calls a record: its number, else its title; without both its id. */
 export function nameOf(def: ObjectDef, row: Row): string {
   const title = def.fields.find((f) => f.name === def.title_field);
@@ -136,17 +144,19 @@ export async function refuseLimit(
   tx: Db,
   def: ObjectDef,
   row: Row,
-  { field, rule, value }: BrokenLimit,
+  broken: BrokenLimit,
   target: string,
   who: Ctx | undefined,
 ): Promise<never> {
-  // What there is now says how much is left.
-  const now = row[field.name];
-  // An amount is stored with four decimals.
-  const say = (v: unknown) => String(v).replace(/(\.\d\d+?)0+$/, '$1');
-  const found = now === null || now === undefined ? '' : ` (now ${say(now)})`;
-  const why = `'${field.name}' must be ${rule}, not ${say(value)}${found}`;
-  return refuse(tx, def, row, field, why, target, who);
+  return refuse(
+    tx,
+    def,
+    row,
+    broken.field,
+    limitWords(broken, row[broken.field.name]),
+    target,
+    who,
+  );
 }
 
 async function refuse(

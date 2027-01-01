@@ -189,3 +189,37 @@ permissions: { office: all, desk: [create] }
     expect(await countBrokenChecks(db, model, toPhysical(model))).toEqual([]);
   });
 });
+
+it('a value worked out of the record itself says its limit, not the name of a rule', async () => {
+  const r = loadSpec([
+    { path: 'app.yaml', text: 'app: tours\n' },
+    {
+      path: 'objects/tour.yaml',
+      text: `object: tour
+fields:
+  seats: int
+  taken: int
+  left: { type: int, computed: seats - taken, min: 0, read: [chief] }
+permissions: { chief: all, desk: [read, create, update] }
+`,
+    },
+  ]);
+  const own = await testDb();
+  await applyMigration(own, toPhysical(r.model!));
+  const tours = createRecordService(own, r.model!);
+  const as = (role: string): Ctx => ({
+    tenantId: '01920000-0000-7000-8000-0000000000aa',
+    roles: [role],
+  });
+  const t = await tours.insert(as('chief'), 'tour', { seats: 12, taken: 5 });
+  const less = (role: string) => tours.update(as(role), 'tour', t.id, { seats: 3, version: 1 });
+  await expect(less('chief')).rejects.toThrow(
+    "tour.left DV028 'left' must be at least 0, not -2 (now 7)",
+  );
+  await expect(less('desk')).rejects.toThrow(
+    'tour DV028 a value worked out of these is over its limit',
+  );
+  await expect(tours.insert(as('chief'), 'tour', { seats: 1, taken: 5 })).rejects.toThrow(
+    "'left' must be at least 0, not -4",
+  );
+});

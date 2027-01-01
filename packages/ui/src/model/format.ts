@@ -90,6 +90,9 @@ export const optionLabels = (field: Field, value: unknown, lang: string): string
     return opt ? label(opt.label, lang as Lang) : String(v);
   });
 
+/** The month as a word in every language: German alone writes `dateStyle: medium` in figures. */
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+
 function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: object): string {
   const { lang } = o;
   const as = o.locale ?? lang;
@@ -107,13 +110,14 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: obje
       return t(value ? 'value.yes' : 'value.no', lang);
     case 'date':
       return new Intl.DateTimeFormat(localeOf(as), {
-        dateStyle: 'medium',
+        ...DAY,
         timeZone: 'UTC',
       }).format(new Date(`${String(value)}T00:00:00Z`));
     case 'datetime':
       return new Intl.DateTimeFormat(localeOf(as), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
+        ...(o.locale
+          ? ({ ...DAY, hour: 'numeric', minute: '2-digit' } as const)
+          : ({ dateStyle: 'medium', timeStyle: 'short' } as const)),
         timeZone: o.timeZone ?? 'UTC',
       }).format(new Date(String(value)));
     case 'select':

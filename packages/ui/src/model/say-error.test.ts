@@ -41,6 +41,9 @@ it('is not kept busy by a long text of somebody else', () => {
 });
 
 it('says how much is left, and what nobody here can fill in', () => {
+  expect(sayError("DV028 'left' must be at least 0, not -2 (now 7)", 'en')).toBe(
+    'Left: At least 0. Now 7, it would be -2.',
+  );
   const over = "DV028 R-1 does not allow it: 'open' must be at least 0, not -500.50 (now 12000.00)";
   expect(sayError(over, 'en')).toBe(
     'R-1 does not allow it. Open: At least 0. Now 12,000.00, it would be -500.50.',

@@ -84,7 +84,7 @@ export const VALIDATION_CODES = {
     hint: 'delete the corrected record that took its place first',
   },
   DV028: {
-    title: 'over a limit of a linked record',
+    title: 'over a limit of a linked record or of this one',
     hint: 'the message names the record and its limit or rule: change that one first, or give this one another value',
   },
   DV029: {

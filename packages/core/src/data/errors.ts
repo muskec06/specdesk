@@ -57,7 +57,7 @@ export const DATA_CODES = {
   },
   DA013: {
     title: 'value breaks a rule',
-    hint: 'check length, range or allowed options in the spec',
+    hint: 'see max_length, min, max and options of the field',
   },
   DA014: {
     title: 'value not unique',

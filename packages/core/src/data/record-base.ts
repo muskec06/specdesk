@@ -234,7 +234,7 @@ export async function guard<T>(
         throw new DataError(
           at(f),
           'DA013',
-          `value of '${f ?? '?'}' breaks rule ${err.constraint ?? ''}`.trim(),
+          `the value of '${f ?? '?'}' is over a limit or none of its options`,
         );
       }
       case '23505': {

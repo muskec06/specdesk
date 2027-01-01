@@ -33,11 +33,11 @@ import {
 } from './record-base.js';
 import type { RecordHooks } from './record-hooks.js';
 import type { RecordLinks } from './record-links.js';
-import type { Ctx, Doc, Whole } from './record-types.js';
+import type { Ctx, Doc, Input, Whole } from './record-types.js';
 import type { RecordValues } from './record-values.js';
-import { recount, recountRecords } from './rollups.js';
+import { brokenLimit, limitWords, recount, recountRecords } from './rollups.js';
 import type { Represented } from './stand-ins.js';
-import { validateRecord, type FieldIssue } from './validate.js';
+import { ValidationError, validateRecord, type FieldIssue } from './validate.js';
 
 export function createSaves(
   base: RecordBase,
@@ -66,6 +66,23 @@ export function createSaves(
   const { checkLinks, fillFetched } = links;
   const { withComputed, copied, copiedAgain, askRules, askOthers, checkTree } = derived;
   const { runHooks, beforeSave } = hooked;
+
+  /** DV028: what the record works out of its own values breaks a limit, before the database says so. */
+  function refuseOwnLimit(ctx: Ctx, def: ObjectDef, values: Input, before: Doc | undefined): void {
+    const broken = brokenLimit(def, values);
+    if (!broken) return;
+    const { field } = broken;
+    const named = !unseen(ctx, def)(field.name);
+    throw new ValidationError([
+      {
+        target: named ? `${def.name}.${field.name}` : def.name,
+        code: 'DV028',
+        message: named
+          ? limitWords(broken, before?.[field.name])
+          : 'a value worked out of these is over its limit',
+      },
+    ]);
+  }
 
   /** What stands in the way of a restore; `id` is a deleted record, locked by the caller. */
   async function restoreIssues(tx: Db, ctx: Ctx, o: ObjectInfo, id: string): Promise<FieldIssue[]> {
@@ -441,6 +458,7 @@ export function createSaves(
     if (hasComputed(o.def)) withComputed(ctx, o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
     await copiedAgain(tx, ctx, o.def, checked.values, undefined, now);
+    refuseOwnLimit(ctx, o.def, checked.values, undefined);
     if (!asItIs) await askOwner(tx, ctx, o, undefined, checked.values);
     const { cols, children } = split(object, o, checked.values);
     const names = [
@@ -526,6 +544,7 @@ export function createSaves(
         await beforeSave(tx, ctx, o.def, values, before, now, `transition:${transition}`);
       await beforeSave(tx, ctx, o.def, values, before, now);
       await copiedAgain(tx, ctx, o.def, values, before, now);
+      refuseOwnLimit(ctx, o.def, values, before);
     }
     await checkTree(tx, ctx, o, id, values, before);
     if (before && transition === undefined)
