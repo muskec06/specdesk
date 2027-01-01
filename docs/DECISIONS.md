@@ -87,3 +87,4 @@ deleted there; "→ changed by D-MMM" is added. The last step of a phase moves t
 
 | No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
+| D-409 | 2027-01-01 | 47/01a | A role counts on the records its own row rule covers: transitions, approvals, stand-ins and corrections ask it there. `read` and `write` roles of fields stay without the record | Somebody who writes in one project and approves in another approved in both |

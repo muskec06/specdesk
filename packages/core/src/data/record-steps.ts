@@ -8,10 +8,13 @@ import {
   localDate,
   notByNamed,
   notByRan,
+  rolesHere,
   transitionBlockers,
   transitionsFrom,
   transitionValues,
+  type Actor,
   type Blocker,
+  type ObjectDef,
   type Transition,
 } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
@@ -24,6 +27,7 @@ import { forgetApprovals, giveApproval, readApprovals, tally } from './approvals
 import { whoRan } from './audit.js';
 import { DataError } from './errors.js';
 import { ruleTitle } from './notices.js';
+import { withLinked } from './linked.js';
 import { checkLimits } from './permissions.js';
 import { memberView } from './record-access.js';
 import type { RecordBase } from './record-base.js';
@@ -32,7 +36,7 @@ import type { RecordHooks } from './record-hooks.js';
 import type { RecordLinks } from './record-links.js';
 import { someRows } from './record-lists.js';
 import type { RecordSaves } from './record-save.js';
-import type { Ctx, RecordService, TransitionOption } from './record-types.js';
+import type { Ctx, Doc, RecordService, TransitionOption } from './record-types.js';
 import type { RecordValues } from './record-values.js';
 import { representedBy, withStandIns, type Represented } from './stand-ins.js';
 import { uuidv7 } from './uuid.js';
@@ -86,6 +90,21 @@ export function createSteps(
     checkRowRule,
   } = base;
   const { resolveKeys, checkLinks } = links;
+
+  /** The caller with the roles they have on this record: who approves does so with those. */
+  const onRecord = (
+    def: ObjectDef,
+    doc: Doc,
+    who: Ctx,
+    linked: Actor['linked'],
+    now: Date,
+  ): Ctx => {
+    const roles = rolesHere(def, doc, { ...who, linked }, now);
+    return roles ? { ...who, roles } : who;
+  };
+  /** The record with what its row rules read over links: they say which roles count on it. */
+  const linkedOf = async (tx: Db, def: ObjectDef, doc: Doc) =>
+    def.linked ? (await withLinked(tx, def, [doc]))[0]! : doc;
 
   const { sees, refuseLocked, replacedError, moved, setReplaced, create, copyParts, save } = saves;
 
@@ -162,8 +181,9 @@ export function createSteps(
           );
         const at = { tenantId: ctx.tenantId, app, object, recordId: id };
         const ran = await whoRan(tx, at, notByRan(o.def, t), notByNamed(o.def, t));
-        const blockers = transitionBlockers(o.def, t, before, { ...ctx, ran }, now).map((b) =>
-          blockerOut(object, b),
+        const linked = ctx.roles && (await linkedOf(tx, o.def, before));
+        const blockers = transitionBlockers(o.def, t, before, { ...ctx, ran, linked }, now).map(
+          (b) => blockerOut(object, b),
         );
         const denied = blockers.find((b) => b.code === 'PE001');
         if (denied) throw new DataError(object, 'PE001', denied.message);
@@ -178,18 +198,19 @@ export function createSteps(
         const need = ctx.roles && approvalsNeeded(o.def, t, before, ctx, now);
         if (need) {
           const given = await readApprovals(tx, at, before.version, t.name);
-          const standsAt = tally(t, need, given, ctx);
+          const here = onRecord(o.def, before, ctx, linked, now);
+          const standsAt = tally(t, need, given, here);
           if (standsAt.blocker)
             throw new ValidationError([
               { target: object, code: 'DV027', message: standsAt.blocker.message },
             ]);
           if (!standsAt.last) {
-            await giveApproval(tx, at, before.version, t, ctx);
+            await giveApproval(tx, at, before.version, t, here);
             await audit(tx, ctx, object, id, 'approval', undefined, undefined, t.name);
             const after = await readApprovals(tx, at, before.version, t.name);
             return {
               ...shownTo(caller, o.def)(before),
-              _approvals: tally(t, need, after, ctx).state,
+              _approvals: tally(t, need, after, here).state,
             };
           }
           await forgetApprovals(tx, at);
@@ -290,7 +311,8 @@ export function createSteps(
         const old = await read(tx, ctx, object, id, scope);
         if (!old) throw new DataError(object, 'DA003', `record ${id} not found`);
         if (isReplaced(old)) throw await replacedError(tx, ctx, o, old['replaced_by']);
-        const why = amendBlocker(o.def, old, ctx);
+        const linked = ctx.roles && (await linkedOf(tx, o.def, old));
+        const why = amendBlocker(o.def, old, { ...ctx, linked });
         if (why) throw new DataError(object, why.kind === 'role' ? 'PE001' : 'DA017', why.message);
         const rows = wholeRows(ctx, o.def, keyed.input, old, true);
         // The ids said which rows they are; the correction has rows of its own.
@@ -346,7 +368,8 @@ export function createSteps(
         [...new Set(steps?.flatMap((t) => notByRan(o.def, t)))],
         [...new Set(steps?.flatMap((t) => notByNamed(o.def, t)))],
       );
-      const list = transitionsFrom(o.def, doc, { ...ctx, ran }, now);
+      const linked = ctx.roles && (await linkedOf(db, o.def, doc));
+      const list = transitionsFrom(o.def, doc, { ...ctx, ran, linked }, now);
       const given = list.some((x) => x.transition.approvals)
         ? await readApprovals(db, at, doc.version)
         : [];
@@ -354,7 +377,8 @@ export function createSteps(
       const stand = (t: Transition, blockers: Blocker[], who: Ctx) => {
         const need = approvalsNeeded(o.def, t, doc, who, now);
         const own = given.filter((g) => g.transition === t.name);
-        const count = need && tally(t, need, own, who);
+        const here = need && onRecord(o.def, doc, who, linked, now);
+        const count = need && here && tally(t, need, own, here);
         // Who may not run it anyway is not told to wait for others.
         const all =
           count && count.blocker && !blockers.some((b) => b.kind === 'role' || b.kind === 'not_by')
@@ -376,8 +400,8 @@ export function createSteps(
         const others = all.length
           ? people.filter((p) => {
               const who: Ctx = { ...ctx, roles: p.roles, behalf: p.id };
-              return !stand(t, transitionBlockers(o.def, t, doc, { ...who, ran }, now), who).all
-                .length;
+              return !stand(t, transitionBlockers(o.def, t, doc, { ...who, ran, linked }, now), who)
+                .all.length;
             })
           : [];
         return {

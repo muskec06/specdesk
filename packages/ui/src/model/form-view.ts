@@ -372,6 +372,7 @@ export function formView(
     /** Approvals given so far, by transition (D-254). */
     approvals?: Map<string, GivenApprovals>;
     barred?: Map<string, string>;
+    elsewhere?: Set<string>;
     /** People the user may run a transition for, by its name (faz-24/03c). */
     behalf?: Map<string, NamedUser[]>;
     /** What the layout names behind links (`loadFormFar`). */
@@ -669,17 +670,21 @@ export function formView(
         ...(state ? { state: state.label } : {}),
       };
     }
-    if (can(def, o.roles, 'create') && !amendBlocker(def, doc, { roles: o.roles }))
+    if (
+      can(def, o.roles, 'create') &&
+      !amendBlocker(def, doc, { userId: o.userId, roles: o.roles, assumeLinked: true })
+    )
       vm.canAmend = true;
     if (def.workflow) {
       const badge = replaced
         ? replacedBadge(o.lang)
         : stateBadge(def, doc[def.workflow.field], o.lang);
       if (badge) vm.state = badge;
-      const actor = { userId: o.userId, roles: o.roles };
+      const actor = { userId: o.userId, roles: o.roles, assumeLinked: true };
       // Transitions of other roles are left out: nothing the user does here makes them run.
       const own = transitionsFrom(def, doc, actor, now).filter(
-        (x) => !x.blockers.some((b) => b.kind === 'role'),
+        (x) =>
+          !x.blockers.some((b) => b.kind === 'role') && !extra.elsewhere?.has(x.transition.name),
       );
       // It only runs, and writes its fields, with the last approval.
       const sets = (t: Transition) => {
@@ -939,6 +944,8 @@ export interface FormData {
   approvals?: Map<string, GivenApprovals>;
   /** Transitions a second person has to run (D-318), with the reason. */
   barred?: Map<string, string>;
+  /** Transitions the caller has a role for, but not on this record (D-409). */
+  elsewhere?: Set<string>;
   behalf?: Map<string, NamedUser[]>;
 }
 
@@ -1015,6 +1022,9 @@ export async function loadFormData(
       return b ? [[x.name, b.message] as const] : [];
     }),
   );
+  const elsewhere = new Set(
+    steps.filter((x) => x.blockers.some((b) => b.code === 'PE001')).map((x) => x.name),
+  );
   const behalf = new Map(steps.flatMap((x) => (x.for ? [[x.name, x.for] as const] : [])));
   return {
     doc,
@@ -1024,6 +1034,7 @@ export async function loadFormData(
     ...(copyOf ? { copyOf } : {}),
     ...(approvals.size ? { approvals } : {}),
     ...(barred.size ? { barred } : {}),
+    ...(elsewhere.size ? { elsewhere } : {}),
     ...(behalf.size ? { behalf } : {}),
   };
 }

@@ -79,7 +79,15 @@ export {
   modelFor,
   seesLess,
 } from './field-access.js';
-export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
+export {
+  access,
+  allows,
+  can,
+  readRuleFields,
+  rolesOn,
+  type Access,
+  type RowRule,
+} from './permissions.js';
 export { COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';

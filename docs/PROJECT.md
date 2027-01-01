@@ -205,7 +205,8 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   say what they left out, limits told in words. Result: 0.3.0 is out since 2027-01-01 with image, tarball and docs; the review after it found
   that an export with closed links could not be read in again.
 - **Phase 47 — A pilot (next, D-407):** a real piece of work of the user runs on the released version for a month; what is missing there is the
-  plan, no feature besides. Steps in docs/steps/faz-47; the work itself stays out of this repository.
+  plan, no feature besides. Before that an app that exists elsewhere is built once more on specdesk and both are held against each other.
+  Steps in docs/steps/faz-47; the work itself stays out of this repository.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

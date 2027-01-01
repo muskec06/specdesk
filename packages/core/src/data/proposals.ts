@@ -18,7 +18,7 @@ import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
 import { DataError } from './errors.js';
-import { covers } from './linked.js';
+import { covers, withLinked } from './linked.js';
 import { checkLimits, demand, seesHistory, withinLimits } from './permissions.js';
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
@@ -261,7 +261,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     if (r.operation === 'amend')
       return (
         withinLimits(ctx, def.name, 'create') &&
-        amendBlocker(def, doc, ctx)?.kind !== 'role' &&
+        amendBlocker(def, doc, { ...ctx, linked: (await withLinked(tx, def, [doc]))[0]! })?.kind !==
+          'role' &&
         (await covers(
           tx,
           def,

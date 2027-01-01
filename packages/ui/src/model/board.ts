@@ -150,7 +150,12 @@ export function boardView(
     }
     if (workflow) {
       c.moves = {};
-      for (const { transition: t, blockers } of transitionsFrom(def, d, o, now))
+      for (const { transition: t, blockers } of transitionsFrom(
+        def,
+        d,
+        { ...o, assumeLinked: true },
+        now,
+      ))
         if (!blockers.length && !(t.to in c.moves)) c.moves[t.to] = t.name;
     }
     return c;

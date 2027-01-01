@@ -146,6 +146,11 @@ it('says who can when the user prepared the record (D-318)', async () => {
     allowed: false,
     reason: words,
   });
+  // A role for other records only: no button here (D-409).
+  const code = 'PE001';
+  expect((await step({}, [{ code, message: "'approve' on this record needs" }])).step).toBe(
+    undefined,
+  );
   expect((await step({ created_by: 'u9' })).step.allowed).toBe(true);
   render(<App source={own.src} initialPath="/purchase_order/o1" />);
   const button = await screen.findByRole('button', { name: 'Approve' });

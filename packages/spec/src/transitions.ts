@@ -6,6 +6,7 @@
  */
 import { store, SYSTEM_EXPR, typed } from './compute.js';
 import { checkExpr, evaluate, parseExpr, type Expr, type ExprScope, type Value } from './expr.js';
+import { rolesOn } from './permissions.js';
 import type { Approvals, ObjectDef, Transition } from './model.js';
 
 /** Why a transition cannot run: wrong state, role, false condition, missing field. */
@@ -27,6 +28,39 @@ export interface Actor {
    * `not_by`; only the server knows.
    */
   ran?: ReadonlyMap<string, readonly string[]> | undefined;
+  /** The record with what the row rules read over links; without it such a rule is not met. */
+  linked?: Readonly<Record<string, unknown>> | undefined;
+  /** For screens, which do not have those values: take such a rule as met, the server decides. */
+  assumeLinked?: boolean | undefined;
+}
+
+/** The roles somebody has on this record (D-409); undefined: trusted code. */
+export const rolesHere = (
+  def: ObjectDef,
+  doc: Readonly<Record<string, unknown>>,
+  actor: Actor,
+  now?: Date,
+): string[] | undefined =>
+  actor.roles &&
+  rolesOn(def, actor.roles, actor.linked ?? doc, {
+    userId: actor.behalf ?? actor.userId,
+    assumeLinked: actor.assumeLinked,
+    ...(now ? { now } : {}),
+  });
+
+/** Why none of `roles` lets the actor do it here; undefined when one does. */
+function lacksRole(
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  actor: Actor,
+  roles: readonly string[],
+  what: string,
+  now?: Date,
+): Blocker | undefined {
+  const is = (r: string) => roles.includes(r);
+  if (!actor.roles || rolesHere(def, doc, actor, now)!.some(is)) return undefined;
+  const here = actor.roles.some(is) ? ' on this record' : '';
+  return { kind: 'role', message: `${what}${here} needs role ${roles.join(' or ')}` };
 }
 
 const isPerson = (def: ObjectDef, n: string): boolean =>
@@ -137,8 +171,8 @@ export function amendBlocker(
   const wf = def.workflow;
   const rule = wf?.amend;
   if (!rule) return { kind: 'state', message: `${def.name} has no workflow.amend` };
-  if (actor.roles && !actor.roles.some((r) => rule.roles.includes(r)))
-    return { kind: 'role', message: `a correction needs role ${rule.roles.join(' or ')}` };
+  const role = lacksRole(def, doc, actor, rule.roles, 'a correction');
+  if (role) return role;
   if (isReplaced(doc)) return REPLACED;
   const state = doc[wf.field];
   return typeof state === 'string' && rule.from.includes(state)
@@ -168,8 +202,8 @@ export function transitionBlockers(
       field: wf.field,
       message: `'${t.name}' runs from ${t.from.join(', ')}, not ${String(state)}`,
     });
-  if (actor.roles && !actor.roles.some((r) => t.roles.includes(r)))
-    out.push({ kind: 'role', message: `'${t.name}' needs role ${t.roles.join(' or ')}` });
+  const role = lacksRole(def, doc, actor, t.roles, `'${t.name}'`, now);
+  if (role) out.push(role);
   const same = samePerson(def, t, doc, actor);
   if (same) out.push({ kind: 'not_by', message: same });
   for (const f of t.require ?? [])

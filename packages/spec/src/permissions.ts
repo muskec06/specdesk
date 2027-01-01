@@ -151,6 +151,27 @@ export function allows(
   );
 }
 
+/**
+ * Those of `roles` that count on this record (D-409): a role limited to some rows says nothing
+ * about the others, also when another role of the same person opens them.
+ */
+export function rolesOn(
+  object: ObjectDef,
+  roles: readonly string[],
+  doc: Readonly<Record<string, unknown>>,
+  ctx: FilterContext = {},
+): string[] {
+  return roles.filter((role) => {
+    const p = object.permissions[role];
+    if (!p || (p.only === undefined && p.where === undefined)) return true;
+    const rule: RowRule = {
+      ...(p.only === 'own' ? { own: true as const } : {}),
+      ...(p.where === undefined ? {} : { where: p.where }),
+    };
+    return allows(object, [rule], doc, ctx);
+  });
+}
+
 /** Fields named by the `where` rules for reading, whose values live updates carry (D-195). */
 export function readRuleFields(object: ObjectDef): string[] {
   const names = Object.values(object.permissions)

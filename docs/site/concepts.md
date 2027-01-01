@@ -408,9 +408,21 @@ The rule holds in lists, search, reports, exports, files, live updates and links
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles
 add up. It takes `field=value`, `[ne]`, `[in]`, `[has]` (multiselect), `[null]` and, on numbers and dates, `[gt]`,
 `[gte]`, `[lt]`, `[lte]`. A created or updated record must still meet the rule (PE004); a
-workflow transition is governed by its roles and may move a record out of the rows. Whoever
+workflow transition may move a record out of the rows. Whoever
 reads a record only through `where` and may not update it sees neither its older values nor
-proposals for it. Notifications go to the roles a workflow names, whatever rows they read.
+proposals for it. Notifications go to the roles a workflow names, as far as these people may open the record.
+
+A role counts on the rows it covers and on no others. Somebody who is `editor` on one site and `approver` on another has both
+roles, and approves on the second site only, when the sites say who is what there:
+
+```yaml
+permissions:
+  editor: { ops: [read, create, update], where: site.editors.user=$user }
+  approver: { ops: [read], where: site.approvers.user=$user }
+```
+
+So it is with transitions, approvals, stand-ins and corrections. The `read` and `write` roles of a field do not look at
+the record: who has the role sees the field on every record they may open. Keep such fields in a record of their own, with a rule of its own.
 
 `read` and `write` on a field list the roles that may see and set it, among those that may read
 and write the record:

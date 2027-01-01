@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Security, also in 0.3.0:** a role counts on the records its `where` or `only: own` covers, in transitions, approvals, stand-ins and
+  corrections too. Before, an approver of one project could approve in another that they saw as its editor (`PE001` now).
 - A row rule may ask the rows of a linked record: `where: tour.tour_guide.guide.user=$user` at a traveller shows the guide of a
   tour its travellers, without a hook. At most two links, then the rows, or a link, the rows and a link.
 - **Changed:** a rule over the rows of a table or the parts of a record is refused (`SD048`) when its role may not read a field on the way.

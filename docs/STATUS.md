@@ -65,9 +65,11 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-the-work](steps/faz-47/01-the-work.md) | waits for the user | |
+| [01a-a-role-where-it-holds](steps/faz-47/01a-a-role-where-it-holds.md) | pending | |
+| [01b-side-by-side](steps/faz-47/01b-side-by-side.md) | pending | |
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | pending | |
-| [03-moved-in](steps/faz-47/03-moved-in.md) | pending | |
+| [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
+| [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
