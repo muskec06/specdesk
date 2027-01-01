@@ -278,15 +278,15 @@ it('does the same at a running server, and shows its screens', async () => {
     );
     // An import there, taken back, and a record gone (faz-45/05).
     const file = join(tmp, 'there.csv');
-    writeFileSync(file, 'name,hall\nDrill,north\n');
+    writeFileSync(file, 'name,hall\nCrane,north\n');
     const there = (...args: string[]) => dataCommand([...args, ...at], env);
-    expect((await there('import', APP, 'machine', file)).code).toBe(0);
+    expect(await there('import', APP, 'machine', file)).toMatchObject({ code: 0 });
     expect((await there('imports', APP, 'machine')).stdout).toMatch(/there\.csv: 1 inserted/);
     expect((await there('undo', APP, 'machine', 'last')).stdout).toMatch(/1 machine deleted/);
     expect((await there('undo', APP, 'machine', 'nope')).stderr).toMatch(/not found/);
     expect((await there('import', APP, 'machine', file)).code).toBe(0);
-    expect((await there('remove', APP, 'machine', 'Drill')).stdout).toMatch(
-      /^deleted machine Drill/,
+    expect((await there('remove', APP, 'machine', 'Crane')).stdout).toMatch(
+      /^deleted machine Crane/,
     );
     const out = join(tmp, 'machines.xlsx');
     expect((await rows('--format', 'xlsx', '--out', out)).stdout).toMatch(/^wrote .*bytes\)$/);
