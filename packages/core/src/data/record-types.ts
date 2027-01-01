@@ -71,6 +71,12 @@ export interface ListGroup {
   totals?: Totals;
 }
 
+/** The record others belong to and go along with (D-403). */
+export interface Whole {
+  object: string;
+  id: string;
+}
+
 export interface RecordService {
   /** Validates (DVxxx, all issues at once), applies defaults, then writes. */
   insert(
@@ -95,21 +101,22 @@ export interface RecordService {
    */
   /**
    * `unlock`: also in a locked state, to take back what made it. `alone`: refused when records
-   * belong to it, which go along otherwise.
+   * belong to it, which go along otherwise. `within`: it goes along with this record, which asked
+   * for everything already.
    */
   remove(
     ctx: Ctx,
     object: string,
     id: string,
     version?: number,
-    opts?: { unlock?: boolean; alone?: boolean },
+    opts?: { unlock?: boolean; alone?: boolean; within?: Whole },
   ): Promise<void>;
   /**
    * Brings a deleted record back as it was (D-227), for who may delete and read it. Every
    * clash is named at once: a unique value or name taken meanwhile (DV023), a linked record
    * deleted after this one (DV024).
    */
-  restore(ctx: Ctx, object: string, id: string): Promise<Doc>;
+  restore(ctx: Ctx, object: string, id: string, opts?: { within?: Whole }): Promise<Doc>;
   /** Parent rows only (no child tables), newest first unless sorted. */
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
   /** Of these ids, those of records the caller may read. */

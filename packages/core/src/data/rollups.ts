@@ -265,6 +265,8 @@ export async function recount(
   object: string,
   changes: { before?: Row | undefined; after?: Row | undefined }[],
   who?: Ctx,
+  /** Counted once by whoever deletes or restores it with its parts. */
+  except?: { object: string; id: string },
 ): Promise<void> {
   const parents = new Map<ObjectDef, { ids: Set<string>; link: string }>();
   for (const g of rollupsOver(model, object))
@@ -273,6 +275,7 @@ export async function recount(
       for (const row of [before, after]) {
         const id = row?.[g.link];
         if (typeof id !== 'string') continue;
+        if (except && id === except.id && g.parent.name === except.object) continue;
         if (!parents.has(g.parent)) parents.set(g.parent, { ids: new Set(), link: g.link });
         parents.get(g.parent)!.ids.add(id);
       }

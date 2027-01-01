@@ -22,12 +22,16 @@ fields:
   name: { type: text, required: true }
   state: { type: select, options: [open, paid], default: open, readonly: true }
   words: { type: int, sum: line.words }
+  charged: { type: int, sum: fee.amount, where: paid=false }
+  settled: { type: int, sum: fee.amount, where: paid=true }
+  open_fee: { type: int, computed: charged - settled, min: 0 }
 title_field: name
 permissions:
   clerk: all
   worker: { ops: [read], where: name=Shared }
   seller: { ops: [read, update], where: name=Mine }
   reader: [read]
+  boss: [read, delete]
 workflow:
   field: state
   locked: [paid]
@@ -46,6 +50,28 @@ fields:
   job_state: { type: text, fetch: job.state, live: true }
 title_field: text
 permissions: { clerk: all, worker: all }
+`,
+  'objects/fee.yaml': `object: fee
+fields:
+  code: { type: text, unique: true }
+  amount: { type: int, default: 0 }
+  paid: { type: bool, default: false }
+  job: { type: link, to: job, required: true, belongs: true }
+  line: { type: link, to: line }
+  first: { type: link, to: fee }
+  state: { type: select, options: [new, done], default: new, readonly: true }
+permissions: { clerk: all }
+workflow:
+  field: state
+  locked: [done]
+  transitions: { finish: { from: new, to: done }, again: { from: done, to: new } }
+  amend: { from: [done] }
+`,
+  'objects/tag.yaml': `object: tag
+fields:
+  job: { type: link, to: job, belongs: true }
+  line: { type: link, to: line, required: true }
+permissions: { clerk: all }
 `,
   'objects/note.yaml': `object: note
 fields:
@@ -67,6 +93,7 @@ let svc: RecordService;
 let clerk: Ctx;
 let worker: Ctx;
 let seller: Ctx;
+let boss: Ctx;
 
 beforeAll(async () => {
   const loaded = load();
@@ -82,6 +109,7 @@ beforeAll(async () => {
     return { tenantId: t.id, userId: u.id, roles: [role] };
   };
   [clerk, worker, seller] = [await as('clerk'), await as('worker'), await as('seller')];
+  boss = await as('boss');
   seller = { ...seller, roles: ['seller', 'reader'] };
   svc = createRecordService(db, model);
 }, 60_000);
@@ -188,6 +216,60 @@ describe('deleting what others need', () => {
     const { a } = await job('J8');
     await svc.insert(clerk, 'note', { text: 'N', line: a.id });
     await svc.remove(clerk, 'line', a.id);
+  });
+});
+
+describe('what goes along, seen closely (review of faz-45/01)', () => {
+  it('a limit on totals holds for the whole, not on the way there', async () => {
+    const { j } = await job('K1');
+    await svc.insert(clerk, 'fee', { job: j.id, amount: 10 });
+    await svc.insert(clerk, 'fee', { job: j.id, amount: 10, paid: true });
+    expect(await svc.get(clerk, 'job', j.id)).toMatchObject({ charged: 10, open_fee: 0 });
+    await svc.remove(clerk, 'job', j.id);
+    expect(await svc.restore(clerk, 'job', j.id)).toMatchObject({ settled: 10, open_fee: 0 });
+  });
+
+  it('a part locked by its own state keeps the whole; a corrected one goes along', async () => {
+    const { j } = await job('K2');
+    const f = await svc.insert(clerk, 'fee', { job: j.id, code: 'F', amount: 1 });
+    const done = await svc.transition(clerk, 'fee', f.id, 'finish', f.version);
+    await fails(
+      svc.remove(clerk, 'job', j.id),
+      'DA019',
+      `fee DA019 its fee ${f.record_name} is locked in state 'done'`,
+    );
+    await fails(svc.remove(boss, 'job', j.id), 'DA019', 'fee DA019 a part of it is locked');
+    const next = await svc.amend(clerk, 'fee', f.id, done.version);
+    const { roles: _, ...code } = clerk;
+    void _;
+    await svc.remove(code, 'job', j.id);
+    await svc.restore(clerk, 'job', j.id);
+    expect(await svc.get(clerk, 'fee', f.id)).toMatchObject({ replaced_by: next.id });
+    expect(await svc.get(clerk, 'fee', next.id)).toMatchObject({ amends: f.id });
+  });
+
+  it('a clash of a part is told in the words of who asked', async () => {
+    const { j } = await job('K3');
+    await svc.insert(clerk, 'fee', { job: j.id, code: 'SECRET' });
+    await svc.remove(clerk, 'job', j.id);
+    const other = await job('K4');
+    await svc.insert(clerk, 'fee', { job: other.j.id, code: 'SECRET' });
+    const e = (await svc.restore(boss, 'job', j.id).catch((x: unknown) => x)) as {
+      issues: { code: string }[];
+    };
+    expect(e.issues.map((i) => i.code)).toEqual(['DV023']);
+    expect(JSON.stringify(e.issues)).not.toMatch(/SECRET|used by \S*-/);
+    expect(await svc.get(clerk, 'job', j.id)).toBeUndefined();
+  });
+
+  it('parts that need each other are no obstacle, others that need a part are', async () => {
+    const { j, a } = await job('K5');
+    const t = await svc.insert(clerk, 'tag', { job: j.id, line: a.id });
+    await fails(svc.remove(clerk, 'line', a.id), 'DA025');
+    await svc.remove(clerk, 'job', j.id);
+    await svc.restore(clerk, 'job', j.id);
+    await svc.update(clerk, 'tag', t.id, { job: null, version: t.version + 2 });
+    await fails(svc.remove(clerk, 'job', j.id), 'DA025');
   });
 });
 

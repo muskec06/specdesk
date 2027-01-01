@@ -401,6 +401,15 @@ const RULES: Record<string, Rule[]> = {
               : ` (${stateOf(state, { ...at, target: object })?.state ?? state})`,
         }),
     ],
+    [
+      /^its (\w+) ([^]+) is locked in state '([^']*)'$/,
+      ([object = '', name = '', state = ''], at) =>
+        t('say.partLocked', at.lang, {
+          name: `${objectName(object, at)} ${name}`,
+          state: stateOf(state, { ...at, target: object })?.state ?? state,
+        }),
+    ],
+    [/^a part of it/, say('say.aPartLocked')],
     [/^/, say('say.lockedNow')],
   ],
   DA020: always('say.madeBefore'),

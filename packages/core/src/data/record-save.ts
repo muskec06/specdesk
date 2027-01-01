@@ -32,7 +32,7 @@ import {
 } from './record-base.js';
 import type { RecordHooks } from './record-hooks.js';
 import type { RecordLinks } from './record-links.js';
-import type { Ctx, Doc } from './record-types.js';
+import type { Ctx, Doc, Whole } from './record-types.js';
 import type { RecordValues } from './record-values.js';
 import { recount, recountRecords } from './rollups.js';
 import type { Represented } from './stand-ins.js';
@@ -71,8 +71,9 @@ export function createSaves(
     const object = o.def.name;
     const issues: FieldIssue[] = [];
     // A field the caller cannot read is not named.
+    const reads = access(o.def, ctx.roles, 'read') !== 'none';
     const at = (f: Field, sub?: Field) =>
-      mayReadField(f, ctx.roles) && (!sub || mayReadField(sub, ctx.roles))
+      reads && mayReadField(f, ctx.roles) && (!sub || mayReadField(sub, ctx.roles))
         ? `${object}.${f.name}${sub ? `.${sub.name}` : ''}`
         : object;
     const readable = (t: ObjectInfo) =>
@@ -95,7 +96,7 @@ export function createSaves(
       if (!r) continue;
       const f = o.def.fields.find((x) => x.name === name);
       // Several values are not written out: a link would show its id.
-      const hidden = names.length > 1 || (f && !mayReadField(f, ctx.roles));
+      const hidden = !reads || names.length > 1 || (f && !mayReadField(f, ctx.roles));
       issues.push({
         target: f ? at(f) : `${object}.record_name`,
         code: 'DV023',
@@ -153,29 +154,34 @@ export function createSaves(
 
   /**
    * DA019 when the record this one is a part of (`belongs`) is in a state that locks it, now or
-   * where it goes. Whoever saves that record meanwhile is waited for, as by a recount.
+   * where it goes, and DA012 when it was deleted meanwhile. Asked before this one is written:
+   * everybody takes the whole first and its parts after.
    */
   async function askOwner(
     tx: Db,
     ctx: Ctx,
     o: ObjectInfo,
-    ...versions: (Row | undefined)[]
+    before: Row | undefined,
+    after: Row | undefined,
   ): Promise<void> {
     const f = o.def.fields.find((x) => x.belongs);
     const t = f && objects.get(f.to!);
-    if (!f || !t || !ctx.roles) return;
-    const ids = [...new Set(versions.map((v) => v?.[f.name]).filter(isUuid))].sort();
+    if (!f || !t) return;
+    const ids = [...new Set([before, after].map((v) => v?.[f.name]).filter(isUuid))].sort();
     if (!ids.length) return;
     const readable =
       rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }) ?? sql`true`;
     const rows = await tx.query<Row>(sql`SELECT *, (${readable}) AS sd_seen FROM ${ref(t.table)}
-      WHERE id = ANY(${ids}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+      WHERE id = ANY(${ids}::uuid[]) AND tenant_id = ${ctx.tenantId}
       ORDER BY id FOR NO KEY UPDATE`);
     for (const r of rows) {
       const name = r['sd_seen']
         ? `${t.def.name} ${recordTitle(t.def, r, String(r['record_name']))}`
         : `a ${t.def.name}`;
-      if (isLocked(t.def, r) || isReplaced(r))
+      // One that stays where it was may be left over from before; it can still be changed.
+      if (r['deleted_at'] !== null && after?.[f.name] === r['id'] && before?.[f.name] !== r['id'])
+        throw new DataError(`${o.def.name}.${f.name}`, 'DA012', `${name} was deleted`);
+      if (ctx.roles && r['deleted_at'] === null && (isLocked(t.def, r) || isReplaced(r)))
         throw new DataError(
           o.def.name,
           'DA019',
@@ -197,6 +203,24 @@ export function createSaves(
     };
   };
 
+  /** DA019: a part that is locked by its own state stays, and with it the record it belongs to. */
+  async function refuseLockedPart(tx: Db, who: Ctx, o: ObjectInfo, doc: Row): Promise<void> {
+    if (!who.roles || !isLocked(o.def, doc)) return;
+    const readable =
+      rowCondition(o.def, o.table, readOf(who, o.def), { userId: who.userId }) ?? sql`true`;
+    const [seen] = await tx.query(
+      sql`SELECT id FROM ${ref(o.table)} WHERE id = ${doc['id']} AND (${readable})`,
+    );
+    const name = recordTitle(o.def, doc, String(doc['record_name']));
+    throw new DataError(
+      o.def.name,
+      'DA019',
+      seen
+        ? `its ${o.def.name} ${name} is locked in state '${String(doc[o.def.workflow!.field])}'`
+        : 'a part of it is locked',
+    );
+  }
+
   /** Records with a link to objects of `o`, their own or in a row of a table. */
   const linksTo = (o: ObjectInfo) =>
     [...objects.values()].flatMap((from) =>
@@ -208,18 +232,26 @@ export function createSaves(
       ]),
     );
 
-  /** DA025: live records have a required link to this one; `alone`: also those that belong to it. */
+  /**
+   * DA025: live records have a required link to this one; `alone`: also those that belong to it.
+   * What goes along with `whole` and what was replaced by a corrected record does not need it.
+   */
   async function refuseNeeded(
     tx: Db,
     ctx: Ctx,
     o: ObjectInfo,
     id: string,
     alone: boolean,
+    whole: Whole,
   ): Promise<void> {
     if (!ctx.roles) return;
     for (const { from, link, table } of linksTo(o)) {
       if (link.belongs ? !alone : !link.required) continue;
       const child = table === undefined ? undefined : from.children.get(table)!;
+      const part = from.def.fields.find((f) => f.belongs && f.to === whole.object);
+      const going =
+        part && !alone ? sql` AND ${ident(part.name)} IS DISTINCT FROM ${whole.id}::uuid` : sql``;
+      const counts = amends(from) ? sql` AND replaced_by IS NULL` : sql``;
       const readable =
         rowCondition(from.def, from.table, readOf(ctx, from.def), { userId: ctx.userId }) ??
         sql`true`;
@@ -229,7 +261,7 @@ export function createSaves(
       const rows = await tx.query<Row & { n: number }>(sql`SELECT *,
           (count(*) FILTER (WHERE ${readable}) OVER ())::int AS n,
           (${readable}) AS sd_seen FROM ${ref(from.table)}
-        WHERE ${has} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND id <> ${id}
+        WHERE ${has} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND id <> ${id}${going}${counts}
         ORDER BY sd_seen DESC, created_at, id LIMIT 3`);
       if (!rows.length) continue;
       const names = rows
@@ -309,9 +341,19 @@ export function createSaves(
     object: string,
     before: Row | undefined,
     after: Row | undefined,
+    except?: Whole,
   ): Promise<void> =>
     guard(info(object).table, object, () =>
-      recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], opts.asker ?? ctx),
+      recount(
+        tx,
+        model,
+        physical,
+        ctx.tenantId,
+        object,
+        [{ before, after }],
+        opts.asker ?? ctx,
+        except,
+      ),
     );
 
   /**
@@ -391,6 +433,7 @@ export function createSaves(
     if (hasComputed(o.def)) withComputed(ctx, o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
     await copiedAgain(tx, ctx, o.def, checked.values, undefined, now);
+    if (!asItIs) await askOwner(tx, ctx, o, undefined, checked.values);
     const { cols, children } = split(object, o, checked.values);
     const names = [
       'id',
@@ -432,7 +475,6 @@ export function createSaves(
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, undefined, now);
-    if (!asItIs) await askOwner(tx, ctx, o, doc);
     await askOthers(tx, ctx, o.def, doc, undefined, now);
     await recounts(tx, ctx, object, undefined, doc);
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
@@ -477,6 +519,8 @@ export function createSaves(
       await copiedAgain(tx, ctx, o.def, values, before, now);
     }
     await checkTree(tx, ctx, o, id, values, before);
+    if (before && transition === undefined)
+      await guard(o.table, object, () => askOwner(tx, ctx, o, before, { ...before, ...values }));
     const { cols, children } = split(object, o, values);
     const sets = [
       ...cols.map(([k, v]) => sql`${ident(k)} = ${stored(v)}`),
@@ -521,7 +565,6 @@ export function createSaves(
       );
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, before, now);
-    if (transition === undefined) await askOwner(tx, ctx, o, before, doc);
     await askOthers(tx, ctx, o.def, doc, before, now, transition);
     await recounts(tx, ctx, object, before, doc);
     await guard(o.table, object, () =>
@@ -553,6 +596,7 @@ export function createSaves(
   };
 
   return {
+    refuseLockedPart,
     trusted,
     askOwner,
     refuseNeeded,

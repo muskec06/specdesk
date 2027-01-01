@@ -100,29 +100,6 @@ source has the rules. Some points:
 An `int` can count the records that link here and an `int`, `decimal` or `money` can sum one of their fields:
 
 ```yaml
-### Parts of a record
-
-Rows of a `table` belong to their record. When they need more, such as a page of their own, comments, or rules
-about who sees them, they are an object with a link that says whose part they are:
-
-```yaml
-# objects/job_line.yaml
-job: { type: link, to: job, required: true, belongs: true }
-```
-
-- While the state of the job is [locked](#locked-states), or a corrected one took its place, its lines are
-  not changed, added, moved there or deleted: `409 DA019`, `locked with job J-101 in state 'paid'`. Transitions of a line go on.
-- Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
-  the lines run. No right to delete single lines is needed.
-- An object has one such link, to an object that is no part itself (SD063).
-- The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
-  what goes along.
-- Correcting the job does not copy its lines yet: add them to the corrected one.
-
-A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
-table, the answer is `409 DA025` with how many and three of their names. An optional link is no such need; it goes on
-showing the name. Hooks are not asked. Taking an import back is refused also for parts that came since.
-
 # objects/session.yaml, where booking has a link `session`
 seats_taken: { type: int, count: booking, where: status=confirmed }
 seats_left: { type: int, computed: seats - seats_taken, min: 0 }
@@ -350,6 +327,29 @@ belongs to the person of `--user` and is checked with their rights.
 **Copy** on a form, on one selected list row or with the key C opens a new, unsaved form with the
 values and table rows of a record. The record number, the workflow state and readonly, `unique` and
 file fields stay behind, and so does what says `copy: false`: a measured value, a note about one day; the form says which filled ones did.
+
+### Parts of a record
+
+Rows of a `table` belong to their record. When they need more, such as a page of their own, comments, or rules
+about who sees them, they are an object with a link that says whose part they are:
+
+```yaml
+# objects/job_line.yaml
+job: { type: link, to: job, required: true, belongs: true }
+```
+
+- While the state of the job is [locked](#locked-states), or a corrected one took its place, its lines are
+  not changed, added, moved there or deleted: `409 DA019`, `locked with job J-101 in state 'paid'`. Transitions of a line go on.
+- Who deletes the job deletes its lines too, and restoring it brings back those that went with it. Hooks of
+  the lines run. No right to delete single lines is needed; a line that is locked by its own state keeps the job.
+- An object has one such link, to an object that is no part itself (SD063).
+- The form of a line says with what it is closed, the job offers no new one, and the question before a delete counts
+  what goes along.
+- Correcting the job does not copy its lines yet: add them to the corrected one.
+
+A record that others need is not deleted: as long as live records have a required link to it, also in rows of a
+table, the answer is `409 DA025` with how many and three of their names. An optional link is no such need; it goes on
+showing the name. Hooks are not asked. Taking an import back is refused also for parts that came since.
 
 ## Permissions
 

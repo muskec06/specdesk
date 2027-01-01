@@ -26,6 +26,7 @@ import {
 import { createHookRuns } from './record-hooks.js';
 import { createLinks } from './record-links.js';
 import { createLists } from './record-lists.js';
+import { recountRecords } from './rollups.js';
 import { createSaves } from './record-save.js';
 import { createSteps } from './record-steps.js';
 import type {
@@ -77,15 +78,18 @@ export function createRecordService(
     checkId,
     amends,
     read,
+    physical,
   } = base;
   const { resolveKeys, checkLinks } = links;
   const { askOthers } = derived;
   const { runHooks } = hooked;
   const {
     restoreIssues,
+    counted,
     refuseLocked,
     askOwner,
     refuseNeeded,
+    refuseLockedPart,
     partsOf,
     trusted,
     outside,
@@ -98,6 +102,12 @@ export function createRecordService(
     create,
     save,
   } = saves;
+
+  /** Who is told what stands in the way, and may hear only what they read. */
+  const asker = (ctx: Ctx): Ctx => setup.asker ?? ctx;
+  /** Writes what goes along with a record: trusted, in the words for who asked. */
+  const along = (tx: Db, ctx: Ctx): RecordService =>
+    createRecordService(tx, model, { ...setup, asker: asker(ctx) });
 
   const service: RecordService = {
     async insert(ctx, object, input, opts = {}) {
@@ -239,7 +249,7 @@ export function createRecordService(
       });
     },
 
-    async remove(ctx, object, id, version, { unlock, alone = false } = {}) {
+    async remove(ctx, object, id, version, { unlock, alone = false, within } = {}) {
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'delete'));
       checkId(object, id);
@@ -251,10 +261,16 @@ export function createRecordService(
             ? await read(tx, ctx, object, id, scope)
             : undefined;
         if (doc) await runHooks(tx, ctx, object, 'before_delete', structuredClone(doc));
-        const done =
-          await tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
+        if (!unlock && !within) {
+          const [now] = await tx.query(sql`SELECT * FROM ${ref(o.table)}
+            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`);
+          if (now) await guard(o.table, object, () => askOwner(tx, ctx, o, now, undefined));
+        }
+        const done = await guard(o.table, object, () =>
+          tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
             updated_at = now(), updated_by = ${ctx.userId ?? null}
-          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING *`);
+          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING *`),
+        );
         if (done.length === 0)
           await missingOrConflict(
             tx,
@@ -266,28 +282,26 @@ export function createRecordService(
             scope,
             outside(ctx, o, 'delete'),
           );
-        if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
-        if (!unlock) {
-          refuseLocked(ctx, o, done[0]!);
-          await askOwner(tx, ctx, o, done[0]);
-        }
-        await refuseNeeded(tx, ctx, o, id, alone);
+        // A part that was corrected goes along as it is, with the one that took its place.
+        if (!within && isReplaced(done[0]!))
+          throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
+        if (within) await refuseLockedPart(tx, asker(ctx), o, done[0]!);
+        else if (!unlock) refuseLocked(ctx, o, done[0]!);
+        const whole = within ?? { object, id };
+        await refuseNeeded(tx, within ? asker(ctx) : ctx, o, id, alone, whole);
         // What belongs to it goes along, whoever may delete one alone.
-        const own = trusted(ctx);
-        for (const p of await partsOf(tx, ctx, o, id)) {
-          await refuseNeeded(tx, ctx, info(p.object), p.id, alone);
-          await createRecordService(tx, model, setup).remove(own, p.object, p.id);
-        }
-        await recounts(tx, ctx, object, done[0], undefined);
+        for (const p of await partsOf(tx, ctx, o, id))
+          await along(tx, ctx).remove(trusted(ctx), p.object, p.id, undefined, { within: whole });
+        await recounts(tx, ctx, object, done[0], undefined, within);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         // The record this one corrected counts again.
-        if (amends(o) && typeof done[0]!['amends'] === 'string')
+        if (!within && amends(o) && typeof done[0]!['amends'] === 'string')
           await setReplaced(tx, ctx, o, done[0]!['amends'], id, null);
         if (doc) await runHooks(tx, ctx, object, 'after_delete', structuredClone(doc));
       });
     },
 
-    async restore(ctx, object, id) {
+    async restore(ctx, object, id, { within } = {}) {
       const o = info(object);
       const scope = sql`${rowScope(ctx, o, may(ctx, o.def, 'delete'))}${rowScope(ctx, o, may(ctx, o.def, 'read'))}`;
       checkId(object, id);
@@ -297,10 +311,10 @@ export function createRecordService(
         );
         if (!row) throw new DataError(object, 'DA003', `no deleted record ${id}`);
         const issues = [
-          ...(typeof row['amends'] === 'string'
+          ...(!within && typeof row['amends'] === 'string'
             ? await reclaim(tx, ctx, o, row['amends'], id)
             : []),
-          ...(await restoreIssues(tx, ctx, o, id)),
+          ...(await restoreIssues(tx, asker(ctx), o, id)),
         ];
         if (issues.length) throw new ValidationError(issues);
         const parts = await partsOf(tx, ctx, o, id, row['deleted_at']);
@@ -310,14 +324,18 @@ export function createRecordService(
         );
         const doc = (await read(tx, ctx, object, id))!;
         // It comes back like a new one: the room may be taken by now.
-        await askOwner(tx, ctx, o, doc);
+        if (!within) await askOwner(tx, ctx, o, undefined, doc);
         await askOthers(tx, ctx, o.def, doc, undefined, clock());
-        await recounts(tx, ctx, object, undefined, doc);
+        await recounts(tx, ctx, object, undefined, doc, within);
         await audit(tx, ctx, object, id, 'restore', doc, doc);
-        const own = trusted(ctx);
         for (const p of parts)
-          await createRecordService(tx, model, setup).restore(own, p.object, p.id);
-        const whole = parts.length ? (await read(tx, ctx, object, id))! : doc; // its totals count them
+          await along(tx, ctx).restore(trusted(ctx), p.object, p.id, { within: { object, id } });
+        // Once, with all of them back: a limit holds for the whole.
+        if (counted(o.def))
+          await guard(o.table, object, () =>
+            recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object, asker(ctx)),
+          );
+        const whole = counted(o.def) ? (await read(tx, ctx, object, id))! : doc;
         await runHooks(tx, ctx, object, 'after_restore', structuredClone(whole));
         return shownTo(ctx, o.def)(whole);
       });
