@@ -127,6 +127,11 @@ export const API_CODES = {
     title: 'answers wait to be read',
     hint: 'read the answers under way first, or ask for less at once (limit=)',
   },
+  AP010: {
+    status: 400,
+    title: 'no such parameter',
+    hint: 'GET /api/v1/openapi.json says what the route takes',
+  },
   AP008: { status: 429, title: 'too many forms sent', hint: 'wait as long as Retry-After says' },
   ST001: {
     status: 400,

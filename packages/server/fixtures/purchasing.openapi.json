@@ -6659,10 +6659,7 @@
             "in": "query",
             "description": "true: check only, write nothing",
             "schema": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -6687,6 +6684,14 @@
             "description": "the sheet of an Excel file; the first one unless given",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "under_way",
+            "in": "query",
+            "description": "true: new records take their state from the file (admins; no step runs)",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -8847,10 +8852,7 @@
             "in": "query",
             "description": "true: check only, write nothing",
             "schema": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -8875,6 +8877,14 @@
             "description": "the sheet of an Excel file; the first one unless given",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "under_way",
+            "in": "query",
+            "description": "true: new records take their state from the file (admins; no step runs)",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -11502,10 +11512,7 @@
             "in": "query",
             "description": "true: check only, write nothing",
             "schema": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -11530,6 +11537,14 @@
             "description": "the sheet of an Excel file; the first one unless given",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "under_way",
+            "in": "query",
+            "description": "true: new records take their state from the file (admins; no step runs)",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -14576,10 +14591,7 @@
             "in": "query",
             "description": "true: check only, write nothing",
             "schema": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -14604,6 +14616,14 @@
             "description": "the sheet of an Excel file; the first one unless given",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "under_way",
+            "in": "query",
+            "description": "true: new records take their state from the file (admins; no step runs)",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -17322,10 +17342,7 @@
             "in": "query",
             "description": "true: check only, write nothing",
             "schema": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -17350,6 +17367,14 @@
             "description": "the sheet of an Excel file; the first one unless given",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "under_way",
+            "in": "query",
+            "description": "true: new records take their state from the file (admins; no step runs)",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

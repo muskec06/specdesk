@@ -715,10 +715,15 @@ function importPaths(o: ObjectDef, label: string): [string, Json][] {
           description:
             'The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.',
           parameters: [
-            flag('dry_run', 'true: check only, write nothing', { enum: ['true', 'false'] }),
+            flag('dry_run', 'true: check only, write nothing', { type: 'boolean' }),
             flag('upsert', 'a unique field: rows with a known value change that record'),
             flag('file', 'the name of the file, for the list of imports'),
             flag('sheet', 'the sheet of an Excel file; the first one unless given'),
+            flag(
+              'under_way',
+              'true: new records take their state from the file (admins; no step runs)',
+              { type: 'boolean' },
+            ),
           ],
           requestBody: {
             required: true,

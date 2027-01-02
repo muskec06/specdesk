@@ -78,6 +78,7 @@ import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js'
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { toOpenApi } from './openapi.js';
 import { organisationRoutes } from './organisation.js';
+import { queryGuard } from './query-params.js';
 import { peopleRoutes } from './people.js';
 import { personalRoutes } from './personal.js';
 import {
@@ -619,6 +620,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     rates,
     limitOf,
   };
+  const checkQuery = queryGuard(model);
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
@@ -683,6 +685,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         )
           throw new ApiError('token', 'AU012', 'an agent key may not change data directly');
       });
+      // After the sign-in, and before a body is read: what it does not know it does not do.
+      api.addHook('onRequest', async (req) => checkQuery(req));
       // Nobody is asked for in the public routes: their answers are small.
       const shared = opts.demo !== undefined;
       api.addHook('onRequest', async (req, reply) => {

@@ -361,6 +361,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP007 | form not accepted | the server log says why; a visitor is told only about the fields asked |
 | AP008 | too many forms sent | wait as long as Retry-After says |
 | AP009 | answers wait to be read | read the answers under way first, or ask for less at once (limit=) |
+| AP010 | no such parameter | GET /api/v1/openapi.json says what the route takes |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
 | AP503 | the database does not answer | send it again in a moment; GET /api/v1/_health tells when it is back |

@@ -16,6 +16,9 @@
 - `format: percent` on a `decimal`: stored as the fraction (`0.05`), read and typed in percent (`5%`), with no change to formulas. Excel files show
   percent, an import takes `5%` and `0.05`, and `specdesk check` warns of limits written as the percent (`SD064`). See
   [rates in percent](docs/site/concepts.md#rates-in-percent).
+- **Changed:** the API refuses a query parameter it does not know (`400 AP010`, with the ones there are), where it went on without it: an
+  import with `?key=` for `?upsert=` made every row anew, and `?dry_run=1` wrote the records. Yes and no are `true`, `false`, `1` or `0`. Lists
+  and figures did so already. See [a device that sends figures](docs/site/integrations.md#a-device-that-sends-figures).
 - In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
 
 ## 0.3.1 — 2027-01-01
