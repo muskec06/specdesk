@@ -24,6 +24,8 @@ export function liveKeys(e: LiveChange): Key[] {
       ['report', e.object],
       ['print', e.object, e.id],
       ['pick'],
+      // Nobody can say which objects the function of a route reads.
+      ['route'],
     );
   return keys;
 }

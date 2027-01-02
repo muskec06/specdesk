@@ -35,7 +35,8 @@ export function readTakes(
     const target = `${route.name}.${f.name}`;
     const given = Object.hasOwn(raw, f.name) ? raw[f.name] : undefined;
     const sent = route.method === 'get' ? fromText(f, given) : given;
-    const v = sent === undefined ? defaultValue(f, o.now, o.zone) : sent;
+    // Nothing sent and nothing in it are the same: the function never meets null where a default is.
+    const v = sent ?? defaultValue(f, o.now, o.zone);
     out[f.name] = null;
     if (v === undefined || v === null) {
       if (f.required) issues.push({ target, code: 'DV001', message: `'${f.name}' is required` });

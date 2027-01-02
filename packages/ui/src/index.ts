@@ -197,4 +197,11 @@ export {
   type ViewRecords,
   type ViewStep,
 } from './app/view-records.js';
+export {
+  useCall,
+  useRoute,
+  type RouteTypes,
+  type ViewCall,
+  type ViewRoute,
+} from './app/view-routes.js';
 export { COMPONENTS_BASE, loadComponentBundle, shareModules } from './app/component-bundle.js';

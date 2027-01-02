@@ -43,8 +43,8 @@ It is asked at `/api/v1/_app/next_repairs?hall=north` with a session or an API k
 - **Who asks.** The sign-in, the second step, the limits of a key and the organisation are as everywhere. Only the `roles` of the route
   call it. A key that is limited to some objects calls none: nobody could say which objects a function touches.
 - **What comes in.** `takes` are fields, checked before the function runs: wrong type, past a limit, no option, a link to a record the
-  caller may not read. All that is wrong is said at once (`422`). A name the route does not take is refused. What was not given is its `default`, else
-  `null`. In an address several options are `kinds=a,b`.
+  caller may not read. All that is wrong is said at once (`422`). A name the route does not take is refused. What was not given is its `default` (`default: today` for a date), else
+  `null`; an empty value counts as not given. In an address several options are `kinds=a,b`.
 - **What goes out.** `gives` are fields too, and the answer has exactly these. A value beside them, a missing required one or a wrong type is a
   mistake of the function: the caller gets `500 AP501`, the log says which it was, and nothing leaves that nobody meant to give.
 - **All or nothing.** The function runs in one transaction. An error takes back everything it wrote. With `method: get` the database itself
@@ -53,7 +53,7 @@ It is asked at `/api/v1/_app/next_repairs?hall=north` with a session or an API k
 
 ## The rights
 
-`ctx.records` has the calls of a [hook](reference-hooks.md#hookrecords) with the rights of who asks: rows they may not see are not there, fields they
+`ctx.records` has the calls of a [hook](reference-hooks.md#hookrecords) (`specdesk schema hooks` shows the forms of `list`) with the rights of who asks: rows they may not see are not there, fields they
 may not read are missing, and what they may not write is refused, with closed records, steps and checks as in a form. That goes for `readonly` fields too, also as values of a step.
 
 Sometimes the work needs more than the caller may do: a `readonly` field that the route sets, or the number of free rooms for someone who may not read the bookings. That is
@@ -61,6 +61,23 @@ Sometimes the work needs more than the caller may do: a `readonly` field that th
 it is then no longer guarded by the spec. Both stay within the organisation.
 
 `ctx.fail('due', 'WS001', { en: 'That day is over', tr: 'O gün geçti' })` refuses with a word at the field; `ctx.fail(null, ...)` without one.
+
+## From a page and from the command line
+
+A component of the app asks it with `useRoute` or calls it with `useCall`: [asking a route of the app](components.md#asking-a-route-of-the-app).
+
+`specdesk route` runs one without a server, over sample data or as a user of a database:
+
+```bash
+specdesk route my-app                                    # the routes, what they take and give
+specdesk route my-app next_repairs --values '{"limit":3}' --as fitter
+specdesk route my-app inspect_hall --values '{"hall":"south","title":"Check the guard"}' \
+  --pglite data --user ann@example.com
+```
+
+What a route with `method: post` wrote is told record by record and taken back; `--apply` keeps it. With `--server <url>` and an API key in
+`SPECDESK_TOKEN` it is called at a server that runs; that takes nothing back, so a `post` needs `--apply` there. A mistake of the function is
+told with its line.
 
 ## Where it stands
 

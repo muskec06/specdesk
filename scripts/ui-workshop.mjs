@@ -221,6 +221,32 @@ try {
   await page.screenshot({ path: `${out}/hall-wall.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
 
+  step('a page asks one route of the app and calls another (48/02b)');
+  await page.goto(`${base}/p/round?hall=south`);
+  const roundRows = page.locator('[data-component="hall_round"] tbody tr');
+  await until('the worst faults', async () => (await roundRows.count()) > 0);
+  const before = await roundRows.count();
+  await look('round', 1280);
+  await look('round-phone', 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const round = page.getByRole('form', { name: 'One task for every machine of a hall' });
+  await round.getByRole('button', { name: 'Write the tasks' }).click();
+  await until('a refusal at its value', () =>
+    round.getByLabel('What to do').evaluate((x) => x.getAttribute('aria-invalid') === 'true'),
+  );
+  await look('round-refused', 1280);
+  // The browser writes every refusal to the console.
+  problems.splice(0, Infinity, ...problems.filter((p) => !p.includes('422')));
+  await round.getByLabel('Hall').selectOption('south');
+  await round.getByLabel('What to do').fill('Check the guard');
+  await page.keyboard.press('Enter');
+  await round.getByText(/^\d+ written, 0 had it already\.$/).waitFor();
+  await until('more to repair', async () => (await roundRows.count()) > before);
+  await until(
+    'the list beside it',
+    async () => (await page.getByText('Check the guard').count()) > 0,
+  );
+
   step('without the stream it asks');
   await context.route('**/_live*', (x) => x.abort());
   await page.goto(`${base}/p/home`);

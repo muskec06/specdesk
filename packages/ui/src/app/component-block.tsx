@@ -37,7 +37,7 @@ function Drawn({ b, instead }: { b: ComponentBlockModel; instead: ReactNode }) {
   return (
     <Guarded instead={instead} of={b.data}>
       <FirstSignals value={b.first ?? NONE}>
-        <ViewHostProvider name={b.name} props={b.props} narrowed={b.narrowed}>
+        <ViewHostProvider name={b.name} props={b.props} narrowed={b.narrowed} chosen={b.chosen}>
           {/* The code of a page comes when it is opened (D-418). */}
           <Suspense fallback={<Spinner label={t('state.loading', lang)} />}>
             <View props={b.props} data={b.data} ctx={ctx} />

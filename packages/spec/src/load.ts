@@ -224,7 +224,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     const named = sources.filter((s) => isComponent(s.path));
     extra.push(...checkAsked(named, Object.keys(app.def.signals ?? {})));
     const names = [...objects.map((o) => o.def.object), 'user'];
-    extra.push(...checkReached(named, comps.components, names));
+    const methods = new Map(routes?.routes.map((r) => [r.name, r.def.method]));
+    extra.push(...checkReached(named, comps.components, names, methods));
   }
   if (app) checkTheme(app);
   if (app) checkRoleLabels(app);
@@ -283,6 +284,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       view: c.view,
       ...(c.edits ? { edits: c.edits } : {}),
       ...(c.writes ? { writes: c.writes } : {}),
+      ...(c.calls ? { calls: c.calls } : {}),
     }));
   checkWatches(model, viewFiles);
   checkDrafts(model, viewFiles);

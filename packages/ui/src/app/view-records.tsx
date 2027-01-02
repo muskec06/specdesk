@@ -84,9 +84,9 @@ export interface ViewActions {
   remove(record: DocLike): Promise<boolean>;
 }
 
-const NO_TITLES = new Map<string, string>();
+export const NO_TITLES = new Map<string, string>();
 
-function problemsOf(
+export function problemsOf(
   e: unknown,
   object: string,
   lang: ViewOptions['lang'],
@@ -113,7 +113,13 @@ function useReach(object: string) {
   const o: ViewOptions = { lang, roles: me.roles, userId: me.user.id };
   const reads = !!def && can(def, me.roles, 'read');
   const ctx = (titles: Map<string, string> | undefined) =>
-    contextOf(def, fmtOf(model, o, titles ?? NO_TITLES), undefined, model.objects);
+    contextOf(
+      def,
+      fmtOf(model, o, titles ?? NO_TITLES),
+      undefined,
+      model.objects,
+      model.app.routes,
+    );
   return { model, source, lang, def, o, reads, ctx };
 }
 

@@ -6,7 +6,7 @@
  * allowed to read; components never get the data source itself. Their
  * views read and change records with the hooks of app/view-records.ts (D-417).
  */
-import type { Field, I18nText, ObjectDef } from '@specdesk/spec/browser';
+import type { Field, I18nText, ObjectDef, RouteDef } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { formatValue, type FormatOptions } from './format.js';
 import type { Watched } from './signals.js';
@@ -37,6 +37,8 @@ export interface ComponentData {
   also: Record<string, { rows: DocLike[]; total: number }>;
   /** As they were when the page was loaded; a view follows them with `useSignal`. */
   signals: SignalNow[];
+  /** What the routes in `asks` gave, by their names; none of one the reader may not call. */
+  answers: Record<string, unknown>;
 }
 
 /** Helpers a component gets beside its props and data. */
@@ -61,6 +63,8 @@ export interface ComponentContext {
   href(to: string, id?: string): string | undefined;
   /** The same helpers for another object: `ctx.of('stay').format('status', r.status)`. */
   of(object: string): ComponentContext;
+  /** The same for what a route gives: `ctx.ofRoute('free_rooms').format('price', r.price)`. */
+  ofRoute(route: string): ComponentContext;
 }
 
 /** A list query: `status[ne]=done&sort=-created_at&limit=20`. */
@@ -77,6 +81,8 @@ export interface ComponentModule<P = Record<string, unknown>> {
   edits?: readonly string[];
   /** The objects its view changes, each by its name or by a prop that names it (D-417). */
   writes?: readonly string[];
+  /** The routes of the app it asks and calls (D-421). */
+  calls?: readonly string[];
   /**
    * The records to read: a list query on one object, and on others in `also`. Who may not read
    * `object` does not see the component.
@@ -84,6 +90,8 @@ export interface ComponentModule<P = Record<string, unknown>> {
   data?(props: P): (Asked & { also?: Readonly<Record<string, Asked>> }) | undefined;
   /** The signals to read, each whole or one key of it; `data` has the records already. */
   signals?(props: P, data: ComponentData): readonly Watched[];
+  /** Routes with `method: get` to ask, by name, and what to send each: `{ free_rooms: { from } }`. */
+  asks?(props: P): Readonly<Record<string, object>> | undefined;
   /** The text form (`render --text`, D-059): plain lines, no markup. */
   text(props: P, data: ComponentData, ctx: ComponentContext): string;
 }
@@ -104,21 +112,48 @@ export function clearComponents(): void {
   modules.clear();
 }
 
+/** What a route takes or gives, for what reads the fields of an object. */
+export const asObject = (r: RouteDef, side: 'takes' | 'gives'): ObjectDef => ({
+  name: r.name,
+  label: {},
+  fields: r[side],
+  permissions: {},
+});
+
+/** A route, where one of these roles may call it: that one may not is no mistake of the view. */
+export const routeFor = (
+  routes: readonly RouteDef[] | undefined,
+  name: string,
+  roles: readonly string[] | undefined,
+): RouteDef | undefined =>
+  routes?.find((r) => r.name === name && r.roles.some((x) => roles?.includes(x)));
+
+/** What a view sends a route: a filter of the page with the name of a value fills what it leaves out. */
+export function sent(
+  route: RouteDef,
+  takes: object,
+  chosen: Readonly<Record<string, string>>,
+): Record<string, unknown> {
+  const own = Object.entries(takes).filter(([, v]) => v !== undefined);
+  const page = Object.entries(chosen).filter(([k]) => route.takes.some((f) => f.name === k));
+  return { ...Object.fromEntries(page), ...Object.fromEntries(own) };
+}
+
 /** Context helpers for components reading `def` (none for a component without data). */
 export function contextOf(
   def: ObjectDef | undefined,
   fmt: FormatOptions,
   own?: object,
   all: readonly ObjectDef[] = [],
+  routes: readonly RouteDef[] = [],
 ): ComponentContext {
+  const other = (d: ObjectDef | undefined) => contextOf(d, fmt, undefined, all, routes);
   return {
-    of: (object) =>
-      contextOf(
-        all.find((d) => d.name === object),
-        fmt,
-        undefined,
-        all,
-      ),
+    of: (object) => other(all.find((d) => d.name === object)),
+    ofRoute: (route) => {
+      const r = routes.find((x) => x.name === route);
+      return other(r && asObject(r, 'gives'));
+    },
     lang: fmt.lang,
     ...(def ? { object: def } : {}),
     tone: (field, value) => (def ? tonesOf(def, field)?.[String(value)] : undefined),
@@ -156,7 +191,7 @@ export interface WidgetProps extends Record<string, unknown> {
 export const widgetEdits = (f: Field): boolean =>
   f.widget !== undefined && (modules.get(f.widget)?.edits?.includes(f.type) ?? false);
 
-export const NO_DATA: ComponentData = { rows: [], total: 0, also: {}, signals: [] };
+export const NO_DATA: ComponentData = { rows: [], total: 0, also: {}, signals: [], answers: {} };
 
 /**
  * The text of a field through its widget component, when the field has one and its module

@@ -29,6 +29,8 @@ export interface ComponentInfo {
   edits?: string[];
   /** `export const writes`: the objects it changes, by name or by a prop that names one (D-417). */
   writes?: string[];
+  /** `export const calls`: the routes of the app it asks (D-421). */
+  calls?: string[];
 }
 
 /** Field types a widget can edit; files and tables have editors of their own. */
@@ -111,9 +113,13 @@ function editsOf(text: string): { edits?: string[] } | { error: string; line: nu
     : { error: `edits names '${wrong}'; it can be ${EDITED_TYPES.join(', ')}`, line };
 }
 
-/** The `export const writes = [...]` literal; undefined when there is none. */
-function writesOf(text: string): { writes?: string[] } | { error: string; line: number } {
-  const m = /^export\s+const\s+writes\b[^=\n]*=\s*/m.exec(text);
+/** The literal of `export const writes|calls = [...]`; undefined when there is none. */
+function namesOf<K extends 'writes' | 'calls'>(
+  text: string,
+  key: K,
+  what: string,
+): { [P in K]?: string[] } | { error: string; line: number } {
+  const m = new RegExp(`^export\\s+const\\s+${key}\\b[^=\\n]*=\\s*`, 'm').exec(text);
   if (!m) return {};
   const list = /^\[([^\]]*)\]/.exec(text.slice(m.index + m[0].length));
   const items = list?.[1]!
@@ -121,8 +127,8 @@ function writesOf(text: string): { writes?: string[] } | { error: string; line: 
     .map((x) => x.trim())
     .filter(Boolean);
   return !items?.length || items.some((x) => !/^(['"])\w+\1$/.test(x))
-    ? { error: "writes is not a list of objects, e.g. ['order']", line: lineAt(text, m.index) }
-    : { writes: items.map((x) => x.slice(1, -1)) };
+    ? { error: `${key} is not a list of ${what}`, line: lineAt(text, m.index) }
+    : ({ [key]: items.map((x) => x.slice(1, -1)) } as { [P in K]?: string[] });
 }
 
 /** Components of an app from its components/ files, with CM002 for broken ones. */
@@ -184,9 +190,14 @@ export function readComponents(sources: readonly { path: string; text: string }[
       bad(f.path, e.line, e.error, "e.g. export const edits = ['text'] as const");
       continue;
     }
-    const w = writesOf(f.text);
+    const w = namesOf(f.text, 'writes', "objects, e.g. ['order']");
     if ('error' in w) {
       bad(f.path, w.line, w.error, "e.g. export const writes = ['order'] as const");
+      continue;
+    }
+    const c = namesOf(f.text, 'calls', "routes, e.g. ['free_rooms']");
+    if ('error' in c) {
+      bad(f.path, c.line, c.error, "e.g. export const calls = ['free_rooms'] as const");
       continue;
     }
     components.set(name, {
@@ -197,6 +208,7 @@ export function readComponents(sources: readonly { path: string; text: string }[
       view: views.has(name),
       ...e,
       ...w,
+      ...c,
     });
   }
   return { components, diagnostics };
@@ -229,13 +241,20 @@ export function checkAsked(
   );
 }
 
-/** CM005 for objects a component reads or writes by a name the app does not have (D-417). */
+/** CM005 for objects and routes a component reaches by a name the app does not have (D-417, D-421). */
 export function checkReached(
   sources: readonly { path: string; text: string }[],
   components: ReadonlyMap<string, ComponentInfo>,
   objects: readonly string[],
+  /** Method by name. */
+  routes: ReadonlyMap<string, 'get' | 'post'> = new Map(),
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
+  const routeHint = (name: string) =>
+    didYouMean(name, [...routes.keys()]) ??
+    (routes.size ? `routes: ${[...routes.keys()].join(', ')}` : 'app.yaml has no `routes` yet');
+  const list = (of: readonly string[] = [], name: string) =>
+    `[${[...of, name].map((x) => `'${x}'`).join(', ')}] as const`;
   for (const { path: file, text } of sources) {
     const comp = components.get(COMPONENT_FILE.exec(file)?.[1] ?? '');
     const tell = (index: number, message: string, hint: string) => {
@@ -253,18 +272,46 @@ export function checkReached(
             `writes names '${name}', no object`,
             known(name),
           );
+    if (comp && file === comp.path)
+      for (const name of comp.calls ?? [])
+        if (!routes.has(name))
+          tell(
+            text.search(/^export\s+const\s+calls\b/m),
+            `calls names '${name}', no route`,
+            routeHint(name),
+          );
+    const comment = (index: number) =>
+      /^\s*(\/\/|\/?\*)/.test(text.slice(text.lastIndexOf('\n', index - 1) + 1, index + 1));
+    for (const m of text.matchAll(/\b(useRoute|useCall)(?:<[^()]*>)?\(\s*(['"])(\w+)\2/g)) {
+      if (comment(m.index)) continue;
+      const name = m[3]!;
+      const method = routes.get(name);
+      const other = m[1] === 'useRoute' ? 'useCall' : 'useRoute';
+      if (!method) tell(m.index, `unknown route '${name}'`, routeHint(name));
+      else if ((method === 'get') !== (m[1] === 'useRoute'))
+        tell(
+          m.index,
+          `route ${name} has method: ${method}, which ${m[1]!} does not ask`,
+          `${other}('${name}')`,
+        );
+      else if (comp && !comp.calls?.includes(name))
+        tell(
+          m.index,
+          `component '${comp.name}' calls ${name} and does not say so`,
+          `export const calls = ${list(comp.calls, name)}; in components/${comp.name}.ts`,
+        );
+    }
     for (const m of text.matchAll(
       /\b(useRecords|useRecord|useActions)\(\s*(['"])(\w+)\2|<Steps\b[^>]*?\bobject=(['"])(\w+)\4/g,
     )) {
-      if (/^\s*(\/\/|\/?\*)/.test(text.slice(text.lastIndexOf('\n', m.index - 1) + 1, m.index + 1)))
-        continue;
+      if (comment(m.index)) continue;
       const name = m[3] ?? m[5]!;
       if (!objects.includes(name)) tell(m.index, `unknown object '${name}'`, known(name));
       else if (comp && (m[1] === 'useActions' || !m[1]) && !comp.writes?.includes(name))
         tell(
           m.index,
           `component '${comp.name}' changes ${name} and does not say so`,
-          `export const writes = [${[...(comp.writes ?? []), name].map((x) => `'${x}'`).join(', ')}] as const; in components/${comp.name}.ts`,
+          `export const writes = ${list(comp.writes, name)}; in components/${comp.name}.ts`,
         );
     }
   }

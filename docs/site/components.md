@@ -116,7 +116,7 @@ A page uses it like any block:
   warning. `serve` bundles a changed file of `components/` anew by itself. Open pages then say that a new version is ready, and a
   page over the whole window takes it alone (over https or on localhost). `props` and new components count from the next start.
 - Codes: CM001 unknown component, CM002 broken component file, CM003 wrong props, CM004 not
-  a widget, CM005 an object it reaches for wrongly.
+  a widget, CM005 an object or a route it reaches for wrongly.
 
 ## A page that is code
 
@@ -238,6 +238,49 @@ export default function Repairs({ props }: ComponentViewProps<Props>) {
 - They work in blocks of a page. A field widget gives its value to the form and saves nothing (CM004).
 - `useApp` and the other functions of `@specdesk/ui` that this page does not name belong to the UI itself and change without notice.
 
+### Asking a route of the app
+
+Where records are not enough, a view asks [a route of the app](routes.md). `useRoute` is for one with `method: get`, `useCall` for one
+with `method: post`. The component names them in its `.ts`, as what it `writes`; `check` tells a wrong name or method (CM005):
+
+```ts
+export const calls = ['next_repairs', 'inspect_hall'] as const;
+```
+
+```tsx
+import type { Routes } from '../hooks/_types.d.ts'; // written by: specdesk types <dir>
+
+const { data, loading, problems, ctx } = useRoute<Routes['next_repairs']>('next_repairs', { limit: 5 });
+const inspect = useCall<Routes['inspect_hall']>('inspect_hall');
+// ...
+const done = await inspect.call({ hall: 'north', title: 'Check the guard' });
+if (done) setSaid(`${done.written} written`);
+```
+
+| Call | Gives |
+| --- | --- |
+| `useRoute(name, takes)` | `data`, `may`, `loading`, `problems` and a `ctx` whose `format` says the values it gives, links by their titles |
+| `useCall(name)` | `call(takes)`, which gives the answer or `undefined` when it was refused, and `may`, `busy`, `problems`, `clear()` |
+
+- `may` is false for who may not call it: nothing is asked then, and `problems` is empty.
+- What `useRoute` does not send and a filter of the page has under the same name comes from there: with `hall` chosen on the page the route
+  above gets `hall` too. `useCall` sends what you give it and nothing else.
+- Nobody can say which records a function touches. So an answer is asked again when any record of the app changes, and after a `call` all
+  that shows records is read again.
+- A problem names the value it is about in `field`, as with `useActions`. A `label` at a value in `takes` gives it its name.
+- For the text form and the first drawing `asks` says what to ask, and the answers come in `data.answers`; the filters of the page fill what it leaves out too:
+
+```ts
+export const asks = (p: Props) => ({ next_repairs: { limit: p.limit ?? 5 } });
+
+export function text(p: Props, d: ComponentData, ctx: ComponentContext): string {
+  const rows = (d.answers['next_repairs'] ?? []) as Routes['next_repairs']['gives'];
+  return rows.map((r) => `${r.name}: ${r.open}`).join('\n');
+}
+```
+
+`components/hall_round` of `examples/workshop` does all of it.
+
 ### Testing a view
 
 `drawView` draws it over sample records, without a server and without a browser. It needs a `document`, as Vitest gives with
@@ -261,6 +304,17 @@ const drawn = await drawView({
 // signals: { temperature: { m1: 61.5 } } gives a signal its values, by the id of the record or the key.
 // drawn.element is in the page; drawn.source.writes lists what was saved.
 drawn.close();
+```
+
+A route is answered by the test: `routes: { next_repairs: (takes) => [...] }`. The function may throw a `SourceError`; a `call` stands in
+`drawn.source.writes`.
+
+What a person does a testing library does for the test, here `@testing-library/react` and `user-event`:
+
+```tsx
+await userEvent.type(screen.getByLabelText('What to do'), 'Check the guard');
+await userEvent.click(screen.getByRole('button', { name: 'Write the tasks' }));
+await screen.findByText('12 written'); // waits until the view is drawn again
 ```
 
 The sample records know the rights of the roles, not the rules: `drawn.source.failures.set(id, error)` refuses what you say. A test may

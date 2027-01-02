@@ -463,6 +463,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async timeline(object, id, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/${enc(id)}/_timeline${pageQs(opts)}`);
     },
+    async route({ name, method }, takes) {
+      const path = `/_app/${enc(name)}`;
+      if (method === 'post') return (await call<{ data: unknown }>('POST', path, takes)).data;
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(takes))
+        if (v !== undefined && v !== null) p.set(k, String(v));
+      const query = p.toString();
+      return (await call<{ data: unknown }>('GET', `${path}${query ? `?${query}` : ''}`)).data;
+    },
     async signals(watch) {
       const p = new URLSearchParams({ signal: [...new Set(watch.map((w) => w.signal))].join() });
       // Too many keys for an address: then all of these signals.

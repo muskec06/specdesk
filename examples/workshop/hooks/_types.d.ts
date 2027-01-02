@@ -9,10 +9,10 @@ export interface Objects {
   machine: Machine;
 }
 
-/** What the routes of hooks/_routes.ts take and give. */
+/** What the functions of hooks/_routes.ts take and give, and what a view sends. */
 export interface Routes {
-  next_repairs: { takes: NextRepairsTakes; gives: NextRepairsGives[] };
-  inspect_hall: { takes: InspectHallTakes; gives: InspectHallGives };
+  next_repairs: { takes: NextRepairsTakes; sends: NextRepairsSends; gives: NextRepairsGives[] };
+  inspect_hall: { takes: InspectHallTakes; sends: InspectHallSends; gives: InspectHallGives };
 }
 
 export interface Fault extends HookRecord<"start" | "finish"> {
@@ -41,6 +41,11 @@ export interface NextRepairsTakes {
   limit: number;
 }
 
+export interface NextRepairsSends {
+  hall?: "north" | "south" | null;
+  limit?: number | null;
+}
+
 export interface NextRepairsGives {
   machine: string;
   name: string;
@@ -54,6 +59,12 @@ export interface InspectHallTakes {
   hall: "north" | "south";
   title: string;
   due: string;
+}
+
+export interface InspectHallSends {
+  hall: "north" | "south";
+  title: string;
+  due?: string | null;
 }
 
 export interface InspectHallGives {

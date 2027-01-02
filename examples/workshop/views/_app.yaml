@@ -1,5 +1,5 @@
 menu:
-  - items: ["page:home", "page:hall", "page:heat", fault, machine]
+  - items: ["page:home", "page:hall", "page:heat", "page:round", fault, machine]
 pages:
   hall:
     type: component
@@ -16,6 +16,16 @@ pages:
     filters:
       hall: { on: { machine: hall }, label: { en: Hall, tr: Salon } }
     component: { name: heat_lines, props: { minutes: 10 } }
+  round:
+    type: dashboard
+    label: { en: Hall round, tr: Salon turu }
+    icon: checklist
+    columns: 4
+    filters:
+      hall: { on: { fault: hall }, label: { en: Hall, tr: Salon } }
+    blocks:
+      - component: { name: hall_round, label: { en: To repair first, tr: Önce onarılacaklar }, span: 4 }
+      - list: { object: fault, view: short, filter: "status[ne]=done", sort: -created_at, limit: 8, label: { en: Newest faults, tr: En yeni arızalar }, span: 4 }
   home:
     type: dashboard
     label: { en: Shop floor, tr: Atölye alanı }

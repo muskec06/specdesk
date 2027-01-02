@@ -34,6 +34,7 @@ usage: specdesk <command>
   data export|import <dir> <object> [<file.csv>] --user <email>
                                  rows to CSV/JSON, or CSV into the app (run for options)
   data insert|update|copy|transition|attach <dir> <object> ...   one record, also at a server
+  route <dir> [<name>] [--values <json>]   ask or try a route of hooks/_routes.ts (sample data unless --user or --server)
   i18n export|import <dir> --lang <l>
                                  texts as CSV for translators, or the CSV back into the spec
   openapi <dir>                  print the OpenAPI 3.1 document of the REST API

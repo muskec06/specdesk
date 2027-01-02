@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, I18nText, RepeatEvery, SpecModel, ThemeDef } from '@specdesk/spec/browser';
+import type {
+  Field,
+  I18nText,
+  RepeatEvery,
+  RouteDef,
+  SpecModel,
+  ThemeDef,
+} from '@specdesk/spec/browser';
 import type { Drafts } from './drafts.js';
 import type { Offline } from './keeping.js';
 import type { TitleWords } from './notice-title.js';
@@ -570,6 +577,11 @@ export interface DataSource {
   live?(handlers: LiveHandlers, watch?: string): () => void;
   /** The newest values of signals (D-322), of these keys or of all; absent: nobody tells them. */
   signals?(watch: readonly { signal: string; key?: string }[]): Promise<SignalValue[]>;
+  /** Asks a route of the app (D-421) for what it gives. */
+  route?(
+    route: Pick<RouteDef, 'name' | 'method'>,
+    takes: Record<string, unknown>,
+  ): Promise<unknown>;
   /** Search every readable object (faz-16/02); absent: the palette shows commands only. */
   search?(q: string, limit?: number): Promise<SearchGroupItem[]>;
   /** Open assignments and proposals to decide (faz-17/03); absent: no such screen. */

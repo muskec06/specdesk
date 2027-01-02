@@ -28,6 +28,7 @@ const CASES: [string, string][] = [
   ['south', '/p/home?hall=south'],
   ['hall', '/p/hall'],
   ['heat', '/p/heat?hall=south'],
+  ['round', '/p/round?hall=south'],
   ['machine', '/machine'],
   ['fault', '/fault/@1'],
 ];

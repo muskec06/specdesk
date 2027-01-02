@@ -362,6 +362,8 @@ export interface SpecModel {
     edits?: string[];
     /** The objects it changes, or its props that name one (D-417). */
     writes?: string[];
+    /** The routes of the app it asks (D-421). */
+    calls?: string[];
   }[];
 }
 

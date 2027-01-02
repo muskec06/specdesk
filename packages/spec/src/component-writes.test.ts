@@ -4,15 +4,16 @@ import { expect, it } from 'vitest';
 import { loadSpec } from './load.js';
 
 const load = (ts: string, tsx: string, more: { path: string; text: string }[] = []) => {
+  const own = more.find((f) => f.path === 'app.yaml');
   const r = loadSpec([
-    { path: 'app.yaml', text: 'app: desk\nroles: [clerk]\n' },
+    own ?? { path: 'app.yaml', text: 'app: desk\nroles: [clerk]\n' },
     {
       path: 'objects/order.yaml',
       text: 'object: order\nfields: { name: text }\npermissions: { clerk: all }\n',
     },
     { path: 'components/board.ts', text: `${ts}\nexport function text() {}\n` },
     { path: 'components/board.tsx', text: tsx },
-    ...more,
+    ...more.filter((f) => f !== own),
   ]);
   return {
     writes: r.model?.components?.[0]?.writes,
@@ -63,4 +64,38 @@ it('is no field widget', () => {
     ],
   );
   expect(r.said[0]).toContain("CM004 component 'board' writes, which a widget does not");
+});
+
+it('knows the routes it calls, and how each is asked (D-421)', () => {
+  const app = {
+    path: 'app.yaml',
+    text: 'app: desk\nroles: [clerk]\nroutes:\n  open_orders: { method: get, roles: [clerk] }\n  close_all: { method: post, roles: [clerk] }\n',
+  };
+  const fns = {
+    path: 'hooks/_routes.ts',
+    text: 'export function open_orders() {}\nexport function close_all() {}\n',
+  };
+  const told = (ts: string, tsx: string) => load(ts, tsx, [app, fns]).said;
+  expect(
+    told(
+      `${PROPS}\nexport const calls = ['open_orders', 'close_all'] as const;`,
+      `useRoute<Routes['open_orders']>('open_orders', {});\nuseCall('close_all');`,
+    ),
+  ).toEqual([]);
+  expect(told(`${PROPS}\nexport const calls = ['open_order'];`, '')).toEqual([
+    "components/board.ts:2:1 CM005 calls names 'open_order', no route | did you mean 'open_orders'?",
+  ]);
+  expect(
+    told(
+      `${PROPS}\nexport const calls = ['close_all'];`,
+      `useRoute('close_all');\nuseRoute<R>(\n  'open_orders',\n);\n// useCall('nothing')\nuseCall('close_al');`,
+    ),
+  ).toEqual([
+    "components/board.tsx:1:1 CM005 route close_all has method: post, which useRoute does not ask | useCall('close_all')",
+    "components/board.tsx:2:1 CM005 component 'board' calls open_orders and does not say so | export const calls = ['close_all', 'open_orders'] as const; in components/board.ts",
+    "components/board.tsx:6:1 CM005 unknown route 'close_al' | did you mean 'close_all'?",
+  ]);
+  expect(told(`${PROPS}\nexport const calls = names;`, '')[0]).toContain(
+    'board.ts:2:1 CM002 calls is not a list of routes',
+  );
 });

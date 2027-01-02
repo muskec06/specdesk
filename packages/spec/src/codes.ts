@@ -715,10 +715,10 @@ export const CODES = {
       '`widget: <name>` on a field shows its value with an app component on forms and lists. The component gets `value`, `field` (the field name) and `record`; it must declare `value` and no other required prop. Widgets go on top-level fields. With `export const edits = ["text"]` it also edits fields of these types on forms, through `onChange`.\nExample: status: { type: select, widget: status_steps }',
   },
   CM005: {
-    title: 'component reaches for an object wrongly',
-    hint: "name an object of the app; one it changes stands in writes: export const writes = ['order'] as const",
+    title: 'component reaches for an object or a route wrongly',
+    hint: "name one of the app; an object it changes stands in writes, a route it calls in calls: export const writes = ['order'] as const",
     explain:
-      "A view reads records with `useRecords('order', query)` and `useRecord('order', id)`, and changes them with `useActions('order')` or `<Steps object=\"order\" record={r} />`. What it changes it says in components/<name>.ts: `export const writes = ['order'] as const`, by the name of the object or of a prop of type 'object'. The rights are those of the person who looks at it.\nExample: export const writes = ['fault'] as const;",
+      "A view reads records with `useRecords('order', query)` and `useRecord('order', id)`, and changes them with `useActions('order')` or `<Steps object=\"order\" record={r} />`. What it changes it says in components/<name>.ts: `export const writes = ['order'] as const`, by the name of the object or of a prop of type 'object'. The rights are those of the person who looks at it. A route with `method: get` is asked with `useRoute('free_rooms', takes)`, one with `method: post` with `useCall('book_all')`, and both stand in `export const calls = ['free_rooms', 'book_all'] as const`.\nExample: export const writes = ['fault'] as const;",
   },
   PK001: {
     title: 'package not found',

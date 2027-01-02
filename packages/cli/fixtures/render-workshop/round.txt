@@ -1,0 +1,16 @@
+[page round] Hall round
+filters: Hall: South (?hall=south)
+grid: 4 columns
+row: [4] To repair first
+## To repair first
+Lathe 2: It stands still, Open 1, Days 0
+Mill 2: It still runs, Open 2, Days 0
+row: [4] Newest faults
+## Newest faults
+[list fault] 3 of 3 · view short · sort -created_at · filter status[ne]=done&hall=south
+| What is wrong          | Machine | Status   |
+| Loud bearing           | Mill 2  | Reported |
+| Runs hot after an hour | Mill 2  | Reported |
+| Guard does not close   | Lathe 2 | Reported |
+actions: new
+selection: delete, set machine|weight|fitter

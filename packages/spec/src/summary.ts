@@ -194,6 +194,7 @@ export function routesSummary(): string {
     '  ctx: tenantId, userId, roles, now, today, addDays .. as in a hook; ctx.records has the rights of the caller (so no readonly fields), ctx.fullAccess all rights; calls: schema hooks',
     "  ctx.fail(<field of takes> | null, 'XX001', message | {en, tr}); ctx.notify(to, title, {object, id}?)",
     'the platform does sign-in, roles, tenant, limits, the transaction, errors and the OpenAPI entry',
+    "try: specdesk route <dir> <name> --values '{..}' --as <role>; component: export const calls = ['<name>'], useRoute (get), useCall (post)",
     'example: routes: {free_rooms: {method: get, roles: [clerk], takes: {day: {type: date, default: today}}, gives: {room: {type: link, to: room, required: true}, name: text}, many: true}}',
   ].join('\n');
 }

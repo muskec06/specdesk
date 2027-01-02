@@ -106,9 +106,13 @@ describe('routes in the spec (D-420)', () => {
     gives: { total: { type: money, required: true }, note: text }
 `);
     const text = hookTypes(model!);
-    expect(text).toContain('  t: { takes: TTakes; gives: TGives };');
+    expect(text).toContain('  t: { takes: TTakes; sends: TSends; gives: TGives };');
     expect(text).toContain(
       'export interface TTakes {\n  day: string;\n  hall: "a" | "b" | null;\n}',
+    );
+    // Who calls it may leave out what has a default.
+    expect(text).toContain(
+      'export interface TSends {\n  day?: string | null;\n  hall?: "a" | "b" | null;\n}',
     );
     expect(text).toContain(
       'export interface TGives {\n  total: string | number;\n  note?: string | null;\n}',

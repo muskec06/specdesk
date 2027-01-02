@@ -24,6 +24,7 @@ import { RENDER_USAGE, PRINT_USAGE, printCommand, renderCommand } from './render
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { typesCommand } from './types.js';
 import { DATA_USAGE, dataCommand } from './data.js';
+import { ROUTE_USAGE, routeCommand } from './route.js';
 import { SERVE_USAGE, serveCommand } from './serve.js';
 import { cliVersion } from './version.js';
 import { DOCS_CODES } from '@specdesk/docs';
@@ -81,6 +82,7 @@ export const USAGE = [
   '  data export|import <dir> <object> [<file.csv>] --user <email>',
   '                                 rows to CSV/JSON, or CSV into the app (run for options)',
   '  data insert|update|copy|transition|attach <dir> <object> ...   one record, also at a server',
+  '  route <dir> [<name>] [--values <json>]   ask or try a route of hooks/_routes.ts (sample data unless --user or --server)',
   '  i18n export|import <dir> --lang <l>',
   '                                 texts as CSV for translators, or the CSV back into the spec',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
@@ -109,6 +111,7 @@ const COMMANDS = [
   'i18n',
   'jobs',
   'data',
+  'route',
   'mcp',
   'serve',
   '--version',
@@ -119,6 +122,7 @@ const COMMANDS = [
 const HELP: Record<string, string | undefined> = {
   admin: ADMIN_USAGE,
   data: DATA_USAGE,
+  route: ROUTE_USAGE,
   db: DB_USAGE,
   jobs: JOBS_USAGE,
   mcp: MCP_USAGE,
@@ -215,6 +219,8 @@ async function dispatch(argv: readonly string[]): Promise<CliResult> {
       return typesCommand(rest);
     case 'jobs':
       return jobsCommand(rest);
+    case 'route':
+      return routeCommand(rest);
     case 'data':
       return dataCommand(rest);
     case 'admin':

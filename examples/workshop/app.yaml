@@ -68,8 +68,8 @@ routes:
     description: Writes the same task for every machine of a hall, all or none
     takes:
       hall: { type: select, options: [north, south], required: true }
-      title: { type: text, required: true, max_length: 140 }
-      due: { type: date, default: today }
+      title: { type: text, label: { en: What to do, tr: Yapılacak iş }, required: true, max_length: 140 }
+      due: { type: date, label: { en: Until, tr: Son gün }, default: today }
     gives:
       written: { type: int, required: true }
       there: { type: int, required: true, description: Machines where the same task is open already }

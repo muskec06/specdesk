@@ -80,22 +80,29 @@ export function hookTypes(model: SpecModel): string {
     const steps = o.workflow?.transitions.map((t) => t.name);
     declare(objects.get(o.name)!, 'HookRecord', o.name, o.fields, also, steps);
   }
-  /** What a function gets and gives: a value that may be missing is null there. */
+  /**
+   * What a function gets and gives: a value that may be missing is null there. Who calls it may leave
+   * out what has a default.
+   */
   const routes = (model.app.routes ?? []).map((r) => {
-    const one = (of: string, fields: readonly Field[], gives: boolean): string => {
+    const one = (of: 'takes' | 'gives' | 'sends', fields: readonly Field[]): string => {
+      const gives = of === 'gives';
       const name = nameOf(`${r.name}_${of}`);
       const lines = fields.map((f) => {
-        const must = f.required || (!gives && f.default !== undefined);
+        const must =
+          of === 'sends'
+            ? f.required && f.default === undefined
+            : f.required || (!gives && f.default !== undefined);
         const type = typeOf(f, undefined);
         // An exact number is text; one worked out may be given as it is.
         const t = gives && (f.type === 'decimal' || f.type === 'money') ? 'string | number' : type;
-        return `  ${f.name}${gives && !must ? '?' : ''}: ${t}${must ? '' : ' | null'};`;
+        return `  ${f.name}${of !== 'takes' && !must ? '?' : ''}: ${t}${must ? '' : ' | null'};`;
       });
       out.push([`export interface ${name} {`, ...lines, '}'].join('\n'));
       return name;
     };
-    const takes = one('takes', r.takes, false);
-    return `  ${r.name}: { takes: ${takes}; gives: ${one('gives', r.gives, true)}${r.many ? '[]' : ''} };`;
+    const [takes, sends] = [one('takes', r.takes), one('sends', r.takes)];
+    return `  ${r.name}: { takes: ${takes}; sends: ${sends}; gives: ${one('gives', r.gives)}${r.many ? '[]' : ''} };`;
   });
   return [
     `import type { ${[...imports].sort().join(', ')} } from '@specdesk/core';\n`,
@@ -108,7 +115,7 @@ export function hookTypes(model: SpecModel): string {
     ...(routes.length
       ? [
           [
-            '/** What the routes of hooks/_routes.ts take and give. */',
+            '/** What the functions of hooks/_routes.ts take and give, and what a view sends. */',
             'export interface Routes {',
             ...routes,
             '}\n',

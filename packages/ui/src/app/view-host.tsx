@@ -21,6 +21,9 @@ export interface ViewHost {
   writes: readonly string[];
   /** What the filters of the page say of an object. */
   narrowed: Readonly<Record<string, string>>;
+  /** Routes its module says it calls, and what the filters of the page have for them. */
+  calls: readonly string[];
+  chosen: Readonly<Record<string, string>>;
   ask(q: Question): Promise<boolean>;
 }
 
@@ -33,11 +36,13 @@ export function ViewHostProvider({
   name,
   props,
   narrowed = NOTHING,
+  chosen = NOTHING,
   children,
 }: {
   name: string;
   props: Record<string, unknown>;
   narrowed?: Record<string, string> | undefined;
+  chosen?: Record<string, string> | undefined;
   children: ReactNode;
 }) {
   const { lang } = useApp();
@@ -51,6 +56,8 @@ export function ViewHostProvider({
       name,
       writes: said.split(','),
       narrowed,
+      calls: componentModule(name)?.calls ?? [],
+      chosen,
       ask: (q) =>
         new Promise((answer) =>
           setAsked((before) => {
@@ -59,7 +66,7 @@ export function ViewHostProvider({
           }),
         ),
     }),
-    [name, said, narrowed],
+    [name, said, narrowed, chosen],
   );
   const end = (yes: boolean) => {
     asked?.answer(yes);

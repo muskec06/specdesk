@@ -30,6 +30,8 @@ import {
   NO_DATA,
   componentModule,
   contextOf,
+  routeFor,
+  sent,
   type ComponentContext,
   type Asked,
   type ComponentData,
@@ -587,7 +589,7 @@ export function componentContext(
   o: ViewOptions,
 ): ComponentContext {
   const def = object ? model.objects.find((d) => d.name === object) : undefined;
-  return contextOf(def, fmtOf(model, o, new Map()), undefined, model.objects);
+  return contextOf(def, fmtOf(model, o, new Map()), undefined, model.objects, model.app.routes);
 }
 
 async function componentBlock(
@@ -598,6 +600,7 @@ async function componentBlock(
   readable: (object: string) => boolean,
   follow: (object: string) => { filter: string; unfollowed: string[] },
   ask: () => Promise<AskSignals>,
+  chosen: Record<string, string>,
 ): Promise<ComponentBlockModel | undefined> {
   const base = {
     kind: 'component' as const,
@@ -632,6 +635,22 @@ async function componentBlock(
     Object.assign(data, main);
     data.also = Object.fromEntries(Object.keys(want.also ?? {}).map((k, i) => [k, others[i]!]));
   }
+  const asks = Object.entries(mod.asks?.(b.props as never) ?? {});
+  const known = asks.flatMap(([name, takes]) => {
+    if (!mod.calls?.includes(name))
+      throw new Error(`${b.name}: asks() names ${name}: export const calls = ['${name}'] as const`);
+    const route = routeFor(model.app.routes, name, o.roles);
+    if (route && route.method !== 'get')
+      throw new Error(`${b.name}: asks() names ${name}, which writes: call it with useCall`);
+    return route ? [{ route, takes: sent(route, takes, chosen) }] : [];
+  });
+  if (!want && asks.length && !known.length) return undefined;
+  if (source.route)
+    data.answers = Object.fromEntries(
+      await Promise.all(
+        known.map(async ({ route, takes }) => [route.name, await source.route!(route, takes)]),
+      ),
+    );
   const unfollowed = want ? follow(want.object).unfollowed : [];
   let first: KeptValue[] | undefined;
   const watch = mod.signals?.(b.props as never, data);
@@ -652,6 +671,7 @@ async function componentBlock(
     ...(first ? { first } : {}),
     ...(want ? { object: want.object } : {}),
     ...(narrowed.length ? { narrowed: Object.fromEntries(narrowed) } : {}),
+    ...(Object.keys(chosen).length ? { chosen } : {}),
     ...(unfollowed.length ? { unfollowed } : {}),
     text: mod.text(b.props as never, data, ctx),
   };
@@ -925,6 +945,11 @@ export async function loadDashboard(
           readable,
           (object) => followFilters(model, page, filters, object, o, undefined, parts),
           asking,
+          Object.fromEntries(
+            filters.flatMap((f) =>
+              f.value && f.kind !== 'period' && !f.value.startsWith('$') ? [[f.name, f.value]] : [],
+            ),
+          ),
         );
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : b.name;

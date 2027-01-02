@@ -52,6 +52,9 @@ describe('live updates in the UI (faz-15/04b)', () => {
     const com = liveKeys(change({ kind: 'comment' })).map((k) => k.join('/'));
     expect(com).toContain('comments/purchase_order/po1');
     expect(com).not.toContain('list/purchase_order');
+    // Nobody knows which records a route of the app reads (D-421).
+    expect(rec).toContain('route');
+    expect(com).not.toContain('route');
     const asg = liveKeys(change({ kind: 'assignment' })).map((k) => k.join('/'));
     expect(asg).toEqual(
       expect.arrayContaining(['assignments/purchase_order/po1', 'list/purchase_order']),

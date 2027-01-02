@@ -13,7 +13,7 @@ import { ComponentBlock } from '../app/component-block.js';
 import { registerComponentView, type ComponentViewProps } from '../app/component-view.js';
 import { AppContext, type AppState } from '../app/context.js';
 import { ErrorState } from '../components/feedback.js';
-import { registerComponent, type ComponentModule } from '../model/components.js';
+import { registerComponent, routeFor, type ComponentModule } from '../model/components.js';
 import { loadDashboard } from '../model/dashboard.js';
 import type { ComponentBlockModel } from '../model/dashboard-models.js';
 import type { DocLike, SignalValue } from '../model/source.js';
@@ -34,6 +34,11 @@ export interface DrawOptions<P> {
   records?: Record<string, DocLike[]>;
   /** What each signal says now: `{ temperature: { m1: 61.5 } }`, by the id of the record or the key. */
   signals?: Record<string, Record<string, SignalValue['value']>>;
+  /**
+   * What each route answers (D-421): `{ free_rooms: (takes) => [...] }`. It may throw a
+   * `SourceError`, and change `drawn.source.records`; each call stands in `drawn.source.writes`.
+   */
+  routes?: Record<string, (takes: Record<string, unknown>) => unknown>;
 }
 
 export interface Drawn {
@@ -90,6 +95,23 @@ export async function drawView<P = Record<string, unknown>>(o: DrawOptions<P>): 
             });
         }),
       );
+  const unanswered = (name: string) =>
+    new Error(`drawView has no answer of ${name}: routes: { ${name}: (takes) => … }`);
+  for (const name of o.module.calls ?? [])
+    if (routeFor(model.app.routes, name, o.roles)?.method === 'get' && !o.routes?.[name])
+      throw unanswered(name);
+  source.route = async ({ name, method }, takes) => {
+    const answer = o.routes?.[name];
+    if (!answer) {
+      // The view says only that it failed.
+      console.error(unanswered(name));
+      throw unanswered(name);
+    }
+    (method === 'post' ? source.writes : source.calls).push(
+      `route ${name} ${JSON.stringify(takes)}`,
+    );
+    return structuredClone(await answer(takes));
+  };
   const me = await source.me();
   const nothing = () => undefined;
   const state: AppState = {

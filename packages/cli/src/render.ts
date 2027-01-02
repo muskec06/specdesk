@@ -18,6 +18,7 @@ import {
   createRecordService,
   ensurePlatformSchema,
   inAppChannel,
+  loadRoutes,
   SAMPLE_NOW,
   sampleData,
   ident,
@@ -164,7 +165,7 @@ const ROUTES =
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
-async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
+export async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   const db = await createPgliteDb();
   await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
@@ -442,7 +443,9 @@ export async function renderCommand(
 
   const spec = model;
   try {
-    const source = server?.source ?? createRecordSource(db, spec, ctx, now);
+    // The code of the app runs only for a screen that may ask it.
+    const routes = spec.components?.some((c) => c.calls) ? await loadRoutes(dir, spec) : undefined;
+    const source = server?.source ?? createRecordSource(db, spec, ctx, now, routes);
     if (v.server !== undefined && !server)
       source.signals = signalsOf(v.server, env['SPECDESK_TOKEN']!);
     else if (!real && !server)

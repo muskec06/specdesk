@@ -261,5 +261,6 @@ export {
   type ComponentData,
   type ComponentModule,
   type SignalNow,
+  asObject,
 } from '../model/components.js';
 export { loadRecordSignals } from '../model/record-signals.js';

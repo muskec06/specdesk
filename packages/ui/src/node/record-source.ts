@@ -19,11 +19,13 @@ import {
   parseAggregate,
   parseQuery,
   runReport,
+  runRoute,
   searchApp,
   type QueryIssue,
   type SearchGroup,
   type Ctx,
   type ListQuery,
+  type Routes,
   type Db,
 } from '@specdesk/core';
 import { QueryError, toHttp } from '@specdesk/server';
@@ -34,7 +36,14 @@ import { SourceError, type DataSource, type DocLike } from '../model/source.js';
  * DataSource over the record service, without HTTP (tests, `specdesk render`).
  * Errors come out exactly as the API would send them. `now`: the clock of `$now` in filters.
  */
-export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Date): DataSource {
+export function createRecordSource(
+  db: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  now?: Date,
+  /** The functions of hooks/_routes.ts, where there are any (D-421). */
+  routes?: Routes,
+): DataSource {
   const who = () => ({ userId: ctx.userId, now });
   const records = createRecordService(db, model);
   const platform = createPlatform(db);
@@ -96,6 +105,29 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     historyCheck: () =>
       wrap(async () => (await lastHistoryCheck(db, ctx.tenantId, model.app.name)) ?? null),
     organisation: () => wrap(() => createOrganisations(db).get(ctx.tenantId)),
+    route: ({ name }, raw) =>
+      wrap(async () => {
+        const route = model.app.routes?.find((r) => r.name === name);
+        const fn = routes?.get(name);
+        if (!route || !fn) throw new Error(`route ${name} has no function here`);
+        return runRoute({
+          db,
+          model,
+          route,
+          fn,
+          ctx: { ...ctx, roles: ctx.roles ?? [] },
+          // As an address has them: what fits there fits here.
+          raw:
+            route.method === 'post'
+              ? raw
+              : Object.fromEntries(
+                  Object.entries(raw)
+                    .filter(([, v]) => v !== undefined && v !== null)
+                    .map(([k, v]) => [k, String(v)]),
+                ),
+          ...(now ? { clock: () => now } : {}),
+        });
+      }),
     list: (object, query = '') => page(object, query),
     deleted: (object, query = '') => page(object, query, { deleted: true }),
     tree: (object, field, query, under) =>

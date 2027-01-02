@@ -435,7 +435,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | CM002 | broken component file | export const props = { name: 'type' } and export function text(props, data, ctx) |
 | CM003 | wrong component props | give the props the component declares, with their types |
 | CM004 | component is not a field widget | a widget component declares value: { value: 'string?' } |
-| CM005 | component reaches for an object wrongly | name an object of the app; one it changes stands in writes: export const writes = ['order'] as const |
+| CM005 | component reaches for an object or a route wrongly | name one of the app; an object it changes stands in writes, a route it calls in calls: export const writes = ['order'] as const |
 
 ## FM — FM
 

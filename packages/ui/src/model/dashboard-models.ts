@@ -270,6 +270,8 @@ export interface ComponentBlockModel extends Cell {
   object?: string;
   /** What the filters of the page say of each object they narrow, for `useRecords` (D-417). */
   narrowed?: Record<string, string>;
+  /** What is chosen in the filters of the page, by their names: a route may take it (D-421). */
+  chosen?: Record<string, string>;
   /** The component's text form; empty when its module is not loaded. */
   text: string;
   /** No module registered under `name` (the UI shows a notice). */

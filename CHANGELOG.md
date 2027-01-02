@@ -5,6 +5,8 @@
 - An app adds routes of its own to the API: `routes` in app.yaml names the method, the roles and the fields it takes and gives, a function in
   `hooks/_routes.ts` does the work, at `/api/v1/_app/<name>`. The platform checks what comes in and what goes out and runs it in one
   transaction; `ctx.records` has the rights of who asks, and a `get` cannot write. See [routes of your own](docs/site/routes.md).
+- Components ask such a route with `useRoute` and call one with `useCall`, typed by `specdesk types`; what they call they name in `calls`.
+  `specdesk route <dir> <name>` runs one over sample data, a database or at a server, and takes back what it wrote unless told `--apply`.
 - The records that belong to another (`belongs: true`) are typed in rows on its page and saved with it, also before the first save: Enter and Tab
   make the next row, cells copied from a sheet go in, and a wrong row says where. Nothing changes in the spec; a `related` list of
   such an object becomes rows for people who may change the record. See [parts of a record](docs/site/concepts.md#parts-of-a-record).
