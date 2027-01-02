@@ -903,7 +903,12 @@ export function renderWork(vm: WorkViewModel): string {
     lines.push(`  (${vm.empty})`);
   for (const a of vm.assignments)
     lines.push(`  ${a.title}${a.due ? ` · due ${a.due}` : ''}${a.overdue ? ' · overdue' : ''}`);
-  for (const a of vm.approvals) lines.push(`  approval: ${a.title} · ${a.what}`);
+  for (const a of vm.approvals) {
+    const ways = a.buttons.map((b) => `[${b.label}]`).join(' ');
+    lines.push(`  approval: ${a.title} · ${ways || a.what}`);
+    if (a.facts.length)
+      lines.push(`    ${a.facts.map((f) => `${f.label}: ${f.text}`).join(' · ')}`);
+  }
   for (const w of vm.watches) lines.push(watchLine(w));
   for (const p of vm.proposals) lines.push(...proposalLines(p));
   if (vm.away) lines.push(`  away: ${vm.away}`);

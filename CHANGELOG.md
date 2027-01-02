@@ -9,6 +9,10 @@
 - The filter of a link may go by a value copied from another record: `filter: "project={project}"` where `project` has `fetch: request.project`. The
   pick offers what fits once the request is chosen, and a save with another one is refused.
 - `specdesk check` warns when no form shows the parts of a record (`VW025`).
+- My work shows what waits for your approval with its amount and buttons: approve, send back or refuse without opening each record. It lists
+  steps with `approvals`; give a step that one person approves `approvals: 1`. `GET /_work` has `version` and `others` for it.
+- A table without rows starts with one to type in; left empty it is not saved.
+- **Fixed:** the parts of a closed record stood newest first and only five of them; now all up to 100, in the order they were typed.
 - In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
 
 ## 0.3.1 — 2027-01-01

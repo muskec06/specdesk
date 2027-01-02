@@ -36,11 +36,18 @@ once: `Overdue: PO-0042 (due 2027-01-04)`. Changing the due date allows one more
 
 ## My work
 
-**My work** in the menu shows what waits for you across objects: your open assignments by due
+**My work** in the menu shows what waits for you across objects: records whose
+[approval](concepts.md#approval-by-several-people) is yours to give, your open assignments by due
 date (overdue ones first, each with **Mark done**) and the agent [proposals](proposals.md) you may
-decide. The menu counts both, live. Records you cannot read, or no longer can, are left out.
+decide. The menu counts them, live. Records you cannot read, or no longer can, are left out.
 
-`GET /api/v1/_work` returns `assignments` (as below, plus `object`, `record_id` and the record's
+A record that waits for approval says the first columns of its object's list and its amount, and has a button for
+the approval and for each other step you may run from there, like **Send back**. One that leads to an end, like a
+refusal, is asked before it runs. A step that opens an email afterwards is run on the record. If the record changed
+since the list was read, nothing runs and the list shows it anew.
+
+`GET /api/v1/_work` returns `approvals` (`transition`, the record's `version`, `others` and `for`, the people you may
+approve for), `assignments` (as below, plus `object`, `record_id` and the record's
 `title`), `proposals` and `more`, true when one of them has more than the 200 sent.
 `specdesk render --text <dir> /_work` prints the screen.
 

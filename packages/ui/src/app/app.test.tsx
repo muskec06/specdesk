@@ -175,7 +175,7 @@ describe('command palette', () => {
     expect(options()).toEqual(['New Purchase Request']);
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { name: 'New Purchase Request' })).toBeTruthy();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Type a command…' })).toBeNull();
   });
 
   it('moves the selection with arrow keys and says when nothing matches', async () => {

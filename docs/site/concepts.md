@@ -931,7 +931,8 @@ transitions:
   With `if`, only records where it is true need more than one.
 - A person counts once, and stands for one role, whatever roles they have. `approvals: 1` asks for
   nobody else.
-- My work lists what waits for one's approval, also with `approvals: 1`.
+- My work lists what waits for one's approval, with the amount and the buttons to decide there and then. Only steps with `approvals`
+  are an approval to it: give a step that one person approves `approvals: 1`, or nobody sees it waiting.
 - Every approval meets the same `if` and `require` as the transition; `set`, `hook` and `notify` run with
   the last one, and `$user` is that person.
 - An approval counts for the record as it was: any change to it, or another transition, takes the approvals

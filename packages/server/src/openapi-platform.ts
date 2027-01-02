@@ -467,6 +467,12 @@ export const NOTIFICATION_PATHS: Json = {
                       record_id: { type: 'string', format: 'uuid' },
                       title: { type: 'string' },
                       transition: { type: 'string' },
+                      version: { type: 'integer', description: 'the version to approve' },
+                      others: {
+                        type: 'array',
+                        items: { type: 'string' },
+                        description: 'other transitions you may run on it now',
+                      },
                       for: {
                         type: 'array',
                         items: ref('TimelineUser'),

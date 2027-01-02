@@ -36,7 +36,7 @@ import { widgetText } from './components.js';
 import { matches } from './filters.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import type { ListViewModel } from './list-view.js';
-import { loadParts, partOf, rowRights, withParts } from './part-rows.js';
+import { loadParts, PART_ROWS, partOf, rowRights, withParts } from './part-rows.js';
 import { fitsNow } from './patterns.js';
 import { roleLabel } from './role-label.js';
 import { sayIssue } from './say-error.js';
@@ -903,11 +903,14 @@ export async function loadRelated(
     if (typeof key !== 'string') continue;
     const by = `${r.link_field}=${encodeURIComponent(key)}`;
     const others = r.match !== undefined && r.object === object ? `id[ne]=${id}` : '';
+    // Parts read as they are typed: all of them, in the order they were made.
+    const part = r.match === undefined && partly(r);
+    const sort = r.sort ?? (part ? 'created_at' : undefined);
     const q = [
       currentParts(def, by),
       others,
-      r.sort ? `sort=${r.sort}` : '',
-      `limit=${RELATED_LIMIT}`,
+      sort ? `sort=${sort}` : '',
+      `limit=${part ? PART_ROWS : RELATED_LIMIT}`,
     ]
       .filter(Boolean)
       .join('&');

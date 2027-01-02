@@ -101,7 +101,7 @@ object key workflow: field*, initial, final, locked, transitions*, amend
   amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports
   locked: [states]: nobody changes or deletes a record there (no hook needed); transitions, corrections and comments go on
   if: boolean expression; require: [fields] (table: a row); set: {field: expression}
-  approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back
+  approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back; approvals: 1 = one person; only steps with approvals wait in My work, with buttons: give every approval one
   not_by: [created_by | <link field to user> | <transition>]: these people, and who stands in for them, may not run it (two pairs of eyes; no hook)
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}" | {en, tr}}]; the actor is skipped

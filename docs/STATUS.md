@@ -70,6 +70,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | done | ec65cd5 |
 | [02b-lines-in-one-go](steps/faz-47/02b-lines-in-one-go.md) | done | 99b3c53 |
 | [02c-narrowed-picks](steps/faz-47/02c-narrowed-picks.md) | done | 82b5e5a |
+| [02d-decided-from-the-list](steps/faz-47/02d-decided-from-the-list.md) | pending | |
+| [02e-rates-in-percent](steps/faz-47/02e-rates-in-percent.md) | pending | |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |

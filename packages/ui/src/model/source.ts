@@ -356,7 +356,10 @@ export interface WorkItems {
     record_id: string;
     title: string;
     transition: string;
+    version: number;
     for?: NamedUser[];
+    /** Other transitions the user may run on it now. */
+    others?: string[];
   }[];
   assignments: (AssignmentItem & { object: string; record_id: string; title: string })[];
   proposals: ProposalItem[];

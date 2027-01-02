@@ -4,20 +4,24 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
+import { Dialog } from '../components/overlays.js';
 import { Badge, ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n-more.js';
-import { loadWork, type WorkItem } from '../model/work.js';
+import { loadWork, type ApprovalButton, type ApprovalItem, type WorkItem } from '../model/work.js';
 import { Away } from './away.js';
 import { useApp } from './context.js';
 import { ProposalActions, ProposalCard } from './proposals.js';
 import { WatchList } from './watches.js';
 import { sayProblems } from '../model/say-error.js';
 
+const keyOf = (b: ApprovalButton) => `${b.recordId}/${b.name}${b.behalf ? `/${b.behalf}` : ''}`;
+
 export function WorkPage() {
   const { source, model, lang } = useApp();
   const client = useQueryClient();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string[]>();
+  const [asked, setAsked] = useState<{ item: ApprovalItem; button: ApprovalButton }>();
   const q = useQuery({
     queryKey: ['work', 'page', lang],
     queryFn: () => loadWork(source, model, { lang }),
@@ -36,6 +40,33 @@ export function WorkPage() {
         ['list', a.object],
         ['assignments', a.object, a.recordId],
         ['activity', a.object, a.recordId],
+      ])
+        void client.invalidateQueries({ queryKey: key });
+    }
+  };
+  /** The record is as it was listed, or the server says so. */
+  const run = async (b: ApprovalButton) => {
+    setBusy(keyOf(b));
+    setError(undefined);
+    try {
+      await source.transition(
+        b.object,
+        b.recordId,
+        b.name,
+        b.version,
+        ...(b.behalf ? [b.behalf] : []),
+      );
+    } catch (e) {
+      setError(sayProblems(e, lang, model));
+    } finally {
+      setAsked(undefined);
+      // The buttons rest until the list is the new one: what ran is not offered again.
+      await client.invalidateQueries({ queryKey: ['work'] });
+      setBusy(undefined);
+      for (const key of [
+        ['list', b.object],
+        ['form', b.object, b.recordId],
+        ['history', b.object, b.recordId],
       ])
         void client.invalidateQueries({ queryKey: key });
     }
@@ -61,11 +92,41 @@ export function WorkPage() {
           </h2>
           <ul className="divide-y divide-border sd-card">
             {vm.approvals.map((a) => (
-              <li key={a.key} className="flex flex-wrap items-center gap-x-3 p-pad text-sm">
-                <Link to={a.href} className="min-w-0 flex-1 break-words">
-                  {a.title}
-                </Link>
-                <span className="text-xs text-muted">{a.what}</span>
+              <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-pad text-sm">
+                <div className="min-w-0 flex-1 basis-60">
+                  <Link to={a.href} className="font-medium break-words">
+                    {a.title}
+                  </Link>
+                  {a.facts.length ? (
+                    <dl className="mt-0.5 flex flex-wrap gap-x-4 text-xs">
+                      {a.facts.map((f) => (
+                        <div key={f.label} className="flex gap-1">
+                          <dt className="text-muted">{f.label}</dt>
+                          <dd className="tabular-nums">{f.text}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </div>
+                {a.buttons.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {a.buttons.map((b) => (
+                      <Button
+                        key={keyOf(b)}
+                        size="sm"
+                        variant={b.main ? 'primary' : 'secondary'}
+                        loading={busy === keyOf(b)}
+                        disabled={busy !== undefined && busy !== keyOf(b)}
+                        aria-label={`${b.label}: ${a.title}`}
+                        onClick={() => (b.ends ? setAsked({ item: a, button: b }) : void run(b))}
+                      >
+                        {b.label}
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted">{a.what}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -130,6 +191,26 @@ export function WorkPage() {
           </ol>
         </section>
       ) : null}
+      <Dialog
+        open={asked !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setAsked(undefined);
+        }}
+        title={t('form.transitionTitle', lang, { name: asked?.button.label ?? '' })}
+        description={asked?.item.title ?? ''}
+        footer={
+          <>
+            <Button onClick={() => setAsked(undefined)}>{t('action.cancel', lang)}</Button>
+            <Button
+              variant="primary"
+              loading={busy !== undefined}
+              onClick={() => asked && void run(asked.button)}
+            >
+              {asked?.button.label}
+            </Button>
+          </>
+        }
+      />
       {vm && source.standIn ? <Away away={vm.away} standing={vm.standing} /> : null}
       {vm?.more ? <p className="text-xs text-muted">{t('work.more', lang)}</p> : null}
     </section>

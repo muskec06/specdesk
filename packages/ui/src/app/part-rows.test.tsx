@@ -182,6 +182,53 @@ it('who may not change the record reads the list as before', async () => {
   expect(screen.queryByRole('button', { name: 'Add row' })).toBeNull();
 });
 
+it('a new record has a row ready, which is none until something is typed', async () => {
+  const src = source();
+  const user = userEvent.setup();
+  render(<App source={src} initialPath="/job/new" />);
+  await user.type(await screen.findByLabelText('Name'), 'Shed');
+  await cell('Text 1');
+  expect(screen.queryByRole('button', { name: 'Remove row 1' })).toBeNull();
+  await user.type(await cell('Unit 1'), 'kg');
+  await user.type(await cell('Text 1'), 'Nails');
+  expect(screen.getByRole('button', { name: 'Remove row 1' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(src.writes).toHaveLength(1));
+  expect(last(src)._parts.line).toMatchObject([{ text: 'Nails', unit: 'kg', qty: 1 }]);
+});
+
+it('the row that was ready is not saved when nothing was typed', async () => {
+  const src = source();
+  const user = userEvent.setup();
+  render(<App source={src} initialPath="/job/new" />);
+  await user.type(await screen.findByLabelText('Name'), 'Shed');
+  (await cell('Text 1')).focus();
+  await user.keyboard('{Enter}');
+  expect(screen.queryByRole('textbox', { name: 'Text 2' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(src.writes).toHaveLength(1));
+  expect(src.writes[0]).not.toContain('_parts');
+});
+
+it('who only reads sees all the lines, in the order they were made', async () => {
+  const src = source('reader');
+  src.records['line'] = [7, 6, 5, 4, 3, 2, 1].map((n) =>
+    rec(`l${n}`, {
+      text: `Item ${n}`,
+      unit: 'kg',
+      job: 'j1',
+      created_at: `2027-01-0${n}T08:00:00Z`,
+    }),
+  );
+  render(<App source={src} initialPath="/job/j1" />);
+  const table = await screen.findByRole('table', { name: 'Line' });
+  expect(
+    within(table)
+      .getAllByRole('link')
+      .map((a) => a.textContent),
+  ).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `Item ${n}`));
+});
+
 it('stands in cards on a phone', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(width < 40rem)',

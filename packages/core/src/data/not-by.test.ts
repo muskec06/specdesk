@@ -75,6 +75,25 @@ const away = (name: string, other: string) => {
 const option = async (name: string, d: Doc, t = 'approve') =>
   (await svc.transitions(who[name]!, 'bill', d.id)).find((x) => x.name === t)!;
 
+describe('my approvals', () => {
+  it('come with the version and the other ways the caller may go from there', async () => {
+    const d = await run('clerk', await make('clerk'), 'submit');
+    const mine = (name: string) => myApprovals(db, model, svc, who[name]!).then((r) => r.list);
+    expect(await mine('ada')).toEqual([
+      {
+        object: 'bill',
+        record_id: d.id,
+        title: 'A',
+        transition: 'approve',
+        version: d.version,
+        others: ['back'],
+      },
+    ]);
+    // Who sent it may take it back, which is no approval that waits for them.
+    expect(await mine('clerk')).toEqual([]);
+  });
+});
+
 describe('not_by', () => {
   it('stops whoever created the record, sent it on or is named by a field', async () => {
     const own = await run('clerk', await make('ada'), 'submit');

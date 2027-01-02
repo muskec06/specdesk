@@ -20,8 +20,12 @@ export interface MyApproval {
   record_id: string;
   title: string;
   transition: string;
+  /** The version to approve: the record as it was listed. */
+  version: number;
   /** People the caller may approve for, when not for themselves. */
   for?: Named[];
+  /** The other transitions the caller may run on it now, as "Send back". */
+  others?: string[];
 }
 
 export interface Work {
@@ -70,6 +74,9 @@ export async function myApprovals(
     more ||= page.total > page.rows.length;
     for (const doc of page.rows) {
       const options = await records.transitions(ctx, def.name, doc.id);
+      const others = options
+        .filter((t) => t.allowed && !steps.some((x) => x.name === t.name))
+        .map((t) => t.name);
       for (const t of options) {
         if (!steps.some((x) => x.name === t.name) || (!t.allowed && !t.for)) continue;
         list.push({
@@ -77,7 +84,9 @@ export async function myApprovals(
           record_id: doc.id,
           title: recordTitle(def, doc, doc.id),
           transition: t.name,
+          version: doc.version,
           ...(t.allowed ? {} : { for: t.for! }),
+          ...(others.length ? { others } : {}),
         });
       }
     }

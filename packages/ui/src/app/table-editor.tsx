@@ -58,9 +58,9 @@ export function newRow(def: Field, zone?: string, now = new Date()): Row {
 export function TableEditor({
   field,
   def,
-  rows,
+  rows: given,
   raw,
-  bare,
+  bare: own,
   onChange,
   onTitle,
   valueOf,
@@ -79,6 +79,13 @@ export function TableEditor({
     !field.readonly && !vmRows[i]?.fixed && editableField(cols[j]!);
   /** A record keeps the key it is made under, however often the save is tried. */
   const make = (): Row => ({ ...(part ? { id: newKey() } : {}), ...newRow(def, zone) });
+  // An empty table starts with a row to type in, which is none until something is typed.
+  const first = useRef<Row>(undefined);
+  const waiting = canAdd && own.length === 0;
+  if (!waiting) first.current = undefined;
+  else first.current ??= make();
+  const bare = waiting ? [first.current!] : own;
+  const rows = waiting ? bare : given;
   const next = useRef<string>(undefined);
   const focusAt = (i: number, j: number) => {
     const el = document.getElementById(`f-${field.name}-${i}-${cols[j]!.name}`);
@@ -91,11 +98,12 @@ export function TableEditor({
     if (focusAt(i!, j!)) next.current = undefined;
   });
   const add = () => {
-    next.current = `${bare.length}:${Math.max(
+    next.current = `${own.length}:${Math.max(
       0,
       cols.findIndex((c) => editableField(c)),
     )}`;
-    onChange([...bare, make()]);
+    // Asked for, the row that waits is one.
+    onChange(waiting ? bare : [...bare, make()]);
   };
   /** The row and column of a cell that an event came from. */
   const cellAt = (e: { target: EventTarget }): [number, number] | undefined => {
@@ -113,7 +121,7 @@ export function TableEditor({
     if (e.key === 'Enter' && line) {
       e.preventDefault();
       if (i + 1 < rows.length) focusAt(i + 1, j);
-      else if (canAdd) add();
+      else if (canAdd && !waiting) add();
     } else if (e.key === 'Tab' && part && canAdd && i === rows.length - 1) {
       const last = cols.every((_, k) => k <= j || !open(i, k));
       const blank = make();
@@ -239,7 +247,7 @@ export function TableEditor({
   /** Up, down and remove for row `i`. */
   const rowActions = (i: number) => {
     const n = i + 1;
-    if (field.readonly) return null;
+    if (field.readonly || waiting) return null;
     const remove = vmRows[i]?.stays ? null : (
       <Button
         size="sm"

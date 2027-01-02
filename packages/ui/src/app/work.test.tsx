@@ -107,12 +107,19 @@ describe('stand-ins and approvals', () => {
     src.work = async () => ({
       ...(await plain()),
       approvals: [
-        { object: 'purchase_order', record_id: 'o1', title: 'PO-1', transition: 'approve' },
+        {
+          object: 'purchase_order',
+          record_id: 'o1',
+          title: 'PO-1',
+          transition: 'approve',
+          version: 1,
+        },
         {
           object: 'purchase_order',
           record_id: 'o2',
           title: 'PO-2',
           transition: 'approve',
+          version: 1,
           for: [zoe],
         },
       ],
@@ -147,9 +154,86 @@ describe('stand-ins and approvals', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Name stand-in' }));
     expect(await screen.findByText(/^Zoe stands in for you/)).toBeTruthy();
     const text = renderWork(await loadWork(src, model, { lang: 'en', roles: ['buyer'] }));
-    expect(text).toMatch(/approval: .*PO-2 · Approve for Zoe/);
+    expect(text).toMatch(/approval: .*PO-2 · \[Approve for Zoe\]/);
     expect(text).toContain('away: Zoe stands in for you');
     await userEvent.click(screen.getByRole('button', { name: 'End' }));
     expect(await screen.findByLabelText('Stand-in')).toBeTruthy();
+  });
+
+  it('approves from the list by what the record says, and asks before a way out ends it', async () => {
+    const order = (id: string, n: string, total: string) => ({
+      id,
+      record_name: n,
+      version: 3,
+      supplier: 's1',
+      status: 'pending_approval',
+      grand_total: total,
+    });
+    const src = fakeSource({
+      model,
+      roles: ['approver'],
+      signedIn: true,
+      records: {
+        supplier: [{ id: 's1', record_name: 'SUP-1', version: 1, supplier_name: 'Acme' }],
+        purchase_order: [order('o1', 'PO-1', '120.00'), order('o2', 'PO-2', '80.00')],
+      },
+    });
+    const plain = src.work!.bind(src);
+    src.work = async () => ({
+      ...(await plain()),
+      approvals: src.records['purchase_order']!.filter(
+        (d) => d['status'] === 'pending_approval',
+      ).map((d) => ({
+        object: 'purchase_order',
+        record_id: d.id,
+        title: d.record_name,
+        transition: 'approve',
+        version: d.version,
+        others: ['send_back', 'cancel'],
+      })),
+    });
+    const text = renderWork(await loadWork(src, model, { lang: 'en', roles: ['approver'] }));
+    expect(text).toContain('PO-1 · [Approve] [Send back] [Cancel]');
+    expect(text).toMatch(/Supplier: Acme.*120\.00/);
+    render(<App source={src} initialPath="/_work" />);
+    const user = userEvent.setup();
+    const button = (name: RegExp) => screen.findByRole('button', { name });
+    await user.click(await button(/^Approve: .*PO-1$/));
+    await waitFor(() => expect(screen.queryByText(/PO-1/)).toBeNull());
+    expect(src.writes).toContain('transition purchase_order o1 approve 3');
+
+    await user.click(await button(/^Cancel: .*PO-2$/));
+    const asked = await screen.findByRole('dialog', { name: 'Cancel?' });
+    expect(within(asked).getByText(/PO-2/)).toBeTruthy();
+    expect(src.writes).not.toContain('transition purchase_order o2 cancel 3');
+    await user.keyboard('{Escape}');
+    await user.click(await button(/^Send back: .*PO-2$/));
+    await waitFor(() => expect(screen.getByText('Nothing waits for you.')).toBeTruthy());
+    expect(src.writes).toContain('transition purchase_order o2 send_back 3');
+  });
+
+  it('says it when the record changed since, and keeps it in the list', async () => {
+    const src = await setup(false);
+    const plain = src.work!.bind(src);
+    src.records['purchase_order'] = [
+      { id: 'o1', record_name: 'PO-1', version: 4, status: 'pending_approval' },
+    ];
+    src.work = async () => ({
+      ...(await plain()),
+      approvals: [
+        {
+          object: 'purchase_order',
+          record_id: 'o1',
+          title: 'PO-1',
+          transition: 'approve',
+          version: 3,
+        },
+      ],
+    });
+    render(<App source={src} initialPath="/_work" />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Approve: / }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(src.records['purchase_order'][0]!['status']).toBe('pending_approval');
+    expect(screen.getByRole('button', { name: /^Approve: / })).toBeTruthy();
   });
 });
