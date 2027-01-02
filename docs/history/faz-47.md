@@ -40,3 +40,18 @@
 - Run: `npx vitest run packages/spec/src/rollup.test.ts`
 - Decision: none; the two gaps met in every document became steps 02b and 02c, the rest wishes.
 - Open: the app of the comparison stays outside the repository; its last 3 figures were not tried with a hook.
+
+### 02b-lines-in-one-go — done (99b3c53)
+- What exists: packages/core/src/data/parts.ts (`createPartSaves`: `insert`/`update` with rows, all or none, errors at `line[2].text`); `_parts` in POST and PATCH (route-parts.ts `splitParts`, at most 500 rows) and in OpenAPI; ui model/part-rows.ts (`withParts`: a `related` with `belongs` is a table field `_<object>`; `loadParts`, `partChanges`, `partIssues`), model/paste.ts, keys and paste in app/table-editor.tsx
+- For next step: 02c asks what a picker of a row may filter by; the cells are the widgets of every table
+- Run: npx vitest run packages/ui/src/app/part-rows.test.tsx packages/core/src/data/parts.test.ts
+- Decision: D-411 (no key in the spec: the link already says it)
+- Measured in the pilot app: request with five lines 1 save, before 6; a missing quantity stands at its cell
+- Open: above 100 lines, with an own currency or without the right to change the record they stay a list; a copy of a record leaves its lines behind
+
+### 02c-narrowed-picks — done (82b5e5a)
+- What exists: `filter: "project={project}"` with `project` fetched: core record-links.ts (`withCopies`, `narrowedByCopy` in `checkLinks`), ui model/fetched.ts (`refValue`, `linkedValue`) and app/narrowed-picker.tsx; `VW025` (`unseenParts` in packages/spec/src/load.ts) warns of parts no form shows; sample data picks again when nothing fits
+- For next step: 03a needs the user; the comparison app outside the repo runs with both
+- Run: npx vitest run packages/core/src/data/narrowed.test.ts packages/ui/src/app/narrowed-picker.test.tsx
+- Decision: D-412
+- Open: another project at the request does not ask its lines again; a `checks` rule does
