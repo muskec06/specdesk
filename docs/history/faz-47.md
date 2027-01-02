@@ -62,3 +62,10 @@
 - Run: `npx vitest run packages/ui/src/app/work.test.tsx`
 - Decision: D-413 (only steps with `approvals` wait in My work).
 - Open: several approvals at once; rates read as 0.05 until 02e.
+
+### 02e-rates-in-percent — done (786db0e)
+- What is there: `format: percent` on decimals; spec `percent.ts` (`isPercent`, `toPercent`, `fromPercent`, `withoutSign`, `percentPlaces`, warning `SD064`); shown by `formatValue`, typed through `NumberInput` (ui `app/widgets.tsx`), read by `readCell` and the import; Excel columns of type `rate`, `percents` of a sheet row (core `xlsx/`).
+- For the next step: none.
+- Run: `npx vitest run percent`
+- Decision: D-414 (the fraction is stored, files never guess).
+- Open: the limits of a report's marks are typed as fractions in the studio; a sheet with a percent column still proposes a plain decimal.
