@@ -491,7 +491,7 @@ describe('dashboard', () => {
     );
     expect(await draw({ ...model, objects })).toContain('5 orders, 0 requests; ');
     registerComponent('order_steps', mod({ requests: [requests] }));
-    await expect(draw(model)).rejects.toThrow('also: { stays: { object, query? } }');
+    expect(await draw(model)).toContain('also: { stays: { object, query? } }');
     clearComponents();
   });
 
