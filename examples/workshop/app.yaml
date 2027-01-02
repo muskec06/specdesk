@@ -45,3 +45,31 @@ signals:
     alerts:
       - { when: stopped, for: 5m, to: chief }
     sample: [running, running, stopped, running, setup]
+# Addresses of its own, at /api/v1/_app/<name>; the functions are in hooks/_routes.ts.
+routes:
+  next_repairs:
+    method: get
+    roles: [chief, fitter]
+    description: Machines with open faults, the worst and oldest first; one row each
+    takes:
+      hall: { type: select, options: [north, south] }
+      limit: { type: int, default: 10, min: 1, max: 50 }
+    gives:
+      machine: { type: link, to: machine, required: true }
+      name: { type: text, required: true }
+      open: { type: int, required: true }
+      worst: { type: select, options: [runs, slow, stops], required: true }
+      fault: { type: link, to: fault, required: true }
+      days: { type: int, required: true, description: How long the worst one has waited }
+    many: true
+  inspect_hall:
+    method: post
+    roles: [chief]
+    description: Writes the same task for every machine of a hall, all or none
+    takes:
+      hall: { type: select, options: [north, south], required: true }
+      title: { type: text, required: true, max_length: 140 }
+      due: { type: date, default: today }
+    gives:
+      written: { type: int, required: true }
+      there: { type: int, required: true, description: Machines where the same task is open already }

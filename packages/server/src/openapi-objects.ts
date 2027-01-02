@@ -41,7 +41,7 @@ const bare = (p: string): string =>
   p.replace(/^\^/, '').replace(/(?<=(?:^|[^\\])(?:\\\\)*)\$$/, '');
 
 /** JSON schema of one scalar field value; `input` = what a client may send. */
-function valueSchema(f: Field, input: boolean): Json {
+export function valueSchema(f: Field, input: boolean): Json {
   const s: Json = {};
   switch (f.type) {
     case 'text':

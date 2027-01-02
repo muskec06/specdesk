@@ -11,6 +11,7 @@ import {
   loadSpecDir,
   hooksSummary,
   schemaSummary,
+  routesSummary,
   signalsSummary,
   viewsSummary,
   workflowSummary,
@@ -57,7 +58,7 @@ export const USAGE = [
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
   '  guide                          the agent guide (llms.txt): layout, loop, tools, codes',
-  '  schema [views|workflow|hooks|signals]',
+  '  schema [views|workflow|hooks|signals|routes]',
   '                                 print the spec language, or one part of it, in short',
   '  scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"',
   '                                 start an app or an object (run for the field syntax)',
@@ -245,8 +246,11 @@ async function dispatch(argv: readonly string[]): Promise<CliResult> {
       if (rest.length === 1 && rest[0] === 'workflow') return ok(workflowSummary());
       if (rest.length === 1 && rest[0] === 'hooks') return ok(hooksSummary());
       if (rest.length === 1 && rest[0] === 'signals') return ok(signalsSummary());
+      if (rest.length === 1 && rest[0] === 'routes') return ok(routesSummary());
       return rest.length
-        ? usageError(`'schema' takes no arguments, 'views', 'workflow', 'hooks' or 'signals'`)
+        ? usageError(
+            `'schema' takes no arguments, 'views', 'workflow', 'hooks', 'signals' or 'routes'`,
+          )
         : ok(schemaSummary());
     default:
       return usageError(`unknown command '${cmd}'`, didYouMean(cmd, COMMANDS) ?? USAGE);

@@ -27,7 +27,7 @@ provides:
 
 `provides` must list every `objects/` and `views/` file (PK004), so a reader can trust it.
 A package cannot hold `app.yaml`, the menu and pages (`views/_app.yaml`) or scheduled jobs
-(`hooks/_jobs.ts`): those belong to the app (PK005).
+(`hooks/_jobs.ts`) or routes (`hooks/_routes.ts`): those belong to the app (PK005).
 
 Images in `assets/` (png, jpg, svg, webp) are served at `/_pkg-assets/<package>/<file>`,
 e.g. `/_pkg-assets/contacts/contact.svg`; the app's own `assets/` stay at `/_app-assets/`.

@@ -40,6 +40,7 @@ import {
   type Db,
   type FileStore,
   type Hooks,
+  type Routes,
   type LiveHub,
   type NoticeWords,
   type PdfRenderer,
@@ -67,6 +68,7 @@ import {
 import { moveSignals } from './demo-signals.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 import { emailRuleRoutes } from './email-rules.js';
+import { appRoutes, routeGate } from './app-routes.js';
 import { ApiError, toHttp, type IssueWords } from './errors.js';
 import { fileRoutes } from './files.js';
 import { formRoutes, type FormLimits } from './forms.js';
@@ -148,6 +150,8 @@ export interface ServerOptions {
   uiDir?: string;
   /** Resolved hooks of the app (loadHooks, D-064). */
   hooks?: Hooks;
+  /** Functions of the app's own routes (loadRoutes, D-420); without one its route answers 501. */
+  routes?: Routes;
   /** Spec editing for the studio (`serve --studio`, D-091); off when unset. */
   studio?: StudioOptions;
   /** Where attachment files are stored (D-103); the file routes are off when unset. */
@@ -624,6 +628,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     limitOf,
   };
   const checkQuery = queryGuard(model);
+  const checkRoute = routeGate(model);
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
@@ -688,6 +693,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         )
           throw new ApiError('token', 'AU012', 'an agent key may not change data directly');
       });
+      api.addHook('onRequest', async (req) => checkRoute(req));
       // After the sign-in, and before a body is read: what it does not know it does not do.
       api.addHook('onRequest', async (req) => checkQuery(req));
       // Nobody is asked for in the public routes: their answers are small.
@@ -879,6 +885,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         },
       });
       if (model.app.signals?.length) signalRoutes(api, signals);
+      appRoutes(api, { ...parts, recordsOn }, opts.routes);
       listRoutes(api, parts);
 
       repeatRoutes(api, repeats, object);

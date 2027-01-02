@@ -114,6 +114,7 @@ export {
   type SignalType,
   type SignalValue,
 } from './signals.js';
+export { ROUTE_PREFIX, ROUTE_ROWS } from './routes.js';
 export { watchBlocked } from './watch-access.js';
 export * from './expr.js';
 export * from './compute.js';
@@ -140,6 +141,7 @@ export {
   hooksSummary,
   QUERY_SYNTAX,
   schemaSummary,
+  routesSummary,
   signalsSummary,
   viewsSummary,
   workflowSummary,

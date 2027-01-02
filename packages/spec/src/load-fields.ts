@@ -307,12 +307,14 @@ export function parseFields(
   raw: Record<string, unknown>,
   base: PathSeg[],
   inTable: boolean,
+  /** No column of a table: any name will do. */
+  free = false,
 ): ParsedField[] {
   const out: ParsedField[] = [];
   for (const [name, value] of Object.entries(raw)) {
     const path = [...base, name];
     if (!isName(name)) src.diag('SD014', path, `invalid field name '${name}'`, { key: true });
-    else if (RESERVED.has(name))
+    else if (!free && RESERVED.has(name))
       src.diag('SD032', path, `field name '${name}' is reserved`, { key: true });
     // Child table fields are never list parameters.
     else if (!inTable && PARAMS.has(name))

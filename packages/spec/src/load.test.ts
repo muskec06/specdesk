@@ -92,7 +92,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, role_labels, use, currency, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, role_labels, use, currency, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals, routes",
     ]);
   });
 

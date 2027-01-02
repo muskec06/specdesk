@@ -191,6 +191,9 @@ const EMAIL_CHARS = 254;
 
 const MONEY = { precision: 18, scale: 4 };
 const DECIMAL = { precision: 18, scale: 6 };
+/** Decimal places of a number field. */
+export const scaleOf = (f: Field): number =>
+  f.type === 'money' ? MONEY.scale : (f.scale ?? DECIMAL.scale);
 
 function validDate(s: string): boolean {
   const m = DATE_RE.exec(s);

@@ -66,3 +66,35 @@ export async function loadHooks(
   }
   return hooks;
 }
+
+/**
+ * The functions app.yaml names one by one, of its jobs and routes: each from hooks/<stem>.ts, else
+ * from hooks/_shared.ts.
+ */
+export async function loadNamed(
+  appDir: string,
+  stem: string,
+  named: readonly { name: string; hook: string }[],
+  what: string,
+): Promise<Map<string, unknown>> {
+  const out = new Map<string, unknown>();
+  if (!named.length) return out;
+  allowTsNames();
+  const mod = async (s: string) => {
+    const file = join(appDir, 'hooks', `${s}.ts`);
+    return existsSync(file)
+      ? ((await import(pathToFileURL(file).href)) as Record<string, unknown>)
+      : {};
+  };
+  const own = await mod(stem);
+  const shared = await mod('_shared');
+  for (const n of named) {
+    const fn = own[n.hook] ?? shared[n.hook];
+    if (typeof fn !== 'function')
+      throw new Error(
+        `${what} '${n.hook}' is not exported by hooks/${stem}.ts or hooks/_shared.ts`,
+      );
+    out.set(n.name, fn);
+  }
+  return out;
+}

@@ -246,6 +246,7 @@ const YAML_ONLY: Record<string, string> = {
   'app.app': 'the name of the database schema: set once by `specdesk init`',
   'app.use': 'packages are installed as files or npm modules first',
   'app.jobs': 'runs a hook, which is code',
+  'app.routes': 'runs a function, which is code',
   'app.webhooks': 'needs a secret in the server environment',
   'object.hooks': 'names code',
   'object.checks.none':

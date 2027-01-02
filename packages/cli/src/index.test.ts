@@ -218,6 +218,13 @@ describe('specdesk schema', () => {
     expect(r.stdout.length).toBeLessThan(3180); // +130 steps of a workflow (43/01), +125 days of a hook (42/01), +15 names told by check (39/01), +11 texts by language (39/02a), +15 titles by language (38/05a), +160 typed hooks (38/03), +155 what a hook does not ask the machine (38/02), +120 what needs no hook (23/06), +30 copies that follow (29/02)
   });
 
+  it('describes the routes of an app on request', async () => {
+    const r = await run(['schema', 'routes']);
+    for (const k of ['method*', 'roles*', 'takes', 'RouteContext<Objects>', 'ctx.fullAccess'])
+      expect(r.stdout).toContain(k);
+    expect(r.stdout.length).toBeLessThan(2500);
+  });
+
   it('describes the workflow language on request', async () => {
     const r = await run(['schema', 'workflow']);
     expect(r.code).toBe(0);

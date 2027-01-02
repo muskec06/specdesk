@@ -45,10 +45,12 @@ import {
   appSchema,
   extendSchema,
   objectSchema,
+  routeSchema,
   signalSchema,
   type AppInput,
   type ExtendInput,
 } from './schema.js';
+import { parseRoutes } from './routes.js';
 import { checkSignals, signalWarnings } from './signals.js';
 import { SourceFile } from './source.js';
 import { didYouMean, isPlainObject } from './util.js';
@@ -98,14 +100,14 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const allowed: AllowedLine[] = [];
   for (const s of sources.filter((x) => isHook(x.path))) {
     const stem = HOOK_FILE.exec(s.path)![1]!;
-    if (s.package !== undefined && stem === '_jobs')
+    if (s.package !== undefined && (stem === '_jobs' || stem === '_routes'))
       extra.push({
         file: s.path,
         line: 1,
         col: 1,
         code: 'PK005',
-        message: 'scheduled jobs belong to the app, not a package',
-        hint: "move the job hooks to the app's hooks/_jobs.ts",
+        message: `${stem === '_jobs' ? 'scheduled jobs' : 'routes'} belong to the app, not a package`,
+        hint: `move the functions to the app's hooks/${stem}.ts`,
       });
     hookExports.set(`${s.package ?? ''}:${stem}`, exportsOf(s.text));
     const code = checkHookCode(s.path, s.text);
@@ -183,7 +185,11 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       const keys = Object.keys(appSchema.shape);
       appSeen = true;
       const def = parseWith(src, appSchema, data, [], (rel) =>
-        rel[0] === 'signals' && rel.length === 2 ? Object.keys(signalSchema.shape) : keys,
+        rel.length === 2 && rel[0] === 'signals'
+          ? Object.keys(signalSchema.shape)
+          : rel.length === 2 && rel[0] === 'routes'
+            ? Object.keys(routeSchema.shape)
+            : keys,
       );
       if (def) apps.push({ src, def });
     }
@@ -199,6 +205,15 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   checkWidgets(objects, comps.components);
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
+  const routes = app
+    ? parseRoutes(
+        app,
+        objects,
+        hookExports,
+        sources.find((s) => s.package === undefined && /hooks[\\/]_routes\.ts$/.test(s.path)),
+      )
+    : undefined;
+  extra.push(...(routes?.diagnostics ?? []));
   if (app) checkWebhooks(app, objects);
   if (app)
     checkForms(app, objects, (path, where, object) =>
@@ -247,7 +262,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };
-  const model = canonical(app.def, objects);
+  const model = canonical(app.def, objects, routes?.routes);
   if (views.views.length) model.views = views.views;
   for (const o of model.objects)
     for (const f of o.fields)

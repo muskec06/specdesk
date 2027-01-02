@@ -24,6 +24,7 @@
 - offline.md
 - proposals.md
 - integrations.md
+- routes.md
 - demo.md
 # Generated from the sources (D-122): UPDATE_GOLDEN=1 pnpm test reference
 - group: Reference

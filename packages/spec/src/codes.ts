@@ -396,6 +396,24 @@ export const CODES = {
     explain:
       "A job runs a hook exported by hooks/_jobs.ts (or hooks/_shared.ts): (ctx) => void | Promise<void>, once per tenant. ctx: tenantId, now, job, records (full access), notify(to, title, record?).\nExample: jobs: { overdue: { cron: '0 6 * * *', hook: flag_overdue } } + 'export async function flag_overdue(ctx) {...}'",
   },
+  RT001: {
+    title: 'route function not found',
+    hint: 'export a function with this name from hooks/_routes.ts',
+    explain:
+      "app.yaml `routes` are addresses the app adds to its API, at /api/v1/_app/<name>. The function of each has the name of the route (or `hook`) and is exported by hooks/_routes.ts (or hooks/_shared.ts): (ctx, takes) => what it gives.\nExample: routes: { free_rooms: { method: get, roles: [clerk], takes: { day: { type: date, required: true } }, gives: { room: { type: link, to: room } }, many: true } } + 'export async function free_rooms(ctx, takes) {...}'",
+  },
+  RT002: {
+    title: 'a function no route names',
+    hint: "add it to routes: in app.yaml, or write it without 'export'",
+    explain:
+      "What hooks/_routes.ts exports are routes, and nobody reaches one that app.yaml does not name. A helper of several routes stands there without `export`, or in hooks/_shared.ts.\nExample: 'export function hours(a, b) {...}' -> 'function hours(a, b) {...}'",
+  },
+  RT003: {
+    title: 'bad field of a route',
+    hint: 'takes, gives: fields with a type and what a value has to be, as on an object',
+    explain:
+      'What a route takes and gives are fields: a type (no table, no attachment), `required`, limits, `options`, `to` and, in `takes`, a `default`. What is about storing and showing a field (unique, computed, widget) says nothing there. Several rows are `many: true` of the route.\nExample: takes: { day: { type: date, default: today }, hall: { type: select, options: [north, south] } }',
+  },
   WH001: {
     title: 'unknown webhook event',
     hint: 'use <object>.insert, .update, .delete or .<transition>',

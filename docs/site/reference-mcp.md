@@ -6,7 +6,7 @@
 
 | Tool | What it does | Arguments |
 | --- | --- | --- |
-| `schema` | Spec language, by topic. | `topic?`: views\|workflow\|hooks\|signals |
+| `schema` | Spec language. | `topic?`: views\|workflow\|hooks\|signals\|routes |
 | `check` | Check the spec: `file:line code message` lines. | `all?`: boolean |
 | `objects` | Objects; with `object`: fields, permissions, hooks, transitions. | `object?`: string |
 | `render` | A screen as text: /order/@1, /order/new. | `route`: string, `as?`: string, `lang?`: en\|tr |
@@ -15,7 +15,7 @@
 | `add_package` | Use a package (name[@range] or ./path). | `package`: string |
 | `spec_write` | Write app.yaml, objects/*.yaml, views/*.yaml (empty deletes); returns check. | `path`: string, `yaml`: string, `dry_run?`: boolean, `replace?`: boolean |
 | `spec_patch` | Patch a spec file: ops [{at: "fields.qty.min", set: 0}\|{at, remove: true}]; "x.-" adds. | `path`: string, `ops`: array, `dry_run?`: boolean |
-| `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns check. | `path`: string, `code`: string, `dry_run?`: boolean |
+| `hook_write` | Write hooks/\<object\|_shared\|_jobs\|_routes\>.ts, checked. | `path`: string, `code`: string, `dry_run?`: boolean |
 | `db_plan` | Plan of db_apply. | `allow_destructive?`: boolean |
 | `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
 | `data` | As user or as=\<role\>: list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (copy), comment (values.body), import (csv/file), send (to, subject, text); id/key; real DB: proposals (+reason). | `op`: list\|get\|insert\|update\|transition\|amend\|comment\|import\|send, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: number, `csv?`: string, `upsert?`: string, `dry_run?`: boolean, `reason?`: string, `as?`: string |

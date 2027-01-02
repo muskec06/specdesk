@@ -13,6 +13,7 @@ import { toOpenApi } from '@specdesk/server';
 import {
   loadSpecDir,
   schemaSummary,
+  routesSummary,
   signalsSummary,
   viewsSummary,
   workflowSummary,
@@ -96,7 +97,7 @@ function specPage(): string {
     '# Reference: spec language',
     GENERATED('specdesk schema'),
     'The whole spec language on one page, as `specdesk schema` and `specdesk schema ' +
-      'views|workflow|signals` print it. See [concepts](concepts.md) for an introduction.',
+      'views|workflow|signals|routes` print it. See [concepts](concepts.md) for an introduction.',
     '## Objects and fields',
     block(schemaSummary()),
     '## Views',
@@ -105,6 +106,8 @@ function specPage(): string {
     block(workflowSummary()),
     '## Signals',
     block(signalsSummary()),
+    '## Routes',
+    block(routesSummary()),
   ].join('\n\n');
 }
 
@@ -245,9 +248,10 @@ export function check_due(ctx: HookContext<Objects, 'loan'>, doc: HookDoc<Object
 function hooksPage(): string {
   const types = 'packages/core/src/hooks/types.ts';
   const jobs = 'packages/core/src/jobs/runner.ts';
+  const routes = 'packages/core/src/routes/run.ts';
   return [
     '# Reference: hook context',
-    GENERATED(`${types} and ${jobs}`),
+    GENERATED(`${types}, ${jobs} and ${routes}`),
     'A hook is a function exported by `hooks/<object>.ts` and named in the spec ' +
       '(`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are ' +
       'exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from ' +
@@ -274,6 +278,9 @@ function hooksPage(): string {
     block(declaration(types, 'AttachPdfOptions'), 'ts'),
     '## JobContext',
     block(declaration(jobs, 'JobContext'), 'ts'),
+    '## RouteContext',
+    'For the functions of [routes of your own](routes.md), in `hooks/_routes.ts`.',
+    block(declaration(routes, 'RouteContext'), 'ts'),
   ].join('\n\n');
 }
 

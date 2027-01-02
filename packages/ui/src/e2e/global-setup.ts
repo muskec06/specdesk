@@ -13,6 +13,7 @@ import {
   createPlatform,
   createRecordService,
   loadHooks,
+  loadRoutes,
   testDb,
   toPhysical,
 } from '@specdesk/core';
@@ -49,7 +50,12 @@ export default async function setup(project: TestProject) {
   const hat = { item_code: 'H-1', item_name: 'Hard hat', last_price: '12.50' };
   await svc.insert(admin, 'item', hat, { system: true });
 
-  const app = await createServer({ db, model, hooks: await loadHooks(dir, model) });
+  const app = await createServer({
+    db,
+    model,
+    hooks: await loadHooks(dir, model),
+    routes: await loadRoutes(dir, model),
+  });
   const address = await app.listen({ port: 0, host: '127.0.0.1' });
   project.provide('apiUrl', address);
   const studio = await studioServer();

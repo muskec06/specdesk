@@ -4,6 +4,7 @@ import {
   HookError,
   HookFailure,
   PlatformError,
+  RouteFault,
   VALIDATION_CODES,
   ValidationError,
   faultOf,
@@ -131,6 +132,11 @@ export const API_CODES = {
     status: 400,
     title: 'no such parameter',
     hint: 'GET /api/v1/openapi.json says what the route takes',
+  },
+  AP011: {
+    status: 501,
+    title: 'route without its function',
+    hint: 'a preview runs no code of the app; the server itself loads hooks/_routes.ts',
   },
   AP008: { status: 429, title: 'too many forms sent', hint: 'wait as long as Retry-After says' },
   ST001: {
@@ -315,6 +321,18 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
           code: 'AP501',
           message: `hook ${e.hook} (${e.object} ${e.event}) failed`,
           hint: API_CODES.AP501.hint,
+        },
+      ],
+    };
+  if (e instanceof RouteFault)
+    return {
+      status: 500,
+      errors: [
+        {
+          target: e.route,
+          code: 'AP501',
+          message: `route ${e.route} failed`,
+          hint: 'the server log says why; nothing was saved',
         },
       ],
     };

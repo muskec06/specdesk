@@ -1,6 +1,6 @@
 # Reference: hook context
 
-<!-- Generated from packages/core/src/hooks/types.ts and packages/core/src/jobs/runner.ts by packages/cli/src/reference.ts; do not edit. -->
+<!-- Generated from packages/core/src/hooks/types.ts, packages/core/src/jobs/runner.ts and packages/core/src/routes/run.ts by packages/cli/src/reference.ts; do not edit. -->
 
 A hook is a function exported by `hooks/<object>.ts` and named in the spec (`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Time and records come from `ctx`, never from the machine (HK003).
 
@@ -163,6 +163,41 @@ export interface JobContext<M = Untyped> extends DayTools {
   /** Full access, in the run's transaction. */
   records: HookRecords<M>;
   /** Notifies a user or every member with a role (D-076). */
+  notify(
+    to: { user: string } | { role: string },
+    title: string | Record<string, string>,
+    record?: { object: keyof M & string; id: string },
+  ): Promise<void>;
+}
+```
+
+## RouteContext
+
+For the functions of [routes of your own](routes.md), in `hooks/_routes.ts`.
+
+```ts
+/** What the function of a route gets; `RouteContext<Objects>` knows the fields, as `HookContext` does. */
+export interface RouteContext<M = Untyped> extends DayTools {
+  tenantId: string;
+  userId?: string;
+  roles: string[];
+  now: Date;
+  /** The date at `now` in the app's time zone (YYYY-MM-DD). */
+  today: string;
+  route: string;
+  /**
+   * In the transaction of the route, with the rights of who asks: what they may not see is not
+   * there, what they may not write is refused. Fields, states and locks are kept as in a form.
+   */
+  records: HookRecords<M>;
+  /** The same with full access, as hooks have: what comes of it is for the function to answer for. */
+  fullAccess: HookRecords<M>;
+  /**
+   * Stops the route and takes back what it wrote: 422 `<route>.<field> <code> <message>`.
+   * `field`: one it takes, or null. `message`: a text, or one for each language (`{ en, tr }`).
+   */
+  fail(field: string | null, code: string, message: string | Record<string, string>): never;
+  /** Notifies a user or every member with a role; never who asks. Not in a `get`. */
   notify(
     to: { user: string } | { role: string },
     title: string | Record<string, string>,

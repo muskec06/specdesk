@@ -91,6 +91,7 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
     model.pages?.some((p) => p.roles) ||
     model.menu?.some((g) => g.roles) ||
     model.app.signals?.length ||
+    model.app.routes?.length ||
     model.views?.some(
       (v) =>
         v.roles ||
@@ -419,6 +420,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
           delete seen.alerts;
           return seen;
         }),
+    };
+  if (model.app.routes)
+    out.app = {
+      ...out.app,
+      routes: model.app.routes.filter((r) => r.roles.some((x) => roles.includes(x))),
     };
   if (views) out.views = views;
   if (model.menu)

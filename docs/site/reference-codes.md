@@ -363,6 +363,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP008 | too many forms sent | wait as long as Retry-After says |
 | AP009 | answers wait to be read | read the answers under way first, or ask for less at once (limit=) |
 | AP010 | no such parameter | GET /api/v1/openapi.json says what the route takes |
+| AP011 | route without its function | a preview runs no code of the app; the server itself loads hooks/_routes.ts |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
 | AP503 | the database does not answer | send it again in a moment; GET /api/v1/_health tells when it is back |
@@ -444,6 +445,14 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | FM002 | field cannot be on a form | leave it out; for a link, offer some records or let a hook fill it in |
 | FM003 | form cannot make a valid record | ask the field, give it a value in set or a default, or make it optional in the object |
 | FM004 | role of a form is not create-only | make a role for forms that may only create |
+
+## RT — RT
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| RT001 | route function not found | export a function with this name from hooks/_routes.ts |
+| RT002 | a function no route names | add it to routes: in app.yaml, or write it without 'export' |
+| RT003 | bad field of a route | takes, gives: fields with a type and what a value has to be, as on an object |
 
 ## TH — TH
 

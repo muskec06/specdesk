@@ -168,8 +168,10 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'schema',
     {
-      description: 'Spec language, by topic.',
-      inputSchema: { topic: z.enum(['views', 'workflow', 'hooks', 'signals']).optional() },
+      description: 'Spec language.',
+      inputSchema: {
+        topic: z.enum(['views', 'workflow', 'hooks', 'signals', 'routes']).optional(),
+      },
       annotations: { readOnlyHint: true },
     },
     async ({ topic }) => text(await run(['schema', ...(topic ? [topic] : [])])),

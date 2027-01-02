@@ -23,6 +23,7 @@ import {
   type FieldInput,
   type SignalInput,
 } from './schema.js';
+import type { ParsedRoute } from './routes.js';
 import { signalAlerts, signalReaders, signalTimes } from './signals.js';
 import type { ThemeDef } from './theme.js';
 import { humanize } from './util.js';
@@ -146,7 +147,11 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   return out;
 }
 
-export function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
+export function canonical(
+  app: AppInput,
+  objects: ParsedObject[],
+  routes: readonly ParsedRoute[] = [],
+): SpecModel {
   const objs: ObjectDef[] = [...objects]
     .sort((a, b) => a.def.object.localeCompare(b.def.object))
     .map((o) => {
@@ -298,6 +303,17 @@ export function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
     }));
   if (app.signals)
     appDef.signals = Object.entries(app.signals).map(([n, s]) => canonicalSignal(n, s, objects));
+  if (routes.length)
+    appDef.routes = routes.map(({ name, def: r, takes, gives }) => ({
+      name,
+      method: r.method,
+      roles: [...new Set(r.roles)],
+      ...(r.description !== undefined ? { description: r.description } : {}),
+      takes: takes.map((f) => canonicalField(f)),
+      gives: gives.map((f) => canonicalField(f)),
+      many: r.many ?? false,
+      hook: r.hook ?? name,
+    }));
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

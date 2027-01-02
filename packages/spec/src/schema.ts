@@ -476,6 +476,23 @@ export const signalSchema = z.strictObject({
 });
 export type SignalInput = z.infer<typeof signalSchema>;
 
+export const routeSchema = z.strictObject({
+  /** `get` only reads, and the database sees to it; `post` may write. */
+  method: z.enum(['get', 'post']),
+  /** Who may call it. */
+  roles: z.array(name).min(1),
+  description: z.string().optional(),
+  /** Fields: of the address for `get`, of the body for `post`. */
+  takes: z.record(z.string(), z.unknown()).optional(),
+  /** Fields of the answer; what the function gives beside them is an error. */
+  gives: z.record(z.string(), z.unknown()).optional(),
+  /** The answer is a list of such rows. */
+  many: z.boolean().optional(),
+  /** The function, when it has another name than the route. */
+  hook: hookName.optional(),
+});
+export type RouteInput = z.infer<typeof routeSchema>;
+
 export const appSchema = z.strictObject({
   app: name,
   label: label.optional(),
@@ -626,6 +643,8 @@ export const appSchema = z.strictObject({
     )
     .optional(),
   signals: z.record(name, signalSchema).optional(),
+  /** Addresses of its own (D-420), at /api/v1/_app/<name>: exports of hooks/_routes.ts; RT001–RT003. */
+  routes: z.record(name, routeSchema).optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

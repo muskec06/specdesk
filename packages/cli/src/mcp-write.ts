@@ -476,7 +476,7 @@ export function registerWriteTools(
   server.registerTool(
     'hook_write',
     {
-      description: 'Write hooks/<object|_shared|_jobs>.ts; returns check.',
+      description: 'Write hooks/<object|_shared|_jobs|_routes>.ts, checked.',
       inputSchema: { path: z.string(), code: z.string(), dry_run: z.boolean().optional() },
     },
     async ({ path, code, dry_run }) => {

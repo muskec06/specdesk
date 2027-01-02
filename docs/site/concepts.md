@@ -1154,6 +1154,9 @@ same says why, on the line or before it, and `check --json` lists it:
 const started = performance.now(); // allow HK003: measures only this function
 ```
 
+A question to several objects at once, or one call that writes many records, can be an address of the app itself: see
+[routes of your own](routes.md).
+
 ## Languages
 
 `languages: [en, tr]` in app.yaml names the languages of the app, the first is the one a plain text is in. A text in

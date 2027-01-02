@@ -2,6 +2,7 @@
 import type { SpecModel } from '@specdesk/spec';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { AUTH_PATHS } from './openapi-auth.js';
+import { routePaths } from './openapi-routes.js';
 import { objectPaths, objectSchemas } from './openapi-objects.js';
 import { type Json, ERRORS, errorResponse, json, ref } from './openapi-parts.js';
 import {
@@ -378,6 +379,7 @@ export function toOpenApi(model: SpecModel): Json {
   if (model.app.forms) Object.assign(paths, FORM_PATHS);
   if (model.app.signals) Object.assign(paths, SIGNAL_PATHS);
   if (model.app.signals?.length) Object.assign(paths, KEY_SILENCE_PATHS);
+  if (model.app.routes?.length) Object.assign(paths, routePaths(model.app.routes));
   const named = (type: string, object?: string) =>
     (model.views ?? [])
       .filter((v) => v.type === type && (object === undefined || v.object === object))
@@ -403,6 +405,9 @@ export function toOpenApi(model: SpecModel): Json {
     security: [{ bearer: [] }, { session: [] }],
     tags: [
       { name: 'auth', description: 'Sign in, sessions and API keys' },
+      ...(model.app.routes?.length
+        ? [{ name: 'app', description: 'Routes of the app itself' }]
+        : []),
       ...objects.map((o) => ({ name: o.name, description: o.label['en'] ?? o.name })),
     ],
     paths,

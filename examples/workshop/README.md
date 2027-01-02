@@ -19,5 +19,8 @@ pnpm specdesk serve examples/workshop --demo
 pnpm specdesk render --text examples/workshop /p/home
 ```
 
+Two routes of its own (`routes` in app.yaml, `hooks/_routes.ts`): `GET /api/v1/_app/next_repairs` tells which fault of each machine
+comes first, `POST /api/v1/_app/inspect_hall` writes the same task for every machine of a hall, all or none.
+
 In the demo the values come from `sample` and move by themselves. For a server of your own, `send.mjs` is a source in a few
 lines; give it an API key with the role `sensor`.

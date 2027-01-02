@@ -19,7 +19,7 @@ import { routesOf } from './testing.js';
 const { model } = loadSpec([
   {
     path: 'app.yaml',
-    text: 'app: plant\nroles: [clerk]\nsignals: { heat: { type: int, of: meter, write: [clerk] } }\n',
+    text: 'app: plant\nroles: [clerk]\nsignals: { heat: { type: int, of: meter, write: [clerk] } }\nroutes:\n  peek: { method: get, roles: [clerk], takes: { day: date, sure: bool }, gives: { name: text }, many: true }\n  put_in: { method: post, roles: [clerk], takes: { sure: bool }, gives: { id: { type: link, to: meter } } }\n',
   },
   {
     path: 'objects/meter.yaml',
@@ -31,6 +31,7 @@ fields:
 permissions: { clerk: all }
 `,
   },
+  { path: 'hooks/_routes.ts', text: 'export const peek = 1;\nexport const put_in = 1;\n' },
   {
     path: 'views/meter.yaml',
     text: "object: meter\nviews:\n  all: { type: tree, parent: within }\n  by: { type: report, group_by: [serial], measures: ['count'] }\n",

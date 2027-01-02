@@ -15,7 +15,7 @@ import { routesOf } from './testing.js';
 const WHOLE = loadSpec([
   {
     path: 'app.yaml',
-    text: "app: whole\nroles: [clerk]\nsignals: { heat: { type: int, of: place, write: [clerk], alerts: [{ when: '>1', to: clerk }] } }\n",
+    text: "app: whole\nroles: [clerk]\nsignals: { heat: { type: int, of: place, write: [clerk], alerts: [{ when: '>1', to: clerk }] } }\nroutes:\n  peek: { method: get, roles: [clerk], takes: { day: date }, gives: { name: text }, many: true }\n  put_in: { method: post, roles: [clerk], takes: { sure: bool }, gives: { id: { type: link, to: place } } }\n",
   },
   {
     path: 'objects/place.yaml',
@@ -26,6 +26,7 @@ fields:
 permissions: { clerk: all }
 `,
   },
+  { path: 'hooks/_routes.ts', text: 'export const peek = 1;\nexport const put_in = 1;\n' },
   {
     path: 'views/place.yaml',
     text: 'object: place\nviews:\n  all: { type: tree, parent: within }\n',

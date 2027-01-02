@@ -9,6 +9,7 @@ import {
   createPlatform,
   createRecordService,
   loadHooks,
+  loadRoutes,
   memoryStore,
   ident,
   sampleData,
@@ -96,6 +97,7 @@ export async function serveDemo(
 ): Promise<Serving> {
   let data = await seedDemo(model);
   const hooks = await loadHooks(dir, model);
+  const routes = await loadRoutes(dir, model);
   const every = opts.resetMinutes * 60_000;
   let nextReset = every > 0 ? new Date(Date.now() + every) : undefined;
   let componentsDir = opts.componentsDir;
@@ -104,6 +106,7 @@ export async function serveDemo(
       db: data.db,
       model,
       hooks,
+      routes,
       files: data.files,
       pdf: createPdfRenderer(model, dir, config.publicUrl),
       reportFile: reportFile(() => model, dir),

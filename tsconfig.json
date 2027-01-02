@@ -30,6 +30,9 @@
     },
     {
       "path": "examples/helpdesk/hooks"
+    },
+    {
+      "path": "examples/workshop/hooks"
     }
   ]
 }

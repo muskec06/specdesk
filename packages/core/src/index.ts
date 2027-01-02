@@ -12,6 +12,7 @@ export * from './platform/index.js';
 export * from './hooks/index.js';
 export * from './notify/index.js';
 export * from './jobs/index.js';
+export * from './routes/index.js';
 export * from './files/index.js';
 export * from './backup/index.js';
 export * from './live/index.js';

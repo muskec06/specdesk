@@ -20,6 +20,7 @@ import {
   type FileStore,
   loadHooks,
   loadJobs,
+  loadRoutes,
   planMigration,
   planText,
   searchIndexText,
@@ -224,6 +225,7 @@ export async function serveCommand(
     : undefined;
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
+  let routes = await loadRoutes(dir, model);
   let served = model;
   const backend = createStudioBackend(dir, { db });
   // The studio can migrate the database; the host then serves the new model (D-097).
@@ -233,12 +235,14 @@ export async function serveCommand(
       if (loaded.model) {
         served = loaded.model;
         hooks = await loadHooks(dir, served);
+        routes = await loadRoutes(dir, served);
       }
     }
     return createServer({
       db,
       model: served,
       hooks,
+      routes,
       files,
       takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
       pdf: createPdfRenderer(served, dir, config.publicUrl),

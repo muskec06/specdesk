@@ -248,6 +248,8 @@ export interface AppDef {
   forms?: PublicFormDef[];
   /** Values from outside, in spec order (D-322). */
   signals?: SignalDef[];
+  /** Addresses the app adds to its API, in spec order (D-420). */
+  routes?: RouteDef[];
 }
 
 /** The newest value of each key is kept in memory; there is no table. */
@@ -313,6 +315,20 @@ export interface WebhookDef {
   on: string[];
   /** Environment variable with the HMAC secret; unsigned when absent. */
   secretEnv?: string;
+}
+
+/** `/api/v1/_app/<name>`: a function of hooks/_routes.ts with what it takes and gives (D-420). */
+export interface RouteDef {
+  name: string;
+  method: 'get' | 'post';
+  /** Who may call it. */
+  roles: string[];
+  description?: string;
+  takes: Field[];
+  gives: Field[];
+  /** The answer is a list of `gives`. */
+  many: boolean;
+  hook: string;
 }
 
 /** A hook run on a cron schedule (UTC), once per tenant. */

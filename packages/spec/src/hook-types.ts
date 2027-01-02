@@ -15,7 +15,7 @@ const NOTE = `/**
  */`;
 
 /** Names this file uses for something else. */
-const TAKEN = ['Objects', 'HookRecord', 'HookRow', 'FileRef'];
+const TAKEN = ['Objects', 'Routes', 'HookRecord', 'HookRow', 'FileRef'];
 
 /** The whole file. */
 export function hookTypes(model: SpecModel): string {
@@ -80,6 +80,23 @@ export function hookTypes(model: SpecModel): string {
     const steps = o.workflow?.transitions.map((t) => t.name);
     declare(objects.get(o.name)!, 'HookRecord', o.name, o.fields, also, steps);
   }
+  /** What a function gets and gives: a value that may be missing is null there. */
+  const routes = (model.app.routes ?? []).map((r) => {
+    const one = (of: string, fields: readonly Field[], gives: boolean): string => {
+      const name = nameOf(`${r.name}_${of}`);
+      const lines = fields.map((f) => {
+        const must = f.required || (!gives && f.default !== undefined);
+        const type = typeOf(f, undefined);
+        // An exact number is text; one worked out may be given as it is.
+        const t = gives && (f.type === 'decimal' || f.type === 'money') ? 'string | number' : type;
+        return `  ${f.name}${gives && !must ? '?' : ''}: ${t}${must ? '' : ' | null'};`;
+      });
+      out.push([`export interface ${name} {`, ...lines, '}'].join('\n'));
+      return name;
+    };
+    const takes = one('takes', r.takes, false);
+    return `  ${r.name}: { takes: ${takes}; gives: ${one('gives', r.gives, true)}${r.many ? '[]' : ''} };`;
+  });
   return [
     `import type { ${[...imports].sort().join(', ')} } from '@specdesk/core';\n`,
     NOTE,
@@ -88,6 +105,16 @@ export function hookTypes(model: SpecModel): string {
       ...[...objects].map(([name, type]) => `  ${name}: ${type};`),
       '}\n',
     ].join('\n'),
+    ...(routes.length
+      ? [
+          [
+            '/** What the routes of hooks/_routes.ts take and give. */',
+            'export interface Routes {',
+            ...routes,
+            '}\n',
+          ].join('\n'),
+        ]
+      : []),
     ...out.map((x) => `${x}\n`),
   ].join('\n');
 }

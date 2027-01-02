@@ -13,6 +13,7 @@ import {
   sql,
   testDb,
   toPhysical,
+  type RouteFn,
   type Db,
 } from '@specdesk/core';
 import { loadSpec } from '@specdesk/spec';
@@ -26,7 +27,11 @@ const PASSWORD = 'a long password';
 /** In every text of the organisation. */
 const MARK = 'Harbour';
 const loaded = loadSpec([
-  { path: 'app.yaml', text: 'app: guarded\nroles: [clerk, guest]\n' },
+  {
+    path: 'app.yaml',
+    text: 'app: guarded\nroles: [clerk, guest]\nroutes:\n  peek: { method: get, roles: [clerk], takes: { sure: bool }, gives: { name: text }, many: true }\n  put_in: { method: post, roles: [clerk], takes: { sure: bool }, gives: { id: { type: link, to: note } } }\n',
+  },
+  { path: 'hooks/_routes.ts', text: 'export const peek = 1;\nexport const put_in = 1;\n' },
   {
     path: 'objects/note.yaml',
     text: `object: note
@@ -116,6 +121,17 @@ describe('every route asked by somebody it is not for', () => {
     app = await createServer({
       db,
       model,
+      routes: new Map<string, RouteFn>([
+        // All of it: what keeps the organisations apart is not in the hands of the function.
+        [
+          'peek',
+          async (ctx) => (await ctx.fullAccess.list('note')).rows.map((r) => ({ name: r['name'] })),
+        ],
+        [
+          'put_in',
+          async (ctx) => ({ id: (await ctx.fullAccess.insert('note', { name: 'put in' })).id }),
+        ],
+      ]),
       files: memoryStore(),
       secretKey: 'a key for this test only, 32 characters',
       emailLinks: true,
