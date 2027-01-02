@@ -69,3 +69,10 @@
 - Run: `npx vitest run percent`
 - Decision: D-414 (the fraction is stored, files never guess).
 - Open: the limits of a report's marks are typed as fractions in the studio; a sheet with a percent column still proposes a plain decimal.
+
+### 02f-no-parameter-in-vain — done (8859fce, 2dc91df)
+- What is there: server `query-params.ts` (`queryGuard`, `queryParams` from `toOpenApi`), run for every route under `/api/v1` after the sign-in and before the body; code `AP010`; booleans come to the routes as `true` or `false`.
+- For the next step: a new query parameter works only once its OpenAPI entry is there; routes of the studio are listed in `STUDIO`.
+- Run: `npx vitest run packages/server/src/query-params.test.ts`
+- Decision: D-415 (also in 0.3.x).
+- Open: a wrong number (`limit=abc`) of the bell, a timeline or the proposals still counts as none.

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/01c-a-hall-at-a-glance; 47/03a goes first as soon as the user says which work, who takes part and where it runs
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 48/02-a-route-of-its-own; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-47-ara.md](reports/2027-01-02-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -85,7 +85,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-what-a-view-may-do](steps/faz-48/01a-what-a-view-may-do.md) | done | bbae56e, c6f6863 |
 | [01b-a-page-that-is-code](steps/faz-48/01b-a-page-that-is-code.md) | done | ea83107, bb72a5e |
-| [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | pending | |
+| [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | done | fe5bcca, 6e5aba1, 48e8582 |
 | [02-a-route-of-its-own](steps/faz-48/02-a-route-of-its-own.md) | pending | |
 | [03a-a-connector](steps/faz-48/03a-a-connector.md) | pending | |
 | [03b-read-and-told](steps/faz-48/03b-read-and-told.md) | pending | |
@@ -95,6 +95,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01c-a-hall-at-a-glance — done (fe5bcca, 6e5aba1, 48e8582)
+
+- What there is: page `hall` of `examples/workshop` (`components/hall_plan.ts(x)`, `place_x`/`place_y` of a machine in metres): the halls from above, `fit()` lays them out for desk, wall and phone, a panel with open faults, their steps and a new fault; its test, render golden and steps in `scripts/ui-workshop.mjs`.
+- Mended on the way: `allowTsNames` (`packages/core/src/hooks/ts-names.ts`): app code may name a `.ts` file `./x.js`; `drawView({ signals })`; `data()` reads other objects in `also`, `ctx.of(object)`; docs of `data.signals` and of sample records.
+- Next step uses: `also` and `ctx.of` in text forms; `drawView({ signals })` in tests of views.
+- Run: `npx vitest run examples/workshop && node scripts/ui-workshop.mjs`
+- Decision: D-419. Eval: a marina page by an agent from the docs alone, 23 calls, in `packages/evals/results/README.md`.
+- Open: the limit of 200 open faults and 100 machines on the plan; an empty text in `sample` is refused without naming it; before Node 22.15 a shared file has to be named `.ts`.
 
 ### 01b-a-page-that-is-code — done (ea83107, bb72a5e)
 - What is there: spec `type: component` + `component` + `window` on a page (`PageDef.full`, VW026); UI `app/window-page.tsx` (`fullPage`, `PageText`), `ComponentPage`, `app/look.ts` (`useLook`); CLI `component-build.ts` (`parts/` per page, `followComponents`), `scaffold component --page`; `examples/workshop` page `heat` with uPlot; `scripts/code-page-check.sh` in CI (image).
@@ -109,13 +118,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/view-records.test.tsx examples/workshop`
 - Decision: D-417; the rows of phase 47 are in the archive and the summary.
 - Open: a view does not know who looks at it beyond `$user` in a query; `scaffold component` has no start for one that writes.
-
-### 02f-no-parameter-in-vain — done (8859fce, 2dc91df)
-- What is there: server `query-params.ts` (`queryGuard`, `queryParams` from `toOpenApi`), run for every route under `/api/v1` after the sign-in and before the body; code `AP010`; booleans come to the routes as `true` or `false`.
-- For the next step: a new query parameter works only once its OpenAPI entry is there; routes of the studio are listed in `STUDIO`.
-- Run: `npx vitest run packages/server/src/query-params.test.ts`
-- Decision: D-415 (also in 0.3.x).
-- Open: a wrong number (`limit=abc`) of the bell, a timeline or the proposals still counts as none.
 
 ## Tried and dropped
 - (none)
