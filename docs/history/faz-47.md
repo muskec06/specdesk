@@ -76,3 +76,10 @@
 - Run: `npx vitest run packages/server/src/query-params.test.ts`
 - Decision: D-415 (also in 0.3.x).
 - Open: a wrong number (`limit=abc`) of the bell, a timeline or the proposals still counts as none.
+
+### 01a-what-a-view-may-do — done (bbae56e, c6f6863)
+- What is there: UI `app/view-records.tsx` (`useRecords`, `useRecord`, `useActions`, `Steps`, `Problems`), `app/view-host.tsx` (the questions, `writes`, filters of the page), `testing/draw-view.tsx` (`drawView`, exported as `@specdesk/ui/testing`); spec `writes` and `checkReached` (CM005); `examples/workshop/components/repairs.ts(x)` with its own test.
+- For the next step: a page that is code needs the same host around its view: `ViewHostProvider` with `name`, `props`, `narrowed`.
+- Run: `npx vitest run packages/ui/src/app/view-records.test.tsx examples/workshop`
+- Decision: D-417; the rows of phase 47 are in the archive and the summary.
+- Open: a view does not know who looks at it beyond `$user` in a query; `scaffold component` has no start for one that writes.

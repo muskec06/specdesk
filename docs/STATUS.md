@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/02a-a-route-of-its-own; 47/03a goes first as soon as the user says which work, who takes part and where it runs
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2027-01-02-faz-47-ara.md](reports/2027-01-02-faz-47-ara.md)
+**Next step:** 48/02b-a-route-in-use/02a-a-route-of-its-own; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2027-01-02-faz-48-ara.md](reports/2027-01-02-faz-48-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
 ## Phases
@@ -86,7 +86,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-what-a-view-may-do](steps/faz-48/01a-what-a-view-may-do.md) | done | bbae56e, c6f6863 |
 | [01b-a-page-that-is-code](steps/faz-48/01b-a-page-that-is-code.md) | done | ea83107, bb72a5e |
 | [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | done | fe5bcca, 6e5aba1, 48e8582 |
-| [02a-a-route-of-its-own](steps/faz-48/02a-a-route-of-its-own.md) | pending | |
+| [02a-a-route-of-its-own](steps/faz-48/02a-a-route-of-its-own.md) | done | 6bec881, d99affa, e664483, f3b5afb |
 | [02b-a-route-in-use](steps/faz-48/02b-a-route-in-use.md) | pending | |
 | [03a-a-connector](steps/faz-48/03a-a-connector.md) | pending | |
 | [03b-read-and-told](steps/faz-48/03b-read-and-told.md) | pending | |
@@ -96,6 +96,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02a-a-route-of-its-own — done (6bec881, f3b5afb)
+- What is there: spec `routes` (`packages/spec/src/routes.ts`: `parseRoutes`, RT001–RT003; `RouteDef`; `schema routes`; `Routes` in `_types.d.ts`); core `packages/core/src/routes` (`loadRoutes`, `runRoute`, `readTakes`, `readGives`, `RouteContext`), `hookRecords` with `{ caller, reads, at }`; server `app-routes.ts` (`routeGate`, `appRoutes`), `openapi-routes.ts`, `ServerOptions.routes`; `examples/workshop/hooks/_routes.ts`; docs/site/routes.md.
+- Next step uses: `runRoute({ db, model, route, fn, ctx, raw })` for the command line; `model.app.routes` of `/_spec` has those the caller may call, for the hook of a view.
+- Run: `npx vitest run packages/server/src/app-routes.test.ts packages/cli/src/workshop-routes.test.ts`
+- Decision: D-420. 02 is split: 02b has views and the command line, 02c other servers.
+- Open: a function that never ends holds its transaction (only each statement has a limit); 02c needs a limit for the whole.
 
 ### 01c-a-hall-at-a-glance — done (fe5bcca, 6e5aba1, 48e8582)
 
@@ -112,13 +119,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/component-page.test.tsx packages/cli/src/component-build.test.ts`
 - Decision: D-418 (the CSP stays one for all apps; a saved component goes live in every `serve`).
 - Open: over plain http an open page does not learn of new code (no service worker); new components and changed `props` wait for a start; no history of a signal until 04a.
-
-### 01a-what-a-view-may-do — done (bbae56e, c6f6863)
-- What is there: UI `app/view-records.tsx` (`useRecords`, `useRecord`, `useActions`, `Steps`, `Problems`), `app/view-host.tsx` (the questions, `writes`, filters of the page), `testing/draw-view.tsx` (`drawView`, exported as `@specdesk/ui/testing`); spec `writes` and `checkReached` (CM005); `examples/workshop/components/repairs.ts(x)` with its own test.
-- For the next step: a page that is code needs the same host around its view: `ViewHostProvider` with `name`, `props`, `narrowed`.
-- Run: `npx vitest run packages/ui/src/app/view-records.test.tsx examples/workshop`
-- Decision: D-417; the rows of phase 47 are in the archive and the summary.
-- Open: a view does not know who looks at it beyond `$user` in a query; `scaffold component` has no start for one that writes.
 
 ## Tried and dropped
 - (none)

@@ -1135,3 +1135,9 @@ languages, light and dark, on a phone. 23 calls, 118,000 tokens, under 4 minutes
 - A list given by `data()` was called `unknown object 'undefined'`; the message shows the form now.
 - Not in the docs: the fields of `data.signals`; that sample records leave `readonly` fields empty and run no hooks.
 - Left open: an empty text among the `sample` values is refused without naming which one.
+
+## 2027-01-02 — routes of the app's own (faz-48/02a)
+
+**From the docs alone: a boat rental with a route that reads and one that writes.** Sonnet, 14 calls, about 2 minutes: both worked at a server.
+Mended after it: a wrong method or name was answered as an object nobody meant; it says now how the route is asked. The docs and `schema routes` say
+that `readonly` fields need `ctx.fullAccess`.
