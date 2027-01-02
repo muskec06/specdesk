@@ -261,6 +261,8 @@ const YAML_ONLY: Record<string, string> = {
   'field.attachment.refetch': 'files are not copied',
   'field.attachment.widget': 'a component for files is written with its developer',
   'block.component.props': 'the values a component takes are named by its code',
+  'page.component': 'names code; the studio says which file draws the page',
+  'page.window': 'goes with component',
 };
 
 /** Gets an editor in the step named here. */
