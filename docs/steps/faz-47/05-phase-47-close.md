@@ -6,7 +6,7 @@
 
 - The things of 03a, each met or not; the journal in numbers, without names.
 - Evals, docs, changelog, report, 0.4.0 or not.
-- Plan of phase 48 from what held people up most.
+- What held people up most goes into the plan of the next phase (48 is planned already, D-416).
 
 **Done when:** the report is pushed and the next plan is in docs/steps.
 

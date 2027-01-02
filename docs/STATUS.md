@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-the-work (waits for the user: which project, who takes part, where it runs)
+**Next step:** 48/01a-what-a-view-may-do; 47/03a goes first as soon as the user says which work, who takes part and where it runs
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-47-ara.md](reports/2027-01-02-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
@@ -59,7 +59,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 44 | Work taken over halfway | done |
 | 45 | What belongs together | done |
 | 46 | Nothing taken for what it is not | done |
-| 47 | A pilot | active |
+| 47 | A pilot | waits for the user from 03a on |
+| 48 | Room for code | active |
 
 ## Phase 47 — A pilot
 
@@ -77,6 +78,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
+
+## Phase 48 — Room for code
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-what-a-view-may-do](steps/faz-48/01a-what-a-view-may-do.md) | pending | |
+| [01b-a-page-that-is-code](steps/faz-48/01b-a-page-that-is-code.md) | pending | |
+| [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | pending | |
+| [02-a-route-of-its-own](steps/faz-48/02-a-route-of-its-own.md) | pending | |
+| [03a-a-connector](steps/faz-48/03a-a-connector.md) | pending | |
+| [03b-read-and-told](steps/faz-48/03b-read-and-told.md) | pending | |
+| [04a-what-was-measured](steps/faz-48/04a-what-was-measured.md) | pending | |
+| [04b-the-past-on-a-page](steps/faz-48/04b-the-past-on-a-page.md) | pending | |
+| [05-a-promise-to-code](steps/faz-48/05-a-promise-to-code.md) | pending | |
+| [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
 

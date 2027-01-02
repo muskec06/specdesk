@@ -115,4 +115,5 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 47 — Pilot (kullanıcının gerçek bir işi yayımlanmış sürümde bir ay çalışır; yalnızca orada eksik çıkan yapılır, işin kendisi bu repoya girmez).
+Faz 47 — Pilot (kullanıcının gerçek bir işi yayımlanmış sürümde bir ay çalışır; işin kendisi bu repoya girmez); 03a'dan itibaren kullanıcının bilgisini bekler.
+Faz 48 — Kodla genişletme (özel ekran, özel uç, bağlayıcı, ölçüm geçmişi; D-416): pilot beklerken yürür.

@@ -204,9 +204,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 46 — Nothing taken for what it is not:** replaced records that are seen as such, row rules over a linked record's rows, imports that
   say what they left out, limits told in words. Result: 0.3.0 is out since 2027-01-01 with image, tarball and docs; the review after it found
   that an export with closed links could not be read in again.
-- **Phase 47 — A pilot (next, D-407):** a real piece of work of the user runs on the released version for a month; what is missing there is the
+- **Phase 47 — A pilot (D-407):** a real piece of work of the user runs on the released version for a month; what is missing there is the
   plan, no feature besides. Before that an app that exists elsewhere is built once more on specdesk and both are held against each other.
   Steps in docs/steps/faz-47; the work itself stays out of this repository.
+- **Phase 48 — Room for code (D-416):** the spec carries records, rights, workflow and reports; what is special is code that goes through the
+  same rights: screens of an app's own, routes, connectors to devices beside the server, and a past for signals. No new word in the
+  spec for each wish, no protocol in the core. Steps in docs/steps/faz-48; runs while the pilot waits for its answers.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
