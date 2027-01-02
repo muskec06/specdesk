@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 app=$(mktemp -d)
 port=8091
 trap 'status=$?; if [ -n "${SERVE:-}" ]; then kill $pid; else docker rm -f specdesk-code-check >/dev/null 2>&1; fi; rm -rf "$app"; exit $status' EXIT
-cp -r examples/workshop/{app.yaml,objects,views,components} "$app"/
+cp -r examples/workshop/{app.yaml,objects,views,components,hooks} "$app"/
 # As the docs say: installed in the app's folder.
 npm install --prefix "$app" --no-save --no-audit --no-fund --ignore-scripts --loglevel error uplot@1.6.32 >/dev/null
 chmod -R a+rX "$app"

@@ -103,7 +103,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: `runRoute` (one transaction around the function) is where a call to another server needs its place; `route.test.ts` and `app-routes.test.ts` for the tests.
 - Run: `npx vitest run packages/cli/src/route.test.ts examples/workshop/components`
 - Decision: D-421. 02c is new: another server, and a time limit for the whole function.
-- Open: `drawView` cannot set a filter of the page; a route answers all pages anew after any change of a record (at most every 4 s).
+- Open: `drawView` cannot set a filter of the page; a route answers all pages anew after any change of a record (at most every 4 s). `scripts/code-page-check.sh` runs in CI alone: run it with `SERVE=` after changing the workshop.
 
 ### 02a-a-route-of-its-own — done (6bec881, f3b5afb)
 - What is there: spec `routes` (`packages/spec/src/routes.ts`: `parseRoutes`, RT001–RT003; `RouteDef`; `schema routes`; `Routes` in `_types.d.ts`); core `packages/core/src/routes` (`loadRoutes`, `runRoute`, `readTakes`, `readGives`, `RouteContext`), `hookRecords` with `{ caller, reads, at }`; server `app-routes.ts` (`routeGate`, `appRoutes`), `openapi-routes.ts`, `ServerOptions.routes`; `examples/workshop/hooks/_routes.ts`; docs/site/routes.md.
