@@ -258,8 +258,17 @@ describe('people of a tenant (faz-20/02a)', () => {
       call('PATCH', me, kim.token, { roles: ['buyer'] }),
       call('PATCH', `/_admin/people/${kim.id}`, admin, { roles: ['buyer'] }),
     ]);
-    expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
     await createPlatform(db).addMember(tenant, ids['ann']!, ['admin']);
+    const now = (await call('GET', '/_admin/people', admin)).body['data'] as {
+      id: string;
+      roles: string[];
+    }[];
+    // The later one is refused as the last admin, or is none any more when it comes to be asked.
+    const [byKim, byAnn] = r.map((x) => x.status);
+    expect([byKim, byAnn].filter((s) => s === 200)).toHaveLength(1);
+    expect([403, 409]).toContain(byKim === 200 ? byAnn : byKim);
+    const kimNow = now.find((p) => p.id === kim.id)!.roles;
+    expect(kimNow).toEqual(byKim === 200 ? ['buyer', 'admin'] : ['buyer']);
   });
 
   it('resets a password: old sessions end, a newer link replaces the older', async () => {
