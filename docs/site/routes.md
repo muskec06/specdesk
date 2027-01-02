@@ -97,13 +97,14 @@ export async function maker_notices(ctx: RouteContext<Objects>, takes: ..., aske
 ```
 
 - **First the question, then the transaction.** `ask` runs before it, so a slow server holds no record and no connection. Its `ctx.records`
-  and `ctx.fullAccess` only read; what it returns is the third parameter of the function. Several questions at once: `Promise.all`.
+  and `ctx.fullAccess` only read; what it returns is the third parameter of the function. Several questions at once: `Promise.all`. Two routes may name the same `ask`.
 - **`ctx.ask(server, { path, query, method, body })`** gives the JSON of a `2xx` (text, when it is no JSON; `null` when there is nothing). With a
   `body` it is a `POST`; a route with `method: get` asks with `GET` alone. It goes only to the servers of app.yaml and below their address:
   a value of the caller belongs into `query`, or through `encodeURIComponent` into `path`. Redirects are not followed, an answer has at most 5 MB.
 - **When there is no good answer** it throws. Who called the route reads `502 AP502` with what happened ("maker did not answer in time",
   "maker answered 503") and nothing is saved. A function that can go on without catches it: `e.reason` is `late`, `gone` (not reached), `status` (with
   `e.status` and `e.answer`), `wrong` (no JSON, too large) or `setup` (no address or key here).
+  A `404` that means "not known" is often an answer: `if ((e as AskFault).status === 404) return [];` (`import type { AskFault } from '@specdesk/core'`).
 - **Keys** come from the environment of the server. `specdesk check` refuses one that stands in the file (`RT004`), and no error or log has it. Private
   addresses are refused unless `WEBHOOK_ALLOW_PRIVATE=true`, as for [webhooks](webhooks.md).
 - What the other server was told is not taken back when the function refuses afterwards. To tell it of a change, use a [webhook](webhooks.md): that goes out when the

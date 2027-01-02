@@ -90,3 +90,12 @@
 - Run: `npx vitest run packages/ui/src/app/component-page.test.tsx packages/cli/src/component-build.test.ts`
 - Decision: D-418 (the CSP stays one for all apps; a saved component goes live in every `serve`).
 - Open: over plain http an open page does not learn of new code (no service worker); new components and changed `props` wait for a start; no history of a signal until 04a.
+
+### 01c-a-hall-at-a-glance — done (fe5bcca, 6e5aba1, 48e8582)
+
+- What there is: page `hall` of `examples/workshop` (`components/hall_plan.ts(x)`, `place_x`/`place_y` of a machine in metres): the halls from above, `fit()` lays them out for desk, wall and phone, a panel with open faults, their steps and a new fault; its test, render golden and steps in `scripts/ui-workshop.mjs`.
+- Mended on the way: `allowTsNames` (`packages/core/src/hooks/ts-names.ts`): app code may name a `.ts` file `./x.js`; `drawView({ signals })`; `data()` reads other objects in `also`, `ctx.of(object)`; docs of `data.signals` and of sample records.
+- Next step uses: `also` and `ctx.of` in text forms; `drawView({ signals })` in tests of views.
+- Run: `npx vitest run examples/workshop && node scripts/ui-workshop.mjs`
+- Decision: D-419. Eval: a marina page by an agent from the docs alone, 23 calls, in `packages/evals/results/README.md`.
+- Open: the limit of 200 open faults and 100 machines on the plan; an empty text in `sample` is refused without naming it; before Node 22.15 a shared file has to be named `.ts`.

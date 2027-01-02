@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/02c-another-server; 47/03a goes first as soon as the user says which work, who takes part and where it runs
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 48/03a-a-connector; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-48-ara.md](reports/2027-01-02-faz-48-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -88,7 +88,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | done | fe5bcca, 6e5aba1, 48e8582 |
 | [02a-a-route-of-its-own](steps/faz-48/02a-a-route-of-its-own.md) | done | 6bec881, d99affa, e664483, f3b5afb |
 | [02b-a-route-in-use](steps/faz-48/02b-a-route-in-use.md) | done | 9b3221a |
-| [02c-another-server](steps/faz-48/02c-another-server.md) | pending | |
+| [02c-another-server](steps/faz-48/02c-another-server.md) | done | 8ed79ef |
 | [03a-a-connector](steps/faz-48/03a-a-connector.md) | pending | |
 | [03b-read-and-told](steps/faz-48/03b-read-and-told.md) | pending | |
 | [04a-what-was-measured](steps/faz-48/04a-what-was-measured.md) | pending | |
@@ -97,6 +97,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02c-another-server — done (8ed79ef)
+- There: core `routes/ask.ts` (`createAsk`, `createAskSender`, `givenAnswers`, `AskFault`), `runRoute` with `send`, `ask` before the transaction and a time limit (`RouteLate`); spec `servers`, `ask` and `timeout` of a route (`RT004`); `AP502`; `specdesk route --answers <file>` and `--ask`; workshop route `maker_notices`.
+- For the next step: a transaction that is over refuses whoever still holds it (`endable` in core `db/types.ts`, both adapters).
+- Run: `pnpm specdesk route examples/workshop maker_notices --values '{"machine":"Lathe 1"}' --answers examples/workshop/answers.json`
+- Decision: D-422.
+- Open: a loop that never waits cannot be stopped; a question to another server has no span of its own in traces; private addresses share `WEBHOOK_ALLOW_PRIVATE` with webhooks.
 
 ### 02b-a-route-in-use — done (9b3221a)
 - What is there: UI `app/view-routes.tsx` (`useRoute`, `useCall`), `routeFor`, `sent`, `asObject`, `ctx.ofRoute` in `model/components.ts`, `asks` → `data.answers` in `dashboard.ts`, `DataSource.route`, `routes` of `drawView`; spec `calls` of a component (CM005), `sends` in `_types.d.ts`; CLI `route.ts` (`routeCommand`); `examples/workshop` page `round`, `components/hall_round`.
@@ -111,15 +118,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/app-routes.test.ts packages/cli/src/workshop-routes.test.ts`
 - Decision: D-420. 02 is split: 02b has views and the command line, 02c other servers.
 - Open: a function that never ends holds its transaction (only each statement has a limit); 02c needs a limit for the whole.
-
-### 01c-a-hall-at-a-glance — done (fe5bcca, 6e5aba1, 48e8582)
-
-- What there is: page `hall` of `examples/workshop` (`components/hall_plan.ts(x)`, `place_x`/`place_y` of a machine in metres): the halls from above, `fit()` lays them out for desk, wall and phone, a panel with open faults, their steps and a new fault; its test, render golden and steps in `scripts/ui-workshop.mjs`.
-- Mended on the way: `allowTsNames` (`packages/core/src/hooks/ts-names.ts`): app code may name a `.ts` file `./x.js`; `drawView({ signals })`; `data()` reads other objects in `also`, `ctx.of(object)`; docs of `data.signals` and of sample records.
-- Next step uses: `also` and `ctx.of` in text forms; `drawView({ signals })` in tests of views.
-- Run: `npx vitest run examples/workshop && node scripts/ui-workshop.mjs`
-- Decision: D-419. Eval: a marina page by an agent from the docs alone, 23 calls, in `packages/evals/results/README.md`.
-- Open: the limit of 200 open faults and 100 machines on the plan; an empty text in `sample` is refused without naming it; before Node 22.15 a shared file has to be named `.ts`.
 
 ## Tried and dropped
 - (none)

@@ -1147,3 +1147,9 @@ that `readonly` fields need `ctx.fullAccess`.
 **From the docs alone: the counter of a boat rental.** Sonnet, 11 calls, under 2 minutes: two routes, a page whose component asks one and calls the
 other, both tried with `specdesk route`, the page read with `render --text`. The view was not run in a browser. Mended in the docs after it: how a
 test clicks and waits, that page filters reach `asks`, `default: today`, where the forms of `ctx.records.list` are shown.
+
+## 2027-01-02 — a route that asks another server (faz-48/02c)
+
+**From the docs alone: a bicycle shop that reads and stores the price of its supplier.** Sonnet, 7 calls, no wrong attempt: both routes tried with given
+answers, an unknown article and a late supplier. Its types were not compiled and no real server was asked. Mended in the docs after it: two routes may share
+one `ask`, and the type of what is thrown.
