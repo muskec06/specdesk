@@ -12,9 +12,20 @@ export function routeGate(model: SpecModel): (req: FastifyRequest) => void {
   const at = `${API_PREFIX}${ROUTE_PREFIX}/`;
   const routes = new Map(model.app.routes?.map((r) => [`${at}${r.name}`, r]));
   return (req) => {
-    const r = routes.get(req.routeOptions.url ?? '');
-    if (!r) return;
+    const path = req.url.split('?')[0]!;
+    if (!path.startsWith(at)) return;
     const roles = req.ctx.roles ?? [];
+    const r = routes.get(path);
+    // `/:object/:id` would take it, and speak of an object nobody meant.
+    if (r?.method !== req.method.toLowerCase().replace('head', 'get')) {
+      const named = r?.roles.some((x) => roles.includes(x));
+      throw new ApiError(
+        path.slice(API_PREFIX.length, API_PREFIX.length + 100),
+        'AP003',
+        named ? `${r!.name} is asked with ${r!.method.toUpperCase()}` : 'the app has no such route',
+        'GET /api/v1/openapi.json has the routes you may call',
+      );
+    }
     if (!r.roles.some((x) => roles.includes(x)))
       throw new DataError(
         r.name,

@@ -54,9 +54,9 @@ It is asked at `/api/v1/_app/next_repairs?hall=north` with a session or an API k
 ## The rights
 
 `ctx.records` has the calls of a [hook](reference-hooks.md#hookrecords) with the rights of who asks: rows they may not see are not there, fields they
-may not read are missing, and what they may not write is refused, with closed records, steps and checks as in a form.
+may not read are missing, and what they may not write is refused, with closed records, steps and checks as in a form. That goes for `readonly` fields too, also as values of a step.
 
-Sometimes the answer needs more than the caller may see, such as the number of free rooms for someone who may not read the bookings. That is
+Sometimes the work needs more than the caller may do: a `readonly` field that the route sets, or the number of free rooms for someone who may not read the bookings. That is
 `ctx.fullAccess`: the same calls with full access. It has a name of its own so that it stands out when the code is read: what the function makes of
 it is then no longer guarded by the spec. Both stay within the organisation.
 

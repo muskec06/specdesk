@@ -247,6 +247,14 @@ describe('routes of the app', () => {
     expect(await ask('agent', 'POST', 'add', { floor: 1 })).toMatch(/^403 token AU012/);
   });
 
+  it('a wrong method or name is told as such', async () => {
+    expect(await ask('cem', 'GET', 'add?floor=1')).toBe(
+      '404 /_app/add AP003 add is asked with POST',
+    );
+    expect(await ask('cem', 'GET', 'secret2')).toMatch(/AP003 the app has no such route$/);
+    expect(await ask('ada', 'GET', 'add')).toMatch(/AP003 the app has no such route$/);
+  });
+
   it('a get writes nothing, whatever its function tries', async () => {
     expect(await ask('cem', 'GET', 'sly')).toBe('500 sly AP501 route sly failed');
     expect(log.join()).toContain(

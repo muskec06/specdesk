@@ -191,7 +191,7 @@ export function routesSummary(): string {
     `  takes, gives: fields {<name>: {type, label, description, required, max_length, pattern, format, min, max, gt, lt, precision, scale, options, to}}, in takes default too; types: ${ROUTE_TYPES.join('|')}; many: true: a list of gives (at most ${ROUTE_ROWS})`,
     "function in hooks/_routes.ts: export async function <name>(ctx: RouteContext<Objects>, takes: Routes['<name>']['takes']): Promise<Routes['<name>']['gives']>, types from ./_types.d.ts (specdesk types <dir>); what is not a route there has no export",
     '  takes: checked, a value that was not given is null, links are records the caller may read; gives: exactly the named fields, anything else is an error',
-    '  ctx: tenantId, userId, roles, now, today, addDays .. as in a hook; ctx.records has the rights of the caller, ctx.fullAccess all rights; calls: schema hooks',
+    '  ctx: tenantId, userId, roles, now, today, addDays .. as in a hook; ctx.records has the rights of the caller (so no readonly fields), ctx.fullAccess all rights; calls: schema hooks',
     "  ctx.fail(<field of takes> | null, 'XX001', message | {en, tr}); ctx.notify(to, title, {object, id}?)",
     'the platform does sign-in, roles, tenant, limits, the transaction, errors and the OpenAPI entry',
     'example: routes: {free_rooms: {method: get, roles: [clerk], takes: {day: {type: date, default: today}}, gives: {room: {type: link, to: room, required: true}, name: text}, many: true}}',
