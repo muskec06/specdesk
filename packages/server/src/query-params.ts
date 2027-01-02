@@ -24,8 +24,12 @@ const BY_FIELD = new Set([
   'GET /:object/_tree/:field',
   'GET /_reports/:object/:view',
 ]);
-/** An identity provider adds what it likes (RFC 6749, 4.1.2). */
-const BY_OTHERS = new Set(['GET /_auth/oidc/callback']);
+const BY_OTHERS = new Set([
+  // An identity provider adds what it likes (RFC 6749, 4.1.2).
+  'GET /_auth/oidc/callback',
+  // Handed on to the app of an unsaved spec, which asks the same of its own routes.
+  'GET /_studio/sandbox/:id/*',
+]);
 /** Routes of the studio are in no description: it is no API of the app. */
 const STUDIO: Record<string, Param[]> = {
   'GET /_studio/file': [{ name: 'path', in: 'query' }],
