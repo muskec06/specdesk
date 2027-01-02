@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-the-work (waits for the user: which work, who takes part, where it runs)
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02e-rates-in-percent (03a waits for the user: which project, who takes part, where it runs)
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-01-faz-47-ara.md](reports/2027-01-01-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -70,14 +70,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-quick-to-mend](steps/faz-47/02-quick-to-mend.md) | done | ec65cd5 |
 | [02b-lines-in-one-go](steps/faz-47/02b-lines-in-one-go.md) | done | 99b3c53 |
 | [02c-narrowed-picks](steps/faz-47/02c-narrowed-picks.md) | done | 82b5e5a |
-| [02d-decided-from-the-list](steps/faz-47/02d-decided-from-the-list.md) | pending | |
+| [02d-decided-from-the-list](steps/faz-47/02d-decided-from-the-list.md) | done | 1ee4ab3 |
 | [02e-rates-in-percent](steps/faz-47/02e-rates-in-percent.md) | pending | |
+| [02f-no-parameter-in-vain](steps/faz-47/02f-no-parameter-in-vain.md) | pending | |
 | [03a-the-work](steps/faz-47/03a-the-work.md) | waits for the user | |
 | [03b-moved-in](steps/faz-47/03b-moved-in.md) | pending | |
 | [04-the-month](steps/faz-47/04-the-month.md) | pending | |
 | [05-phase-47-close](steps/faz-47/05-phase-47-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02d-decided-from-the-list — done (1ee4ab3, d9ce82f)
+- What is there: `myApprovals` (core `data/work.ts`) gives `version` and `others`; UI `model/work.ts` (`facts`, `buttons`), `app/work.tsx` runs them; a row to type in for empty tables (`app/table-editor.tsx`); parts of a closed record whole and in order (`model/form-view.ts`).
+- For the next step: numbers are written by `model/format.ts` (`percentText` is there) and typed through `app/widgets.tsx`, `model/paste.ts`, the import of core.
+- Run: `npx vitest run packages/ui/src/app/work.test.tsx`
+- Decision: D-413 (only steps with `approvals` wait in My work).
+- Open: several approvals at once; rates read as 0.05 until 02e.
 
 ### 02c-narrowed-picks — done (82b5e5a)
 - What exists: `filter: "project={project}"` with `project` fetched: core record-links.ts (`withCopies`, `narrowedByCopy` in `checkLinks`), ui model/fetched.ts (`refValue`, `linkedValue`) and app/narrowed-picker.tsx; `VW025` (`unseenParts` in packages/spec/src/load.ts) warns of parts no form shows; sample data picks again when nothing fits
@@ -93,13 +101,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-411 (no key in the spec: the link already says it)
 - Measured in the pilot app: request with five lines 1 save, before 6; a missing quantity stands at its cell
 - Open: above 100 lines, with an own currency or without the right to change the record they stay a list; a copy of a record leaves its lines behind
-
-### 01b-side-by-side — done (8ded81b)
-- What exists: the list "What came out" in docs/steps/faz-47/01b-side-by-side.md; `adds` in packages/spec/src/load-fields.ts: the hint of `SD055` no longer suggests sums that give another figure.
-- For the next step: 02b starts at the related records of a form; the lines are those with `belongs: true`.
-- Run: `npx vitest run packages/spec/src/rollup.test.ts`
-- Decision: none; the two gaps met in every document became steps 02b and 02c, the rest wishes.
-- Open: the app of the comparison stays outside the repository; its last 3 figures were not tried with a hook.
 
 ## Tried and dropped
 - (none)

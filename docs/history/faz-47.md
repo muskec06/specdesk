@@ -33,3 +33,10 @@
 - Run: `node scripts/release-notes.mjs 0.3.1 https://github.com/muskec06/specdesk --dated`
 - Decision: D-410.
 - Open: `publish` with the new actions runs for the first time with that tag; when it fails, mend it on main and run the job again or release 0.3.2.
+
+### 01b-side-by-side — done (8ded81b)
+- What exists: the list "What came out" in docs/steps/faz-47/01b-side-by-side.md; `adds` in packages/spec/src/load-fields.ts: the hint of `SD055` no longer suggests sums that give another figure.
+- For the next step: 02b starts at the related records of a form; the lines are those with `belongs: true`.
+- Run: `npx vitest run packages/spec/src/rollup.test.ts`
+- Decision: none; the two gaps met in every document became steps 02b and 02c, the rest wishes.
+- Open: the app of the comparison stays outside the repository; its last 3 figures were not tried with a hook.
