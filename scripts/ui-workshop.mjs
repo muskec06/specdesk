@@ -187,6 +187,40 @@ try {
   await page.locator('aside').waitFor();
   await look('heat-menu', 1280);
 
+  step('the plan of a hall: a machine opens its work, by keyboard (48/01c)');
+  await page.goto(`${base}/p/hall`);
+  const machine = (name) => page.getByRole('button', { name: new RegExp(`^${name}\\b`) });
+  await until('every machine', async () => (await page.locator('[data-machine]').count()) === 12);
+  const was = await machine('Lathe 2').innerText();
+  await until('values that move', async () => (await machine('Lathe 2').innerText()) !== was);
+  await look('hall', 1280);
+  await machine('Lathe 2').focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('region', { name: 'Lathe 2', exact: true });
+  await panel.getByLabel('What is wrong').fill('Chips in the way');
+  await page.keyboard.press('Enter');
+  const order = panel.getByRole('listitem').filter({ hasText: 'Chips in the way' });
+  await order.getByRole('button', { name: 'Start the repair' }).click();
+  await order.getByText('In repair').waitFor();
+  await look('hall-panel', 1280);
+  await look('hall-panel-phone', 390);
+  await panel.getByRole('heading', { name: 'Lathe 2' }).focus();
+  await page.keyboard.press('Escape');
+  await panel.waitFor({ state: 'detached' });
+  must(
+    await machine('Lathe 2').evaluate((x) => x === globalThis.document.activeElement),
+    'the focus is lost when the panel closes',
+  );
+  await look('hall-phone', 390);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(300);
+  const whole = await page
+    .locator('[data-component="hall_plan"] [data-machine]')
+    .evaluateAll((all) => all.every((x) => x.getBoundingClientRect().bottom <= 1080));
+  must(whole, 'the halls do not fit on a wall');
+  await page.screenshot({ path: `${out}/hall-wall.png` });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   step('without the stream it asks');
   await context.route('**/_live*', (x) => x.abort());
   await page.goto(`${base}/p/home`);

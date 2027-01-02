@@ -7,6 +7,9 @@ history, only the newest value (docs/site/signals.md). The page shows them in a 
 `/p/heat` is a page that is code, for a screen on the wall: `components/heat_lines` draws a growing line for every machine with uPlot, a
 library of the app's own (package.json).
 
+`/p/hall` is such a page inside the menu: `components/hall_plan` draws each hall from above with its machines where they stand
+(`place_x`, `place_y` of the machine, in metres). A machine opens a panel with its values, its open faults and their next step.
+
 The chief is told when a machine stays above its own highest temperature for a minute, or stopped for five, once, and when it
 is well again (`alerts` in app.yaml). On the page of a machine they can silence that for some hours, while it is repaired.
 

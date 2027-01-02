@@ -1,6 +1,13 @@
 menu:
-  - items: ["page:home", "page:heat", fault, machine]
+  - items: ["page:home", "page:hall", "page:heat", fault, machine]
 pages:
+  hall:
+    type: component
+    label: { en: Hall plan, tr: Salon planı }
+    icon: pin
+    filters:
+      hall: { on: { machine: hall, fault: hall }, label: { en: Hall, tr: Salon } }
+    component: { name: hall_plan }
   heat:
     type: component
     label: { en: Temperatures, tr: Sıcaklıklar }

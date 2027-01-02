@@ -3,6 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HOOK_EVENTS, resolvePackages, type SpecModel } from '@specdesk/spec';
+import { allowTsNames } from './ts-names.js';
 import type { HookFn, Hooks } from './types.js';
 
 /**
@@ -16,6 +17,7 @@ export async function loadHooks(
   model: SpecModel,
   opts: { fresh?: boolean } = {},
 ): Promise<Hooks> {
+  allowTsNames();
   const hooks: Hooks = new Map();
   const modules = new Map<string, Record<string, unknown>>();
   const dirs = new Map(

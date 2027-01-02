@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { loadHooks } from './load.js';
+export { allowTsNames } from './ts-names.js';
 export {
   HookError,
   HookFailure,

@@ -22,6 +22,8 @@
 - A page may be drawn by code alone: `type: component` in `views/_app.yaml`, over the whole page or with `window: true` over the whole window
   for a screen on a wall. Libraries of the app's own come with the page and not with the start; `useLook` gives the colors of the app to what
   draws by itself; `specdesk scaffold component <app> <name> --page` writes one. See [a page that is code](docs/site/components.md#a-page-that-is-code).
+- `drawView` of `@specdesk/ui/testing` takes `signals`, the live values a view is tested with.
+- **Fixed:** code of an app that names a TypeScript file `./x.js` (as the docs do) was not found by `render`, hooks and jobs.
 - `specdesk serve` takes a changed file of `components/` without a restart. After a reconnect open pages look for a new version at once.
 - Components of an app read and change records: `useRecords`, `useRecord`, `useActions` and the ready buttons `<Steps>`, with the rights of the person, the
   questions and the words of the form. What a component changes it names in `writes`; `specdesk check` tells what is missing (`CM005`). `drawView`

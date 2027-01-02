@@ -3,12 +3,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { SpecModel } from '@specdesk/spec';
+import { allowTsNames } from '../hooks/ts-names.js';
 import type { JobFn, Jobs } from './runner.js';
 
 /** Imports hooks/_jobs.ts and hooks/_shared.ts and resolves each job's hook (D-078). */
 export async function loadJobs(appDir: string, model: SpecModel): Promise<Jobs> {
   const jobs: Jobs = new Map();
   if (!model.app.jobs?.length) return jobs;
+  allowTsNames();
   const mod = async (stem: string) => {
     const file = join(appDir, 'hooks', `${stem}.ts`);
     return existsSync(file)

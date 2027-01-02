@@ -2,6 +2,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { allowTsNames } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 import { clearComponents, registerComponent, type ComponentModule } from '@specdesk/ui/node';
 
@@ -15,6 +16,7 @@ export async function loadComponents(
   opts: { fresh?: boolean } = {},
 ): Promise<void> {
   clearComponents();
+  allowTsNames();
   for (const c of model.components ?? []) {
     const file = join(dir, 'components', `${c.name}.ts`);
     if (!existsSync(file)) continue;

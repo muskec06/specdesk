@@ -101,6 +101,8 @@ A page uses it like any block:
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
 - A view that throws does not take its screen down: its text form stands there, for a field that
   is being edited the plain field.
+- Components may share code: `import { machines } from './machine_wall.js'` takes what another `.ts` exports. Name it `.js`, as in
+  the view, or `.ts`.
 - `react`, `react-dom` and `@specdesk/ui` come from the served UI, so the view shares its
   React; other imports are bundled with the view.
 - `@specdesk/ui` gives the models of lists, forms and pages, the components and the formats as
@@ -132,6 +134,10 @@ pages:
 - The view gets the whole page without a card or padding. Its box has a height: `className="h-full"` fills it, and what is taller scrolls.
 - With `window: true` a small button in the corner brings the menu back, and with it the filters; the address keeps them, so
   `/p/heat?hall=south` is the screen of one hall. The browser's own full screen is F11.
+- A plan, a map of a site or a line of stations is such a page: `components/hall_plan.tsx` of `examples/workshop` stands machines at
+  the metres two fields of the record say, fits the halls to a desk, a wall or a phone, and opens a panel with the open work of a machine.
+- What you draw as a picture needs controls too: make what can be chosen a `<button>` with its name and state in words (the text in it, or an `aria-label` that begins with it), move the
+  focus into a panel that opens and back to the button when it closes.
 - A view that breaks, or whose code does not come, leaves its text form and the menu.
 - The code comes when the page is opened, with the libraries it imports; the start of the app does not grow. This holds for a component that
   is used as a page only.
@@ -248,6 +254,7 @@ const drawn = await drawView({
   roles: ['fitter'],
   records: { fault: [{ id: 'f1', record_name: 'F-1', version: 1, title: 'Belt slips', status: 'reported' }] },
 });
+// signals: { temperature: { m1: 61.5 } } gives a signal its values, by the id of the record or the key.
 // drawn.element is in the page; drawn.source.writes lists what was saved.
 drawn.close();
 ```

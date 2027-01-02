@@ -16,7 +16,7 @@ import { ErrorState } from '../components/feedback.js';
 import { registerComponent, type ComponentModule } from '../model/components.js';
 import { loadDashboard } from '../model/dashboard.js';
 import type { ComponentBlockModel } from '../model/dashboard-models.js';
-import type { DocLike } from '../model/source.js';
+import type { DocLike, SignalValue } from '../model/source.js';
 import { fakeSource, type FakeSource } from './fake-source.js';
 
 export interface DrawOptions<P> {
@@ -32,6 +32,8 @@ export interface DrawOptions<P> {
   lang?: 'en' | 'tr';
   /** By object; each with `id`, `record_name` and `version`. */
   records?: Record<string, DocLike[]>;
+  /** What each signal says now: `{ temperature: { m1: 61.5 } }`, by the id of the record or the key. */
+  signals?: Record<string, Record<string, SignalValue['value']>>;
 }
 
 export interface Drawn {
@@ -74,6 +76,20 @@ export async function drawView<P = Record<string, unknown>>(o: DrawOptions<P>): 
     signedIn: true,
     records: structuredClone(o.records ?? {}),
   });
+  if (o.signals)
+    source.signals = (watch) =>
+      Promise.resolve(
+        watch.flatMap(({ signal, key }) => {
+          const readers = model.app.signals?.find((s) => s.name === signal)?.read ?? [];
+          if (!readers.some((r) => o.roles.includes(r))) return [];
+          return Object.entries(o.signals?.[signal] ?? {})
+            .filter(([k]) => key === undefined || k === key)
+            .map(([k, value]) => {
+              const at = new Date().toISOString();
+              return { signal, key: k, value, at, age: 0, stale: false };
+            });
+        }),
+      );
   const me = await source.me();
   const nothing = () => undefined;
   const state: AppState = {
