@@ -19,10 +19,12 @@ import {
   type SpecModel,
   farField,
   isDatePart,
+  isPercent,
+  percentPlaces,
 } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import { formatValue, measured, percentText } from './format.js';
+import { formatValue, measured, percentText, rounded } from './format.js';
 import { crossColumns, partLabel } from './cross.js';
 import { heatOf, sideLabel } from './heat.js';
 import { dayRange, groupFilter } from './periods.js';
@@ -262,7 +264,7 @@ export async function loadReportView(
   const numberText = (i: number, x: number | null): string => {
     if (x === null) return '';
     const f = measures[i]!.field;
-    return valueText(i, f === COUNT_FIELD || f === CHANGE_FIELD ? x : x.toFixed(f.scale ?? 2));
+    return valueText(i, f === COUNT_FIELD || f === CHANGE_FIELD ? x : rounded(f, x));
   };
   const fns = shown.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
   /** Measures as values together, over groups with the date among them or not. */
@@ -346,7 +348,9 @@ export async function loadReportView(
             ? { scale: 0 }
             : m.field.type === 'int'
               ? {}
-              : { scale: m.field.scale ?? 2 }),
+              : isPercent(m.field)
+                ? { scale: percentPlaces(m.field), rate: true as const }
+                : { scale: m.field.scale ?? 2 }),
         ...(m.field === SHARE_FIELD || m.field === CHANGE_FIELD ? { share: true as const } : {}),
       })),
     ],

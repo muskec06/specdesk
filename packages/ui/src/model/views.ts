@@ -88,6 +88,8 @@ export interface Column {
   /** Of a report: decimals of a measure, a percentage, a date grouped by week, month, ... */
   scale?: number;
   share?: true;
+  /** Its values are fractions, read in percent (D-414). */
+  rate?: true;
   period?: true;
   /** Its numbers have a bar (D-298); columns of the same one share its length. */
   bar?: number;

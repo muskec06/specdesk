@@ -4,9 +4,10 @@
  * View models and text output keep `CODE message` for tests and agents; screens say it with
  * these. A code nobody here knows is a hook's own: its message stays as it was written.
  */
-import type { Field, I18nText, ObjectDef } from '@specdesk/spec';
+import { isPercent, type Field, type I18nText, type ObjectDef } from '@specdesk/spec/browser';
 import { label, LOCALES, t, type Lang, type MessageKey } from '../i18n.js';
 import { parseFilters } from './filters.js';
+import { formatValue } from './format.js';
 import { roleLabel, type RoleNames } from './role-label.js';
 import { NOT_KEPT, SourceError, type ApiIssue } from './source.js';
 
@@ -91,15 +92,22 @@ function conditions(filter: string, def: ObjectDef | undefined, at: At): string 
     if (!f || op === undefined || /[{}]|^@/.test(c.value)) return undefined;
     if (c.value === 'true' && c.op === 'eq') return label(f.label, at.lang);
     const value = (c.op === 'in' ? c.value.split(',') : [c.value])
-      .map((v) => optionName(f, v, at))
+      .map((v) => (isPercent(f) ? formatValue(f, v, { lang: at.lang }) : optionName(f, v, at)))
       .join(' / ');
     return [label(f.label, at.lang), op, value].filter(Boolean).join(' ');
   });
   return words.every((w) => w !== undefined) ? words.join(', ') : undefined;
 }
 
+const lastField = (at: At): Field | undefined => placeOf(at).fields.at(-1);
 const bound = (key: 'min' | 'above' | 'max' | 'below'): Rule[] => [
-  [/(-?[\d.]+)$/, say(`error.${key}`, 'n')],
+  [
+    /(-?[\d.]+)$/,
+    ([n = ''], at) =>
+      t(`error.${key}`, at.lang, {
+        n: isPercent(lastField(at)) ? formatValue(lastField(at)!, n, { lang: at.lang }) : n,
+      }),
+  ],
   [/^/, say('public.range')],
 ];
 const always = (key: MessageKey): Rule[] => [[/^/, say(key)]];
@@ -167,7 +175,13 @@ const RULES: Record<string, Rule[]> = {
   DV006: [noOption, ...words.format],
   DV007: words.format,
   DV008: [
-    [/allows (\d+) decimal/, say('say.places', 'n')],
+    [
+      /allows (\d+) decimal/,
+      ([n = '0'], at) =>
+        t('say.places', at.lang, {
+          n: isPercent(lastField(at)) ? Math.max(0, Number(n) - 2) : n,
+        }),
+    ],
     [/allows (\d+) digits/, say('say.digits', 'n')],
     ...words.format,
   ],

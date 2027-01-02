@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Cells copied from a sheet, read for the columns of a table (faz-47/02b). */
-import type { Field } from '@specdesk/spec/browser';
+import { fromPercent, isPercent, withoutSign, type Field } from '@specdesk/spec/browser';
 import type { Lang } from '../i18n.js';
 
 /** Rows and cells of a copied range; undefined for a text that belongs in one cell. */
@@ -89,8 +89,13 @@ export function readCell(f: Field, raw: string, lang: Lang): unknown {
   switch (f.type) {
     case 'int':
     case 'decimal':
-    case 'money':
-      return readNumber(text, lang);
+    case 'money': {
+      if (!isPercent(f)) return readNumber(text, lang);
+      const signed = withoutSign(text);
+      const n = readNumber(signed ?? text, lang);
+      // `0.05` is the fraction as a sheet holds it; `5` is what people type here.
+      return signed === undefined && Math.abs(Number(n)) < 1 ? n : fromPercent(n);
+    }
     case 'date':
       return readDate(text, lang);
     case 'select':

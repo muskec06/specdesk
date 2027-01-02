@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Filters in words: on the chips above a list and on paper. */
-import { nearOrFar, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec/browser';
+import {
+  isPercent,
+  nearOrFar,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { partLabel } from './cross.js';
 import { dynamicText, type Filter } from './filters.js';
@@ -36,7 +42,9 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = '
         ? formatValue(field, v, { lang, timeZone })
         : field?.type === 'datetime' && DAY.test(v)
           ? formatValue({ ...field, type: 'date' }, v, { lang })
-          : dynamicText(v, lang),
+          : isPercent(field) && Number.isFinite(Number(v))
+            ? formatValue(field!, v, { lang })
+            : dynamicText(v, lang),
     )
     .join(', ');
 }

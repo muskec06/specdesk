@@ -9,6 +9,10 @@ import {
   type ObjectDef,
   type SpecModel,
   currencyOf,
+  fromPercent,
+  isPercent,
+  toPercent,
+  withoutSign,
 } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { faultOf } from '../db/faults.js';
@@ -49,6 +53,8 @@ export interface CsvRow {
   cells: string[];
   /** Columns whose cell is a number in an Excel file: its dot is the decimal point. */
   numbers?: Set<number>;
+  /** Numbers that Excel shows in percent. */
+  percents?: Set<number>;
 }
 
 /** What separates the cells: the most frequent of , ; and tab in the header row. */
@@ -441,7 +447,12 @@ export async function importRows(
       f !== undefined &&
       f !== 'record_name' &&
       (f.type === 'money' || f.type === 'decimal') &&
-      commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
+      commaNumbers(
+        data.map((r) => {
+          const text = r.numbers?.has(c) ? '' : (r.cells[c] ?? '');
+          return isPercent(f) ? (withoutSign(text) ?? text) : text;
+        }),
+      ),
   );
   // A file the export wrote has a dot before decimals only.
   const ours = [...Object.values(RECORD_HEADING), 'record_name'].includes(
@@ -529,6 +540,7 @@ export async function importRows(
             dots: dots[c]!,
             group: groups[c],
             number: row.numbers?.has(c) ?? false,
+            fraction: ours || (row.percents?.has(c) ?? false),
             order: orders[c],
             exact: opts.exact ?? false,
             zone: def.timezone,
@@ -753,6 +765,8 @@ async function convert(
     group: string | undefined;
     /** The cell is a number, not the text of one. */
     number: boolean;
+    /** A rate that can only be a fraction: Excel shows it in percent, or the export wrote it. */
+    fraction: boolean;
     /** How the column writes days with slashes. */
     order: SlashOrder | undefined;
     /** From an Excel file. */
@@ -792,7 +806,8 @@ async function convert(
     }
     case 'decimal':
     case 'money': {
-      const s = v.trim().replace(/\s/g, '');
+      const percent = isPercent(f) ? withoutSign(v) : undefined;
+      const s = (percent ?? v).trim().replace(/\s/g, '');
       const n = how.comma ? s.replace(/\./g, '').replace(',', '.') : s;
       // 1.250 is 1250 for many people: with fewer places than that, nobody writes 1.25 so.
       const places =
@@ -807,8 +822,13 @@ async function convert(
           'IM003',
           `'${v}' may be ${n.replace('.', '')} or ${Number(n)}`,
         );
+      // 20 in a column of rates is 20% for most people, and 2000% for the one who wrote 0.2 above.
+      if (isPercent(f) && percent === undefined && !how.fraction && Math.abs(Number(n)) >= 1)
+        return new DataError(f.name, 'IM003', `'${v}' may be ${n}% or ${toPercent(n)}%`);
       return /^-?\d+(\.\d+)?$/.test(n)
-        ? n
+        ? percent === undefined
+          ? n
+          : fromPercent(n)
         : bad(/\d/.test(v) ? 'a number with a dot for decimals' : 'a number');
     }
     case 'select':

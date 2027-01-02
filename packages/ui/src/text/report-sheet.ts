@@ -13,7 +13,7 @@ export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
     if (i < vm.groups) return { label: c.label, type: day(i) ? 'date' : 'text' };
     return {
       label: c.label,
-      type: c.share ? 'percent' : 'number',
+      type: c.share ? 'percent' : c.rate ? 'rate' : 'number',
       ...(c.scale === undefined ? {} : { scale: c.scale }),
       ...(vm.rows.some((r) => r.marks?.[i - vm.groups]?.tone) ? { marks: true as const } : {}),
       ...(c.bar === undefined ? {} : { bar: c.bar }),

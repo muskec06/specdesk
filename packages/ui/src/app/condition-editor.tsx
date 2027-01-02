@@ -2,7 +2,7 @@
 /** A filter or condition as lines of field, comparison and value (faz-19/03c). */
 import { HEAD, RowButton } from './studio-parts.js';
 import { clockText, clockValue } from '../model/clock.js';
-import { START_UNITS } from '@specdesk/spec/browser';
+import { START_UNITS, fromPercent, toPercent } from '@specdesk/spec/browser';
 import { useZone } from './zone.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
@@ -453,8 +453,9 @@ function Fixed({
     f?.type === 'datetime' && !whole && op !== 'in' && !Number.isNaN(Date.parse(value || '2000'));
   const day = (f?.type === 'date' || whole) && op !== 'in' && /^(\d{4}-\d{2}-\d{2})?$/.test(value);
   const number = ['int', 'decimal', 'money'].includes(f?.type ?? '') && op !== 'in';
-  const shown = time && value ? clockText(value, zone) : value;
-  return (
+  const percent = number && f?.percent;
+  const shown = time && value ? clockText(value, zone) : percent ? toPercent(value) : value;
+  const input = (
     <Input
       type={time ? 'datetime-local' : day ? 'date' : number ? 'number' : 'text'}
       step={number ? 'any' : undefined}
@@ -462,9 +463,19 @@ function Fixed({
       defaultValue={shown}
       onBlur={(e) => {
         const v = e.target.value.trim();
-        if (v !== shown) onChange(time ? clockValue(v, zone) : v);
+        if (v !== shown) onChange(time ? clockValue(v, zone) : percent ? fromPercent(v) : v);
       }}
       className={time ? 'w-52' : 'w-40'}
     />
+  );
+  return percent ? (
+    <span className="flex items-center gap-1">
+      {input}
+      <span aria-hidden className="text-xs text-muted">
+        %
+      </span>
+    </span>
+  ) : (
+    input
   );
 }

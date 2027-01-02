@@ -11,6 +11,9 @@ import {
   type Field,
   type ObjectDef,
   type SpecModel,
+  isPercent,
+  percentPlaces,
+  toPercent,
 } from '@specdesk/spec';
 import { SHEET_ROWS_MAX, xlsxFile, type SheetCell, type SheetColumn } from '../xlsx/write.js';
 import { placesOfCurrency } from './cells.js';
@@ -364,6 +367,7 @@ export async function rowTexts(
     if (f.type === 'select') return option(v);
     if (f.type === 'multiselect' && Array.isArray(v)) return v.map(option).join(', ');
     if (f.type === 'money') return Number(v).toFixed(f.scale ?? 2);
+    if (isPercent(f)) return `${toPercent(String(v))}%`;
     if (f.type === 'datetime')
       return wallClock(new Date(v as string), def.timezone)
         .toISOString()
@@ -428,8 +432,9 @@ const PART = 2 * 1024 * 1024;
 
 const sheetColumn = (f: Field, label: string): SheetColumn => ({
   label,
-  type:
-    f.type === 'int' || f.type === 'decimal' || f.type === 'money'
+  type: isPercent(f)
+    ? 'rate'
+    : f.type === 'int' || f.type === 'decimal' || f.type === 'money'
       ? 'number'
       : f.type === 'date' || f.type === 'datetime' || f.type === 'bool'
         ? f.type
@@ -437,7 +442,7 @@ const sheetColumn = (f: Field, label: string): SheetColumn => ({
   ...(f.type === 'money'
     ? { scale: f.scale ?? 2 }
     : f.type === 'decimal' && f.scale !== undefined
-      ? { scale: f.scale }
+      ? { scale: isPercent(f) ? percentPlaces(f) : f.scale }
       : {}),
 });
 

@@ -101,6 +101,7 @@ export function schemaSummary(): string {
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created; where also over links, rows: tour.staff.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; copy: false = not in a copy; belongs: true = a part of that record, locked and deleted with it; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save and stays (a price), refetch: true = taken again with another link; with live: true nobody types it and it follows the source at once (a name): no hook',
     'count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook',
+    'format: percent (decimal): 0.05 in formulas, limits and API, 5% for people',
     'views (views/*.yaml) and workflow (state machine on a select): schema views|workflow; signals (live values, no table): schema signals',
     'hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks',
     QUERY_SYNTAX,

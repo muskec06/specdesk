@@ -957,7 +957,13 @@ function FieldLine({
                         <option value="">—</option>
                         {[
                           ...new Set([
-                            ...(k === 'to' ? targets : k === 'code' ? CODES : TEXT_FORMATS),
+                            ...(k === 'to'
+                              ? targets
+                              : k === 'code'
+                                ? CODES
+                                : row.type === 'decimal'
+                                  ? ['percent']
+                                  : TEXT_FORMATS),
                             row.settings[k] ?? '',
                           ]),
                         ]

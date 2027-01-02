@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The form that adds a filter to a list, loaded when somebody asks for it (faz-32/01). */
-import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { fromPercent, isPercent, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
@@ -65,7 +65,8 @@ export function AddFilter({
     // What the choice shows before anybody touched it.
     if (op === 'null' || def0?.type === 'bool') return value || 'true';
     if (def0?.type === 'datetime' && !wholeDay) return clockValue(value, zone);
-    return value.trim();
+    const typed = value.trim();
+    return isPercent(def0) ? fromPercent(typed) : typed;
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -130,6 +131,15 @@ export function AddFilter({
         onChange={(e) => setValue(e.target.value)}
       />
     );
+    if (isPercent(def0))
+      editor = (
+        <span className="flex items-center gap-1">
+          {editor}
+          <span aria-hidden className="text-xs text-muted">
+            %
+          </span>
+        </span>
+      );
   }
 
   return (

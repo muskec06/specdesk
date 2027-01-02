@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
   },
+  SD064: {
+    title: 'a rate does not read as it looks (warning)',
+    hint: 'format: percent is stored as the fraction: max: 1 is 100%, scale: 4 holds 12.55%',
+    explain:
+      'A decimal with `format: percent` is a fraction: 0.05 in formulas, limits, defaults and the API, and 5% for people, who also type 5. Its scale has two places more than the percent. This is a warning: the app still runs.\nExample: discount: { type: decimal, format: percent, max: 100 } -> discount: { type: decimal, format: percent, scale: 4, max: 1 }',
+  },
   SD063: {
     title: 'belongs does not fit',
     hint: 'one link of an object may say belongs: true, to an object that belongs to nothing itself',

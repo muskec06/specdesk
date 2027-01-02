@@ -5,6 +5,7 @@ import {
   readsOf,
   fillFilter,
   filterRefs,
+  isPercent,
   type Field,
   type ObjectDef,
   type Operation,
@@ -200,7 +201,7 @@ export function makeFiller(
       case 'decimal':
       case 'money': {
         const lo = f.min ?? 0;
-        const hi = f.max ?? 1000;
+        const hi = f.max ?? (isPercent(f) ? lo + 0.25 : 1000);
         const scale = f.type === 'money' ? 2 : Math.min(f.scale ?? 2, 3);
         return (lo + rand() * (hi - lo)).toFixed(scale);
       }

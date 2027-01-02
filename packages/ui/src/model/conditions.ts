@@ -39,6 +39,8 @@ export interface CondField {
   type: string;
   options?: { value: string; label: string }[];
   to?: string;
+  /** Typed in percent (D-414). */
+  percent?: true;
 }
 
 const NUMBERS = ['int', 'decimal', 'money'];
@@ -64,6 +66,7 @@ export function condFields(rows: FieldRow[], lang: Lang, system = true): CondFie
       type: r.type,
       ...(OPTIONS.includes(r.type) ? { options: r.optionItems.map(optionOf) } : {}),
       ...(r.settings['to'] ? { to: r.settings['to'] } : {}),
+      ...(r.settings['format'] === 'percent' ? { percent: true as const } : {}),
     }));
   if (!system) return own;
   const extra = ['created_at', 'created_by', 'updated_at', 'updated_by'].flatMap((n) => {

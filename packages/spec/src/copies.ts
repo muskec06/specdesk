@@ -122,7 +122,8 @@ export function checkLiveCopies(o: ParsedObject, byName: Map<string, ParsedObjec
       continue;
     }
     for (const k of NOT_WITH_LIVE)
-      if (d[k] !== undefined && d[k] !== false)
+      // `percent` says how it reads, not what fits.
+      if (d[k] !== undefined && d[k] !== false && d[k] !== 'percent')
         bad(k, `'${f.name}' always says what its source says`, `remove ${k}`);
     if (f.name === currency)
       bad('live', `'${f.name}' says what the amounts of the record are in`, 'leave live out');

@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { clockText, clockValue, zoneCity } from '../model/clock.js';
 import { useZone } from './zone.js';
-import { fillFilter, type Field } from '@specdesk/spec/browser';
+import {
+  fillFilter,
+  fromPercent,
+  isPercent,
+  toPercent,
+  withoutSign,
+  type Field,
+} from '@specdesk/spec/browser';
 import { useState } from 'react';
 import { cn } from '../cn.js';
 import { Checkbox, Input, NativeSelect, Textarea, type InputProps } from '../components/fields.js';
@@ -58,16 +65,20 @@ export const tidyNumber = (v: string, money: boolean): string =>
 function NumberInput({
   value,
   money,
+  percent,
   sign,
   onChange,
   ...rest
 }: Omit<InputProps, 'value' | 'onChange'> & {
   value: string;
   money: boolean;
+  /** The value is a fraction, and people type the percent. */
+  percent?: boolean;
   sign?: string | undefined;
   onChange: (v: string) => void;
 }) {
-  const [typed, setTyped] = useState<string>();
+  /** What was typed, and the value that made. */
+  const [typed, setTyped] = useState<{ text: string; value: string }>();
   const signId = `${rest.id}-sign`;
   const input = (
     <Input
@@ -77,11 +88,15 @@ function NumberInput({
         : {})}
       type="text"
       inputMode="decimal"
-      className={cn('text-right tabular-nums', sign && 'pl-11')}
-      value={typed === value ? value : tidyNumber(value, money)}
+      className={cn('text-right tabular-nums', sign && (percent ? 'pl-7' : 'pl-11'))}
+      value={
+        typed?.value === value ? typed.text : percent ? toPercent(value) : tidyNumber(value, money)
+      }
       onChange={(e) => {
-        setTyped(e.target.value);
-        onChange(e.target.value);
+        const text = e.target.value;
+        const next = percent ? fromPercent(withoutSign(text) ?? text) : text;
+        setTyped({ text, value: next });
+        onChange(next);
       }}
     />
   );
@@ -105,7 +120,7 @@ const INPUT_TYPE: Partial<Record<Field['type'], string>> = {
   date: 'date',
   datetime: 'datetime-local',
 };
-const FORMAT_TYPE = { email: 'email', phone: 'tel', url: 'url' } as const;
+const FORMAT_TYPE = { email: 'email', phone: 'tel', url: 'url', percent: 'text' } as const;
 
 export interface WidgetProps {
   /** Element id; the error, if any, is at `${id}-error`. */
@@ -224,7 +239,8 @@ export function Widget({
         <NumberInput
           {...common}
           money={f.type === 'money'}
-          sign={sign}
+          percent={isPercent(f)}
+          sign={isPercent(f) ? '%' : sign}
           value={toEditor(f.type, value)}
           onChange={onChange}
         />

@@ -240,7 +240,12 @@ export function checkValue(f: Field, v: unknown, target: string): [unknown, Fiel
         return bad('DV003', `'${f.name}' has ${[...v].length} characters, max ${f.max_length}`);
       }
       const tooLong = f.format === 'email' && v.length > EMAIL_CHARS;
-      if (f.format && v !== '' && (tooLong || !FORMATS[f.format].test(v))) {
+      if (
+        f.format &&
+        f.format !== 'percent' &&
+        v !== '' &&
+        (tooLong || !FORMATS[f.format].test(v))
+      ) {
         return bad('DV007', `'${f.name}' is not a valid ${f.format}`);
       }
       if (!fitsPattern(f, v)) return bad('DV030', patternText(f));

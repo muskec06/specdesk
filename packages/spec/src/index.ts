@@ -178,6 +178,7 @@ export { ICON_NAMES, type IconName } from './icons.js';
 export { optionTones, TONES, type OptionTone } from './tone.js';
 export { checkProps, PROP_TYPES, readComponents, type ComponentInfo } from './components.js';
 export { currencyOf, inAppCurrency, RATE_FIELDS } from './currency.js';
+export { fromPercent, isPercent, percentPlaces, toPercent, withoutSign } from './percent.js';
 export {
   REPEAT_EVERY,
   alongWith,

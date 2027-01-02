@@ -96,6 +96,7 @@ export * from './over-time.js';
 export * from './marks.js';
 export * from './watch.js';
 export { RATE_FIELDS, currencyOf, inAppCurrency } from './currency.js';
+export { fromPercent, isPercent, percentPlaces, toPercent, withoutSign } from './percent.js';
 export {
   checkExpr,
   decText,

@@ -121,6 +121,7 @@ const NAMES = {
     email: ['E-mail', 'E-posta'],
     phone: ['Phone', 'Telefon'],
     url: ['Web address', 'Web adresi'],
+    percent: ['Percent', 'Yüzde'],
   },
   theme: {
     gray: ['Gray', 'Gri'],
@@ -240,6 +241,7 @@ const NAMES = {
     email: ['E-mail', 'E-posta'],
     phone: ['Phone', 'Telefon'],
     url: ['Web address', 'Web adresi'],
+    percent: ['Percent', 'Yüzde'],
   },
   op: {
     read: ['See', 'Görme'],

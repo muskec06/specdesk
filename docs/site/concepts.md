@@ -340,6 +340,22 @@ belongs to the person of `--user` and is checked with their rights.
 values and table rows of a record. The record number, the workflow state and readonly, `unique` and
 file fields stay behind, and so does what says `copy: false`: a measured value, a note about one day; the form says which filled ones did.
 
+### Rates in percent
+
+```yaml
+# objects/contract.yaml
+retention: { type: decimal, scale: 4, format: percent, min: 0, max: 1 }
+kept: { type: money, computed: total * retention }
+```
+
+A rate is stored as the fraction, so formulas need no `/ 100`, and people see and type percent: `0.05` reads `5%` (`%5` in
+Turkish) and is typed as `5`. That holds for forms, rows, lists, reports, charts, prints, filters and Excel files. Limits,
+defaults, filters in the spec, hooks, the API and CSV files have the fraction; `specdesk check` warns of `max: 100` (`SD064`).
+`scale` counts the places of the fraction: `4` holds `12.55%`.
+
+An import takes `5%`, `%5`, `0.05` and a cell Excel shows in percent. A bare `5` may be 5% or 500% and is a problem of its line.
+Pasted into the rows of a form a bare `5` is 5%, as if typed, and `0.05` is the fraction; what came out is seen before the save.
+
 ### Parts of a record
 
 Rows of a `table` belong to their record. When they need more, such as a page of their own, comments, or rules

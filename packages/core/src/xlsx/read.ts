@@ -14,6 +14,8 @@ export interface SheetRow {
   cells: string[];
   /** Columns whose cell is a number (a date is not). */
   numbers: Set<number>;
+  /** Those of them that Excel shows in percent: 0.05 as 5%. */
+  percents?: Set<number>;
 }
 
 export interface SheetProblem {
@@ -138,10 +140,10 @@ const datelike = (id: number, code: string | undefined): boolean =>
       (id >= 50 && id <= 58)
     : /[dmyhs]/i.test(code.replace(/"[^"]*"|\\.|_.|\[[^\]]*\]/g, '').replace(/general/gi, ''));
 
-/** For each cell style: does it show dates. */
-function dateStyles(xml: string): boolean[] {
+/** For each cell style: does it show dates, or percent. */
+function cellStyles(xml: string): ('date' | 'percent' | undefined)[] {
   const codes = new Map<number, string>();
-  const out: boolean[] = [];
+  const out: ReturnType<typeof cellStyles> = [];
   let inCells = false;
   for (const t of tags(xml)) {
     if (t.name === 'numFmt' && t.open)
@@ -149,7 +151,9 @@ function dateStyles(xml: string): boolean[] {
     else if (t.name === 'cellXfs') inCells = t.open && !t.close;
     else if (t.name === 'xf' && t.open && inCells) {
       const id = Number(attr(t.attrs, 'numFmtId') ?? 0);
-      out.push(datelike(id, codes.get(id)));
+      const code = codes.get(id)?.replace(/"[^"]*"|\\./g, '');
+      const percent = code === undefined ? id === 9 || id === 10 : code.includes('%');
+      out.push(datelike(id, codes.get(id)) ? 'date' : percent ? 'percent' : undefined);
     }
   }
   return out;
@@ -222,7 +226,7 @@ export function readXlsx(
         ? undefined
         : zip.read(path.startsWith('/') ? path.slice(1) : `xl/${path.replace(/^\.\//, '')}`);
     if (sheet === undefined) throw new ZipError('the file has no sheet');
-    const dates = dateStyles(zip.read('xl/styles.xml') ?? '');
+    const styles = cellStyles(zip.read('xl/styles.xml') ?? '');
     let shared: string[] | undefined;
     const sharedText = (i: number) =>
       (shared ??= sharedStrings(zip.read('xl/sharedStrings.xml') ?? ''))[i] ?? '';
@@ -231,6 +235,7 @@ export function readXlsx(
     let line = 0;
     let cells: string[] = [];
     let numbers = new Set<number>();
+    let percents = new Set<number>();
     let col = -1;
     let type = 'n';
     let style = 0;
@@ -244,6 +249,7 @@ export function readXlsx(
           line = Number(attr(t.attrs, 'r') ?? line + 1);
           cells = [];
           numbers = new Set();
+          percents = new Set();
           col = -1;
         }
         if (t.close && cells.some((c) => c.trim() !== '')) {
@@ -252,6 +258,7 @@ export function readXlsx(
             line,
             cells: Array.from(cells, (c: string | undefined) => c ?? ''),
             numbers,
+            ...(percents.size ? { percents } : {}),
           });
         }
       } else if (t.name === 'c') {
@@ -264,7 +271,8 @@ export function readXlsx(
         }
         if (t.close && value !== '') {
           if (col < 0 || col >= maxColumns) throw new ZipError(`more than ${maxColumns} columns`);
-          if (type === 'n' && !dates[style]) numbers.add(col);
+          if (type === 'n' && styles[style] !== 'date') numbers.add(col);
+          if (type === 'n' && styles[style] === 'percent') percents.add(col);
           if (type === 'e') problem(`holds the error ${plain(value)}`);
           cells[col] =
             type === 's'
@@ -274,7 +282,7 @@ export function readXlsx(
                   ? 'true'
                   : 'false'
                 : type === 'n'
-                  ? dates[style]
+                  ? styles[style] === 'date'
                     ? dateText(value, from1904)
                     : numberText(value)
                   : type === 'd'

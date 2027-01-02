@@ -4,6 +4,8 @@ import {
   formatSize,
   inAppCurrency,
   isFileRef,
+  isPercent,
+  percentPlaces,
   type DateUnit,
   type Field,
   type ObjectDef,
@@ -55,6 +57,10 @@ export function measured(field: Field, o: FormatOptions): { field: Field; note?:
     : { field };
 }
 
+/** A worked out number of a field, without more places than it has. */
+export const rounded = (field: Field, v: number): string =>
+  v.toFixed(field.scale ?? (isPercent(field) ? 4 : 2));
+
 /** `66.7` → `66.7%`, in Turkish `%66,7`. */
 export const percentText = (value: number | string, lang: Lang): string =>
   nf(lang, { style: 'percent', maximumFractionDigits: 1 })
@@ -103,6 +109,11 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: obje
     case 'int':
       return number(value, as, { maximumFractionDigits: 0 });
     case 'decimal':
+      if (isPercent(field))
+        return number(value, as, {
+          style: 'percent',
+          maximumFractionDigits: percentPlaces(field),
+        });
       return number(value, as, { maximumFractionDigits: field.scale ?? 6 });
     case 'money':
       return amount(value, as, currencyOf(field, record, o.currency));

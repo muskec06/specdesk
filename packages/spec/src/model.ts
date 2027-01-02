@@ -57,7 +57,8 @@ export interface Field {
   /** What the whole text looks like (D-306), with the words that refuse another. */
   pattern?: string;
   pattern_message?: I18nText;
-  format?: 'email' | 'phone' | 'url';
+  /** `percent` is of decimals: 0.05 reads 5% (D-414). */
+  format?: 'email' | 'phone' | 'url' | 'percent';
   /** Drawn under the value on forms and prints (D-312). */
   code?: CodeKind;
   min?: number;

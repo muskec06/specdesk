@@ -51,6 +51,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD061 | code cannot be used | sku: { type: text, code: qr } |
 | SD062 | default cannot be worked out here | due: { type: date, default: = lent_on + 14 } |
 | SD063 | belongs does not fit | one link of an object may say belongs: true, to an object that belongs to nothing itself |
+| SD064 | a rate does not read as it looks (warning) | format: percent is stored as the fraction: max: 1 is 100%, scale: 4 holds 12.55% |
 
 ## EX — Expressions
 

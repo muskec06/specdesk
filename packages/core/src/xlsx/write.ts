@@ -6,8 +6,8 @@ import { zipFile } from './zip.js';
 /** What a column holds; numbers with a fixed count of decimals when `scale` is given. */
 export interface SheetColumn {
   label: string;
-  /** `percent`: 12.5 is shown as 12.5%. */
-  type: 'text' | 'number' | 'date' | 'datetime' | 'bool' | 'percent';
+  /** `percent`: 12.5 is shown as 12.5%; `rate`: 0.125 is. */
+  type: 'text' | 'number' | 'date' | 'datetime' | 'bool' | 'percent' | 'rate';
   scale?: number;
   /** Some values have a mark (D-298). */
   marks?: true;
@@ -101,7 +101,7 @@ function cell(at: string, style: number, c: SheetColumn, v: SheetValue): string 
   if (c.type === 'bool' && typeof v === 'boolean') return `<c r="${at}"${s} t="b"><v>${+v}</v></c>`;
   if (c.type === 'percent' && typeof v === 'number')
     return `<c r="${at}"${s}><v>${Number((v / 100).toPrecision(12))}</v></c>`;
-  if (c.type === 'number') {
+  if (c.type === 'number' || c.type === 'rate') {
     const n = exact(String(v));
     if (n !== undefined) return `<c r="${at}"${s}><v>${n}</v></c>`;
   }
@@ -135,10 +135,11 @@ function styles(columns: readonly SheetColumn[]): string {
     // The two dates Excel shows in the order of the reader's country.
     if (c.type === 'date') return 14;
     if (c.type === 'datetime') return 22;
-    if (c.type !== 'number' && c.type !== 'percent') return 0;
+    const part = c.type === 'percent' || c.type === 'rate';
+    if (c.type !== 'number' && !part) return 0;
     if (c.type === 'number' && c.scale === undefined && !sign) return 0;
     const zeros = c.scale ? `.${'0'.repeat(c.scale)}` : '';
-    const f = `${sign && `"${sign} "`}${c.type === 'percent' ? `0${zeros}%` : c.scale === undefined ? 'General' : `#,##0${zeros}`}`;
+    const f = `${sign && `"${sign} "`}${part ? `0${c.type === 'rate' && c.scale === undefined ? '.####' : zeros}%` : c.scale === undefined ? 'General' : `#,##0${zeros}`}`;
     if (!formats.includes(f)) formats.push(f);
     return 164 + formats.indexOf(f);
   };

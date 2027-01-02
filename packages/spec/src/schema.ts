@@ -173,6 +173,8 @@ export const FIELD_SCHEMAS = {
     ...numRange,
     precision: z.number().int().min(1).max(38).optional(),
     scale: z.number().int().min(0).max(38).optional(),
+    /** Stored as the fraction (0.05), read and typed in percent (5%); D-414. */
+    format: z.literal('percent').optional(),
     ...over,
     sample: sampleNumber,
   }),

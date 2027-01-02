@@ -13,6 +13,9 @@
   steps with `approvals`; give a step that one person approves `approvals: 1`. `GET /_work` has `version` and `others` for it.
 - A table without rows starts with one to type in; left empty it is not saved.
 - **Fixed:** the parts of a closed record stood newest first and only five of them; now all up to 100, in the order they were typed.
+- `format: percent` on a `decimal`: stored as the fraction (`0.05`), read and typed in percent (`5%`), with no change to formulas. Excel files show
+  percent, an import takes `5%` and `0.05`, and `specdesk check` warns of limits written as the percent (`SD064`). See
+  [rates in percent](docs/site/concepts.md#rates-in-percent).
 - In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
 
 ## 0.3.1 — 2027-01-01

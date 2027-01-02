@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The API of the objects of the spec: their schemas and paths. */
 import { EXPORT_FORMATS, FILTER_OPS, LIST_LIMIT, queryableFields } from '@specdesk/core';
-import { type Field, type ObjectDef, PRINT_MAX, QUERY_SYNTAX, searchFields } from '@specdesk/spec';
+import {
+  isPercent,
+  type Field,
+  type ObjectDef,
+  PRINT_MAX,
+  QUERY_SYNTAX,
+  searchFields,
+} from '@specdesk/spec';
 import { XLSX_TYPE } from './constants.js';
 import {
   assignmentPaths,
@@ -58,6 +65,7 @@ function valueSchema(f: Field, input: boolean): Json {
       if (input) s['type'] = ['string', 'number'];
       else s['type'] = 'string';
       s['pattern'] = DECIMAL_PATTERN;
+      if (isPercent(f)) s['description'] = 'a fraction: 0.05 is 5%';
       if (f.min !== undefined) s['x-minimum'] = f.min;
       if (f.max !== undefined) s['x-maximum'] = f.max;
       if (f.gt !== undefined) s['x-exclusiveMinimum'] = f.gt;

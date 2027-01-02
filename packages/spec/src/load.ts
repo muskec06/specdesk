@@ -38,6 +38,7 @@ import {
   type ParsedObject,
 } from './load-fields.js';
 import type { Permission, SpecModel } from './model.js';
+import { percentWarnings } from './percent.js';
 import { checkPersonalCopies } from './personal.js';
 import { checkForms } from './public-forms.js';
 import {
@@ -325,6 +326,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
           languages,
         )
       : []),
+    ...percentWarnings(objects),
     ...checkPersonalCopies(
       model.objects,
       (name) => objects.find((o) => o.def.object === name)?.src,

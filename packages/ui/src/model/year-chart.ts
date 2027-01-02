@@ -21,7 +21,7 @@ import {
   type ChartModel,
   type ChartPoint,
 } from './dashboard-models.js';
-import { formatValue, measured } from './format.js';
+import { formatValue, measured, rounded } from './format.js';
 import { measureText } from './measure-label.js';
 import type { Period } from './page-filters.js';
 import { dayRange } from './periods.js';
@@ -85,9 +85,7 @@ export async function yearChart(
   const values = line(now, (d) => d);
   const before = line(past, yearBefore);
   const text = (v: number | null) =>
-    v === null
-      ? '—'
-      : formatValue(field, field.type === 'int' ? v : v.toFixed(field.scale ?? 2), fmt) || '0';
+    v === null ? '—' : formatValue(field, field.type === 'int' ? v : rounded(field, v), fmt) || '0';
   const first = s.from.getUTCFullYear();
   const oneYear = first === addPeriods(s.to, 'day', -1).getUTCFullYear();
   const points = all.flatMap((d, i): ChartPoint[] => {

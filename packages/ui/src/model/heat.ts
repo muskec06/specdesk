@@ -12,7 +12,7 @@ import { label, type Lang } from '../i18n.js';
 import { t } from '../i18n-more.js';
 import { crossColumns, groupName, partLabel } from './cross.js';
 import { COUNT_FIELD, measureOf, cell, type ChartModel } from './dashboard-models.js';
-import { formatValue, measured } from './format.js';
+import { formatValue, measured, rounded } from './format.js';
 import { measureText } from './measure-label.js';
 import { groupFilter } from './periods.js';
 import type { DataSource } from './source.js';
@@ -186,8 +186,7 @@ export async function heatChart(
             .filter(Boolean)
             .join('&')}`,
         adds: m.fn === 'count' || m.fn === 'sum',
-        text: (v) =>
-          formatValue(field, field.type === 'int' ? v : v.toFixed(field.scale ?? 2), fmt) || '0',
+        text: (v) => formatValue(field, field.type === 'int' ? v : rounded(field, v), fmt) || '0',
       },
     ),
   };

@@ -26,7 +26,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   text: ['max_length', 'format', 'pattern', 'pattern_message', 'code', 'sample'],
   longtext: ['sample'],
   int: ['count', ...ROLLUP, 'min', 'max', 'gt', 'lt', 'sample'],
-  decimal: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
+  decimal: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'precision', 'scale', 'format', 'sample'],
   money: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'currency', 'sample'],
   select: ['options'],
   multiselect: ['options'],
@@ -466,6 +466,8 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
   const ops: PatchOp[] = [];
   if (edit.type !== undefined && edit.type !== row.type) {
     ops.push({ at: at('type'), set: edit.type });
+    // `percent` is of decimals, the other formats are of texts.
+    if (row.settings['format']) ops.push({ at: at('format'), remove: true });
     // One option or a list of them: a default is written as its type wants it.
     if (row.default && (edit.type === 'multiselect' || row.type === 'multiselect'))
       ops.push({
