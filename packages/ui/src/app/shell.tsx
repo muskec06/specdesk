@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { cn } from '../cn.js';
@@ -16,6 +16,7 @@ import { Bell } from './bell.js';
 import { OfflineBanner, useDrafts } from './offline.js';
 import { CommandPalette } from './palette.js';
 import { reloadToUpdate, useUpdateReady } from './updates.js';
+import { fullPage, WindowPageContext } from './window-page.js';
 
 /** Demo mode banner (D-123): sample data, minutes to the next reset, refreshed each minute. */
 export function DemoBanner() {
@@ -162,6 +163,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const nextLang = langs[(langs.indexOf(lang) + 1) % langs.length]!;
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const path = useLocation().pathname;
+  const full = fullPage(model, path);
+  /** The address of the window page whose menu was asked for. */
+  const [left, setLeft] = useState<string>();
+  const alone = full === 'window' && left !== path;
+  const leave = useCallback(() => setLeft(path), [path]);
+  // Nobody stands at a screen on a wall to press a button (D-418).
+  const ready = useUpdateReady();
+  useEffect(() => {
+    if (alone && ready) void reloadToUpdate();
+  }, [alone, ready]);
+  const windowPage = useMemo(() => ({ alone, leave }), [alone, leave]);
 
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -235,8 +248,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const brand = <AppName name={label(model.app.label, lang)} tenant={me.tenant?.name} />;
 
   return (
-    <div className="flex min-h-screen bg-bg text-text">
-      <aside className="hidden w-56 shrink-0 border-r border-line bg-nav text-nav-text md:block">
+    <div className={cn('flex bg-bg text-text', full ? 'h-dvh' : 'min-h-screen')}>
+      <aside
+        className={cn(
+          'hidden w-56 shrink-0 border-r border-line bg-nav text-nav-text',
+          !alone && 'md:block',
+        )}
+      >
         <div className="sticky top-0 flex h-screen flex-col">
           {brand}
           <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
@@ -275,7 +293,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <DemoBanner />
         <OfflineBanner />
         <UpdateNotice />
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-6">
+        <header
+          className={cn(
+            'flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-6',
+            alone && 'hidden',
+          )}
+        >
           <Button
             variant="ghost"
             size="sm"
@@ -306,10 +329,42 @@ export function Shell({ children }: { children: ReactNode }) {
                 className="hidden text-xs before:content-[attr(data-keys)] sm:inline"
               />
             </Button>
-            <Bell />
+            <div className="flex items-center gap-1">
+              {full === 'window' ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="expand"
+                  aria-label={t('nav.wholeWindow', lang)}
+                  title={t('nav.wholeWindow', lang)}
+                  onClick={() => setLeft(undefined)}
+                />
+              ) : null}
+              <Bell />
+            </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[100rem] min-w-0 flex-1 p-4 md:p-6">{children}</main>
+        <WindowPageContext.Provider value={windowPage}>
+          <main
+            className={cn(
+              'w-full min-w-0 flex-1',
+              full ? 'flex min-h-0 flex-col overflow-auto' : 'mx-auto max-w-[100rem] p-4 md:p-6',
+            )}
+          >
+            {children}
+          </main>
+        </WindowPageContext.Provider>
+        {alone ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="menu"
+            className="fixed bottom-3 left-3 z-20 opacity-60 hover:opacity-100 focus-visible:opacity-100"
+            aria-label={t('nav.leaveWindow', lang)}
+            title={t('nav.leaveWindow', lang)}
+            onClick={leave}
+          />
+        ) : null}
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
       <Dialog

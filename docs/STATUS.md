@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/01b-a-page-that-is-code/01a-what-a-view-may-do; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Next step:** 48/01b-a-page-that-is-code; 47/03a goes first as soon as the user says which work, who takes part and where it runs
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-47-ara.md](reports/2027-01-02-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46

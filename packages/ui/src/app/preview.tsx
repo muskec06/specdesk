@@ -15,7 +15,8 @@ import { heard, type PreviewAsk, type PreviewSays } from '../model/preview.js';
 import { createHttpSource } from '../model/http-source.js';
 import type { AppSource, Me } from '../model/source.js';
 import { loadComponentBundle } from './component-bundle.js';
-import { AppContext, type AppState } from './context.js';
+import { fullPage } from './window-page.js';
+import { AppContext, useApp, type AppState } from './context.js';
 import { partsComing } from './lazy-page.js';
 import { PrintPage } from './print.js';
 import { PublicFormPage } from './public-form.js';
@@ -216,6 +217,7 @@ function Screen({
 
 /** The part of the shell a screen needs; whoever walks away in it finds the way back. */
 function Walk({ home, lang }: { home: string; lang: Lang }) {
+  const { model } = useApp();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const away = pathname !== home.split('?')[0];
@@ -228,7 +230,9 @@ function Walk({ home, lang }: { home: string; lang: Lang }) {
           </Button>
         </div>
       ) : null}
-      <main className="min-w-0 p-4 md:p-6">
+      <main
+        className={fullPage(model, pathname) ? 'flex h-dvh min-w-0 flex-col' : 'min-w-0 p-4 md:p-6'}
+      >
         <Outlet />
       </main>
     </UndoProvider>

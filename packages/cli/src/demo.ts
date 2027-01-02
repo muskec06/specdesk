@@ -22,6 +22,7 @@ import { createAppHost, createServer } from '@specdesk/server';
 import type { SpecModel } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import { existsSync } from 'node:fs';
+import { followComponents } from './component-build.js';
 import { packageAssets } from './package-assets.js';
 import { join, resolve } from 'node:path';
 import { alertWords } from './alert-words.js';
@@ -97,6 +98,7 @@ export async function serveDemo(
   const hooks = await loadHooks(dir, model);
   const every = opts.resetMinutes * 60_000;
   let nextReset = every > 0 ? new Date(Date.now() + every) : undefined;
+  let componentsDir = opts.componentsDir;
   const host = await createAppHost(async () =>
     createServer({
       db: data.db,
@@ -113,11 +115,22 @@ export async function serveDemo(
       demo: { tenantId: data.tenantId, users: data.users, resetsAt: () => nextReset },
       ...(opts.version ? { version: opts.version } : {}),
       ...(opts.uiDir ? { uiDir: opts.uiDir } : {}),
-      ...(opts.componentsDir ? { componentsDir: opts.componentsDir } : {}),
+      ...(componentsDir ? { componentsDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       packageAssets: packageAssets(dir),
     }),
   );
+  const unfollow = componentsDir
+    ? followComponents(
+        dir,
+        () => model,
+        componentsDir,
+        async (built) => {
+          componentsDir = built;
+          await host.reload();
+        },
+      )
+    : undefined;
   // Reset: build the next demo, switch requests to it, close the old database a bit later.
   let resetting: Promise<void> | undefined;
   const reset = async () => {
@@ -146,6 +159,7 @@ export async function serveDemo(
   return {
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     close: async (graceMs?: number) => {
+      unfollow?.();
       if (timer) clearInterval(timer);
       await resetting;
       await host.close(graceMs);

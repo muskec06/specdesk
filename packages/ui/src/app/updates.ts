@@ -48,6 +48,11 @@ export async function startWorker(
   }
 }
 
+/** Looks for a new version at once: the server came back, maybe as another one. */
+export function lookNow(): void {
+  registration?.update().catch(() => undefined);
+}
+
 /** Lets the waiting version take over and loads the page from it. */
 export async function reloadToUpdate(
   sw: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker,

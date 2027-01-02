@@ -5,7 +5,8 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "dependencies": {
-    "@specdesk/core": "workspace:*"
+    "@specdesk/core": "workspace:*",
+    "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@specdesk/spec": "workspace:*",

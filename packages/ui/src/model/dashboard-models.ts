@@ -336,6 +336,8 @@ export interface DashboardModel {
   title: string;
   /** Grid columns on wide screens. */
   columns: number;
+  /** One component alone, over the page or the whole window (D-418). */
+  full?: 'page' | 'window';
   subtitle?: string;
   cover?: string;
   band?: boolean;

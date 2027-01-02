@@ -11,6 +11,7 @@ Start one with:
 
 ```sh
 specdesk scaffold component my-app order_steps            # a page block
+specdesk scaffold component my-app hall_plan --page       # a page that is code
 specdesk scaffold component my-app status_steps --widget  # shows a field
 specdesk scaffold component my-app shelf_plan --edits     # shows and edits a field
 specdesk scaffold component my-app heat_wall --signal heat # shows a signal as it changes
@@ -106,9 +107,73 @@ A page uses it like any block:
   values. Of calendars, boards, reports, prints, people and integrations it gives the types only:
   their code loads with their screen.
 - When the bundle does not build or load, the UI shows the text form and `serve` prints a
-  warning. The studio does not rebuild the bundle: restart `serve` after editing a view.
+  warning. `serve` bundles a changed file of `components/` anew by itself. Open pages then say that a new version is ready, and a
+  page over the whole window takes it alone (over https or on localhost). `props` and new components count from the next start.
 - Codes: CM001 unknown component, CM002 broken component file, CM003 wrong props, CM004 not
   a widget, CM005 an object it reaches for wrongly.
+
+## A page that is code
+
+A page of `views/_app.yaml` may be one component instead of blocks. It has its address, title, icon, roles, filters and place in the menu
+like every page; what stands on it is yours:
+
+```yaml
+pages:
+  heat:
+    type: component
+    label: { en: Temperatures, tr: Sıcaklıklar }
+    icon: chart
+    window: true                      # without menu and top bar: a screen on a wall
+    filters:
+      hall: { on: { machine: hall } }
+    component: { name: heat_lines, props: { minutes: 10 } }
+```
+
+- The view gets the whole page without a card or padding. Its box has a height: `className="h-full"` fills it, and what is taller scrolls.
+- With `window: true` a small button in the corner brings the menu back, and with it the filters; the address keeps them, so
+  `/p/heat?hall=south` is the screen of one hall. The browser's own full screen is F11.
+- A view that breaks, or whose code does not come, leaves its text form and the menu.
+- The code comes when the page is opened, with the libraries it imports; the start of the app does not grow. This holds for a component that
+  is used as a page only.
+- The studio sets its title, icon, roles and filters, shows it, and names the files to edit.
+
+### Libraries of your own
+
+Put a `package.json` in the app's folder, run `npm install` there, import the library in the view. `serve` bundles it with its style sheets,
+fonts and pictures; the container needs `node_modules` in the mounted folder. `components/heat_lines.tsx` of `examples/workshop` draws
+with uPlot this way.
+
+The page may load from your server only (Content-Security-Policy). So these work: canvas, SVG, WebGL, pictures and fonts of the library,
+`data:` and `blob:` pictures. These do not:
+
+| Not allowed | Instead |
+| --- | --- |
+| Scripts, styles, fonts from another address (a CDN) | install the library |
+| Map tiles and API calls to another address | serve them from your own, or read them with a hook |
+| `eval`, `new Function`, WebAssembly | the build of the library without it |
+| Workers made from a `blob:` | the library's setting without workers, or with a worker file |
+| Frames | |
+
+### The look of the app
+
+Classes with the theme's tokens follow the app, its dark mode and its own colors. What draws by itself takes them as values:
+
+```tsx
+const look = useLook(); // again when something of it changes
+chart.stroke = look.series[0];
+if (!look.still) animate();
+```
+
+| | |
+| --- | --- |
+| `look.dark` | dark mode is on |
+| `look.still` | the person asked their device for less motion: move nothing by yourself |
+| `look.dense`, `look.font` | compact rows; the font family |
+| `look.series` | eight colors for series, in a fixed order |
+| `look.colors` | `background`, `surface`, `surface2`, `text`, `muted`, `border`, `accent`, `accentText`, `accentSoft`, `danger`, `dangerSoft`, `success`, `successSoft`, `warning`, `warningSoft` |
+
+The classes are the same words: `bg-bg`, `bg-surface`, `bg-surface-2`, `text-text`, `text-muted`, `border-border`, `bg-accent`,
+`text-accent-text`, `bg-danger-soft`. What a color means is also said in a word, for those who do not see it.
 
 ## Reading and changing records
 

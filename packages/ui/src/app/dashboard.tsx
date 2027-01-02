@@ -33,13 +33,14 @@ import { useApp } from './context.js';
 import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
 import { CardFoot, ListFoot } from './sums.js';
-import { ComponentBlock } from './component-block.js';
+import { ComponentBlock, ComponentPage } from './component-block.js';
 import { Markdown } from './markdown.js';
 import { PageFilters, PickLine } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
 import { Attention } from './attention.js';
 import { StatusStrip } from './status-strip.js';
 import { lazyPage } from './lazy-page.js';
+import { PageText, WindowPageContext } from './window-page.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
 const SignalBlock = lazyPage(() => import('./signal-block.js').then((m) => m.SignalBlock));
@@ -720,6 +721,7 @@ function BlockView({ b }: { b: BlockModel }) {
 export function DashboardPage({ page }: { page: PageDef }) {
   const { model, source, me, lang } = useApp();
   const navigate = useNavigate();
+  const { alone } = useContext(WindowPageContext);
   // The choices of the page's filters: a sent or saved address has them (faz-30/02a).
   const query = useLocation().search;
   const o = { lang, roles: me.roles, userId: me.user.id };
@@ -744,17 +746,33 @@ export function DashboardPage({ page }: { page: PageDef }) {
       />
     );
   if (!q.data) return <LoadingRows label={t('state.loading', lang)} />;
+  const filters = page.filters ? (
+    <PageFilters
+      page={page}
+      query={query}
+      shown={q.data.filters}
+      onChange={(search) => void navigate({ search })}
+    />
+  ) : null;
+  if (page.full) {
+    const only = q.data.blocks[0];
+    return (
+      <section aria-label={q.data.title} className="flex min-h-0 flex-1 flex-col">
+        <h1 className="sr-only">{q.data.title}</h1>
+        {/* On a wall nobody chooses: the address does. */}
+        {filters && !alone ? <div className="px-4 pt-4 md:px-6">{filters}</div> : null}
+        {only?.kind === 'component' ? (
+          <ComponentPage b={only} />
+        ) : (
+          <PageText text={t('dash.notForYou', lang)} />
+        )}
+      </section>
+    );
+  }
   return (
     <section className="flex flex-col gap-4">
       <PageHeader vm={q.data} />
-      {page.filters ? (
-        <PageFilters
-          page={page}
-          query={query}
-          shown={q.data.filters}
-          onChange={(search) => void navigate({ search })}
-        />
-      ) : null}
+      {filters}
       {q.data.picks ? <PickLine pick={q.data.pick} onClear={() => pick('', '')} /> : null}
       <div
         aria-busy={q.isPlaceholderData || undefined}

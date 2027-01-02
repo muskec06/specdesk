@@ -184,6 +184,7 @@ export {
 } from './app/component-view.js';
 export { Link, type LinkProps } from './app/screen-link.js';
 export { useSignal } from './app/follow-signals.js';
+export { useLook, type Look } from './app/look.js';
 export {
   Problems,
   Steps,

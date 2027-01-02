@@ -204,7 +204,8 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use six more bloc
 ## App components
 
 When no built-in block fits, the app adds its own `component` block (and fields can use a
-component as a `widget`). See [App components](components.md).
+component as a `widget`). A page may also be one component alone, over the whole page or window:
+`type: component`. See [App components](components.md#a-page-that-is-code).
 
 ## Sections and tabs
 

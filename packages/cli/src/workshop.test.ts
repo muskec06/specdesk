@@ -26,6 +26,7 @@ const UPDATE = process.env['UPDATE_GOLDEN'] === '1';
 const CASES: [string, string][] = [
   ['home', '/p/home'],
   ['south', '/p/home?hall=south'],
+  ['heat', '/p/heat?hall=south'],
   ['machine', '/machine'],
   ['fault', '/fault/@1'],
 ];

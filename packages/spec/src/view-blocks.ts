@@ -201,10 +201,10 @@ function checkTo(ctx: BlockCtx, at: PathSeg[], to: string): string {
 }
 
 /** component (faz-12/04a): a known app component and props that match its declaration. */
-function componentBlock(
+export function componentBlock(
   ctx: BlockCtx,
   p: PathSeg[],
-  o: { name: string; props?: Record<string, unknown> } & Record<string, unknown>,
+  o: { name: string; props?: Record<string, unknown> | undefined } & Record<string, unknown>,
   columns: number,
 ): Block | undefined {
   const { src } = ctx;

@@ -476,6 +476,8 @@ const en = {
   'studio.filter.not': 'does not follow',
   'studio.filter.last': 'a filter needs an object that follows it; remove the filter instead',
   'studio.filter.period': 'Period',
+  'studio.pageCode':
+    'Code draws this page. Change what it shows in {view}, and what it reads and its text form in {text}; the server takes a saved file by itself.',
   'studio.noPage': "Page '{name}' is not in views/_app.yaml.",
   'studio.newBlock': 'New block',
   'studio.blockKind': 'Block kind',
@@ -1133,6 +1135,8 @@ const tr: Record<StudioKey, string> = {
   'studio.filter.not': 'uymuyor',
   'studio.filter.last': 'süzgece uyan bir nesne kalmalı; istemiyorsanız süzgeci kaldırın',
   'studio.filter.period': 'Dönem',
+  'studio.pageCode':
+    'Bu sayfayı kod çizer. Görünüşünü {view}, okuduğu kayıtları ve metin halini {text} dosyasında değiştirin; sunucu kaydedilen dosyayı kendiliğinden alır.',
   'studio.noPage': "'{name}' sayfası views/_app.yaml içinde yok.",
   'studio.newBlock': 'Yeni blok',
   'studio.blockKind': 'Blok türü',

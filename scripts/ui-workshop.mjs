@@ -158,6 +158,35 @@ try {
     return !(await page.locator('main').innerText()).includes(fault);
   });
 
+  step('a page that is code has the whole window (D-418)');
+  const asked = [];
+  const note = (q) => asked.push(q.url());
+  page.on('request', note);
+  await page.goto(`${base}/p/home`);
+  await tiles.first().waitFor();
+  const part = (u) => /\/_app-components\/parts\/heat_lines-.*\.js$/.test(u);
+  must(!asked.some(part), 'its code came with the start');
+  await page.getByRole('link', { name: 'Temperatures' }).click();
+  const plots = page.locator('[data-component="heat_lines"] canvas');
+  await until('a plot for every machine', async () => (await plots.count()) === 12);
+  must(asked.some(part), 'its code came from elsewhere');
+  page.off('request', note);
+  must(!(await page.locator('aside').isVisible()), 'the menu is there');
+  await page.waitForTimeout(7000);
+  await look('heat', 1280);
+  await look('heat-phone', 390);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(300);
+  const fits = await page
+    .locator('[data-component="heat_lines"] ul')
+    .evaluate((x) => x.scrollHeight <= x.clientHeight + 1);
+  must(fits, 'a screen on the wall scrolls');
+  await page.screenshot({ path: `${out}/heat-wall.png` });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Show the menu' }).click();
+  await page.locator('aside').waitFor();
+  await look('heat-menu', 1280);
+
   step('without the stream it asks');
   await context.route('**/_live*', (x) => x.abort());
   await page.goto(`${base}/p/home`);

@@ -41,7 +41,7 @@ export const SCAFFOLD_USAGE = [
   '       specdesk scaffold workflow <dir> <object> --states "a > b | c" [--field status]',
   '  one that is there: without --states its line; a changed line keeps the roles of steps that stay',
   '  or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined, declined > again:draft"',
-  '       specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]',
+  '       specdesk scaffold component <dir> <name> [--page | --widget | --edits | --signal <signal>]',
 ].join('\n');
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
@@ -667,18 +667,88 @@ function signalViewStub(name: string, signal: SignalDef, of: ObjectDef | undefin
   ].join('\n');
 }
 
+/** components/<name>.ts of a component that is a page (D-418). */
+export function pageModuleStub(name: string): string {
+  return [
+    "import type { ComponentContext, ComponentData } from '@specdesk/ui';",
+    '',
+    `/** Page ${name}: one component over the whole page; \`window: true\` on the page gives it the whole window. */`,
+    "export const props = { object: 'object' } as const;",
+    '',
+    'export interface Props {',
+    '  object: string;',
+    '}',
+    '',
+    '/** What the page reads; its people must be allowed to. */',
+    'export function data(p: Props) {',
+    "  return { object: p.object, query: 'limit=100' };",
+    '}',
+    '',
+    '/** What it says of them: the view and the text form both show this. */',
+    'export function items(p: Props, d: ComponentData, ctx: ComponentContext) {',
+    "  const title = ctx.object?.title_field ?? 'record_name';",
+    '  return d.rows.map((r) => ({',
+    '    id: r.id,',
+    '    name: String(r[title] ?? r.record_name),',
+    '    href: ctx.href(p.object, r.id),',
+    '  }));',
+    '}',
+    '',
+    '/** The text form: what render --text, tests and agents read, and people when the view breaks. */',
+    'export function text(p: Props, d: ComponentData, ctx: ComponentContext): string {',
+    '  return items(p, d, ctx)',
+    '    .map((i) => i.name)',
+    "    .join('\\n');",
+    '}',
+    '',
+  ].join('\n');
+}
+
+/** components/<name>.tsx beside it: it fills the page and follows the look of the app. */
+export function pageViewStub(name: string): string {
+  return [
+    "import { Link, useLook, type ComponentViewProps } from '@specdesk/ui';",
+    `import { items, type Props } from './${name}.js';`,
+    '',
+    `export default function ${viewName(name)}({ props, data, ctx }: ComponentViewProps<Props>) {`,
+    '  // Colors for what draws by itself: a canvas, a map, 3D. Classes follow the look anyway.',
+    '  const look = useLook();',
+    '  return (',
+    '    <div className="h-full overflow-auto p-4 md:p-6">',
+    '      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">',
+    '        {items(props, data, ctx).map((i, n) => (',
+    '          <li key={i.id} className="flex items-center gap-3 rounded-sd border border-border bg-surface p-4">',
+    '            <svg viewBox="0 0 10 10" className="size-3" aria-hidden>',
+    '              <circle cx="5" cy="5" r="5" fill={look.series[n % look.series.length]} />',
+    '            </svg>',
+    '            <Link to={i.href} className="font-medium hover:underline">',
+    '              {i.name}',
+    '            </Link>',
+    '          </li>',
+    '        ))}',
+    '      </ul>',
+    '    </div>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+}
+
 async function scaffoldComponent(
   dir: string,
   name: string,
   widget: boolean,
   edits: boolean,
   signalName?: string,
+  page = false,
 ) {
   if (!NAME.test(name)) return usage(`bad component name '${name}' (lower_snake_case)`);
   if (!existsSync(join(dir, 'app.yaml'))) return usage(`no app.yaml in '${dir}'`);
   const base = join(dir, 'components', name);
   if (existsSync(`${base}.ts`) || existsSync(`${base}.tsx`))
     return usage(`component '${name}' already exists; edit components/${name}.ts`);
+  if (page && (widget || signalName !== undefined))
+    return usage('--page goes alone: a page is no widget, and reads signals with useSignal');
   let signal: SignalDef | undefined;
   let of: ObjectDef | undefined;
   if (signalName !== undefined) {
@@ -709,16 +779,26 @@ async function scaffoldComponent(
   await mkdir(join(dir, 'components'), { recursive: true });
   await writeFile(
     `${base}.ts`,
-    signal ? signalModuleStub(name, signal, of) : componentModuleStub(name, widget, edits),
+    signal
+      ? signalModuleStub(name, signal, of)
+      : page
+        ? pageModuleStub(name)
+        : componentModuleStub(name, widget, edits),
   );
   await writeFile(
     `${base}.tsx`,
-    signal ? signalViewStub(name, signal, of) : componentViewStub(name, widget, edits),
+    signal
+      ? signalViewStub(name, signal, of)
+      : page
+        ? pageViewStub(name)
+        : componentViewStub(name, widget, edits),
   );
   const r = await checkWritten(dir);
   const use = widget
     ? `use it: widget: ${name} on a ${edits ? 'text ' : ''}field`
-    : `use it: - component: { name: ${name}${signal ? '' : ', props: { title: Hello }'} } in a page`;
+    : page
+      ? `use it in views/_app.yaml: pages: { ${name}: { type: component, component: { name: ${name}, props: { object: <object> } } } }`
+      : `use it: - component: { name: ${name}${signal ? '' : ', props: { title: Hello }'} } in a page`;
   return {
     ...r,
     stdout: `wrote components/${name}.ts, components/${name}.tsx; ${use}\n${r.stdout}`,
@@ -736,6 +816,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         fields: { type: 'string' },
         states: { type: 'string' },
         field: { type: 'string' },
+        page: { type: 'boolean' },
         widget: { type: 'boolean' },
         edits: { type: 'boolean' },
         signal: { type: 'string' },
@@ -805,6 +886,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
       v.widget === true || v.edits === true,
       v.edits ?? false,
       v.signal,
+      v.page,
     );
   return usage(
     p[0]

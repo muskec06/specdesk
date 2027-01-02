@@ -446,6 +446,12 @@ export function renderDashboard(
       `filters: ${vm.filters.map((f) => `${f.label}: ${f.text} (?${f.name}=${f.value}${valuesOf(f)})`).join(' · ')}`,
     );
   if (vm.pick) lines.push(`narrowed to ${vm.pick.text} (${vm.pick.href})`);
+  if (vm.full) {
+    lines.push(vm.full === 'window' ? 'whole window, drawn by code' : 'whole page, drawn by code');
+    if (!vm.blocks.length) lines.push(t('dash.notForYou', lang));
+    for (const b of vm.blocks) dashboardBlock(lines, b, at);
+    return lines.join('\n');
+  }
   lines.push(`grid: ${vm.columns} columns`);
   dashboardGrid(lines, vm.blocks, vm.columns, at);
   return lines.join('\n');

@@ -335,6 +335,8 @@ export interface PageInfo {
   /** One choice for the blocks below (faz-30/02b). */
   filters: FilterRow[];
   blocks: BlockRow[];
+  /** The component that draws the page alone (D-418): its code is edited in files. */
+  code?: string;
 }
 
 /** Page settings the editor shows (faz-12/02b). */
@@ -393,8 +395,10 @@ export function pageOf(
     settings['actions'] = linkLines(actions);
   }
   const lbl = page.get('label', true);
+  const code = text(page.getIn(['component', 'name'], true));
   return {
     name,
+    ...(code ? { code } : {}),
     type: text(page.get('type', true)),
     label: inLang(lbl, lang) || name,
     labelMap: isMap(lbl),
@@ -955,6 +959,7 @@ export function renderPage(info: PageInfo): string {
   const lines = [
     `page ${info.name}: ${info.type} "${info.label}"${set.length ? ` ${set.join(' ')}` : ''}`,
   ];
+  if (info.code) lines.push(`  drawn by components/${info.code}.tsx`);
   for (const f of info.filters) {
     const on = f.on.map((x) => x.join('.')).join(' ');
     lines.push(`  filter ${f.name} ${on}${f.default ? ` default=${f.default}` : ''}`);

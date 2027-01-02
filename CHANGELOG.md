@@ -19,6 +19,10 @@
 - **Changed:** the API refuses a query parameter it does not know (`400 AP010`, with the ones there are), where it went on without it: an
   import with `?key=` for `?upsert=` made every row anew, and `?dry_run=1` wrote the records. Yes and no are `true`, `false`, `1` or `0`. Lists
   and figures did so already. See [a device that sends figures](docs/site/integrations.md#a-device-that-sends-figures).
+- A page may be drawn by code alone: `type: component` in `views/_app.yaml`, over the whole page or with `window: true` over the whole window
+  for a screen on a wall. Libraries of the app's own come with the page and not with the start; `useLook` gives the colors of the app to what
+  draws by itself; `specdesk scaffold component <app> <name> --page` writes one. See [a page that is code](docs/site/components.md#a-page-that-is-code).
+- `specdesk serve` takes a changed file of `components/` without a restart. After a reconnect open pages look for a new version at once.
 - Components of an app read and change records: `useRecords`, `useRecord`, `useActions` and the ready buttons `<Steps>`, with the rights of the person, the
   questions and the words of the form. What a component changes it names in `writes`; `specdesk check` tells what is missing (`CM005`). `drawView`
   of `@specdesk/ui/testing` draws a component over sample records in a test. See [reading and changing records](docs/site/components.md#reading-and-changing-records).

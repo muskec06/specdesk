@@ -1,0 +1,5 @@
+[page heat] Temperatures
+filters: Hall: South (?hall=south)
+whole window, drawn by code
+Lathe 2 (South): 71.2 °C, Fine, at most 75 °C
+Mill 2 (South): 58.9 °C, Fine, at most 75 °C

@@ -750,6 +750,12 @@ export const CODES = {
     explain:
       'Records with `belongs: true` are part of another one. Its page shows them only when the form view names them under `related`; people may type them there then. This is a warning: the app still runs, and the parts are found in their own list.\nExample: views/job.yaml: views: { form: { type: form, related: [{ object: job_line, link_field: job }] } }',
   },
+  VW026: {
+    title: 'a page has blocks, or is one component',
+    hint: 'type: dashboard or page with blocks, type: component with component',
+    explain:
+      'A page of type `dashboard` or `page` is made of blocks. One of type `component` is drawn by a component of the app alone, over the whole width, or with `window: true` over the whole window; it has no blocks, columns or header. Title, icon, roles, filters and the menu are the same for all.\nExample: pages: { hall: { type: component, label: Hall, component: { name: hall_plan, props: { hall: north } } } }',
+  },
   IN001: {
     title: 'missing translation (warning)',
     hint: 'add the language to the text, or use specdesk i18n export/import',

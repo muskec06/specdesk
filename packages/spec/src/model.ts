@@ -769,7 +769,9 @@ export type Block =
 /** An app page (views/_app.yaml `pages`), at `/p/<name>`. */
 export interface PageDef {
   name: string;
-  type: 'dashboard' | 'page';
+  type: 'dashboard' | 'page' | 'component';
+  /** One component, its only block, over the whole page or window (D-418). */
+  full?: 'page' | 'window';
   label: I18nText;
   icon?: IconName;
   /** Who sees the page (faz-20/03); absent: everyone. */

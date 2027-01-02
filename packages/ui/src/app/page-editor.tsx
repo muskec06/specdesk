@@ -170,7 +170,16 @@ export function PageEditor({
         <fieldset disabled={d.pendingCheck} className="contents" key={d.version}>
           <PageSettings info={info} ed={ed} />
           <FiltersEditor info={info} add={d.add} />
-          <BlockList rows={info.blocks} ed={ed} container={`pages.${page}.blocks`} />
+          {info.code ? (
+            <p className={cn(CARD, 'text-sm')}>
+              {t('studio.pageCode', lang, {
+                view: `components/${info.code}.tsx`,
+                text: `components/${info.code}.ts`,
+              })}
+            </p>
+          ) : (
+            <BlockList rows={info.blocks} ed={ed} container={`pages.${page}.blocks`} />
+          )}
         </fieldset>
       )}
       <StudioPreview path={path} d={d} route={route} />
@@ -234,14 +243,16 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
           className="w-56"
         />
       </Setting>
-      <Setting name="subtitle" lang={lang}>
-        <Input
-          aria-label={own('subtitle')}
-          defaultValue={info.settings['subtitle'] ?? ''}
-          onBlur={(e) => set('subtitle', e.target.value)}
-          className="w-64"
-        />
-      </Setting>
+      {info.code ? null : (
+        <Setting name="subtitle" lang={lang}>
+          <Input
+            aria-label={own('subtitle')}
+            defaultValue={info.settings['subtitle'] ?? ''}
+            onBlur={(e) => set('subtitle', e.target.value)}
+            className="w-64"
+          />
+        </Setting>
+      )}
       <Setting name="icon" lang={lang}>
         <IconSelect
           label={own('icon')}
@@ -258,46 +269,50 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
           onChange={(roles) => set('roles', roles.join(', '))}
         />
       </Setting>
-      <Setting name="actions" lang={lang} as="div" className="w-full">
-        <LinkRows
-          name={own('actions')}
-          rows={info.actions}
-          onOps={ed.add}
-          onAdd={(link) => ed.add(addActionOps(info, link))}
-          onRemove={(i) => ed.add(removeActionOps(info, i))}
-        />
-      </Setting>
-      <div className="w-full">
-        <Fold
-          title={t('studio.look', lang)}
-          summary={summary(info.settings, PAGE_LOOK, lang)}
-          {...ed.fold('page')}
-        >
-          {(['columns', 'band'] as const).map((key) => (
-            <Setting key={key} name={key} lang={lang}>
-              <Choice
-                name={own(key)}
-                value={info.settings[key] ?? ''}
-                options={CHOICES[key]!.filter(Boolean)}
-                empty="—"
-                show={(v) => studioName('value', v, lang)}
-                onChange={(v) => set(key, v)}
-                className="w-auto min-w-24"
-              />
-            </Setting>
-          ))}
-          <Setting name="cover" lang={lang}>
-            <Input
-              aria-label={own('cover')}
-              data-text="asset"
-              defaultValue={info.settings['cover'] ?? ''}
-              placeholder="assets/cover.jpg"
-              onBlur={(e) => set('cover', e.target.value)}
-              className="w-56"
+      {info.code ? null : (
+        <>
+          <Setting name="actions" lang={lang} as="div" className="w-full">
+            <LinkRows
+              name={own('actions')}
+              rows={info.actions}
+              onOps={ed.add}
+              onAdd={(link) => ed.add(addActionOps(info, link))}
+              onRemove={(i) => ed.add(removeActionOps(info, i))}
             />
           </Setting>
-        </Fold>
-      </div>
+          <div className="w-full">
+            <Fold
+              title={t('studio.look', lang)}
+              summary={summary(info.settings, PAGE_LOOK, lang)}
+              {...ed.fold('page')}
+            >
+              {(['columns', 'band'] as const).map((key) => (
+                <Setting key={key} name={key} lang={lang}>
+                  <Choice
+                    name={own(key)}
+                    value={info.settings[key] ?? ''}
+                    options={CHOICES[key]!.filter(Boolean)}
+                    empty="—"
+                    show={(v) => studioName('value', v, lang)}
+                    onChange={(v) => set(key, v)}
+                    className="w-auto min-w-24"
+                  />
+                </Setting>
+              ))}
+              <Setting name="cover" lang={lang}>
+                <Input
+                  aria-label={own('cover')}
+                  data-text="asset"
+                  defaultValue={info.settings['cover'] ?? ''}
+                  placeholder="assets/cover.jpg"
+                  onBlur={(e) => set('cover', e.target.value)}
+                  className="w-56"
+                />
+              </Setting>
+            </Fold>
+          </div>
+        </>
+      )}
     </div>
   );
 }

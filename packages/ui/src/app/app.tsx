@@ -23,6 +23,7 @@ import {
 import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
+import { lookNow } from './updates.js';
 import type { SignalFeed } from '../model/signals.js';
 import {
   SourceError,
@@ -242,7 +243,10 @@ function Root({ source }: { source: AppSource }) {
         bus.emit(e);
       },
       open: (again) => {
-        if (again) void client.invalidateQueries();
+        if (!again) return;
+        void client.invalidateQueries();
+        // A server that was away may have come back as a newer one.
+        lookNow();
       },
     };
     const stop = signals ? signals.start(handlers) : source.live(handlers);

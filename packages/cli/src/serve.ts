@@ -57,7 +57,7 @@ import { smtpSender, startLoop, startMailer } from './mail.js';
 import { emailWriter } from './emails.js';
 import { reportBuilder, reportFile } from './report-mails.js';
 import { serveDemo } from './demo.js';
-import { serveComponents } from './component-build.js';
+import { followComponents, serveComponents } from './component-build.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
@@ -208,7 +208,9 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
-  const componentsDir = uiDir ? await serveComponents(dir, model, notes) : undefined;
+  let componentsDir = uiDir ? await serveComponents(dir, model, notes) : undefined;
+  /** Another bundle of the same app: the spec on disk may hold what is not applied yet. */
+  let codeOnly = false;
   const files = fileStoreFor(config.filesDir, config.pglite);
   // One tracer for the process, kept across studio reloads (faz-13/03b).
   const tracer = config.tracing
@@ -226,7 +228,7 @@ export async function serveCommand(
   const backend = createStudioBackend(dir, { db });
   // The studio can migrate the database; the host then serves the new model (D-097).
   const host = await createAppHost(async (h) => {
-    if (h.app) {
+    if (h.app && !codeOnly) {
       const loaded = await loadSpecDir(dir);
       if (loaded.model) {
         served = loaded.model;
@@ -276,6 +278,18 @@ export async function serveCommand(
         : {}),
     });
   });
+  const unfollow = componentsDir
+    ? followComponents(
+        dir,
+        () => served,
+        componentsDir,
+        async (built) => {
+          componentsDir = built;
+          codeOnly = true;
+          await host.reload().finally(() => (codeOnly = false));
+        },
+      )
+    : undefined;
   // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
   // Scheduled backups (faz-13/02) are a system job: the same lease, one process writes.
   const backup = config.backup;
@@ -429,6 +443,7 @@ export async function serveCommand(
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
     close: async (graceMs?: number) => {
+      unfollow?.();
       await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop(), hookLoop?.stop()]);
       await backend.close?.();
       await tracer?.close();

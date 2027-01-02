@@ -1013,6 +1013,7 @@ export async function loadDashboard(
   const h = page.header;
   return {
     kind: 'dashboard',
+    ...(page.full ? { full: page.full } : {}),
     name: page.name,
     title: label(page.label, o.lang),
     columns: page.columns,

@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  watch,
+  writeFileSync,
+  type FSWatcher,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -36,6 +45,21 @@ function themeBlock(): string {
   return [...variants, /@theme inline \{[^}]*\}/.exec(css)?.[0] ?? ''].join('\n');
 }
 
+/** Components that are pages and nothing else: their code comes when one is opened (D-418). */
+function pageOnly(model: SpecModel): Set<string> {
+  const pages = new Set<string>();
+  const others = new Set<string>();
+  const walk = (x: unknown, into: Set<string>): void => {
+    if (typeof x !== 'object' || x === null) return;
+    const o = x as Record<string, unknown>;
+    if (o['kind'] === 'component') into.add(String(o['name']));
+    for (const v of Object.values(o)) walk(v, into);
+  };
+  for (const p of model.pages ?? []) walk(p.blocks, p.full ? pages : others);
+  for (const o of model.objects) for (const f of o.fields) if (f.widget) others.add(f.widget);
+  return new Set([...pages].filter((n) => !others.has(n)));
+}
+
 export interface ComponentBundle {
   /** Folder holding components.js and, when a view uses classes, components.css. */
   dir: string;
@@ -46,7 +70,7 @@ export interface ComponentBundle {
  * Bundles components/<name>.ts(x) of an app for the browser (faz-12/04c): one ES module that
  * registers each component's module and view. React and @specdesk/ui come from the served
  * UI (globalThis.__specdesk), so hooks and context work across the two bundles; Tailwind
- * classes of the views go to components.css. Undefined when no component has a view.
+ * classes of the views go to components.css, and the code of pages with its styles to parts/. Undefined when no component has a view.
  */
 export async function buildComponents(
   dir: string,
@@ -76,10 +100,15 @@ export async function buildComponents(
     `import { registerComponent, registerComponentView } from '@specdesk/ui';`,
     `import ${JSON.stringify(cssFile)};`,
   ];
+  const late = pageOnly(model);
+  if (comps.some((c) => late.has(c.name))) lines.push(`import { lazy } from 'react';`);
   comps.forEach((c, i) => {
+    const view = JSON.stringify(join(src, `${c.name}.tsx`));
     lines.push(
       `import * as m${i} from ${JSON.stringify(join(src, `${c.name}.ts`))};`,
-      `import v${i} from ${JSON.stringify(join(src, `${c.name}.tsx`))};`,
+      late.has(c.name)
+        ? `const v${i} = lazy(() => import(${view}));`
+        : `import v${i} from ${view};`,
       `registerComponent(${JSON.stringify(c.name)}, m${i});`,
       `registerComponentView(${JSON.stringify(c.name)}, v${i});`,
     );
@@ -103,6 +132,7 @@ export async function buildComponents(
   await build({
     configFile: false,
     root: src,
+    base: COMPONENTS_PREFIX,
     tsconfig,
     logLevel: 'silent',
     mode: 'production',
@@ -137,7 +167,19 @@ export async function buildComponents(
       emptyOutDir: false,
       minify: true,
       copyPublicDir: false,
-      lib: { entry, formats: ['es'], fileName: () => 'components.js', cssFileName: 'components' },
+      // The browsers of the UI have it, and the policy of the page refuses inline scripts.
+      modulePreload: { polyfill: false },
+      rolldownOptions: {
+        input: { components: entry },
+        output: {
+          format: 'es',
+          entryFileNames: 'components.js',
+          chunkFileNames: 'parts/[name]-[hash].js',
+          // The sheet of the start has a fixed name, like its code.
+          assetFileNames: (a) =>
+            a.names[0] === 'components.css' ? 'components.css' : 'parts/[name]-[hash][extname]',
+        },
+      },
     },
   });
   return { dir: outDir, css: existsSync(join(outDir, 'components.css')) };
@@ -162,4 +204,59 @@ export async function serveComponents(
     notes.push(`warning: components did not build: ${(e as Error).message.split('\n')[0]}`);
     return undefined;
   }
+}
+
+/** Saves of an editor come in bursts. */
+const SETTLE_MS = 200;
+const CODE =
+  /^(?!.*(^|[/\\])(node_modules|\.)).*(?<!\.test)\.(tsx?|jsx?|css|json|svg|png|jpe?g|webp|glsl)$/;
+
+/**
+ * Bundles the components anew when a file in components/ changes, and hands the new folder to
+ * `swap` (D-418). One that does not build is said and the bundle before it stays. Only the code
+ * is taken: what a component says of itself in its props counts from the next start or apply.
+ */
+export function followComponents(
+  dir: string,
+  model: () => SpecModel,
+  first: string,
+  swap: (built: string) => Promise<void>,
+  say: (line: string) => void = (l) => console.log(l),
+): () => void {
+  let timer: NodeJS.Timeout | undefined;
+  let work = Promise.resolve();
+  let now = first;
+  let over = false;
+  const build = async () => {
+    if (over) return;
+    const notes: string[] = [];
+    const next = await serveComponents(dir, model(), notes);
+    for (const n of notes) say(n);
+    if (!next) return;
+    if (over) return rmSync(next, { recursive: true, force: true });
+    await swap(next);
+    const old = now;
+    now = next;
+    // Requests of the server before it may still read there.
+    setTimeout(() => rmSync(old, { recursive: true, force: true }), 5000).unref();
+  };
+  let watcher: FSWatcher | undefined;
+  try {
+    watcher = watch(join(dir, 'components'), { recursive: true }, (_event, file) => {
+      if (file && !CODE.test(file)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        work = work.then(build).catch((e: unknown) => say(`components: ${(e as Error).message}`));
+      }, SETTLE_MS);
+    });
+    // A file system without notices: the next start takes the change.
+    watcher.on('error', () => watcher?.close());
+  } catch {
+    // The same.
+  }
+  return () => {
+    over = true;
+    clearTimeout(timer);
+    watcher?.close();
+  };
 }

@@ -550,9 +550,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       decorateReply: false,
       index: false,
       dotfiles: 'deny',
-      allowedPath: (path) => /^\/?components\.(js|css)$/.test(path),
-      setHeaders: (res: unknown) => {
+      allowedPath: (path) => /^\/?(components\.(js|css)|parts\/[\w.-]+)$/.test(path),
+      setHeaders: (res: unknown, path: string) => {
         const reply = res as { header(name: string, value: string): unknown };
+        // The names of the parts carry a hash of their content.
+        if (/[/\\]parts[/\\]/.test(path))
+          reply.header('cache-control', 'public, max-age=31536000, immutable');
         if (shell) reply.header(SHELL_HEADER, shell.version);
       },
     });

@@ -34,7 +34,8 @@ export const VIEW_TYPES = [
   'print',
 ] as const;
 
-export const PAGE_TYPES = ['dashboard', 'page'] as const;
+/** `component`: one app component instead of blocks (D-418). */
+export const PAGE_TYPES = ['dashboard', 'page', 'component'] as const;
 
 export const BLOCK_KINDS = [
   'text',
@@ -527,7 +528,13 @@ export const pageSchema = z.strictObject({
       }),
     )
     .optional(),
-  blocks: z.array(z.unknown()).min(1),
+  blocks: z.array(z.unknown()).min(1).optional(),
+  /** What a page of type `component` is. */
+  component: z
+    .strictObject({ name, props: z.record(z.string(), z.unknown()).optional() })
+    .optional(),
+  /** Over the whole window, without the menu and the top bar: a screen on a wall. */
+  window: z.boolean().optional(),
 });
 
 /** At most this many group_by fields in a report. */

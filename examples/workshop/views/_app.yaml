@@ -1,6 +1,14 @@
 menu:
-  - items: ["page:home", fault, machine]
+  - items: ["page:home", "page:heat", fault, machine]
 pages:
+  heat:
+    type: component
+    label: { en: Temperatures, tr: Sıcaklıklar }
+    icon: chart
+    window: true
+    filters:
+      hall: { on: { machine: hall }, label: { en: Hall, tr: Salon } }
+    component: { name: heat_lines, props: { minutes: 10 } }
   home:
     type: dashboard
     label: { en: Shop floor, tr: Atölye alanı }

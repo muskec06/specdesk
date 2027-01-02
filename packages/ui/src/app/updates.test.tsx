@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SourceError, type AppSource } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
-import { reloadToUpdate, startWorker } from './updates.js';
+import { lookNow, reloadToUpdate, startWorker } from './updates.js';
 
 let model: SpecModel;
 beforeAll(async () => {
@@ -44,7 +44,7 @@ describe('new versions (faz-18/04)', () => {
     const reg = Object.assign(new EventTarget(), {
       waiting: null as unknown,
       installing: next,
-      update: () => Promise.resolve(),
+      update: vi.fn(() => Promise.resolve()),
     });
     const sw = Object.assign(new EventTarget(), {
       controller: {},
@@ -52,6 +52,8 @@ describe('new versions (faz-18/04)', () => {
     });
     const container = sw as unknown as ServiceWorkerContainer;
     await startWorker(container);
+    lookNow();
+    expect(reg.update).toHaveBeenCalledOnce();
     render(<App source={source()} initialPath="/purchase_order" />);
     await screen.findByRole('button', { name: 'Sign out' });
     expect(screen.queryByText('A new version is ready.')).toBeNull();

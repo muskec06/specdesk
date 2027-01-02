@@ -3,13 +3,20 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
+import type { z } from 'zod';
 import type { ComponentInfo } from './components.js';
 import type { Diagnostic } from './diagnostics.js';
 import { parseWith } from './issues.js';
 import type { MenuGroup, PageDef, ViewDef, ViewType } from './model.js';
 import type { PathSeg, SourceFile } from './source.js';
 import { isName, isPlainObject } from './util.js';
-import { checkBlocks, checkLinks, pageFilter, type BlockCtx } from './view-blocks.js';
+import {
+  checkBlocks,
+  checkLinks,
+  componentBlock,
+  pageFilter,
+  type BlockCtx,
+} from './view-blocks.js';
 import { PRINT_PARTS, checkView } from './view-checks.js';
 import { hintFor, i18n, type ObjectFields } from './view-fields.js';
 import {
@@ -153,7 +160,8 @@ export function parseViews(
     }
     const p = parseWith(app.src, pageSchema, raw, at, () => Object.keys(pageSchema.shape));
     if (!p) continue;
-    const columns = p.columns ?? 4;
+    const code = p.type === 'component';
+    const columns = code ? 1 : (p.columns ?? 4);
     const ctx: BlockCtx = {
       src: app.src,
       objects,
@@ -166,10 +174,16 @@ export function parseViews(
       keys,
     };
     checkRoles(app.src, at, p.roles, roles);
-    const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
+    checkShape(app.src, at, p);
+    const blocks = code
+      ? p.component
+        ? [componentBlock(ctx, [...at, 'component'], p.component, 1)].filter((b) => b !== undefined)
+        : []
+      : checkBlocks(ctx, [...at, 'blocks'], p.blocks ?? [], columns, 0);
     const page: PageDef = {
       name: pname,
       type: p.type,
+      ...(code ? { full: p.window ? ('window' as const) : ('page' as const) } : {}),
       label: i18n(p.label, pname),
       ...(p.icon ? { icon: p.icon } : {}),
       ...(p.roles ? { roles: [...p.roles] } : {}),
@@ -248,6 +262,27 @@ export function parseViews(
   }
   if (def.pages) out.pages = pages.sort((a, b) => a.name.localeCompare(b.name));
   return out;
+}
+
+/** A page has blocks, or is one component (D-418). */
+function checkShape(src: SourceFile, at: PathSeg[], p: z.infer<typeof pageSchema>): void {
+  const code = p.type === 'component';
+  if (code && !p.component)
+    src.diag('VW026', [...at, 'type'], 'a page of type component names no component', {
+      hint: 'component: { name: <name> }; specdesk scaffold component <app> <name> --page writes one',
+    });
+  if (!code && !p.blocks)
+    src.diag('VW026', [...at, 'type'], `a page of type ${p.type} has no blocks`, {
+      hint: p.component ? 'type: component' : 'blocks: [..]',
+    });
+  for (const key of code
+    ? (['blocks', 'columns', 'header'] as const)
+    : (['component', 'window'] as const))
+    if (p[key] !== undefined)
+      src.diag('VW026', [...at, key], `a page of type ${p.type} has no ${key}`, {
+        key: true,
+        hint: code ? 'the component draws the whole page' : 'only a page of type component has it',
+      });
 }
 
 /** Of a view, a page or a menu group. */

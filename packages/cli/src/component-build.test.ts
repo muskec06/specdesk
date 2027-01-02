@@ -4,6 +4,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -14,8 +15,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadSpecDir } from '@specdesk/spec';
 import * as ui from '@specdesk/ui';
-import { afterAll, describe, expect, it } from 'vitest';
-import { buildComponents, serveComponents } from './component-build.js';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { buildComponents, followComponents, serveComponents } from './component-build.js';
 import { run } from './index.js';
 
 const root = mkdtempSync(join(tmpdir(), 'specdesk-cbuild-'));
@@ -33,7 +34,7 @@ describe('component bundle (faz-12/04c)', () => {
     expect(await buildComponents(dir, model, out)).toEqual({ dir: out, css: true });
     const js = readFileSync(join(out, 'components.js'), 'utf8');
     expect(js).toContain('globalThis.__specdesk.modules');
-    expect(js).toMatch(/"order_steps"[\s\S]*"status_steps"/);
+    expect(js).toMatch(/["`]order_steps["`][\s\S]*["`]status_steps["`]/);
     // React itself is not in the bundle, only the views.
     expect(js).not.toMatch(/react\.production|__CLIENT_INTERNALS/);
     expect(js.length).toBeLessThan(12_000);
@@ -52,7 +53,7 @@ describe('component bundle (faz-12/04c)', () => {
     const model = (await loadSpecDir(app)).model!;
     const out = join(root, 'alone-out');
     expect(await buildComponents(app, model, out)).toEqual({ dir: out, css: true });
-    expect(readFileSync(join(out, 'components.js'), 'utf8')).toContain('"order_steps"');
+    expect(readFileSync(join(out, 'components.js'), 'utf8')).toMatch(/["`]order_steps["`]/);
   });
 
   it('scaffolds a component that checks, builds and registers', async () => {
@@ -139,5 +140,104 @@ describe('component bundle (faz-12/04c)', () => {
     const broken = { ...model, components: [{ name: 'nope', props: {}, data: false, view: true }] };
     expect(await serveComponents(dir, broken, notes)).toBeUndefined();
     expect(notes[0]).toMatch(/^warning: components did not build: /);
+  });
+
+  it('scaffolds a page; its code and the libraries of the app come when it is opened (D-418)', async () => {
+    const app = join(root, 'page');
+    await run(['scaffold', 'app', app]);
+    await run(['scaffold', 'object', app, 'room', '--fields', 'name:text!']);
+    const add = (...a: string[]) => run(['scaffold', 'component', app, ...a]);
+    expect((await add('hall', '--page', '--widget')).stderr).toMatch(/--page goes alone/);
+    const made = await add('hall', '--page');
+    expect(made.stdout).toContain(
+      'use it in views/_app.yaml: pages: { hall: { type: component, component: { name: hall, ',
+    );
+    expect(made.code).toBe(0);
+    await add('note');
+    mkdirSync(join(app, 'views'), { recursive: true });
+    const page = (name: string) =>
+      `  ${name}: { type: component, component: { name: hall, props: { object: room } } }\n`;
+    writeFileSync(
+      join(app, 'views/_app.yaml'),
+      `pages:\n${page('hall')}  more: { type: page, blocks: [{ component: { name: note, props: { title: Hi } } }] }\n`,
+    );
+    expect((await run(['render', '--text', app, '/p/hall'])).stdout).toMatch(
+      /^\[page hall\] .*\nwhole page, drawn by code\n\w+/,
+    );
+
+    // A library of the app's own, with a style sheet and a picture.
+    const lib = join(app, 'node_modules/tiny-chart');
+    mkdirSync(lib, { recursive: true });
+    writeFileSync(
+      join(lib, 'package.json'),
+      '{"name":"tiny-chart","version":"1.0.0","type":"module","exports":{".":"./i.js","./c.css":"./c.css"}}',
+    );
+    writeFileSync(join(lib, 'i.js'), "export const draw = () => 'drawn by tiny-chart';");
+    writeFileSync(join(lib, 'c.css'), '.tiny-chart { color: red; background: url(./big.png) }');
+    writeFileSync(join(lib, 'big.png'), Buffer.alloc(9000, 7));
+    const view = join(app, 'components/hall.tsx');
+    writeFileSync(
+      view,
+      `import { draw } from 'tiny-chart';\nimport 'tiny-chart/c.css';\n${readFileSync(view, 'utf8').replace('{i.name}', '{i.name} {draw()}')}`,
+    );
+    const model = (await loadSpecDir(app)).model!;
+    const out = join(root, 'page-out');
+    await buildComponents(app, model, out);
+    const start = readFileSync(join(out, 'components.js'), 'utf8');
+    expect(start).not.toContain('drawn by tiny-chart');
+    expect(readFileSync(join(out, 'components.css'), 'utf8')).not.toContain('tiny-chart');
+    const parts = readdirSync(join(out, 'parts')).sort();
+    expect(parts.map((f) => f.replace(/-[\w-]{8}\./, '.'))).toEqual([
+      'big.png',
+      'hall.css',
+      'hall.js',
+    ]);
+    for (const f of parts.filter((x) => !x.endsWith('.png'))) expect(start).toContain(`parts/${f}`);
+    expect(readFileSync(join(out, 'parts', parts[1]!), 'utf8')).toContain(
+      `/_app-components/parts/${parts[0]}`,
+    );
+
+    // In a block of a start page too, or as a widget, it is there from the start.
+    writeFileSync(
+      join(app, 'views/_app.yaml'),
+      `pages:\n${page('hall')}  more: { type: page, blocks: [{ component: { name: hall, props: { object: room } } }] }\n`,
+    );
+    const both = join(root, 'page-both');
+    await buildComponents(app, (await loadSpecDir(app)).model!, both);
+    expect(readFileSync(join(both, 'components.js'), 'utf8')).toContain('drawn by tiny-chart');
+  });
+
+  it('bundles a changed view anew, and keeps the last one that was whole (D-418)', async () => {
+    const app = join(root, 'follow');
+    await run(['scaffold', 'app', app]);
+    await run(['scaffold', 'component', app, 'card']);
+    const model = (await loadSpecDir(app)).model!;
+    const first = (await serveComponents(app, model, []))!;
+    const swapped: string[] = [];
+    const said: string[] = [];
+    const stop = followComponents(
+      app,
+      () => model,
+      first,
+      (d) => Promise.resolve(void swapped.push(d)),
+      (l) => said.push(l),
+    );
+    try {
+      const view = join(app, 'components/card.tsx');
+      const text = readFileSync(view, 'utf8');
+      writeFileSync(view, text.replace('text-lg', 'text-lg tracking-wide'));
+      await vi.waitFor(() => expect(swapped).toHaveLength(1), 10_000);
+      expect(readFileSync(join(swapped[0]!, 'components.js'), 'utf8')).toContain('tracking-wide');
+      expect(said).toEqual(['components: 1 view(s)']);
+      writeFileSync(view, 'export default function (');
+      await vi.waitFor(
+        () => expect(said.at(-1)).toMatch(/^warning: components did not build/),
+        10_000,
+      );
+      expect(swapped).toHaveLength(1);
+    } finally {
+      stop();
+      for (const d of [first, ...swapped]) rmSync(d, { recursive: true, force: true });
+    }
   });
 });

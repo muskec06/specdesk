@@ -61,7 +61,7 @@ usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]
        specdesk scaffold workflow <dir> <object> --states "a > b | c" [--field status]
   one that is there: without --states its line; a changed line keeps the roles of steps that stay
   or as one draws it: --states "draft > send:sent > accept:accepted | decline:declined, declined > again:draft"
-       specdesk scaffold component <dir> <name> [--widget | --edits | --signal <signal>]
+       specdesk scaffold component <dir> <name> [--page | --widget | --edits | --signal <signal>]
 ```
 
 ## package, add
