@@ -119,6 +119,7 @@ const one = useSignal('temperature', record.id); // one, or undefined
 
 - It uses the stream of the tab and the rights of the user, like the blocks; the view is drawn at most once a second.
 - For a signal the user may not read there are no values. One that is not in `app.yaml` is found by `check` (SG001).
+- In `data.signals` each value has the same fields and the name of its `signal`.
 - `signals(props, data)` in `components/<name>.ts` names the values for the text form, `[{ signal: 'temperature' }]`:
   `text` gets them as `data.signals`, and the view begins with them.
 

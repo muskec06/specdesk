@@ -93,7 +93,7 @@ describe('component bundle (faz-12/04c)', () => {
     expect(
       ui
         .componentModule('hello_card')
-        ?.text({ title: 'Hi' }, { rows: [], total: 0, signals: [] }, {} as never),
+        ?.text({ title: 'Hi' }, { rows: [], total: 0, also: {}, signals: [] }, {} as never),
     ).toBe('Hi');
     expect(ui.componentModule('tag')).toBeDefined();
     rmSync(out!, { recursive: true, force: true });

@@ -33,6 +33,8 @@ export interface SignalNow {
 export interface ComponentData {
   rows: DocLike[];
   total: number;
+  /** What `also` of `data(props)` asked for, by its names; empty for who may not read it. */
+  also: Record<string, { rows: DocLike[]; total: number }>;
   /** As they were when the page was loaded; a view follows them with `useSignal`. */
   signals: SignalNow[];
 }
@@ -57,6 +59,14 @@ export interface ComponentContext {
    * reader cannot open it: `Link` then shows its text alone.
    */
   href(to: string, id?: string): string | undefined;
+  /** The same helpers for another object: `ctx.of('stay').format('status', r.status)`. */
+  of(object: string): ComponentContext;
+}
+
+/** A list query: `status[ne]=done&sort=-created_at&limit=20`. */
+export interface Asked {
+  object: string;
+  query?: string;
 }
 
 /** What components/<name>.ts exports. */
@@ -67,8 +77,11 @@ export interface ComponentModule<P = Record<string, unknown>> {
   edits?: readonly string[];
   /** The objects its view changes, each by its name or by a prop that names it (D-417). */
   writes?: readonly string[];
-  /** The records to read: a list query on one object. */
-  data?(props: P): { object: string; query?: string } | undefined;
+  /**
+   * The records to read: a list query on one object, and on others in `also`. Who may not read
+   * `object` does not see the component.
+   */
+  data?(props: P): (Asked & { also?: Readonly<Record<string, Asked>> }) | undefined;
   /** The signals to read, each whole or one key of it; `data` has the records already. */
   signals?(props: P, data: ComponentData): readonly Watched[];
   /** The text form (`render --text`, D-059): plain lines, no markup. */
@@ -96,8 +109,16 @@ export function contextOf(
   def: ObjectDef | undefined,
   fmt: FormatOptions,
   own?: object,
+  all: readonly ObjectDef[] = [],
 ): ComponentContext {
   return {
+    of: (object) =>
+      contextOf(
+        all.find((d) => d.name === object),
+        fmt,
+        undefined,
+        all,
+      ),
     lang: fmt.lang,
     ...(def ? { object: def } : {}),
     tone: (field, value) => (def ? tonesOf(def, field)?.[String(value)] : undefined),
@@ -135,7 +156,7 @@ export interface WidgetProps extends Record<string, unknown> {
 export const widgetEdits = (f: Field): boolean =>
   f.widget !== undefined && (modules.get(f.widget)?.edits?.includes(f.type) ?? false);
 
-export const NO_DATA: ComponentData = { rows: [], total: 0, signals: [] };
+export const NO_DATA: ComponentData = { rows: [], total: 0, also: {}, signals: [] };
 
 /**
  * The text of a field through its widget component, when the field has one and its module

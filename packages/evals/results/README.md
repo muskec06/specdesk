@@ -1123,3 +1123,15 @@ Two tasks again with Haiku, in `2027-01-01-subagent-released.jsonl`:
 | hook-rule | 4 of 4 | 11 of 12 | `hook_write` wants `hooks/<name>.ts`, a bare name is refused; `explain` does not know codes of the app |
 
 No acceptance run: a pilot with real work takes its place (D-407).
+
+## 2027-01-02 — a page drawn by code (faz-48/01c)
+
+**Acceptance run: the jetties of a marina.** Sonnet got the words of a customer, a small app, the command line and the docs, and no source or example:
+a page drawn by code with the berths of each jetty, their live water depth and boats, a panel with the next step of a stay and a new booking, in two
+languages, light and dark, on a phone. 23 calls, 118,000 tokens, under 4 minutes; `check` clean and the page worked in a browser. Mended after it:
+
+- `data()` read one object only, so the text form needed a hook that copied the boats onto the berths. It reads others in `also` now; the same page
+  without the hook says the same.
+- A list given by `data()` was called `unknown object 'undefined'`; the message shows the form now.
+- Not in the docs: the fields of `data.signals`; that sample records leave `readonly` fields empty and run no hooks.
+- Left open: an empty text among the `sample` values is refused without naming which one.

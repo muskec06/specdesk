@@ -17,7 +17,13 @@ import {
   registerComponentView,
   type ComponentViewProps,
 } from './component-view.js';
-import { clearComponents, registerComponent, type ComponentModule } from '../model/components.js';
+import {
+  clearComponents,
+  registerComponent,
+  type ComponentContext,
+  type ComponentData,
+  type ComponentModule,
+} from '../model/components.js';
 
 let model: SpecModel;
 
@@ -463,6 +469,30 @@ describe('dashboard', () => {
     ]);
     clearComponents();
     clearComponentViews();
+  });
+
+  it('gives a component the rows of other objects, as far as the user may read them', async () => {
+    const page = model.pages!.find((p) => p.name === 'activity')!;
+    const requests = { object: 'purchase_request', query: 'limit=3' };
+    const mod = (also: object) => ({
+      props: {},
+      data: () => ({ object: 'purchase_order', query: 'limit=1', also: also as never }),
+      text: (_p: unknown, d: ComponentData, ctx: ComponentContext) =>
+        `${d.total} orders, ${d.also['requests']!.total} requests; ${ctx.of('purchase_request').format('status', 'draft')}`,
+    });
+    const draw = async (m: typeof model) =>
+      renderDashboard(
+        await loadDashboard(source(['buyer']), m, page, { lang: 'en', roles: ['buyer'] }),
+      );
+    registerComponent('order_steps', mod({ requests }));
+    expect(await draw(model)).toMatch(/5 orders, [1-9]\d* requests; Draft/);
+    const objects = model.objects.map((o) =>
+      o.name === 'purchase_request' ? { ...o, permissions: {} } : o,
+    );
+    expect(await draw({ ...model, objects })).toContain('5 orders, 0 requests; ');
+    registerComponent('order_steps', mod({ requests: [requests] }));
+    await expect(draw(model)).rejects.toThrow('also: { stays: { object, query? } }');
+    clearComponents();
   });
 
   it('labels date groups by unit', () => {

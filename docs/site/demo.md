@@ -11,6 +11,9 @@ Requester / Buyer / Approver"). One click signs in as that role's demo user. A b
 above every page says that the data is sample data and when it resets. Email and
 password sign-in stays available below the buttons.
 
+Sample records have the `sample` values of their fields, drawn at random, and plausible ones where there are none. Fields that are `readonly`
+or `hidden` stay empty unless required, and hooks do not run while they are made; what visitors save runs them.
+
 [Signals](signals.md) with `sample` get values that move, as if a source sent them; those without stay empty.
 
 ## Run it

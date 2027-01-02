@@ -31,6 +31,7 @@ import {
   componentModule,
   contextOf,
   type ComponentContext,
+  type Asked,
   type ComponentData,
 } from './components.js';
 import {
@@ -586,7 +587,7 @@ export function componentContext(
   o: ViewOptions,
 ): ComponentContext {
   const def = object ? model.objects.find((d) => d.name === object) : undefined;
-  return contextOf(def, fmtOf(model, o, new Map()));
+  return contextOf(def, fmtOf(model, o, new Map()), undefined, model.objects);
 }
 
 async function componentBlock(
@@ -608,16 +609,30 @@ async function componentBlock(
   const mod = componentModule(b.name);
   if (!mod) return { ...base, data: NO_DATA, text: '', missing: true };
   const want = mod.data?.(b.props as never);
+  for (const w of want ? [want, ...Object.values(want.also ?? {})] : [])
+    if (!model.objects.some((d) => d.name === w.object))
+      throw new Error(
+        w.object === undefined
+          ? `${b.name}: data() gives { object, query? }, and other objects by name in also: { stays: { object, query? } }`
+          : `${b.name}: data() reads unknown object '${w.object}'`,
+      );
   // The same rule as built-in blocks: a block over an object the user cannot read is left out.
-  if (want && !model.objects.some((d) => d.name === want.object))
-    throw new Error(`${b.name}: data() reads unknown object '${want.object}'`);
   if (want && !readable(want.object)) return undefined;
-  const { filter, unfollowed } = want ? follow(want.object) : { filter: '', unfollowed: [] };
-  const query = [want?.query, filter].filter(Boolean).join('&');
-  const page = want ? await source.list(want.object, query) : undefined;
-  const data: ComponentData = page
-    ? { rows: page.rows, total: page.total, signals: [] }
-    : { ...NO_DATA };
+  const read = async (w: Asked) => {
+    if (!readable(w.object)) return { rows: [], total: 0 };
+    const query = [w.query, follow(w.object).filter].filter(Boolean).join('&');
+    const page = await source.list(w.object, query);
+    return { rows: page.rows, total: page.total };
+  };
+  const data: ComponentData = { ...NO_DATA };
+  if (want) {
+    const [main, ...others] = await Promise.all(
+      [want, ...Object.values(want.also ?? {})].map(read),
+    );
+    Object.assign(data, main);
+    data.also = Object.fromEntries(Object.keys(want.also ?? {}).map((k, i) => [k, others[i]!]));
+  }
+  const unfollowed = want ? follow(want.object).unfollowed : [];
   let first: KeptValue[] | undefined;
   const watch = mod.signals?.(b.props as never, data);
   if (watch?.length) {

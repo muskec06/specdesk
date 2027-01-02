@@ -92,7 +92,11 @@ A page uses it like any block:
 
 - `props` is an object literal of type strings: `string`, `number`, `boolean`, `object` (an
   object name), `string[]`; `?` makes a prop optional. `check` reads it as text.
-- `text(props, data, ctx)` is required. `data` holds `rows`, `total` and
+- `data(props)` reads one object and, by names of your own, others: `{ object: 'berth', query: 'sort=place', also: { stays: { object: 'stay',
+  query: 'status[ne]=gone&limit=200' } } }`. They come as `data.rows` and `data.also.stays.rows`; `ctx.of('stay').format('status', r.status)`
+  says values of the other one. Who may not read `object` does not see the component; what they may not read of `also` is empty.
+- A link in `rows` is the id of its record: match it with the rows of `also`, or have its title copied by a `fetch` field.
+- `text(props, data, ctx)` is required. `data` holds `rows`, `total`, `also` and
   `signals`, the values that `signals(props, data)` asked for ([signals](signals.md#in-a-component-of-the-app)); `ctx` gives `lang`,
   `object`, `label()`, `format(field, value)` and `tone(field, value)` (the color meaning of a
   select value: `success`, `warning`, …) and `href()` ([links](#links)). `text` and `data` never get more than that; a

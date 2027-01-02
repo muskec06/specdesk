@@ -113,7 +113,7 @@ function useReach(object: string) {
   const o: ViewOptions = { lang, roles: me.roles, userId: me.user.id };
   const reads = !!def && can(def, me.roles, 'read');
   const ctx = (titles: Map<string, string> | undefined) =>
-    contextOf(def, fmtOf(model, o, titles ?? NO_TITLES));
+    contextOf(def, fmtOf(model, o, titles ?? NO_TITLES), undefined, model.objects);
   return { model, source, lang, def, o, reads, ctx };
 }
 

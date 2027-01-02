@@ -72,7 +72,12 @@ export function FieldEditor({
         <View
           props={props}
           data={NO_DATA}
-          ctx={contextOf(def, fmtOf(model, { lang, roles: me.roles }, new Map()), record)}
+          ctx={contextOf(
+            def,
+            fmtOf(model, { lang, roles: me.roles }, new Map()),
+            record,
+            model.objects,
+          )}
         />
       </div>
     </Guarded>

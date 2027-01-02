@@ -82,7 +82,12 @@ export function WidgetView({
         <View
           props={props}
           data={NO_DATA}
-          ctx={contextOf(def, fmtOf(model, { lang, roles: me.roles }, new Map()))}
+          ctx={contextOf(
+            def,
+            fmtOf(model, { lang, roles: me.roles }, new Map()),
+            undefined,
+            model.objects,
+          )}
         />
       </span>
     </Guarded>
