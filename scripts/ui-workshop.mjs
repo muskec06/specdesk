@@ -136,6 +136,28 @@ try {
   });
   await until('with values', async () => /rpm/.test(await tiles.first().innerText()));
 
+  step('a component runs the steps of a record (D-417)');
+  const repairs = page.locator('[data-component="repairs"] li');
+  await page.goto(`${base}/p/home`);
+  const start = repairs.getByRole('button', { name: /^Start the repair: / }).first();
+  const fault = (await start.getAttribute('aria-label')).replace('Start the repair: ', '');
+  const mine = repairs.filter({ hasText: fault });
+  await mine.scrollIntoViewIfNeeded();
+  await start.click();
+  const finish = mine.getByRole('button', { name: /^Repaired: / });
+  await finish.waitFor();
+  await look('repairs', 1280);
+  await look('repairs-phone', 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await finish.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await look('repairs-asked', 1280);
+  await dialog.getByRole('button', { name: 'Repaired' }).click();
+  await until('the fault is gone here and in the list beside it', async () => {
+    return !(await page.locator('main').innerText()).includes(fault);
+  });
+
   step('without the stream it asks');
   await context.route('**/_live*', (x) => x.abort());
   await page.goto(`${base}/p/home`);

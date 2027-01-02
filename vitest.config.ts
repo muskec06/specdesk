@@ -29,7 +29,10 @@ export default defineConfig({
         esbuild: { jsx: 'automatic' },
         test: {
           name: 'ui',
-          include: ['packages/ui/src/**/*.test.{ts,tsx}'],
+          include: [
+            'packages/ui/src/**/*.test.{ts,tsx}',
+            'examples/*/components/**/*.test.{ts,tsx}',
+          ],
           exclude: ['packages/ui/src/e2e/**', '**/node_modules/**'],
           environment: 'jsdom',
           setupFiles: ['packages/ui/src/test-setup.ts'],

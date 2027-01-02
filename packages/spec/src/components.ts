@@ -27,6 +27,8 @@ export interface ComponentInfo {
   view: boolean;
   /** `export const edits`: the field types it edits as a widget (D-324). */
   edits?: string[];
+  /** `export const writes`: the objects it changes, by name or by a prop that names one (D-417). */
+  writes?: string[];
 }
 
 /** Field types a widget can edit; files and tables have editors of their own. */
@@ -109,6 +111,20 @@ function editsOf(text: string): { edits?: string[] } | { error: string; line: nu
     : { error: `edits names '${wrong}'; it can be ${EDITED_TYPES.join(', ')}`, line };
 }
 
+/** The `export const writes = [...]` literal; undefined when there is none. */
+function writesOf(text: string): { writes?: string[] } | { error: string; line: number } {
+  const m = /^export\s+const\s+writes\b[^=\n]*=\s*/m.exec(text);
+  if (!m) return {};
+  const list = /^\[([^\]]*)\]/.exec(text.slice(m.index + m[0].length));
+  const items = list?.[1]!
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return !items?.length || items.some((x) => !/^(['"])\w+\1$/.test(x))
+    ? { error: "writes is not a list of objects, e.g. ['order']", line: lineAt(text, m.index) }
+    : { writes: items.map((x) => x.slice(1, -1)) };
+}
+
 /** Components of an app from its components/ files, with CM002 for broken ones. */
 export function readComponents(sources: readonly { path: string; text: string }[]): {
   components: Map<string, ComponentInfo>;
@@ -168,6 +184,11 @@ export function readComponents(sources: readonly { path: string; text: string }[
       bad(f.path, e.line, e.error, "e.g. export const edits = ['text'] as const");
       continue;
     }
+    const w = writesOf(f.text);
+    if ('error' in w) {
+      bad(f.path, w.line, w.error, "e.g. export const writes = ['order'] as const");
+      continue;
+    }
     components.set(name, {
       name,
       path: f.path,
@@ -175,6 +196,7 @@ export function readComponents(sources: readonly { path: string; text: string }[
       data: names.has('data'),
       view: views.has(name),
       ...e,
+      ...w,
     });
   }
   return { components, diagnostics };
@@ -205,6 +227,48 @@ export function checkAsked(
             })),
     ),
   );
+}
+
+/** CM005 for objects a component reads or writes by a name the app does not have (D-417). */
+export function checkReached(
+  sources: readonly { path: string; text: string }[],
+  components: ReadonlyMap<string, ComponentInfo>,
+  objects: readonly string[],
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const { path: file, text } of sources) {
+    const comp = components.get(COMPONENT_FILE.exec(file)?.[1] ?? '');
+    const tell = (index: number, message: string, hint: string) => {
+      const line = lineAt(text, index);
+      const col = index - text.lastIndexOf('\n', index - 1);
+      out.push({ file, line, col, code: 'CM005', message, hint });
+    };
+    const known = (name: string) =>
+      didYouMean(name, objects) ?? `objects: ${objects.join(', ') || 'none'}`;
+    if (comp && file === comp.path)
+      for (const name of comp.writes ?? [])
+        if (!objects.includes(name) && comp.props[name]?.type !== 'object')
+          tell(
+            text.search(/^export\s+const\s+writes\b/m),
+            `writes names '${name}', no object`,
+            known(name),
+          );
+    for (const m of text.matchAll(
+      /\b(useRecords|useRecord|useActions)\(\s*(['"])(\w+)\2|<Steps\b[^>]*?\bobject=(['"])(\w+)\4/g,
+    )) {
+      if (/^\s*(\/\/|\/?\*)/.test(text.slice(text.lastIndexOf('\n', m.index - 1) + 1, m.index + 1)))
+        continue;
+      const name = m[3] ?? m[5]!;
+      if (!objects.includes(name)) tell(m.index, `unknown object '${name}'`, known(name));
+      else if (comp && (m[1] === 'useActions' || !m[1]) && !comp.writes?.includes(name))
+        tell(
+          m.index,
+          `component '${comp.name}' changes ${name} and does not say so`,
+          `export const writes = [${[...(comp.writes ?? []), name].map((x) => `'${x}'`).join(', ')}] as const; in components/${comp.name}.ts`,
+        );
+    }
+  }
+  return out;
 }
 
 /** Problems of block props against a component's declaration: [prop or '', message]. */

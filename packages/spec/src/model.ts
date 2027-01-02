@@ -344,6 +344,8 @@ export interface SpecModel {
     view: boolean;
     /** The field types it edits (D-324). */
     edits?: string[];
+    /** The objects it changes, or its props that name one (D-417). */
+    writes?: string[];
   }[];
 }
 

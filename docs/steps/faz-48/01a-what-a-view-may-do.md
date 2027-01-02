@@ -4,7 +4,7 @@
 
 **Tasks**
 
-- Hooks of `@specdesk/ui` for views: records of an object by a query, one record, and what can be done with them: create, change, delete, run a transition, propose where the person may only propose. They go through the source of the app, so rights, rules, versions, drafts and demo mode hold as on every screen.
+- Hooks of `@specdesk/ui` for views: records of an object by a query, one record, and what can be done with them: create, change, delete and run a transition (proposals are made by keys of agents, never on a screen: left out). They go through the source of the app, so rights, rules, versions, drafts and demo mode hold as on every screen.
 - What was read stays fresh with `live`; a save shows at once in every block that shows the record.
 - A refusal comes as issues with their words in the person's language, by field; a ready piece shows them. A dangerous step asks as the button of the form does.
 - What a view gets is documented and nothing else: `useApp` hands out the whole source today and is either narrowed or said to be inside.

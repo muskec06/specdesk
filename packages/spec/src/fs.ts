@@ -23,7 +23,8 @@ async function specFiles(dir: string): Promise<string[]> {
     ['objects', YAML_RE],
     ['views', YAML_RE],
     ['hooks', /\.ts$/],
-    ['components', /\.tsx?$/],
+    // Tests stand beside what they test.
+    ['components', /^(?!.*\.test\.).*\.tsx?$/],
   ] as const) {
     const at = join(dir, sub);
     if (!existsSync(at)) continue;

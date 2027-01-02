@@ -85,7 +85,7 @@ views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<vie
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group, better} (with the whole period before) | activity: {object, limit} | status: {object, field, filter}: counts per value | attention: {from: [{object, where, why, tone: warning|danger, sort, show} | {object, report: <one with watch>} | {object, approvals: true}], limit}: what needs somebody
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}
-  component: {name, props}: components/<name>.ts(x), from `scaffold component` (links: ctx.href, Link); field key widget: <name> (edits it too with `export const edits`)
+  component: {name, props}: components/<name>.ts(x), from `scaffold component` (links: ctx.href, Link; records: useRecords, useActions, <Steps>, with `export const writes = ["obj"]`); field key widget: <name> (edits it too with `export const edits`)
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query
 query: f=v&link.f=v&f[ne|gt|gte|lt|lte|in|like|null|has]=v; v also $user, $now-4h, $today+7d, $month, $month+1 (first day); sort=-a,b; in full: specdesk schema

@@ -94,7 +94,8 @@ A page uses it like any block:
 - `text(props, data, ctx)` is required. `data` holds `rows`, `total` and
   `signals`, the values that `signals(props, data)` asked for ([signals](signals.md#in-a-component-of-the-app)); `ctx` gives `lang`,
   `object`, `label()`, `format(field, value)` and `tone(field, value)` (the color meaning of a
-  select value: `success`, `warning`, …) and `href()` ([links](#links)). Components never get the data source.
+  select value: `success`, `warning`, …) and `href()` ([links](#links)). `text` and `data` never get more than that; a
+  view reads and changes records as [below](#reading-and-changing-records).
 - The view gets the same `props`, `data` and `ctx`. Its Tailwind classes may use the theme
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
 - A view that throws does not take its screen down: its text form stands there, for a field that
@@ -107,7 +108,87 @@ A page uses it like any block:
 - When the bundle does not build or load, the UI shows the text form and `serve` prints a
   warning. The studio does not rebuild the bundle: restart `serve` after editing a view.
 - Codes: CM001 unknown component, CM002 broken component file, CM003 wrong props, CM004 not
-  a widget.
+  a widget, CM005 an object it reaches for wrongly.
+
+## Reading and changing records
+
+`data(props)` gives the text form and the first drawing. A view that does more uses these, from `@specdesk/ui`. They go the way of
+every other screen: the rights of the person who looks, the rules, versions and steps of the spec. What a view saves the other
+blocks of the page show at once, and what others save comes in by itself.
+
+| Call | Gives |
+| --- | --- |
+| `useRecords('fault', 'status[ne]=done&sort=created_at&limit=20')` | `rows`, `total`, `loading`, `problems` and a `ctx` whose `format` shows links by their titles |
+| `useRecord('fault', id)` | `record`, `title`, `steps`, `approvals`, `may.change`, `may.remove`, `loading`, `problems`, `ctx`; with `undefined` for the id nothing is read |
+| `useActions('fault')` | `create(values)`, `change(record, values)`, `run(record, step)`, `remove(record)`, `mayCreate`, `busy`, `problems`, `clear()` |
+| `<Steps object="fault" record={r} />` | the buttons of the next steps of a record, and under them what was refused |
+| `<Problems of={problems} />` | what was refused, in words, read out by a screen reader |
+
+What a component changes it says in its `.ts`, by the name of an object or of a prop that names one. `check` tells what is missing
+(CM005), and a view that changes something else is stopped:
+
+```ts
+export const writes = ['fault'] as const;
+```
+
+`components/repairs.tsx` of `examples/workshop`, shortened:
+
+```tsx
+export default function Repairs({ props }: ComponentViewProps<Props>) {
+  const { rows, problems, ctx } = useRecords('fault', query(props));
+  if (problems.length) return <Problems of={problems} />;
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {rows.map((r) => (
+        <li key={r.id} className="rounded-sd-sm border border-border p-3">
+          <Link to={ctx.href('fault', r.id)}>{String(r.title)}</Link>
+          <p className="text-xs text-muted">{ctx.format('machine', r.machine)}</p>
+          <Steps object="fault" record={r} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+- An action gives the saved record, or `undefined` when it was refused. `problems` says why, each with `text` and, where it is about
+  a field, `field` and `short`, the same without the field's name. Values are those of the API: `'2027-01-31'`, `'12.50'`, an id for a link.
+- `change`, `run` and `remove` take the record as it was read. Somebody else saved it since: it is refused, and read again.
+- `run` and `remove` ask first where the form and My work do: before a step that sets fields or ends the record, and before deleting.
+- A step for other roles is not among `steps`. One that may not run now has `allowed: false` and a `reason`. One that leads on to an email
+  is left out: it is run on the record.
+- Rest your own buttons while `busy`; a second action waits for none and does nothing meanwhile.
+- A person who may not read an object gets no rows, without an error. The filters of the page narrow `data`
+  and `useRecords` as they do other blocks.
+- They work in blocks of a page. A field widget gives its value to the form and saves nothing (CM004).
+- `useApp` and the other functions of `@specdesk/ui` that this page does not name belong to the UI itself and change without notice.
+
+### Testing a view
+
+`drawView` draws it over sample records, without a server and without a browser. It needs a `document`, as Vitest gives with
+`environment: 'jsdom'`:
+
+```tsx
+import { loadSpecDir } from '@specdesk/spec';
+import { drawView } from '@specdesk/ui/testing';
+import * as module from './repairs.ts';
+import view from './repairs.tsx';
+
+const { model } = await loadSpecDir('.');
+const drawn = await drawView({
+  model: model!,
+  name: 'repairs',
+  module,
+  view,
+  roles: ['fitter'],
+  records: { fault: [{ id: 'f1', record_name: 'F-1', version: 1, title: 'Belt slips', status: 'reported' }] },
+});
+// drawn.element is in the page; drawn.source.writes lists what was saved.
+drawn.close();
+```
+
+The sample records know the rights of the roles, not the rules: `drawn.source.failures.set(id, error)` refuses what you say. A test may
+stand beside the component as `repairs.test.tsx`; `check` and `serve` leave it out.
 
 ## Links
 

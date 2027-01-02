@@ -268,6 +268,8 @@ export interface ComponentBlockModel extends Cell {
   first?: KeptValue[];
   /** The object `data(props)` read. */
   object?: string;
+  /** What the filters of the page say of each object they narrow, for `useRecords` (D-417). */
+  narrowed?: Record<string, string>;
   /** The component's text form; empty when its module is not loaded. */
   text: string;
   /** No module registered under `name` (the UI shows a notice). */

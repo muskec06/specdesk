@@ -19,6 +19,9 @@
 - **Changed:** the API refuses a query parameter it does not know (`400 AP010`, with the ones there are), where it went on without it: an
   import with `?key=` for `?upsert=` made every row anew, and `?dry_run=1` wrote the records. Yes and no are `true`, `false`, `1` or `0`. Lists
   and figures did so already. See [a device that sends figures](docs/site/integrations.md#a-device-that-sends-figures).
+- Components of an app read and change records: `useRecords`, `useRecord`, `useActions` and the ready buttons `<Steps>`, with the rights of the person, the
+  questions and the words of the form. What a component changes it names in `writes`; `specdesk check` tells what is missing (`CM005`). `drawView`
+  of `@specdesk/ui/testing` draws a component over sample records in a test. See [reading and changing records](docs/site/components.md#reading-and-changing-records).
 - In every table of a form Enter goes to the next row, and a range copied from a sheet can be pasted.
 
 ## 0.3.1 — 2027-01-01

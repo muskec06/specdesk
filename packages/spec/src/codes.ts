@@ -696,6 +696,12 @@ export const CODES = {
     explain:
       '`widget: <name>` on a field shows its value with an app component on forms and lists. The component gets `value`, `field` (the field name) and `record`; it must declare `value` and no other required prop. Widgets go on top-level fields. With `export const edits = ["text"]` it also edits fields of these types on forms, through `onChange`.\nExample: status: { type: select, widget: status_steps }',
   },
+  CM005: {
+    title: 'component reaches for an object wrongly',
+    hint: "name an object of the app; one it changes stands in writes: export const writes = ['order'] as const",
+    explain:
+      "A view reads records with `useRecords('order', query)` and `useRecord('order', id)`, and changes them with `useActions('order')` or `<Steps object=\"order\" record={r} />`. What it changes it says in components/<name>.ts: `export const writes = ['order'] as const`, by the name of the object or of a prop of type 'object'. The rights are those of the person who looks at it.\nExample: export const writes = ['fault'] as const;",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

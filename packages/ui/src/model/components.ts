@@ -2,8 +2,9 @@
 /**
  * App components (faz-12/04a). An app's components/<name>.ts module is registered here by
  * name: the CLI imports it for the text form, the served UI from its bundle (faz-12/04c).
- * Components read records only through `data(props)`, a list query the user must be
- * allowed to read; they never get the data source itself.
+ * Their text form reads records only through `data(props)`, a list query the user must be
+ * allowed to read; components never get the data source itself. Their
+ * views read and change records with the hooks of app/view-records.ts (D-417).
  */
 import type { Field, I18nText, ObjectDef } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
@@ -64,6 +65,8 @@ export interface ComponentModule<P = Record<string, unknown>> {
   props: Readonly<Record<string, string>>;
   /** As a field widget: the field types it also edits, e.g. ['text'] (D-324). */
   edits?: readonly string[];
+  /** The objects its view changes, each by its name or by a prop that names it (D-417). */
+  writes?: readonly string[];
   /** The records to read: a list query on one object. */
   data?(props: P): { object: string; query?: string } | undefined;
   /** The signals to read, each whole or one key of it; `data` has the records already. */

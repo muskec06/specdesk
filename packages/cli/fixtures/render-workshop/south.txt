@@ -6,6 +6,11 @@ row: [4] Machines now
 Lathe 2 (South): Runs, 2,100 rpm, 71.2 °C
 Mill 2 (South): Runs, 980 rpm, 58.9 °C
 Machine -> /machine
+row: [4] Repairs
+## Repairs
+Guard does not close: It stands still, Reported
+Runs hot after an hour: It still runs, Reported
+Loud bearing: It still runs, Reported
 row: [2] Temperature · [2] Open faults
 ## Temperature (hbar, Temperature (°C))
 | Record  | Temperature (°C) |

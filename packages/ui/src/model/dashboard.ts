@@ -626,12 +626,17 @@ async function componentBlock(
     first = await loadKept(model, watch, await ask(), now);
     data.signals = signalsNow(model, first, now, o.lang);
   }
+  const narrowed = model.objects.flatMap((d) => {
+    const { filter: f } = follow(d.name);
+    return f ? [[d.name, f] as const] : [];
+  });
   const ctx = componentContext(model, want?.object, o);
   return {
     ...base,
     data,
     ...(first ? { first } : {}),
     ...(want ? { object: want.object } : {}),
+    ...(narrowed.length ? { narrowed: Object.fromEntries(narrowed) } : {}),
     ...(unfollowed.length ? { unfollowed } : {}),
     text: mod.text(b.props as never, data, ctx),
   };

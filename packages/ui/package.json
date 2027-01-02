@@ -16,6 +16,10 @@
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing/draw-view.d.ts",
+      "default": "./dist/testing/draw-view.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

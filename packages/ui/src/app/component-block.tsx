@@ -5,6 +5,7 @@ import type { ComponentBlockModel } from '../model/dashboard-models.js';
 import { componentView, Guarded } from './component-view.js';
 import { useApp } from './context.js';
 import { FirstSignals } from './follow-signals.js';
+import { ViewHostProvider } from './view-host.js';
 
 const NONE: never[] = [];
 
@@ -19,7 +20,9 @@ export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: stri
       {View ? (
         <Guarded instead={<pre className="text-xs whitespace-pre-wrap">{b.text}</pre>} of={b.data}>
           <FirstSignals value={b.first ?? NONE}>
-            <View props={b.props} data={b.data} ctx={ctx} />
+            <ViewHostProvider name={b.name} props={b.props} narrowed={b.narrowed}>
+              <View props={b.props} data={b.data} ctx={ctx} />
+            </ViewHostProvider>
           </FirstSignals>
         </Guarded>
       ) : b.missing ? (

@@ -986,6 +986,47 @@ const goesOn = (def: ObjectDef, doc: DocLike): boolean => {
   return !!wf?.transitions.some((t) => t.from.includes(state));
 };
 
+/** What only the server knows of the steps from here: approvals, who may not, for whom. */
+export async function loadStepData(
+  source: DataSource,
+  def: ObjectDef,
+  doc: DocLike,
+): Promise<Pick<FormData, 'approvals' | 'barred' | 'elsewhere' | 'behalf'>> {
+  // An extra: the record still shows when they cannot be read (offline).
+  const steps =
+    source.transitions && goesOn(def, doc)
+      ? await source.transitions(def.name, doc.id).catch(() => [])
+      : [];
+  const approvals = new Map(
+    steps.flatMap((x) =>
+      x.approvals
+        ? [
+            [
+              x.name,
+              { ...x.approvals, blocked: x.blockers.some((b) => b.code === 'DV027') },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  const barred = new Map(
+    steps.flatMap((x) => {
+      const b = x.blockers.find((b) => b.code === 'DV031');
+      return b ? [[x.name, b.message] as const] : [];
+    }),
+  );
+  const elsewhere = new Set(
+    steps.filter((x) => x.blockers.some((b) => b.code === 'PE001')).map((x) => x.name),
+  );
+  const behalf = new Map(steps.flatMap((x) => (x.for ? [[x.name, x.for] as const] : [])));
+  return {
+    ...(approvals.size ? { approvals } : {}),
+    ...(barred.size ? { barred } : {}),
+    ...(elsewhere.size ? { elsewhere } : {}),
+    ...(behalf.size ? { behalf } : {}),
+  };
+}
+
 /** A record (none for create) and the titles of its links; undefined when not found. */
 export async function loadFormData(
   source: DataSource,
@@ -1033,42 +1074,13 @@ export async function loadFormData(
     typeof ownerId === 'string'
       ? await source.get(part!.to!, ownerId).catch(() => undefined)
       : undefined;
-  // An extra: the record still shows when they cannot be read (offline).
-  const steps =
-    doc && source.transitions && goesOn(def, doc)
-      ? await source.transitions(object, doc.id).catch(() => [])
-      : [];
-  const approvals = new Map(
-    steps.flatMap((x) =>
-      x.approvals
-        ? [
-            [
-              x.name,
-              { ...x.approvals, blocked: x.blockers.some((b) => b.code === 'DV027') },
-            ] as const,
-          ]
-        : [],
-    ),
-  );
-  const barred = new Map(
-    steps.flatMap((x) => {
-      const b = x.blockers.find((b) => b.code === 'DV031');
-      return b ? [[x.name, b.message] as const] : [];
-    }),
-  );
-  const elsewhere = new Set(
-    steps.filter((x) => x.blockers.some((b) => b.code === 'PE001')).map((x) => x.name),
-  );
-  const behalf = new Map(steps.flatMap((x) => (x.for ? [[x.name, x.for] as const] : [])));
+  const steps = doc ? await loadStepData(source, def, doc) : {};
   return {
     doc,
     titles,
     ...(owner ? { owner } : {}),
     ...(doc ? {} : { prefill }),
     ...(copyOf ? { copyOf } : {}),
-    ...(approvals.size ? { approvals } : {}),
-    ...(barred.size ? { barred } : {}),
-    ...(elsewhere.size ? { elsewhere } : {}),
-    ...(behalf.size ? { behalf } : {}),
+    ...steps,
   };
 }

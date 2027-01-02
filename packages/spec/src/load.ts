@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { canonical } from './canonical.js';
 import { checkViewCodes } from './code-check.js';
-import { checkAsked, COMPONENT_FILE, readComponents } from './components.js';
+import { checkAsked, checkReached, COMPONENT_FILE, readComponents } from './components.js';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { checkEmails, emailLanguages, screenLanguages } from './email-check.js';
 import { namesClash, namingTokens } from './form-fields.js';
@@ -208,6 +208,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     checkSignals(app, objects);
     const named = sources.filter((s) => isComponent(s.path));
     extra.push(...checkAsked(named, Object.keys(app.def.signals ?? {})));
+    const names = [...objects.map((o) => o.def.object), 'user'];
+    extra.push(...checkReached(named, comps.components, names));
   }
   if (app) checkTheme(app);
   if (app) checkRoleLabels(app);
@@ -265,6 +267,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       data: c.data,
       view: c.view,
       ...(c.edits ? { edits: c.edits } : {}),
+      ...(c.writes ? { writes: c.writes } : {}),
     }));
   checkWatches(model, viewFiles);
   checkDrafts(model, viewFiles);

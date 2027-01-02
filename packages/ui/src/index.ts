@@ -124,6 +124,7 @@ export type { ReportViewModel } from './model/report.js';
 export type { PrintViewModel } from './model/print.js';
 export type { BoardCard, BoardColumn, BoardViewModel } from './model/board.js';
 export { App, type AppProps } from './app/app.js';
+/** Of the UI itself: what it holds changes without notice. Views use `view-records.js` (D-417). */
 export { useApp, type AppState, type Theme } from './app/context.js';
 export {
   FILTER_OPS,
@@ -183,4 +184,16 @@ export {
 } from './app/component-view.js';
 export { Link, type LinkProps } from './app/screen-link.js';
 export { useSignal } from './app/follow-signals.js';
+export {
+  Problems,
+  Steps,
+  useActions,
+  useRecord,
+  useRecords,
+  type ViewActions,
+  type ViewProblem,
+  type ViewRecord,
+  type ViewRecords,
+  type ViewStep,
+} from './app/view-records.js';
 export { COMPONENTS_BASE, loadComponentBundle, shareModules } from './app/component-bundle.js';

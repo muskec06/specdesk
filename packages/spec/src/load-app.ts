@@ -202,6 +202,10 @@ export function checkWidgets(
         });
         continue;
       }
+      if (comp.writes)
+        src.diag('CM004', at, `component '${name}' writes, which a widget does not`, {
+          hint: 'the form saves what a widget edits; put the component on a page as a block',
+        });
       const extra = Object.entries(comp.props).filter(
         ([k, s]) => !WIDGET_PROPS.has(k) && !s.optional,
       );
