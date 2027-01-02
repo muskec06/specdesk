@@ -1141,3 +1141,9 @@ languages, light and dark, on a phone. 23 calls, 118,000 tokens, under 4 minutes
 **From the docs alone: a boat rental with a route that reads and one that writes.** Sonnet, 14 calls, about 2 minutes: both worked at a server.
 Mended after it: a wrong method or name was answered as an object nobody meant; it says now how the route is asked. The docs and `schema routes` say
 that `readonly` fields need `ctx.fullAccess`.
+
+## 2027-01-02 — routes from a page and the command line (faz-48/02b)
+
+**From the docs alone: the counter of a boat rental.** Sonnet, 11 calls, under 2 minutes: two routes, a page whose component asks one and calls the
+other, both tried with `specdesk route`, the page read with `render --text`. The view was not run in a browser. Mended in the docs after it: how a
+test clicks and waits, that page filters reach `asks`, `default: today`, where the forms of `ctx.records.list` are shown.

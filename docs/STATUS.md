@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/02b-a-route-in-use; 47/03a goes first as soon as the user says which work, who takes part and where it runs
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 48/02c-another-server; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-48-ara.md](reports/2027-01-02-faz-48-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -87,7 +87,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-a-page-that-is-code](steps/faz-48/01b-a-page-that-is-code.md) | done | ea83107, bb72a5e |
 | [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | done | fe5bcca, 6e5aba1, 48e8582 |
 | [02a-a-route-of-its-own](steps/faz-48/02a-a-route-of-its-own.md) | done | 6bec881, d99affa, e664483, f3b5afb |
-| [02b-a-route-in-use](steps/faz-48/02b-a-route-in-use.md) | pending | |
+| [02b-a-route-in-use](steps/faz-48/02b-a-route-in-use.md) | done | 9b3221a |
 | [02c-another-server](steps/faz-48/02c-another-server.md) | pending | |
 | [03a-a-connector](steps/faz-48/03a-a-connector.md) | pending | |
 | [03b-read-and-told](steps/faz-48/03b-read-and-told.md) | pending | |
@@ -97,6 +97,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 02b-a-route-in-use — done (9b3221a)
+- What is there: UI `app/view-routes.tsx` (`useRoute`, `useCall`), `routeFor`, `sent`, `asObject`, `ctx.ofRoute` in `model/components.ts`, `asks` → `data.answers` in `dashboard.ts`, `DataSource.route`, `routes` of `drawView`; spec `calls` of a component (CM005), `sends` in `_types.d.ts`; CLI `route.ts` (`routeCommand`); `examples/workshop` page `round`, `components/hall_round`.
+- Next step uses: `runRoute` (one transaction around the function) is where a call to another server needs its place; `route.test.ts` and `app-routes.test.ts` for the tests.
+- Run: `npx vitest run packages/cli/src/route.test.ts examples/workshop/components`
+- Decision: D-421. 02c is new: another server, and a time limit for the whole function.
+- Open: `drawView` cannot set a filter of the page; a route answers all pages anew after any change of a record (at most every 4 s).
 
 ### 02a-a-route-of-its-own — done (6bec881, f3b5afb)
 - What is there: spec `routes` (`packages/spec/src/routes.ts`: `parseRoutes`, RT001–RT003; `RouteDef`; `schema routes`; `Routes` in `_types.d.ts`); core `packages/core/src/routes` (`loadRoutes`, `runRoute`, `readTakes`, `readGives`, `RouteContext`), `hookRecords` with `{ caller, reads, at }`; server `app-routes.ts` (`routeGate`, `appRoutes`), `openapi-routes.ts`, `ServerOptions.routes`; `examples/workshop/hooks/_routes.ts`; docs/site/routes.md.
@@ -113,13 +120,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run examples/workshop && node scripts/ui-workshop.mjs`
 - Decision: D-419. Eval: a marina page by an agent from the docs alone, 23 calls, in `packages/evals/results/README.md`.
 - Open: the limit of 200 open faults and 100 machines on the plan; an empty text in `sample` is refused without naming it; before Node 22.15 a shared file has to be named `.ts`.
-
-### 01b-a-page-that-is-code — done (ea83107, bb72a5e)
-- What is there: spec `type: component` + `component` + `window` on a page (`PageDef.full`, VW026); UI `app/window-page.tsx` (`fullPage`, `PageText`), `ComponentPage`, `app/look.ts` (`useLook`); CLI `component-build.ts` (`parts/` per page, `followComponents`), `scaffold component --page`; `examples/workshop` page `heat` with uPlot; `scripts/code-page-check.sh` in CI (image).
-- For the next step: a view fills its box with `h-full`; `useRecords`, `useActions`, `<Steps>`, `useSignal`, `useLook` are all a page of code needs so far.
-- Run: `npx vitest run packages/ui/src/app/component-page.test.tsx packages/cli/src/component-build.test.ts`
-- Decision: D-418 (the CSP stays one for all apps; a saved component goes live in every `serve`).
-- Open: over plain http an open page does not learn of new code (no service worker); new components and changed `props` wait for a start; no history of a signal until 04a.
 
 ## Tried and dropped
 - (none)

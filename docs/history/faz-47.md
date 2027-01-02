@@ -83,3 +83,10 @@
 - Run: `npx vitest run packages/ui/src/app/view-records.test.tsx examples/workshop`
 - Decision: D-417; the rows of phase 47 are in the archive and the summary.
 - Open: a view does not know who looks at it beyond `$user` in a query; `scaffold component` has no start for one that writes.
+
+### 01b-a-page-that-is-code — done (ea83107, bb72a5e)
+- What is there: spec `type: component` + `component` + `window` on a page (`PageDef.full`, VW026); UI `app/window-page.tsx` (`fullPage`, `PageText`), `ComponentPage`, `app/look.ts` (`useLook`); CLI `component-build.ts` (`parts/` per page, `followComponents`), `scaffold component --page`; `examples/workshop` page `heat` with uPlot; `scripts/code-page-check.sh` in CI (image).
+- For the next step: a view fills its box with `h-full`; `useRecords`, `useActions`, `<Steps>`, `useSignal`, `useLook` are all a page of code needs so far.
+- Run: `npx vitest run packages/ui/src/app/component-page.test.tsx packages/cli/src/component-build.test.ts`
+- Decision: D-418 (the CSP stays one for all apps; a saved component goes live in every `serve`).
+- Open: over plain http an open page does not learn of new code (no service worker); new components and changed `props` wait for a start; no history of a signal until 04a.
