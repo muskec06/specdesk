@@ -177,7 +177,18 @@ For the functions of [routes of your own](routes.md), in `hooks/_routes.ts`.
 
 ```ts
 /** What the function of a route gets; `RouteContext<Objects>` knows the fields, as `HookContext` does. */
-export interface RouteContext<M = Untyped> extends DayTools {
+export interface RouteContext<M = Untyped> extends RouteBase<M> {
+  /** Notifies a user or every member with a role; never who asks. Not in a `get`. */
+  notify(
+    to: { user: string } | { role: string },
+    title: string | Record<string, string>,
+    record?: { object: keyof M & string; id: string },
+  ): Promise<void>;
+}
+```
+
+```ts
+export interface RouteBase<M = Untyped> extends DayTools {
   tenantId: string;
   userId?: string;
   roles: string[];
@@ -197,11 +208,19 @@ export interface RouteContext<M = Untyped> extends DayTools {
    * `field`: one it takes, or null. `message`: a text, or one for each language (`{ en, tr }`).
    */
   fail(field: string | null, code: string, message: string | Record<string, string>): never;
-  /** Notifies a user or every member with a role; never who asks. Not in a `get`. */
-  notify(
-    to: { user: string } | { role: string },
-    title: string | Record<string, string>,
-    record?: { object: keyof M & string; id: string },
-  ): Promise<void>;
+}
+```
+
+For the `ask` of a route, which [asks another server](routes.md#asking-another-server):
+
+```ts
+/** What the `ask` of a route gets (D-422): no transaction is open, and its records only read. */
+export interface AskContext<M = Untyped> extends RouteBase<M> {
+  /**
+   * Asks a server of app.yaml `servers:` and gives the JSON of its answer (else the text). Anything but
+   * a 2xx in time throws an AskFault: who calls the route reads 502 `AP502`, unless the function catches it.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ask<T = any>(server: string, request?: AskRequest): Promise<T>;
 }
 ```

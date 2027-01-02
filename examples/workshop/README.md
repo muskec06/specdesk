@@ -19,12 +19,19 @@ pnpm specdesk serve examples/workshop --demo
 pnpm specdesk render --text examples/workshop /p/home
 ```
 
-Two routes of its own (`routes` in app.yaml, `hooks/_routes.ts`): `GET /api/v1/_app/next_repairs` tells which fault of each machine
+Three routes of its own (`routes` in app.yaml, `hooks/_routes.ts`): `GET /api/v1/_app/next_repairs` tells which fault of each machine
 comes first, `POST /api/v1/_app/inspect_hall` writes the same task for every machine of a hall, all or none.
 `/p/round` uses both: `components/hall_round` shows the one and calls the other. Without a server:
 
 ```bash
 pnpm specdesk route examples/workshop inspect_hall --values '{"hall":"south","title":"Check the guard"}'
+```
+
+`GET /api/v1/_app/maker_notices?machine=<id>` asks the maker of the machine first (`servers` in app.yaml, `MAKER_URL` and `MAKER_KEY` in the
+environment). Without a maker it is tried with given answers:
+
+```bash
+pnpm specdesk route examples/workshop maker_notices --values '{"machine":"Lathe 1"}' --answers examples/workshop/answers.json
 ```
 
 In the demo the values come from `sample` and move by themselves. For a server of your own, `send.mjs` is a source in a few

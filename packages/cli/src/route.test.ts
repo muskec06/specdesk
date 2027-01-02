@@ -11,7 +11,7 @@ import {
 } from '@specdesk/core';
 import { createServer } from '@specdesk/server';
 import { loadSpecDir } from '@specdesk/spec';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -44,6 +44,34 @@ describe('specdesk route', () => {
     expect(r.stdout).toMatch(/fault F-\S+ insert\n/);
   }, 30_000);
 
+  it('is given the answers of another server, and asks none by itself', async () => {
+    const notices = (...more: string[]) =>
+      call(['maker_notices', '--values', '{"machine":"Lathe 1"}', ...more]);
+    const none = await notices();
+    expect([none.code, none.stderr.split('\n')[0]]).toEqual([
+      1,
+      "no answer is given for 'maker GET /notices'",
+    ]);
+    const given = await notices('--answers', join(APP, 'answers.json'));
+    expect(given.stdout).toMatch(/^maker_notices: 1 row\n\{"title":"Bearing.*"fault":null\}$/);
+    const dir = mkdtempSync(join(tmpdir(), 'sd-route-'));
+    const file = join(dir, 'answers.json');
+    const fails = async (x: unknown) => {
+      writeFileSync(file, JSON.stringify({ maker: { $fails: x } }));
+      const r = await notices('--answers', file);
+      return r.stderr || r.stdout;
+    };
+    expect(await fails('late')).toBe('maker AP502 maker did not answer in time');
+    // A machine it does not know has no notices: so the function says.
+    expect(await fails(404)).toBe('maker_notices: 0 rows');
+    rmSync(dir, { recursive: true });
+    // Really asked, without an address for it.
+    expect((await notices('--ask')).stderr).toBe(
+      'maker AP502 maker is not set up here: MAKER_URL, MAKER_KEY is not set',
+    );
+    expect((await call(['next_repairs', '--ask'])).stderr).toMatch(/asks no other server/);
+  }, 60_000);
+
   it('says what was refused as the API does, and what it was not asked well for', async () => {
     const said = async (...a: string[]) => (await call(a)).stderr.split('\n')[0];
     const [refused, late, missing] = await Promise.all([
@@ -55,7 +83,7 @@ describe('specdesk route', () => {
     expect(late).toBe('inspect_hall.due WS001 That day is over');
     expect(missing).toMatch(/^inspect_hall\.hall DV\d+ /);
     expect(await said('inspect')).toBe(
-      "route: no route 'inspect'; routes: next_repairs, inspect_hall",
+      "route: no route 'inspect'; routes: next_repairs, inspect_hall, maker_notices",
     );
     expect(await said('inspect_hall', '--apply')).toMatch(/sample data keeps nothing/);
     expect(await said('next_repairs', '--as', 'boss')).toMatch(/no role 'boss'; roles: chief/);

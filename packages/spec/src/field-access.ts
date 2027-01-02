@@ -92,6 +92,7 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
     model.menu?.some((g) => g.roles) ||
     model.app.signals?.length ||
     model.app.routes?.length ||
+    model.app.servers ||
     model.views?.some(
       (v) =>
         v.roles ||
@@ -426,6 +427,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       ...out.app,
       routes: model.app.routes.filter((r) => r.roles.some((x) => roles.includes(x))),
     };
+  // Where the server asks, and with which settings, is its own matter.
+  if (model.app.servers) {
+    out.app = { ...out.app };
+    delete out.app.servers;
+  }
   if (views) out.views = views;
   if (model.menu)
     out.menu = model.menu

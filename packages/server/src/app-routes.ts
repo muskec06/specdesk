@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The routes an app adds itself (D-420), at /_app/<name>: functions of hooks/_routes.ts. */
-import { DataError, runRoute, type Routes } from '@specdesk/core';
+import { DataError, runRoute, type AskSender, type Routes } from '@specdesk/core';
 import { ROUTE_PREFIX, type SpecModel } from '@specdesk/spec';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { API_PREFIX } from './constants.js';
@@ -52,6 +52,8 @@ export function appRoutes(
     recordsOn,
   }: AppParts & { recordsOn: (tx: AppParts['db']) => AppParts['records'] },
   functions: Routes | undefined,
+  /** Brings their questions to other servers (D-422). */
+  send?: AskSender,
 ): void {
   for (const route of model.app.routes ?? [])
     api.route({
@@ -68,7 +70,10 @@ export function appRoutes(
               : bodyObject(req);
         const ctx = { ...req.ctx, roles: req.ctx.roles ?? [] };
         return {
-          data: await runRoute({ db, model, route, fn, ctx, raw, records: recordsOn, notifier }),
+          data: await runRoute({
+            ...{ db, model, route, fn, ctx, raw, records: recordsOn, notifier },
+            ...(send ? { send } : {}),
+          }),
         };
       },
     });

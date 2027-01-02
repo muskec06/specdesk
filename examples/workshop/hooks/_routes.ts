@@ -3,7 +3,7 @@
  * Routes of the workshop's own (D-420), named in app.yaml `routes:`, at /api/v1/_app/<name>.
  * `ctx.records` has the rights of who asks; the platform checks what comes in and what goes out.
  */
-import type { HookRecords, RouteContext } from '@specdesk/core';
+import type { AskContext, HookRecords, RouteContext } from '@specdesk/core';
 import type { Objects, Routes } from './_types.d.ts';
 
 const WORST = ['stops', 'slow', 'runs'] as const;
@@ -69,4 +69,37 @@ export async function inspect_hall(
     if (!has.has(m.id))
       await ctx.records.insert('fault', { title: takes.title, machine: m.id, note: due });
   return { written: machines.rows.length - has.size, there: has.size };
+}
+
+interface Notice {
+  title: string;
+  since: string;
+}
+
+/** Before the transaction: however slow the maker is, no record waits for it. */
+export async function ask_maker(
+  ctx: AskContext<Objects>,
+  takes: Routes['maker_notices']['takes'],
+): Promise<Notice[]> {
+  const machine = await ctx.records.get('machine', takes.machine);
+  try {
+    return await ctx.ask<Notice[]>('maker', { path: '/notices', query: { type: machine?.name } });
+  } catch (e) {
+    // A machine the maker does not know has no notices; any other trouble is told to who asks.
+    if ((e as { status?: number }).status === 404) return [];
+    throw e;
+  }
+}
+
+export async function maker_notices(
+  ctx: RouteContext<Objects>,
+  takes: Routes['maker_notices']['takes'],
+  asked: Notice[],
+): Promise<Routes['maker_notices']['gives']> {
+  const faults = (await openFaults(ctx.records, {})).filter((f) => f.machine === takes.machine);
+  return asked.map(({ title, since }) => ({
+    title,
+    since,
+    fault: faults.find((f) => f.title === title)?.id ?? null,
+  }));
 }

@@ -31,7 +31,8 @@ class Watched<T> extends Promise<T> {
   }
 }
 
-export function createHookCalls(): HookCalls {
+/** `together`: calls that share nothing need not wait for each other (`ctx.ask`, D-422). */
+export function createHookCalls({ together = false } = {}): HookCalls {
   const active = new Set<Promise<void>>();
   let failed: { by: Watched<unknown>; error: unknown }[] = [];
   let last: Promise<unknown> = Promise.resolve();
@@ -54,8 +55,8 @@ export function createHookCalls(): HookCalls {
         late.catch(noop);
         return late;
       }
-      const result = last.then(fn);
-      last = result.catch(noop);
+      const result = together ? fn() : last.then(fn);
+      if (!together) last = result.catch(noop);
       const out = new Watched<T>((ok, bad) => void result.then(ok, bad));
       const done: Promise<void> = result.then(noop, (error: unknown) => {
         failed.push({ by: out, error });

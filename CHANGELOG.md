@@ -7,6 +7,9 @@
   transaction; `ctx.records` has the rights of who asks, and a `get` cannot write. See [routes of your own](docs/site/routes.md).
 - Components ask such a route with `useRoute` and call one with `useCall`, typed by `specdesk types`; what they call they name in `calls`.
   `specdesk route <dir> <name>` runs one over sample data, a database or at a server, and takes back what it wrote unless told `--apply`.
+- A route may ask another server: `servers` in app.yaml has its address and, from the environment, its key; the `ask` of the route runs before the
+  transaction, so nothing waits for a slow one. A late or wrong answer is `502 AP502`. See [asking another server](docs/site/routes.md#asking-another-server).
+- A route of the app is stopped after 30 seconds, or its `timeout` (`504 AP504`); nothing it wrote is kept.
 - The records that belong to another (`belongs: true`) are typed in rows on its page and saved with it, also before the first save: Enter and Tab
   make the next row, cells copied from a sheet go in, and a wrong row says where. Nothing changes in the spec; a `related` list of
   such an object becomes rows for people who may change the record. See [parts of a record](docs/site/concepts.md#parts-of-a-record).

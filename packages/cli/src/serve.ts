@@ -25,7 +25,9 @@ import {
   planText,
   searchIndexText,
   queuedEmails,
+  createAskSender,
   drainWebhooks,
+  missingEnv,
   remindersJob,
   watchesJob,
   historyJob,
@@ -226,6 +228,7 @@ export async function serveCommand(
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
   let routes = await loadRoutes(dir, model);
+  const askSender = createAskSender({ env, allowPrivate: config.webhookAllowPrivate ?? false });
   let served = model;
   const backend = createStudioBackend(dir, { db });
   // The studio can migrate the database; the host then serves the new model (D-097).
@@ -243,6 +246,7 @@ export async function serveCommand(
       model: served,
       hooks,
       routes,
+      askSender,
       files,
       takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
       pdf: createPdfRenderer(served, dir, config.publicUrl),
@@ -415,6 +419,12 @@ export async function serveCommand(
     : undefined;
   if (model.app.webhooks?.length)
     notes.push(`webhooks: ${model.app.webhooks.map((w) => w.name).join(', ')}`);
+  for (const s of model.app.servers ?? []) {
+    const unset = missingEnv(s, env);
+    notes.push(
+      `server asked by routes: ${s.name}${unset.length ? ` (${unset.join(', ')} not set: no answers)` : ''}`,
+    );
+  }
   if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
   if (backup) notes.push(`backups: ${backup.dir} (${backup.cron} UTC, keep ${backup.keep})`);
   if (model.app.keep_deleted !== undefined)

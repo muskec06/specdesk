@@ -88,6 +88,46 @@ describe('routes in the spec (D-420)', () => {
     ]);
   });
 
+  it('names the servers it asks, never with a key (D-422)', () => {
+    const code =
+      'export async function t(ctx, takes) {}\nexport async function look(ctx, takes) {}\n';
+    const spec = (servers: string) =>
+      load(`  t: { ${GET}, ask: look, timeout: 2m }\nservers:\n  maker: ${servers}\n`, code);
+    const said = (servers: string) =>
+      spec(servers).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+    const { model, diagnostics } = spec(
+      "{ url: 'https://a.test/v1', headers: { x-key: '${MAKER_KEY}', accept-language: en }, timeout: 5s }",
+    );
+    expect(diagnostics).toEqual([]);
+    expect(model!.app.routes![0]).toMatchObject({ ask: 'look', timeout: 120_000 });
+    expect(model!.app.servers).toEqual([
+      {
+        name: 'maker',
+        url: 'https://a.test/v1',
+        headers: { 'x-key': '${MAKER_KEY}', 'accept-language': 'en' },
+        timeout: 5000,
+      },
+    ]);
+    // Where the server asks is not for those who use the app.
+    expect(modelFor(model!, ['clerk']).app.servers).toBeUndefined();
+    const key = said("{ url: '${MAKER_URL}/v1', headers: { Authorization: Bearer abc123 } }");
+    expect(key).toEqual(["6 RT004 the key in 'Authorization' stands in the file"]);
+    expect(said("{ url: 'https://me:pw@a.test' }")).toEqual([
+      '6 RT004 an address without user, query and #',
+    ]);
+    expect(said('{ url: a.test }')).toEqual(["6 RT004 'a.test' is not an address"]);
+    expect(said("{ url: 'https://a.test', timeout: 2m }")).toEqual([
+      "6 RT004 '2m' is not a time limit",
+    ]);
+    expect(
+      says(`{ ${GET}, ask: look, timeout: soon }`, code).map((l) => l.split(' | ')[0]),
+    ).toEqual([
+      'app.yaml:4 RT004 there is no server to ask',
+      "app.yaml:4 RT004 'soon' is not a time limit",
+    ]);
+    expect(says(`{ ${GET}, ask: lok }`, code).join()).toContain("RT001 function 'lok' is not");
+  });
+
   it('is seen by those who may call it', () => {
     const { model } = load(
       `  t: { ${GET} }\n  u: { method: post, roles: [guest] }\n`,

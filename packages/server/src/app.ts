@@ -18,6 +18,7 @@ import {
   createPersonalData,
   createPlatform,
   createProposals,
+  createAskSender,
   createRateStore,
   createPartSaves,
   createRecordService,
@@ -40,6 +41,7 @@ import {
   type Db,
   type FileStore,
   type Hooks,
+  type AskSender,
   type Routes,
   type LiveHub,
   type NoticeWords,
@@ -152,6 +154,8 @@ export interface ServerOptions {
   hooks?: Hooks;
   /** Functions of the app's own routes (loadRoutes, D-420); without one its route answers 501. */
   routes?: Routes;
+  /** Brings questions of those routes to other servers (D-422); over HTTP when unset. */
+  askSender?: AskSender;
   /** Spec editing for the studio (`serve --studio`, D-091); off when unset. */
   studio?: StudioOptions;
   /** Where attachment files are stored (D-103); the file routes are off when unset. */
@@ -885,7 +889,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         },
       });
       if (model.app.signals?.length) signalRoutes(api, signals);
-      appRoutes(api, { ...parts, recordsOn }, opts.routes);
+      appRoutes(api, { ...parts, recordsOn }, opts.routes, opts.askSender ?? createAskSender());
       listRoutes(api, parts);
 
       repeatRoutes(api, repeats, object);

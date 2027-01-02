@@ -13,6 +13,7 @@ export interface Objects {
 export interface Routes {
   next_repairs: { takes: NextRepairsTakes; sends: NextRepairsSends; gives: NextRepairsGives[] };
   inspect_hall: { takes: InspectHallTakes; sends: InspectHallSends; gives: InspectHallGives };
+  maker_notices: { takes: MakerNoticesTakes; sends: MakerNoticesSends; gives: MakerNoticesGives[] };
 }
 
 export interface Fault extends HookRecord<"start" | "finish"> {
@@ -70,4 +71,18 @@ export interface InspectHallSends {
 export interface InspectHallGives {
   written: number;
   there: number;
+}
+
+export interface MakerNoticesTakes {
+  machine: string;
+}
+
+export interface MakerNoticesSends {
+  machine: string;
+}
+
+export interface MakerNoticesGives {
+  title: string;
+  since: string;
+  fault?: string | null;
 }

@@ -45,6 +45,12 @@ signals:
     alerts:
       - { when: stopped, for: 5m, to: chief }
     sample: [running, running, stopped, running, setup]
+# Other servers the routes below may ask: address and key come from the environment of the server.
+servers:
+  maker:
+    url: ${MAKER_URL}
+    headers: { authorization: 'Bearer ${MAKER_KEY}' }
+    timeout: 5s
 # Addresses of its own, at /api/v1/_app/<name>; the functions are in hooks/_routes.ts.
 routes:
   next_repairs:
@@ -73,3 +79,15 @@ routes:
     gives:
       written: { type: int, required: true }
       there: { type: int, required: true, description: Machines where the same task is open already }
+  maker_notices:
+    method: get
+    roles: [chief, fitter]
+    description: What the maker says about a machine, and whether it is among our faults already
+    takes:
+      machine: { type: link, to: machine, required: true }
+    gives:
+      title: { type: text, required: true }
+      since: { type: date, required: true }
+      fault: { type: link, to: fault, description: The open fault with the same title }
+    many: true
+    ask: ask_maker # runs first, outside the transaction

@@ -9,7 +9,7 @@ The whole spec language on one page, as `specdesk schema` and `specdesk schema v
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, role_labels, use, currency: EUR, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals, routes
+app.yaml: app*, label, description, roles, role_labels, use, currency: EUR, currencies, rates, timezone, paper, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms, signals, routes, servers
 app.yaml role_labels: {<role>: {en, tr}}: what people read for a role
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC); paper: Letter (default A4)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
@@ -51,7 +51,7 @@ permissions: <role>: all | [read, create, update, delete] | {ops, only: own, whe
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; copy: false = not in a copy; belongs: true = a part of that record, locked and deleted with it; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save and stays (a price), refetch: true = taken again with another link; with live: true nobody types it and it follows the source at once (a name): no hook
 count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook
 format: percent (decimal): 0.05 in formulas, limits and API, 5% for people
-views (views/*.yaml), workflow (states of a select), signals (live values, no table), routes (own API calls): schema <topic>
+views (views/*.yaml), workflow (states of a select), signals (live values), routes (own API calls): schema <topic>
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v (or link.f=v) | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w), $month, $month+1 (first day, of the next; week|month|quarter|year); q=words; sort=-a,b; limit<=500; offset
 names: [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
@@ -135,13 +135,16 @@ example: signals: {temperature: {type: decimal, unit: °C, of: machine, write: [
 
 ```text
 app.yaml routes: {<name>: {...}}: an address of its own, /api/v1/_app/<name>, for what the routes of the objects cannot say; read those first: list filters, _aggregate (sums, groups), _reports, _transition, saves with _parts
-  keys: method*, roles*, description, takes, gives, many, hook
+  keys: method*, roles*, description, takes, gives, many, hook, ask, timeout
+app.yaml servers: {<name>: {...}}: what an ask may reach; keys: url*, headers, timeout; secrets are ${NAME} of the environment
   method: get reads (values in the address; writes are refused, so agents may call it) | post may write (values in a JSON body), all or nothing
   takes, gives: fields {<name>: {type, label, description, required, max_length, pattern, format, min, max, gt, lt, precision, scale, options, to}}, in takes default too; types: text|longtext|int|decimal|money|bool|date|datetime|select|multiselect|link; many: true: a list of gives (at most 5000)
 function in hooks/_routes.ts: export async function <name>(ctx: RouteContext<Objects>, takes: Routes['<name>']['takes']): Promise<Routes['<name>']['gives']>, types from ./_types.d.ts (specdesk types <dir>); what is not a route there has no export
   takes: checked, a value that was not given is null, links are records the caller may read; gives: exactly the named fields, anything else is an error
   ctx: tenantId, userId, roles, now, today, addDays .. as in a hook; ctx.records has the rights of the caller (so no readonly fields), ctx.fullAccess all rights; calls: schema hooks
   ctx.fail(<field of takes> | null, 'XX001', message | {en, tr}); ctx.notify(to, title, {object, id}?)
+ask: <function>: runs first, outside the transaction: export async function <ask>(ctx: AskContext<Objects>, takes); what it returns is the third parameter of the route; its ctx only reads, and asks: ctx.ask('<server>', {path, query, method, body}) gives the JSON of a 2xx
+  no such answer throws {reason: late|gone|status|wrong|setup, status, answer}: 502 AP502 unless caught; try: specdesk route --answers <file>
 the platform does sign-in, roles, tenant, limits, the transaction, errors and the OpenAPI entry
 try: specdesk route <dir> <name> --values '{..}' --as <role>; component: export const calls = ['<name>'], useRoute (get), useCall (post)
 example: routes: {free_rooms: {method: get, roles: [clerk], takes: {day: {type: date, default: today}}, gives: {room: {type: link, to: room, required: true}, name: text}, many: true}}

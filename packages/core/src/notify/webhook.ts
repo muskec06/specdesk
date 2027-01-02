@@ -91,7 +91,8 @@ export interface WebhookOptions extends DrainOptions {
   traceparent?: () => string | undefined;
 }
 
-async function checkHost(url: URL): Promise<void> {
+/** Refuses an address that is not public, by name too. */
+export async function checkHost(url: URL): Promise<void> {
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
   const bad = ips.find(isPrivateAddress);

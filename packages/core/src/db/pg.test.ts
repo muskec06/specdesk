@@ -31,6 +31,25 @@ describe('pg adapter (fake pool)', () => {
     expect(log).toEqual(['pool: select $1 as n [1]']);
   });
 
+  it('a transaction that is over reaches its connection no more (D-422)', async () => {
+    const { pool, log } = fakePool();
+    const db = createPgDb(pool);
+    const held: { query(q: unknown): Promise<unknown>; exec(t: string): Promise<void> }[] = [];
+    await db
+      .transaction(async (tx) => {
+        held.push(tx as never);
+        await tx.transaction((inner) => Promise.resolve(held.push(inner as never)));
+        throw new Error('given up');
+      })
+      .catch(() => undefined);
+    const before = log.length;
+    for (const tx of held) await expect(tx.exec('select 1')).rejects.toThrow('transaction is over');
+    await expect(
+      (held[0] as unknown as typeof db).transaction((t) => t.exec('select 1')),
+    ).rejects.toThrow('transaction is over');
+    expect(log).toHaveLength(before);
+  });
+
   it('wraps transactions in BEGIN/COMMIT on one connection with savepoints inside', async () => {
     const { pool, log } = fakePool();
     await createPgDb(pool).transaction(async (tx) => {

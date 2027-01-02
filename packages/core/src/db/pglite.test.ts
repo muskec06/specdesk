@@ -56,6 +56,17 @@ describe('PGlite adapter', () => {
     expect(rows.map((r) => r.id)).toEqual([3]);
   });
 
+  it('a transaction that is over writes no more (D-422)', async () => {
+    let held!: typeof db;
+    const gone = db.transaction((tx) => {
+      held = tx as typeof db;
+      return Promise.reject(new Error('given up'));
+    });
+    await expect(gone).rejects.toThrow('given up');
+    await expect(held.query(sql`insert into ${t} (id) values (${9})`)).rejects.toThrow('is over');
+    expect(await db.query(sql`select id from ${t} where id = ${9}`)).toEqual([]);
+  });
+
   it('commits a successful transaction and returns its value', async () => {
     const n = await db.transaction(async (tx) => {
       await tx.query(sql`insert into ${t} (id) values (${5})`);

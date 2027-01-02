@@ -7,6 +7,7 @@ import { parseFields, type ParsedField, type ParsedObject } from './load-fields.
 import type { Diagnostic } from './diagnostics.js';
 import type { AppInput, FieldInput, RouteInput } from './schema.js';
 import type { SourceFile } from './source.js';
+import { signalTime } from './signals.js';
 import { didYouMean, isPlainObject } from './util.js';
 
 /** Where they are, after /api/v1: never the name of an object or of a route of the platform. */
@@ -28,6 +29,54 @@ export const ROUTE_TYPES = [
   'link',
 ] as const;
 /** What says how a value looks; the rest is about storing and showing it. */
+/** Milliseconds: unless said, and the least and most one may say. */
+export const ROUTE_TIME = { unset: 30_000, from: 1000, to: 300_000 };
+export const ASK_TIME = { unset: 10_000, from: 1000, to: 60_000 };
+type Time = typeof ROUTE_TIME;
+export const timeOf = (text: string | undefined, t: Time): number =>
+  (text === undefined ? undefined : signalTime(text)) ?? t.unset;
+
+const ENV = /\$\{[A-Z][A-Z0-9_]*\}/;
+/** A header that carries a key. */
+const SECRET = /auth|key|token|secret|passw|cookie|sign|credential/i;
+
+/** RT004: the servers its routes ask, and the time limits. */
+function checkServers({ src, def }: { src: SourceFile; def: AppInput }): void {
+  const time = (at: string[], text: string | undefined, t: Time) => {
+    const ms = text === undefined ? t.unset : signalTime(text);
+    if (ms === undefined || ms < t.from || ms > t.to)
+      src.diag('RT004', [...at, 'timeout'], `'${text}' is not a time limit`, {
+        hint: `1s to ${t.to / 1000}s, like 20s`,
+      });
+  };
+  for (const [name, r] of Object.entries(def.routes ?? {})) {
+    time(['routes', name], r.timeout, ROUTE_TIME);
+    if (r.ask !== undefined && !def.servers)
+      src.diag('RT004', ['routes', name, 'ask'], 'there is no server to ask', {
+        key: true,
+        hint: 'name it: servers: { maker: { url: https://api.example.com } }',
+      });
+  }
+  for (const [name, s] of Object.entries(def.servers ?? {})) {
+    const at = ['servers', name];
+    time(at, s.timeout, ASK_TIME);
+    if (/[@?#]/.test(s.url))
+      src.diag('RT004', [...at, 'url'], 'an address without user, query and #', {
+        hint: 'a key goes into headers as ${NAME}, a query into the call: ctx.ask(server, { query })',
+      });
+    else if (!/^(?:https?:\/\/[^\s/]+|\$\{[A-Z][A-Z0-9_]*\})\S*$/.test(s.url))
+      src.diag('RT004', [...at, 'url'], `'${s.url}' is not an address`, {
+        hint: 'https://api.example.com/v1, or ${NAME} from the environment of the server',
+      });
+    for (const [h, v] of Object.entries(s.headers ?? {}))
+      if (SECRET.test(h) && !ENV.test(v))
+        // Without the value: the line may be read by more people than the file.
+        src.diag('RT004', [...at, 'headers', h], `the key in '${h}' stands in the file`, {
+          hint: `put it into the environment of the server: ${h}: '\${SOME_KEY}'`,
+        });
+  }
+}
+
 const VALUE_KEYS = [
   'type',
   'label',
@@ -55,13 +104,14 @@ export interface ParsedRoute {
   gives: ParsedField[];
 }
 
-/** RT001: no function; RT002: a function no route names; RT003: what it takes or gives. */
+/** RT001: no function; RT002: a function no route names; RT003: what it takes or gives; RT004. */
 export function parseRoutes(
   { src, def }: { src: SourceFile; def: AppInput },
   objects: readonly ParsedObject[],
   exportsByFile: ReadonlyMap<string, ReadonlySet<string>>,
   file: { path: string; text: string } | undefined,
 ): { routes: ParsedRoute[]; diagnostics: Diagnostic[] } {
+  checkServers({ src, def });
   const own = exportsByFile.get(':_routes') ?? new Set<string>();
   const known = new Set([...own, ...(exportsByFile.get(':_shared') ?? [])]);
   const targets = [...objects.map((o) => o.def.object), 'user'];
@@ -106,8 +156,8 @@ export function parseRoutes(
   // Also of one that is not read because something else is wrong with it.
   const raw = isPlainObject(src.data) ? src.data['routes'] : undefined;
   const used = new Set(
-    Object.entries(isPlainObject(raw) ? raw : {}).map(([name, r]) =>
-      isPlainObject(r) && typeof r['hook'] === 'string' ? r['hook'] : name,
+    Object.entries(isPlainObject(raw) ? raw : {}).flatMap(([name, r]) =>
+      isPlainObject(r) ? [typeof r['hook'] === 'string' ? r['hook'] : name, r['ask']] : [name],
     ),
   );
   const routes = Object.entries(def.routes ?? {}).map(([name, r]): ParsedRoute => {
@@ -122,6 +172,17 @@ export function parseRoutes(
           hint:
             didYouMean(hook, known) ??
             `add 'export async function ${hook}(ctx, takes) {...}' to hooks/_routes.ts`,
+        },
+      );
+    if (r.ask !== undefined && !known.has(r.ask))
+      src.diag(
+        'RT001',
+        ['routes', name, 'ask'],
+        `function '${r.ask}' is not exported by hooks/_routes.ts or hooks/_shared.ts`,
+        {
+          hint:
+            didYouMean(r.ask, known) ??
+            `add 'export async function ${r.ask}(ctx, takes) {...}' to hooks/_routes.ts`,
         },
       );
     r.roles.forEach((role, i) => {

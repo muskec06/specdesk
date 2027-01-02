@@ -366,8 +366,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP011 | route without its function | a preview runs no code of the app; the server itself loads hooks/_routes.ts |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
+| AP502 | another server did not answer as it should | nothing was saved; send it again in a moment; the server log says more |
 | AP503 | the database does not answer | send it again in a moment; GET /api/v1/_health tells when it is back |
-| AP504 | the database needed too long | ask for less: filter, a shorter period, fewer columns; QUERY_TIMEOUT sets the limit |
+| AP504 | it took too long | ask for less: filter, a shorter period, fewer columns; QUERY_TIMEOUT sets the limit |
 | AP507 | no room left on a disk | nothing was saved; whoever runs the server makes room (GET /api/v1/_health says where) |
 
 ## ST — Studio
@@ -453,6 +454,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | RT001 | route function not found | export a function with this name from hooks/_routes.ts |
 | RT002 | a function no route names | add it to routes: in app.yaml, or write it without 'export' |
 | RT003 | bad field of a route | takes, gives: fields with a type and what a value has to be, as on an object |
+| RT004 | bad server or time limit of a route | servers: { maker: { url: https://.., headers: { authorization: Bearer ${MAKER_KEY} }, timeout: 5s } } |
 
 ## TH — TH
 

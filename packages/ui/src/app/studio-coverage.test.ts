@@ -247,6 +247,7 @@ const YAML_ONLY: Record<string, string> = {
   'app.use': 'packages are installed as files or npm modules first',
   'app.jobs': 'runs a hook, which is code',
   'app.routes': 'runs a function, which is code',
+  'app.servers': 'needs a key in the server environment, and a function that asks',
   'app.webhooks': 'needs a secret in the server environment',
   'object.hooks': 'names code',
   'object.checks.none':

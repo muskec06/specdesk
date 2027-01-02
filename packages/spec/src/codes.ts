@@ -414,6 +414,12 @@ export const CODES = {
     explain:
       'What a route takes and gives are fields: a type (no table, no attachment), `required`, limits, `options`, `to` and, in `takes`, a `default`. What is about storing and showing a field (unique, computed, widget) says nothing there. Several rows are `many: true` of the route.\nExample: takes: { day: { type: date, default: today }, hall: { type: select, options: [north, south] } }',
   },
+  RT004: {
+    title: 'bad server or time limit of a route',
+    hint: 'servers: { maker: { url: https://.., headers: { authorization: Bearer ${MAKER_KEY} }, timeout: 5s } }',
+    explain:
+      "`servers` in app.yaml are the other servers the routes may ask, each with its address, what is sent along and how long an answer may take (default 10s, up to 60s). A key never stands in the file: `${NAME}` is read from the environment of the server. Such a question stands in a function of its own, the `ask` of the route, which runs before the transaction. `timeout` of a route limits all of it (default 30s, up to 5m).\nExample: headers: { x-api-key: abc123 } -> headers: { x-api-key: '${MAKER_KEY}' }",
+  },
   WH001: {
     title: 'unknown webhook event',
     hint: 'use <object>.insert, .update, .delete or .<transition>',

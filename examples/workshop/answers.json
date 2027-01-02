@@ -1,0 +1,5 @@
+{
+  "maker GET /notices": [
+    { "title": "Bearing of the spindle: grease it every 200 hours", "since": "2026-11-02" }
+  ]
+}

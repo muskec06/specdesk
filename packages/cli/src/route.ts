@@ -3,25 +3,37 @@
  * `specdesk route` (D-421): asks or calls a route of the app as one person: over sample data, over a
  * database, or at a server with an API key. What one writes is tried and taken back without --apply.
  */
+import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import {
+  AskFault,
+  createAskSender,
   createPgDb,
   createPgliteDb,
   createPlatform,
   createRecordService,
   DataError,
   ensurePlatformSchema,
+  givenAnswers,
   loadHooks,
   loadRoutes,
   RouteFault,
+  RouteLate,
   runRoute,
   SAMPLE_NOW,
+  type AskSender,
   type Ctx,
   type Db,
   type Notifier,
 } from '@specdesk/core';
 import { toHttp } from '@specdesk/server';
-import { formatDiagnostic, loadSpecDir, type Field, type RouteDef } from '@specdesk/spec';
+import {
+  formatDiagnostic,
+  loadSpecDir,
+  type Field,
+  type RouteDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { asObject, createHttpSource, SourceError } from '@specdesk/ui/node';
 import { actingUser, behindSpec } from './acting-user.js';
 import type { CliResult } from './index.js';
@@ -36,6 +48,9 @@ export const ROUTE_USAGE = [
   '  or at a running server: --server <url>, with an API key in SPECDESK_TOKEN',
   '  a route with method: post is tried and taken back; --apply keeps what it wrote (always needed with --server)',
   '  --at <2026-10-05T07:00>: as if it were then (with --apply: --pglite only)',
+  '  a route that asks another server (ask: in app.yaml) is given its answers: --answers <file>, JSON like',
+  '    {"maker": {..}} or by question {"maker GET /notices": [..], "maker GET /x": {"$fails": "late"|"gone"|503}};',
+  '    --ask really asks them, which nobody takes back',
   '  --json: the whole answer; without it at most 20 rows, one a line',
 ].join('\n');
 
@@ -52,6 +67,7 @@ const fieldText = (f: Field): string =>
 const listed = (r: RouteDef): string[] => [
   `${r.name}  ${r.method}  ${r.roles.join(', ')}${r.description ? `  ${r.description}` : ''}`,
   `  takes ${r.takes.map(fieldText).join(', ') || 'nothing'}`,
+  ...(r.ask ? [`  asks another server first: ${r.ask}`] : []),
   `  gives ${r.many ? 'rows of ' : ''}${r.gives.map(fieldText).join(', ') || 'nothing'}`,
 ];
 
@@ -80,6 +96,8 @@ function refusedBy(e: unknown): CliResult {
     const at = lineOf(e.cause);
     return fail(`${e.route} AP501 ${e.message}${at ? `\n  at ${at}` : ''}`);
   }
+  if (e instanceof AskFault) return fail(`${e.server} AP502 ${e.message}`);
+  if (e instanceof RouteLate) return fail(`${e.route} AP504 ${e.message}`);
   const errors = e instanceof SourceError ? e.issues : undefined;
   const http = errors ? undefined : toHttp(e);
   if (http && http.status >= 500) throw e;
@@ -89,6 +107,36 @@ function refusedBy(e: unknown): CliResult {
       .join('\n'),
   );
 }
+
+const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** A record it takes, by its title: sample data has other ids each time. */
+async function byTitle(
+  db: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  route: RouteDef,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const out = { ...values };
+  for (const f of route.takes) {
+    const v = values[f.name];
+    const title = model.objects.find((o) => o.name === f.to)?.title_field;
+    if (f.type !== 'link' || typeof v !== 'string' || !v || ID.test(v) || !title) continue;
+    const { rows } = await createRecordService(db, model)
+      .list(ctx, f.to!, { filter: { [title]: v }, limit: 2 })
+      .catch(() => ({ rows: [] }));
+    if (rows.length === 1) out[f.name] = rows[0]!.id;
+  }
+  return out;
+}
+
+const noAnswer = (asked: ReadonlySet<string>): CliResult =>
+  fail(
+    [
+      ...[...asked].map((q) => `no answer is given for '${q}'`),
+      '  hint: --answers <file> with {"<server> GET /path": <answer>}, or --ask to really ask',
+    ].join('\n'),
+  );
 
 export async function routeCommand(
   args: readonly string[],
@@ -107,6 +155,8 @@ export async function routeCommand(
         pglite: { type: 'string' },
         server: { type: 'string' },
         at: { type: 'string' },
+        answers: { type: 'string' },
+        ask: { type: 'boolean' },
         apply: { type: 'boolean' },
         json: { type: 'boolean' },
       },
@@ -140,6 +190,7 @@ export async function routeCommand(
     if (!env['SPECDESK_TOKEN']) return usage('--server needs an API key in SPECDESK_TOKEN');
     if (v.user ?? v.tenant ?? v.pglite ?? v.as ?? v.at)
       return usage('the server knows the user by the key, and has the database and the clock');
+    if (v.answers ?? v.ask) return usage('the server asks other servers itself');
     if (writes && !v.apply)
       return usage(`${name} writes, and a server takes nothing back: pass --apply`);
   } else if (v.user === undefined) {
@@ -163,6 +214,31 @@ export async function routeCommand(
       return usage(`--values takes an object in JSON: '{"hall":"north"}'`);
     }
   }
+  if (v.answers !== undefined && v.ask) return usage('--answers or --ask, not both');
+  let send: AskSender | undefined;
+  /** What it asked and nobody answered: told also when the function goes on without it. */
+  const unanswered = new Set<string>();
+  if (route.ask !== undefined && v.server === undefined) {
+    let given: Record<string, unknown> = {};
+    if (v.answers !== undefined) {
+      try {
+        const x: unknown = JSON.parse(await readFile(v.answers, 'utf8'));
+        if (typeof x !== 'object' || x === null || Array.isArray(x)) throw new Error('no object');
+        given = x as Record<string, unknown>;
+      } catch (e) {
+        return usage(`--answers ${v.answers}: ${(e as Error).message.split('\n')[0]}`);
+      }
+    }
+    const fromFile = givenAnswers(given);
+    send = v.ask
+      ? createAskSender({ env, allowPrivate: env['WEBHOOK_ALLOW_PRIVATE'] === 'true' })
+      : (server, q, stop) =>
+          fromFile(server, q, stop).catch((e: unknown) => {
+            if (e instanceof AskFault && e.reason === 'setup')
+              unanswered.add(`${server.name} ${q.method} ${q.path}`);
+            throw e;
+          });
+  } else if (v.answers ?? v.ask) return usage(`${name} asks no other server`);
   const zone = model.app.timezone;
   const at = v.at === undefined ? undefined : parseAt(v.at, zone);
   if (v.at !== undefined && !at)
@@ -198,6 +274,7 @@ export async function routeCommand(
       throw new DataError(name, 'PE001', `${roles.join(', ') || 'no role'} cannot call ${name}`, {
         hint: `allowed roles: ${route.roles.join(', ')}`,
       });
+    values = await byTitle(db, model, { ...ctx, roles }, route, values);
     const fn = (await loadRoutes(dir, model)).get(name)!;
     const hooks = await loadHooks(dir, model);
     const time = clock ? { clock: () => clock } : {};
@@ -209,13 +286,18 @@ export async function routeCommand(
         fn,
         ctx: { ...ctx, roles },
         raw: values,
+        ...(send ? { send } : {}),
         records: (tx) =>
           createRecordService(tx, model, { hooks, ...(notifier ? { notifier } : {}), ...time }),
         ...(notifier ? { notifier } : {}),
         ...time,
       });
-    if (!writes || v.apply) return ok(told(route, await call(db), v.json ?? false));
+    if (!writes || v.apply) {
+      const value = await call(db);
+      return unanswered.size ? noAnswer(unanswered) : ok(told(route, value, v.json ?? false));
+    }
     const { value, lines } = await trial(db, model, dir, call, env['PUBLIC_URL']);
+    if (unanswered.size) return noAnswer(unanswered);
     const answer = told(route, value, v.json ?? false);
     if (v.json) return ok(answer);
     return ok([
@@ -224,7 +306,7 @@ export async function routeCommand(
       ...lines,
     ]);
   } catch (e) {
-    return refusedBy(e);
+    return unanswered.size ? noAnswer(unanswered) : refusedBy(e);
   } finally {
     await db?.close();
   }

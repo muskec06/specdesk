@@ -250,6 +250,8 @@ export interface AppDef {
   signals?: SignalDef[];
   /** Addresses the app adds to its API, in spec order (D-420). */
   routes?: RouteDef[];
+  /** Other servers its routes may ask (D-422); never in the model of a role. */
+  servers?: ServerDef[];
 }
 
 /** The newest value of each key is kept in memory; there is no table. */
@@ -329,6 +331,20 @@ export interface RouteDef {
   /** The answer is a list of `gives`. */
   many: boolean;
   hook: string;
+  /** Runs before it, outside the transaction: may ask the servers (D-422). */
+  ask?: string;
+  /** Milliseconds all of it may take. */
+  timeout: number;
+}
+
+/** Another server the routes of the app may ask (D-422). */
+export interface ServerDef {
+  name: string;
+  /** `${NAME}` parts here and in the headers come from the environment. */
+  url: string;
+  headers: Record<string, string>;
+  /** Milliseconds one answer may take. */
+  timeout: number;
 }
 
 /** A hook run on a cron schedule (UTC), once per tenant. */

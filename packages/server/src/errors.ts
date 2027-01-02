@@ -4,7 +4,9 @@ import {
   HookError,
   HookFailure,
   PlatformError,
+  AskFault,
   RouteFault,
+  RouteLate,
   VALIDATION_CODES,
   ValidationError,
   faultOf,
@@ -171,6 +173,11 @@ export const API_CODES = {
     title: 'hook failed',
     hint: 'fix the hook named in the message; the write was rolled back',
   },
+  AP502: {
+    status: 502,
+    title: 'another server did not answer as it should',
+    hint: 'nothing was saved; send it again in a moment; the server log says more',
+  },
   AP503: {
     status: 503,
     title: 'the database does not answer',
@@ -178,7 +185,7 @@ export const API_CODES = {
   },
   AP504: {
     status: 504,
-    title: 'the database needed too long',
+    title: 'it took too long',
     hint: 'ask for less: filter, a shorter period, fewer columns; QUERY_TIMEOUT sets the limit',
   },
   AP507: {
@@ -324,6 +331,16 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
         },
       ],
     };
+  if (e instanceof AskFault) return toHttp(new ApiError('server', 'AP502', e.said));
+  if (e instanceof RouteLate)
+    return toHttp(
+      new ApiError(
+        e.route,
+        'AP504',
+        `${e.route} took longer than ${e.ms / 1000} s and was stopped; nothing was saved`,
+        'ask for less; timeout: of the route in app.yaml sets the limit',
+      ),
+    );
   if (e instanceof RouteFault)
     return {
       status: 500,

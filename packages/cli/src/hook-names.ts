@@ -24,6 +24,7 @@ export type HookContext<M = ${m}, O extends keyof M & string = ${o}> = string ex
 export type HookDoc<M = ${m}, O extends keyof M & string = ${o}> = C.HookDoc<M, O>;
 export type JobContext<M = Objects> = C.JobContext<M>;
 export type RouteContext<M = Objects> = C.RouteContext<M>;
+export type AskContext<M = Objects> = C.AskContext<M>;
 export type HookRecords<M = Objects> = C.HookRecords<M>;
 `;
 };

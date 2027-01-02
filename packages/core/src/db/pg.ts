@@ -7,6 +7,7 @@ import {
   TYPE_PARSERS,
   checkChannel,
   closeInTx,
+  endable,
   withSavepoint,
   type Db,
   type Row,
@@ -110,6 +111,16 @@ export function createPgDb(source: string | PgPoolLike): Db {
     },
   };
 
+  /** Gives a client to `fn` until that ends. */
+  const lent = async <T>(client: PgClientLike, fn: (c: PgClientLike) => Promise<T>): Promise<T> => {
+    const held = endable();
+    try {
+      return await fn({ query: (text, values) => held.open(() => client.query(text, values)) });
+    } finally {
+      held.end();
+    }
+  };
+
   const runner = (client: PgClientLike, depth: number, inTx: boolean): Db => ({
     async query<R extends Row = Row>(q: Sql): Promise<R[]> {
       const res = await client.query(q.text, [...q.values]).catch(tell);
@@ -123,14 +134,14 @@ export function createPgDb(source: string | PgPoolLike): Db {
         return withSavepoint(
           (t) => client.query(t).catch(tell),
           depth + 1,
-          () => fn(runner(client, depth + 1, true)),
+          () => lent(client, (c) => fn(runner(c, depth + 1, true))),
         );
       }
       const conn = await take();
       let broken: Error | undefined;
       try {
         await conn.query('BEGIN').catch(tell);
-        const out = await fn(runner(conn, 0, true));
+        const out = await lent(conn, (c) => fn(runner(c, 0, true)));
         await conn.query('COMMIT').catch((e: unknown) => {
           throw lostConnection(e) ? new ConnectionFault(e, true) : e;
         });

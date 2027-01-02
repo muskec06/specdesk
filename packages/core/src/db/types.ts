@@ -94,5 +94,17 @@ export async function withSavepoint<T>(
   }
 }
 
+/**
+ * Ends a transaction for those who still hold it: work that was given up (the time limit of a route,
+ * D-422) may go on, and must not reach the connection, which somebody else has by then.
+ */
+export function endable(): { open<T>(fn: () => Promise<T>): Promise<T>; end(): void } {
+  let over = false;
+  return {
+    open: (fn) => (over ? Promise.reject(new Error('the transaction is over')) : fn()),
+    end: () => void (over = true),
+  };
+}
+
 export const closeInTx = (): Promise<void> =>
   Promise.reject(new Error('cannot close the database inside a transaction'));

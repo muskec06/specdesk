@@ -490,7 +490,21 @@ export const routeSchema = z.strictObject({
   many: z.boolean().optional(),
   /** The function, when it has another name than the route. */
   hook: hookName.optional(),
+  /** A function that runs before it, outside its transaction, and may ask the `servers` (D-422). */
+  ask: hookName.optional(),
+  /** How long all of it may take: 30s unless said, at most 5m; RT004. */
+  timeout: z.string().optional(),
 });
+/** Another server the routes of the app may ask (D-422); what it may say is RT004. */
+export const serverSchema = z.strictObject({
+  /** Its address, http(s); `${NAME}` parts come from the environment. */
+  url: z.string().min(1),
+  /** Sent with each question; a key is `${NAME}`. */
+  headers: z.record(z.string().regex(/^[A-Za-z0-9-]+$/), z.string()).optional(),
+  /** How long one answer may take: 10s unless said, at most 60s. */
+  timeout: z.string().optional(),
+});
+export type ServerInput = z.infer<typeof serverSchema>;
 export type RouteInput = z.infer<typeof routeSchema>;
 
 export const appSchema = z.strictObject({
@@ -645,6 +659,8 @@ export const appSchema = z.strictObject({
   signals: z.record(name, signalSchema).optional(),
   /** Addresses of its own (D-420), at /api/v1/_app/<name>: exports of hooks/_routes.ts; RT001–RT003. */
   routes: z.record(name, routeSchema).optional(),
+  /** Other servers its routes may ask (D-422). */
+  servers: z.record(name, serverSchema).optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

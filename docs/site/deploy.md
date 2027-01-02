@@ -21,7 +21,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends emails ([Email](email.md)); `file:<folder>` writes them as files |
 | `MAIL_FROM` | – | – | sender address, required with `SMTP_URL` |
 | `EMAILS_PER_HOUR` | – | `100` | [emails that go by themselves](email.md#emails-that-go-by-themselves), for each organisation; the others wait |
-| `WEBHOOK_ALLOW_PRIVATE` | – | `false` | `true` lets [webhooks](webhooks.md) call private and loopback addresses |
+| `WEBHOOK_ALLOW_PRIVATE` | – | `false` | `true` lets [webhooks](webhooks.md) and [routes](routes.md#asking-another-server) call private and loopback addresses |
 | `OIDC_ISSUER` | – | – | OpenID Connect provider; turns on "Sign in with …" and needs `PUBLIC_URL` ([Sign-in](sign-in.md)) |
 | `OIDC_CLIENT_ID` | – | – | client id registered at the provider |
 | `OIDC_CLIENT_SECRET` | – | – | client secret (confidential clients); never printed |

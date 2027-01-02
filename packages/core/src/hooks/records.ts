@@ -39,14 +39,14 @@ export function hookRecords(
   calls: HookCalls,
   /** The record this hook runs for, when it is written only after the hook. */
   pending?: { object: string; id: unknown },
-  /** Of a route (D-420): under another name, with the rights of `ctx`, or for reading alone. */
-  how: { at?: string; caller?: boolean; reads?: boolean } = {},
+  /** Of a route (D-420): under another name, with the rights of `ctx`, or why it only reads. */
+  how: { at?: string; caller?: boolean; reads?: string } = {},
 ): HookRecords {
   const name = how.at ?? 'ctx.records';
   const at = (fn: string, object: string) => `${name}.${fn}('${object}')`;
   const system = how.caller ? {} : { system: true };
   const writes = (fn: string, object: string) => {
-    if (how.reads) throw new Error(`${at(fn, object)}: ${ONLY_READS}`);
+    if (how.reads) throw new Error(`${at(fn, object)}: ${how.reads}`);
   };
   /** Such a write would only make the save itself fail, as somebody else's change. */
   const notItself = (fn: string, object: string, id: string) => {

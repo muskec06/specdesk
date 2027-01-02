@@ -8,12 +8,13 @@ import {
   TYPE_PARSERS,
   checkChannel,
   closeInTx,
+  endable,
   withSavepoint,
   type Db,
   type Row,
 } from './types.js';
 
-type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
+type Runner = Pick<PGlite, 'query' | 'exec'>;
 
 /**
  * In-process PostgreSQL (PGlite). Without `dataDir` the database lives in memory.
@@ -40,7 +41,7 @@ export async function createPgliteDb(dataDir?: string, extensions?: Extensions):
     throw e;
   }
   return wrap(pg, {
-    transaction: (fn) => pg.transaction((tx) => fn(wrapTx(tx, 0))),
+    transaction: (fn) => pg.transaction((tx) => lent(tx, (t) => fn(wrapTx(t, 0)))),
     async close() {
       try {
         await pg.close();
@@ -70,13 +71,28 @@ function wrap(runner: Runner, rest: Pick<Db, 'transaction' | 'close' | 'listen'>
   };
 }
 
-function wrapTx(tx: Transaction, depth: number): Db {
+type TxRunner = Pick<Transaction, 'query' | 'exec'>;
+
+/** Gives a transaction to `fn` until that ends. */
+async function lent<T>(tx: TxRunner, fn: (t: TxRunner) => Promise<T>): Promise<T> {
+  const held = endable();
+  try {
+    return await fn({
+      query: (text, values, options) => held.open(() => tx.query(text, values, options)),
+      exec: (text, options) => held.open(() => tx.exec(text, options)),
+    });
+  } finally {
+    held.end();
+  }
+}
+
+function wrapTx(tx: TxRunner, depth: number): Db {
   return wrap(tx, {
     transaction: (fn) =>
       withSavepoint(
         (t) => tx.exec(t),
         depth + 1,
-        () => fn(wrapTx(tx, depth + 1)),
+        () => lent(tx, (t) => fn(wrapTx(t, depth + 1))),
       ),
     close: closeInTx,
   });

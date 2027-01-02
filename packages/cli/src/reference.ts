@@ -281,6 +281,9 @@ function hooksPage(): string {
     '## RouteContext',
     'For the functions of [routes of your own](routes.md), in `hooks/_routes.ts`.',
     block(declaration(routes, 'RouteContext'), 'ts'),
+    block(declaration(routes, 'RouteBase'), 'ts'),
+    'For the `ask` of a route, which [asks another server](routes.md#asking-another-server):',
+    block(declaration(routes, 'AskContext'), 'ts'),
   ].join('\n\n');
 }
 

@@ -18,7 +18,8 @@ export interface AllowedLine {
 const CLOCK = "use ctx.now (a Date) or ctx.today ('YYYY-MM-DD')";
 const CHANCE =
   'the platform gives records their id and number; pass any other value in with the record';
-const OUTSIDE = 'name a webhook in app.yaml, or ask in a job (hooks/_jobs.ts) and store the answer';
+const OUTSIDE =
+  'name a webhook in app.yaml, ask in a job (hooks/_jobs.ts) and store the answer, or in the `ask` of a route';
 
 /** `job`: refused in hooks/_jobs.ts too, which runs outside a write and may ask other programs. */
 const RULES: { find: RegExp; hint: string; job?: boolean }[] = [

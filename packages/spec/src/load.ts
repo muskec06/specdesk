@@ -46,6 +46,7 @@ import {
   extendSchema,
   objectSchema,
   routeSchema,
+  serverSchema,
   signalSchema,
   type AppInput,
   type ExtendInput,
@@ -189,7 +190,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
           ? Object.keys(signalSchema.shape)
           : rel.length === 2 && rel[0] === 'routes'
             ? Object.keys(routeSchema.shape)
-            : keys,
+            : rel.length === 2 && rel[0] === 'servers'
+              ? Object.keys(serverSchema.shape)
+              : keys,
       );
       if (def) apps.push({ src, def });
     }

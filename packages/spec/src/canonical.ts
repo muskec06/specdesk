@@ -23,7 +23,7 @@ import {
   type FieldInput,
   type SignalInput,
 } from './schema.js';
-import type { ParsedRoute } from './routes.js';
+import { ASK_TIME, ROUTE_TIME, timeOf, type ParsedRoute } from './routes.js';
 import { signalAlerts, signalReaders, signalTimes } from './signals.js';
 import type { ThemeDef } from './theme.js';
 import { humanize } from './util.js';
@@ -313,6 +313,15 @@ export function canonical(
       gives: gives.map((f) => canonicalField(f)),
       many: r.many ?? false,
       hook: r.hook ?? name,
+      ...(r.ask !== undefined ? { ask: r.ask } : {}),
+      timeout: timeOf(r.timeout, ROUTE_TIME),
+    }));
+  if (app.servers)
+    appDef.servers = Object.entries(app.servers).map(([name, s]) => ({
+      name,
+      url: s.url,
+      headers: { ...s.headers },
+      timeout: timeOf(s.timeout, ASK_TIME),
     }));
   return { specVersion: 0, app: appDef, objects: objs };
 }

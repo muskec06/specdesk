@@ -92,7 +92,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     env: 'WEBHOOK_ALLOW_PRIVATE',
     default: 'false',
-    about: 'true: webhooks may call private and loopback addresses',
+    about: 'true: webhooks and routes may call private and loopback addresses',
   },
   { env: 'OIDC_ISSUER', default: '-', about: 'OpenID Connect provider; needs PUBLIC_URL' },
   { env: 'OIDC_CLIENT_ID', default: '-', about: 'client id at the provider' },
