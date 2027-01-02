@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 48/01a-what-a-view-may-do; 47/03a goes first as soon as the user says which work, who takes part and where it runs
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 48/01b-a-page-that-is-code/01a-what-a-view-may-do; 47/03a goes first as soon as the user says which work, who takes part and where it runs
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2027-01-02-faz-47-ara.md](reports/2027-01-02-faz-47-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46
 
@@ -83,7 +83,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-what-a-view-may-do](steps/faz-48/01a-what-a-view-may-do.md) | pending | |
+| [01a-what-a-view-may-do](steps/faz-48/01a-what-a-view-may-do.md) | done | bbae56e, c6f6863 |
 | [01b-a-page-that-is-code](steps/faz-48/01b-a-page-that-is-code.md) | pending | |
 | [01c-a-hall-at-a-glance](steps/faz-48/01c-a-hall-at-a-glance.md) | pending | |
 | [02-a-route-of-its-own](steps/faz-48/02-a-route-of-its-own.md) | pending | |
@@ -95,6 +95,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-48-close](steps/faz-48/06-phase-48-close.md) | pending | |
 
 ## Latest handoff notes
+
+### 01a-what-a-view-may-do — done (bbae56e, c6f6863)
+- What is there: UI `app/view-records.tsx` (`useRecords`, `useRecord`, `useActions`, `Steps`, `Problems`), `app/view-host.tsx` (the questions, `writes`, filters of the page), `testing/draw-view.tsx` (`drawView`, exported as `@specdesk/ui/testing`); spec `writes` and `checkReached` (CM005); `examples/workshop/components/repairs.ts(x)` with its own test.
+- For the next step: a page that is code needs the same host around its view: `ViewHostProvider` with `name`, `props`, `narrowed`.
+- Run: `npx vitest run packages/ui/src/app/view-records.test.tsx examples/workshop`
+- Decision: D-417; the rows of phase 47 are in the archive and the summary.
+- Open: a view does not know who looks at it beyond `$user` in a query; `scaffold component` has no start for one that writes.
 
 ### 02f-no-parameter-in-vain — done (8859fce, 2dc91df)
 - What is there: server `query-params.ts` (`queryGuard`, `queryParams` from `toOpenApi`), run for every route under `/api/v1` after the sign-in and before the body; code `AP010`; booleans come to the routes as `true` or `false`.
@@ -109,13 +116,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run percent`
 - Decision: D-414 (the fraction is stored, files never guess).
 - Open: the limits of a report's marks are typed as fractions in the studio; a sheet with a percent column still proposes a plain decimal.
-
-### 02d-decided-from-the-list — done (1ee4ab3, d9ce82f)
-- What is there: `myApprovals` (core `data/work.ts`) gives `version` and `others`; UI `model/work.ts` (`facts`, `buttons`), `app/work.tsx` runs them; a row to type in for empty tables (`app/table-editor.tsx`); parts of a closed record whole and in order (`model/form-view.ts`).
-- For the next step: numbers are written by `model/format.ts` (`percentText` is there) and typed through `app/widgets.tsx`, `model/paste.ts`, the import of core.
-- Run: `npx vitest run packages/ui/src/app/work.test.tsx`
-- Decision: D-413 (only steps with `approvals` wait in My work).
-- Open: several approvals at once; rates read as 0.05 until 02e.
 
 ## Tried and dropped
 - (none)

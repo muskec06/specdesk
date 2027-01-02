@@ -55,3 +55,10 @@
 - Run: npx vitest run packages/core/src/data/narrowed.test.ts packages/ui/src/app/narrowed-picker.test.tsx
 - Decision: D-412
 - Open: another project at the request does not ask its lines again; a `checks` rule does
+
+### 02d-decided-from-the-list — done (1ee4ab3, d9ce82f)
+- What is there: `myApprovals` (core `data/work.ts`) gives `version` and `others`; UI `model/work.ts` (`facts`, `buttons`), `app/work.tsx` runs them; a row to type in for empty tables (`app/table-editor.tsx`); parts of a closed record whole and in order (`model/form-view.ts`).
+- For the next step: numbers are written by `model/format.ts` (`percentText` is there) and typed through `app/widgets.tsx`, `model/paste.ts`, the import of core.
+- Run: `npx vitest run packages/ui/src/app/work.test.tsx`
+- Decision: D-413 (only steps with `approvals` wait in My work).
+- Open: several approvals at once; rates read as 0.05 until 02e.
